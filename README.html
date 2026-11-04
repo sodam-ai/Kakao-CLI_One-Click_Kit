@@ -315,7 +315,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><code>KAKAO_KIT_HOME</code> 을 바꾸려면 cmd에서 <code>set KAKAO_KIT_HOME=D:\KitData</code>, PowerShell에서 <code>$env:KAKAO_KIT_HOME = 'D:\KitData'</code> 를 입력한 뒤 같은 창에서 키트를 실행합니다. 그 창에서만 적용되고 창을 닫으면 사라집니다.</p>
 <h3>실행하면 내부에서 일어나는 일</h3>
 <ol>
-<li><code>kakao.cmd</code> 가 그 창의 글자표를 UTF-8(65001)로 바꿉니다. 한글이 깨지지 않게 하려는 것이며, 그 창에만 적용됩니다.
+<li><code>kakao.cmd</code> 가 그 창의 글자표를 UTF-8(65001)로 바꿉니다. 한글이 깨지지 않게 하려는 것이며, 그 창에만 적용되고 명령이 끝나면 원래 글자표로 되돌립니다.
 </li>
 <li><code>powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 &lt;입력한 내용&gt;</code> 을 실행합니다. <code>-NoProfile</code> 은 개인 설정 파일을 읽지 않는다는 뜻이고, <code>-ExecutionPolicy Bypass</code> 는 <strong>이번 실행에만</strong> 스크립트 실행을 허용한다는 뜻입니다. 컴퓨터의 보안 설정은 바꾸지 않습니다.
 </li>
@@ -690,6 +690,18 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h2>14. 업데이트 내용 요약 (펼쳐 보기)</h2>
 <p>제목을 누르면 내용이 펼쳐집니다. 작업은 2026-10-27부터 2026-10-31까지 이루어졌습니다. 시험 개수는 그 시점에 통과한 자동 시험의 수입니다.</p>
 <details>
+<summary><strong>작은 보완 2건: 글자표 되돌리기와 경고 보여주기</strong> — 시험 290개 → 293개</summary>
+<ul>
+<li><code>kakao.cmd</code> 는 실행할 때 창의 글자표(코드 페이지)를 UTF-8(65001)로 바꾸고 그대로 두었는데, 이제 시작할 때의 값을 기억했다가 끝나면 되돌립니다(결함 D-04). 명령의 종료 코드는 그대로 전달됩니다.
+</li>
+<li>동작 중 모인 경고(예: 클립보드를 원래대로 되돌리지 못함)가 지금까지는 상태 화면용으로만 쌓였는데, 이제 명령 결과 끝에 <code>경고: &lt;내용&gt;</code> 으로 보여 줍니다(결함 D-18). 경고가 없으면 아무 줄도 붙지 않고, 종료 코드는 바뀌지 않습니다.
+</li>
+<li>시험 3개를 먼저 만들어 실패(글자표가 437 로 돌아오지 않음, 경고가 안 보임)를 확인한 뒤 고쳤습니다.
+</li>
+<li>한계: 지금 쓸 수 있는 명령은 <code>version</code> 뿐이라 경고가 실제로 붙는 경우는 시험에서 가짜 경고로만 확인했습니다. 클립보드 복원 실패를 일부러 만들어 보는 시험은 없습니다. 시작할 때 글자표가 437 인 경우만 시험했고, <code>시작.bat</code> 은 자기 창이 닫힐 때까지 65001 로 둡니다.
+</li></ul>
+</details>
+<details>
 <summary><strong>9단계 일부: 내보내기 보관·읽기·검색 부품</strong> — 시험 262개 → 290개</summary>
 <ul>
 <li>카카오톡을 건드리지 않는 부분만 먼저 만들었습니다: 내보낸 파일을 방마다 보관하고(최근 3개, 30일이 지난 것은 삭제, 최신본 <code>latest.txt</code>), 보관한 최신본에서 메시지를 읽고(<code>-Last</code>, <code>-Since</code>), 낱말을 찾습니다(글자 그대로, 대소문자 구분 없음).
@@ -979,6 +991,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td><code>검색할 낱말을 입력해 주세요.</code></td><td>검색할 낱말이 비어 있거나 공백뿐입니다.</td><td>찾을 낱말을 적어 주세요.</td></tr>
 <tr><td><code>화면 글자를 읽지 못했습니다.</code></td><td>화면 글자 읽기가 15초 안에 끝나지 않았거나 실패했습니다.</td><td>카카오톡 창이 보이는지 확인하고 다시 실행하세요.</td></tr>
 <tr><td><code>기록(로그)을 파일에 쓰지 못했습니다. 동작은 계속합니다.</code></td><td>기록 파일에 쓰지 못했지만 작업은 계속했습니다(경고).</td><td><code>%LOCALAPPDATA%\KakaoKit</code> 폴더의 권한과 디스크 여유 공간을 확인하세요.</td></tr>
+<tr><td><code>경고: {0}</code></td><td>명령을 실행하는 동안 모인 경고를 결과 끝에 한 줄씩 보여 줍니다. 예: 클립보드를 원래대로 되돌리지 못했을 때. 명령의 종료 코드는 바뀌지 않습니다.</td><td>뒤에 붙은 내용을 읽고 안내대로 하세요.</td></tr>
 </tbody></table></div>
 <h3>문제를 알릴 때</h3>
 <p>지금은 화면에 나온 문구와 <code>%LOCALAPPDATA%\KakaoKit\logs\kakao.log</code> (있다면)가 단서입니다. 오류 보고서를 만드는 부품은 있지만 명령으로는 아직 연결되지 않았습니다(⏳ 11단계). 보고서에는 대화 내용이 들어가지 않지만 방 이름은 들어갈 수 있으니, 남에게 보내기 전에 확인하세요. 보고서는 <code>카카오톡 키트 오류 보고서 (대화 내용은 들어 있지 않습니다)</code> 라는 제목 아래에 키트·카카오톡·Windows·PowerShell 버전, 관리자 권한으로 실행 중인지, 최근 기록 50줄을 담습니다.</p>
@@ -1141,7 +1154,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <div class="table-wrap"><table>
 <thead><tr><th>시험 파일</th><th>개수</th><th>검사하는 것</th></tr></thead>
 <tbody>
-<tr><td><code>Bootstrap.Tests.ps1</code></td><td>24</td><td>한글 깨짐 방지 규칙(BOM·줄 끝), 관리자 권한 요청과 Program Files·HKLM 쓰기가 없음, 한글 문구와 데이터 폴더 위치, 오류 설정 고정 규칙, <code>시작.bat</code> 이 폴더 이름의 특수 글자에서도 동작함, <code>.gitignore</code> 항목, <code>version</code> 과 모르는 명령의 동작, 없는 <code>help</code> 를 안내하지 않음, 없는 드라이브의 데이터 폴더 계산, 특수문자 인자가 실행되는 경로와 안 되는 경로</td></tr>
+<tr><td><code>Bootstrap.Tests.ps1</code></td><td>27</td><td>한글 깨짐 방지 규칙(BOM·줄 끝), 관리자 권한 요청과 Program Files·HKLM 쓰기가 없음, 한글 문구와 데이터 폴더 위치, 오류 설정 고정 규칙, <code>시작.bat</code> 이 폴더 이름의 특수 글자에서도 동작함, <code>.gitignore</code> 항목, <code>version</code> 과 모르는 명령의 동작, 없는 <code>help</code> 를 안내하지 않음, 없는 드라이브의 데이터 폴더 계산, 특수문자 인자가 실행되는 경로와 안 되는 경로, <code>kakao.cmd</code> 가 끝나면 창의 글자표를 원래대로 되돌림, 명령 결과 끝에 경고를 한 줄씩 붙임(없으면 안 붙임)</td></tr>
 <tr><td><code>Config.Tests.ps1</code></td><td>30</td><td>허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정</td></tr>
 <tr><td><code>Log.Tests.ps1</code></td><td>11</td><td>본문 없는 기록, 기록 파일 정리, 오류 보고서</td></tr>
 <tr><td><code>Guard.Tests.ps1</code></td><td>43</td><td>문지기: 창 확인, 허용 키, 눌린 키 검사(한/영 키만 예외), 사람 손 감지, 동시 실행 잠금, 클릭 안전, 소스에 Esc 등 위험한 키 코드가 없음, 실제 윈도우 기능 읽기(입력은 보내지 않음)</td></tr>
@@ -1152,7 +1165,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <tr><td><code>Room.Tests.ps1</code></td><td>26</td><td>방 열기: 허용 목록이 먼저, 이미 열린 창 재사용, 검색창 전체 선택 뒤 붙여넣기, 열기 전 결과 확인(확인 못 하면 더블클릭 없음)과 멈춘 이유 안내, 연 뒤 제목 확인, 키트가 연 창만 닫기, 소스에 Ctrl+A·Ctrl+V 외의 키가 없음</td></tr>
 <tr><td><code>Readme.Tests.ps1</code></td><td>29</td><td>설명서 변환기, 설명서가 실제(시험 개수·명령 상태·버전·화면 문구·링크)와 같은지, 키트가 보여 줄 수 있는 화면 문구가 설명서에 빠짐없이 있는지, LICENSE 전문과 권리자</td></tr>
 <tr><td><code>Export.Tests.ps1</code></td><td>28</td><td>내보내기 보관·읽기·검색: 방별 보관 폴더 이름(밖으로 못 나감), 최근 3개·30일 보관과 다른 파일 보호, 방 이름이 다른 파일 거부, 저장 실패의 한글 안내, <code>-Last</code>·<code>-Since</code>, 허용 목록과 AI 읽기 권한, 글자 그대로 검색과 중복 없음</td></tr>
-<tr><td><strong>합계</strong></td><td><strong>290</strong></td><td></td></tr>
+<tr><td><strong>합계</strong></td><td><strong>293</strong></td><td></td></tr>
 </tbody></table></div>
 <h3>설명서 html 만들기</h3>
 <p>설명서의 원본은 <code>README.md</code> 와 <code>README.en.md</code> 입니다. html은 아래 도구로 만들며, 손으로 고치지 않습니다.</p>

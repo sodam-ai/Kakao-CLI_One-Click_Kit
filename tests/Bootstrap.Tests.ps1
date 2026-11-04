@@ -240,6 +240,54 @@ Describe 'Bootstrap: kakao.cmd' {
             $r.Out | Should Match 'version'
         }
     }
+
+    # D-04: kakao.cmd 가 부른 창의 코드 페이지(글자표)를 65001 로 바꾼 채 두면 그 창의 다음 명령 출력이 달라진다.
+    It 'puts the console code page back to what it was when it finishes (D-04)' {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $env:ComSpec
+        $psi.Arguments = '/c "chcp 437 >nul & call "' + (Join-Path $root 'kakao.cmd') + '" version >nul & chcp"'
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.CreateNoWindow = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $out = $proc.StandardOutput.ReadToEnd()
+        $proc.WaitForExit()
+        $out.Trim() | Should Match '437$'
+    }
+}
+
+Describe 'Bootstrap: 명령 결과에 경고를 붙인다 (D-18)' {
+    function Invoke-RouterWithWarning([string]$WarningText, [string[]]$CommandArgs) {
+        $script = ". '" + (Join-Path $root 'src\kakao.ps1') + "'; "
+        if ($WarningText) { $script += "Add-KitWarning -Warning '" + $WarningText + "'; " }
+        $script += '$rc = Invoke-KakaoCommand -Argv @(' + (($CommandArgs | ForEach-Object { "'" + $_ + "'" }) -join ',') + '); exit $rc'
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'powershell.exe'
+        $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -Command "' + $script + '"'
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardInput = $true
+        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $psi.CreateNoWindow = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $proc.StandardInput.Close()
+        $out = $proc.StandardOutput.ReadToEnd()
+        $proc.WaitForExit()
+        @{ ExitCode = $proc.ExitCode; Out = $out }
+    }
+
+    It 'prints each collected warning after the command output, and the exit code does not change' {
+        $r = Invoke-RouterWithWarning 'TESTWARN' @('version')
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Match '경고: TESTWARN'
+        $r.Out.IndexOf('TESTWARN') | Should BeGreaterThan $r.Out.IndexOf('1.0.0')
+    }
+
+    It 'prints no warning line when nothing was collected' {
+        $r = Invoke-RouterWithWarning '' @('version')
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Not Match '경고'
+    }
 }
 
 Describe 'Bootstrap: 인자의 특수 글자는 어디서 실행되는가 (알려진 한계 D-07 를 시험으로 고정)' {

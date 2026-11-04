@@ -2,11 +2,19 @@
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 
-foreach ($name in 'Messages.ko.ps1', 'Paths.ps1') {
+foreach ($name in 'Messages.ko.ps1', 'Paths.ps1', 'Log.ps1') {
     . (Join-Path $PSScriptRoot ('lib\' + $name))
 }
 
+# 명령이 끝난 뒤, 동작 중 모인 경고(예: 클립보드를 원래대로 되돌리지 못함)를 결과 끝에 한 줄씩 보여 준다. 종료 코드는 바꾸지 않는다(D-18).
 function Invoke-KakaoCommand {
+    param([string[]]$Argv = @())
+    $code = Invoke-KakaoRoute -Argv $Argv
+    foreach ($w in (Get-KitWarnings)) { Write-Host (Get-Msg -Key 'warn.line' -FormatArgs @($w)) }
+    return $code
+}
+
+function Invoke-KakaoRoute {
     param([string[]]$Argv = @())
 
     if ($Argv.Count -eq 0) {

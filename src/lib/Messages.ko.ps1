@@ -13,6 +13,7 @@ $script:KitMessages = @{
     'error.roomNotFound'   = '등록되지 않은 방입니다: {0}'
     'error.permissionInvalid' = '권한 이름이 올바르지 않습니다: {0}  (aiRead, aiSend, canSend 중 하나)'
     'warn.logFailed'       = '기록(로그)을 파일에 쓰지 못했습니다. 동작은 계속합니다.'
+    'warn.line'            = '경고: {0}'
     'report.title'         = '카카오톡 키트 오류 보고서 (대화 내용은 들어 있지 않습니다)'
     'report.kit'           = '키트 버전: {0}'
     'report.kakao'         = '카카오톡 버전: {0}'

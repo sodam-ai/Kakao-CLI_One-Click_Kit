@@ -258,7 +258,7 @@ To change `KAKAO_KIT_HOME`, type `set KAKAO_KIT_HOME=D:\KitData` in cmd or `$env
 
 ### What happens inside when you run it
 
-1. `kakao.cmd` switches that window's character table to UTF-8 (65001). This is so Korean text does not get corrupted, and it applies only to that window.
+1. `kakao.cmd` switches that window's character table to UTF-8 (65001). This is so Korean text does not get corrupted, and it applies only to that window and is put back to the original table when the command ends.
 2. It runs `powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 <what you typed>`. `-NoProfile` means personal settings files are not read, and `-ExecutionPolicy Bypass` means scripts are allowed **for this run only.** The computer's security settings are not changed.
 3. The router (`src\kakao.ps1`) looks at the first word, runs the command, prints Korean messages and returns an exit code.
 
@@ -630,6 +630,16 @@ The settings and records the kit creates are stored separately in your **user fo
 Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The test counts are the number of automated tests that passed at that point.
 
 <details>
+<summary><strong>Two small fixes: restoring the character table and showing warnings</strong> — tests 290 → 293</summary>
+
+- `kakao.cmd` used to switch the window character table (code page) to UTF-8 (65001) and leave it; it now remembers the value from the start and puts it back at the end (defect D-04). The exit code of the command is passed through unchanged.
+- Warnings collected while working (for example the clipboard could not be put back) used to pile up only for the status screen; they are now shown at the end of the command result as `경고: <text>` (defect D-18). With no warning no line is added, and the exit code does not change.
+- 3 tests were written first and seen to fail (the table was not put back to 437, the warning was not shown) before the fix.
+- Limits: the only command you can use now is `version`, so a warning being attached in real use was checked only with a fake warning in a test. There is no test that forces a clipboard restore failure. Only a start with table 437 was tested, and `시작.bat` keeps 65001 until its own window closes.
+
+</details>
+
+<details>
 <summary><strong>Part of step 9: the parts for keeping, reading and searching exports</strong> — tests 262 → 290</summary>
 
 - Only the part that does not touch KakaoTalk was built first: keeping exported files per room (the 3 newest, snapshots older than 30 days deleted, the latest copy as `latest.txt`), reading messages from the kept latest copy (`-Last`, `-Since`), and searching for a word (letter for letter, upper/lower case ignored).
@@ -895,6 +905,7 @@ These messages are also already in the code, but the matching commands are not c
 | `검색할 낱말을 입력해 주세요.` | The word to search for is empty or only blanks. | Write the word to look for. |
 | `화면 글자를 읽지 못했습니다.` | On-screen text reading did not finish within 15 seconds, or it failed. | Check that the KakaoTalk window is visible and run it again. |
 | `기록(로그)을 파일에 쓰지 못했습니다. 동작은 계속합니다.` | The record file could not be written, but the work went on (a warning). | Check the permissions and free disk space of the `%LOCALAPPDATA%\KakaoKit` folder. |
+| `경고: {0}` | Shows the warnings collected while the command ran, one line each at the end of the result. Example: when the clipboard could not be put back. The exit code of the command does not change. | Read what follows and do as it says. |
 
 ### When you report a problem
 
@@ -1098,7 +1109,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 
 | Test file | Count | What it checks |
 |---|---|---|
-| `Bootstrap.Tests.ps1` | 24 | Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, `시작.bat` working with special characters in the folder name, `.gitignore` entries, behaviour of `version` and of an unknown command, no pointer to a `help` command that does not exist, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not |
+| `Bootstrap.Tests.ps1` | 27 | Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, `시작.bat` working with special characters in the folder name, `.gitignore` entries, behaviour of `version` and of an unknown command, no pointer to a `help` command that does not exist, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not, `kakao.cmd` putting the window character table back when it ends, adding one warning line each to the end of a command result (none when there is no warning) |
 | `Config.Tests.ps1` | 30 | Allowed list, permissions, only a person may change, consent, strange hand-edited settings |
 | `Log.Tests.ps1` | 11 | Records without message text, tidying the record file, error report |
 | `Guard.Tests.ps1` | 43 | The gatekeeper: window check, allowed keys, pressed-key check (only the Hangul key is exempt), human-hand detection, lock against running twice, click safety, no dangerous key code such as Esc in the source, reading real Windows features (no input is sent) |
@@ -1109,7 +1120,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 | `Room.Tests.ps1` | 26 | Opening a room: the allowed list first, reusing an already-open window, select-all in the search box before the paste, the check before opening (no double-click when it cannot check) with the reason for a stop explained, the title check after opening, closing only a window the kit opened, no key other than Ctrl+A and Ctrl+V in the source |
 | `Readme.Tests.ps1` | 29 | The guide converter, whether the guide equals reality (test counts, command status, version, on-screen messages, links), that every on-screen message the kit can show is in the guide, the LICENSE text and owner |
 | `Export.Tests.ps1` | 28 | Keeping, reading and searching exports: the per-room keeping folder name (cannot leave the folder), keeping the 3 newest and 30 days with protection of other files, refusing a file whose room name differs, the Korean message for a storage failure, `-Last` and `-Since`, the allowed list and AI reading permission, letter-for-letter search without duplicates |
-| **Total** | **290** | |
+| **Total** | **293** | |
 
 ### Building the guide html
 
