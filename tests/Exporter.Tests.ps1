@@ -29,6 +29,7 @@ function New-FakeExporter {
         Path = 'C:\Temp\KakaoKit\verify\v12345678.txt'
         Parsed = $null
         ReadThrows = $false
+        DeleteThrows = $false
         Pasted = $null
     }
     $s.Parsed = [pscustomobject]@{ Room = '테스트방'; SavedAt = [datetime]'2026-11-15 13:06:00'; Messages = @([pscustomobject]@{ Timestamp = [datetime]'2026-11-15 13:05:00'; Sender = '나'; Text = '안녕' }) }
@@ -47,7 +48,7 @@ function New-FakeExporter {
         PressEnter = { param($dlg, $title) [void]$s.Calls.Add(('Enter:{0}:{1}' -f $dlg, $title)); $s.Phase = 2 }.GetNewClosure()
         FileReady = { param($p) [void]$s.Calls.Add('FileReady'); $s.FileAppears }.GetNewClosure()
         ReadExport = { param($p) [void]$s.Calls.Add('Read'); if ($s.ReadThrows) { throw 'bad export' }; $s.Parsed }.GetNewClosure()
-        DeleteFile = { param($p) [void]$s.Calls.Add('Delete') }.GetNewClosure()
+        DeleteFile = { param($p) [void]$s.Calls.Add('Delete'); if ($s.DeleteThrows) { throw 'file in use' } }.GetNewClosure()
         CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)) }.GetNewClosure()
         Sleep = { param($ms) }.GetNewClosure()
     }
@@ -201,6 +202,48 @@ Describe 'Exporter: 저장 뒤 확인과 정리' {
         $r = @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
         $r.Count | Should Be 1
         (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
+    }
+}
+
+Describe 'Exporter: 임시 파일을 못 지우면 조용히 넘기지 않고 알린다 (대화 내용이 담긴 파일이 남을 수 있다)' {
+    It '지우기가 실패해도 읽은 메시지 목록은 그대로 돌려주고, 경고를 정확히 1건 남긴다' {
+        $f = New-FakeExporter; $f.DeleteThrows = $true
+        Clear-KitWarnings
+        $r = @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        $r.Count | Should Be 1
+        $r[0].Text | Should Be '안녕'
+        (Get-ExCalls $f 'Delete').Count | Should Be 1
+        (Get-KitWarnings).Count | Should Be 1
+        ((Get-KitWarnings) -join "`n") | Should Match '임시 파일'
+    }
+    It '경고에는 대화 내용과 임시 파일의 전체 경로를 넣지 않는다' {
+        $f = New-FakeExporter; $f.DeleteThrows = $true
+        Clear-KitWarnings
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        $w = ((Get-KitWarnings) -join "`n")
+        $w.Contains('안녕') | Should Be $false
+        $w.Contains($f.Path) | Should Be $false
+        $w.Contains('v12345678') | Should Be $false
+    }
+    It '지우기가 성공하면 이 경고는 없다' {
+        $f = New-FakeExporter
+        Clear-KitWarnings
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        (Get-KitWarnings).Count | Should Be 0
+    }
+    It '읽기가 실패해 멈추는 경우에도 지우기가 실패하면 경고를 남기고, 원래 오류(종료 코드 2)는 그대로다' {
+        $f = New-FakeExporter; $f.ReadThrows = $true; $f.DeleteThrows = $true
+        Clear-KitWarnings
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-KitWarnings).Count | Should Be 1
+    }
+    It '저장 창이 안 떠서 멈추면 파일이 만들어지지 않았으니 지우기 실패 경고를 만들지 않는다(지우기를 시도하지 않거나 실패하지 않음)' {
+        $f = New-FakeExporter; $f.DialogAppears = $false
+        Clear-KitWarnings
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-KitWarnings).Count | Should Be 0
     }
 }
 

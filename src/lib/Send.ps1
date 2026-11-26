@@ -18,6 +18,10 @@
 $script:SendMaxLength = 1000
 $script:SendMinIntervalSeconds = 2
 $script:SendAttemptKeep = 100
+# 같은 방에 같은 글을 이 초 안에 다시 보내지 않는다. 보낸 글 확인(Verify.ps1)은 분 단위라서 같은 분에 같은 글이 이미 있으면
+# 두 번째 보내기가 실패해도 "확인됨"이 되거나, 성공해도 일치가 둘이라 "불명"이 되어 사람이 다시 보내게 된다(중복).
+# 90초 = 분 단위 내림(최대 60초) + 방 열기·붙여넣기에 걸리는 시간 여유. 이 값은 실제 카카오톡 확인으로 조정할 수 있다.
+$script:SendRepeatSeconds = 90
 # 붙여넣기(Ctrl+V)를 보낸 뒤 클립보드를 되돌리기 전에 기다리는 시간. 카카오톡이 아직 붙여넣기 전인데 사용자의 원래 클립보드 글로 되돌리면
 # 그 글이 대신 전송될 수 있다(위험 R-04). Enter 가 실패해도 기다린다. 값(0.8초)은 측정 전 추정이며 실제 시험에서 확인해야 한다.
 $script:SendSettleMs = 800
@@ -141,12 +145,24 @@ function Get-SendStatePath {
     return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json')
 }
 
-# 마지막 시도 시각과 최근 시도 번호. 파일이 없으면 빈 기록. 있는데 읽을 수 없거나 모양이 틀리면 멈춘다(모르면 보내지 않는다).
+# 방 이름과 글(줄바꿈·줄 끝 공백 차이는 같은 글로 본다. 보낸 글 확인과 같은 기준)의 한 방향 지문. 기록 파일에 방 이름·본문을 남기지 않으려고 지문만 쓴다.
+function Get-SendRepeatKey {
+    param([string]$Room, [AllowNull()][AllowEmptyString()][string]$Text)
+    $norm = ConvertTo-ComparableMessageText -Text $Text
+    if ($null -eq $norm) { $norm = '' }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes(([string]$Room) + "`n" + $norm)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = $sha.ComputeHash($bytes) } finally { $sha.Dispose() }
+    return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+
+# 마지막 시도 시각과 최근 시도(번호, 같은 글 지문 key, 시각 at). 파일이 없으면 빈 기록. 있는데 읽을 수 없거나 모양이 틀리면 멈춘다(모르면 보내지 않는다).
+# key 와 at 은 둘 다 있거나 둘 다 없어야 한다(옛 기록에는 둘 다 없고, 그런 시도는 "같은 글 확인"에서 빠질 뿐 읽기는 된다).
 # 본 파일은 없고 임시 파일(.tmp)만 있으면 교체 도중 멈춘 흔적일 수 있어 기록이 사라진 것으로 보고 멈춘다.
 function Read-SendState {
     $ErrorActionPreference = 'Stop'
     $path = Get-SendStatePath
-    $empty = [pscustomobject]@{ LastAttemptUtc = $null; Attempts = @() }
+    $empty = [pscustomobject]@{ LastAttemptUtc = $null; Attempts = @(); Entries = @() }
     if (-not (Test-Path -LiteralPath $path)) {
         if (Test-Path -LiteralPath ($path + '.tmp')) { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path + '.tmp') -ExitCode 2) }
         return $empty
@@ -165,11 +181,23 @@ function Read-SendState {
         }
         if ($null -ne $json.attempts -and $json.attempts -isnot [System.Array]) { throw 'shape' }
         $ids = @()
+        $entries = @()
         foreach ($a in @($json.attempts)) {
             if ($a -isnot [System.Management.Automation.PSCustomObject] -or $a.id -isnot [string] -or $a.id.Length -eq 0) { throw 'shape' }
             $ids += [string]$a.id
+            $aNames = @($a.PSObject.Properties.Name)
+            $hasKey = ($aNames -ccontains 'key')
+            $hasAt = ($aNames -ccontains 'at')
+            if ($hasKey -ne $hasAt) { throw 'shape' }
+            $entryKey = $null; $entryAt = $null
+            if ($hasKey) {
+                if ($a.key -isnot [string] -or $a.key -cnotmatch '\A[0-9a-f]{64}\z' -or $a.at -isnot [string]) { throw 'shape' }
+                $entryKey = [string]$a.key
+                $entryAt = ([datetime]::Parse($a.at, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
+            }
+            $entries += [pscustomobject]@{ Id = [string]$a.id; Key = $entryKey; At = $entryAt }
         }
-        return [pscustomobject]@{ LastAttemptUtc = $last; Attempts = @($ids) }
+        return [pscustomobject]@{ LastAttemptUtc = $last; Attempts = @($ids); Entries = @($entries) }
     }
     catch { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path) -ExitCode 2) }
 }
@@ -177,14 +205,17 @@ function Read-SendState {
 # 기록을 임시 파일에 쓴 뒤 교체한다. 기존 파일이 있으면 File.Replace(한 번에 교체)를 쓴다: Move-Item -Force 는 먼저 지우고 옮겨서
 # 그 사이에 멈추면 기록이 사라진다. 쓰지 못하면 멈춘다(기록 없이 보내지 않는다).
 function Save-SendState {
-    param([Parameter(Mandatory)][datetime]$LastAttemptUtc, [Parameter(Mandatory)][string[]]$Ids)
+    param([Parameter(Mandatory)][datetime]$LastAttemptUtc, [Parameter(Mandatory)][object[]]$Entries)
     $ErrorActionPreference = 'Stop'
     $path = Get-SendStatePath
     try {
         $dir = Split-Path -Parent $path
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-        $keep = @($Ids | Select-Object -Last $script:SendAttemptKeep)
-        $attempts = @($keep | ForEach-Object { [ordered]@{ id = $_ } })
+        $keep = @($Entries | Select-Object -Last $script:SendAttemptKeep)
+        $attempts = @($keep | ForEach-Object {
+            $o = [ordered]@{ id = [string]$_.Id }
+            if ($null -ne $_.Key) { $o['key'] = [string]$_.Key; $o['at'] = ([datetime]$_.At).ToUniversalTime().ToString('o', [System.Globalization.CultureInfo]::InvariantCulture) }
+            $o })
         $doc = [ordered]@{ lastAttemptUtc = $LastAttemptUtc.ToUniversalTime().ToString('o', [System.Globalization.CultureInfo]::InvariantCulture); attempts = $attempts }
         $json = ConvertTo-Json -InputObject $doc -Depth 4
         $tmp = $path + '.tmp'
@@ -253,7 +284,15 @@ function Send-KakaoMessage {
         }
         $id = if ($hasId) { $AttemptId } else { [guid]::NewGuid().ToString('N') }
         if ($state.Attempts -ccontains $id) { throw (New-KitError -Key 'send.attemptRepeated' -ExitCode 2) }
-        Save-SendState -LastAttemptUtc $now -Ids (@($state.Attempts) + $id)
+        # 같은 방에 같은 글을 90초 안에 다시 보내려 하면 키를 하나도 보내지 않고 멈춘다. 기록은 바꾸지 않으므로 시도 번호도 쓰이지 않는다.
+        # 시계가 거꾸로 갔으면(차이가 음수) 안전 쪽으로 "아직 90초 안"으로 본다. 옛 기록의 시도(key 없음)는 여기서 빠진다.
+        $repeatKey = Get-SendRepeatKey -Room $title -Text $Text
+        foreach ($past in @($state.Entries)) {
+            if ($null -ne $past.Key -and [string]::Equals([string]$past.Key, $repeatKey, [System.StringComparison]::Ordinal) -and (($now - $past.At).TotalSeconds -lt $script:SendRepeatSeconds)) {
+                throw (New-KitError -Key 'send.sameTextRecent' -ExitCode 2)
+            }
+        }
+        Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $now })
 
         # 입력 전에 카카오톡 버전을 기록한다(본문 없음). 실물 결과가 어느 버전에서 나왔는지 나중에 알 수 있게 하려는 것이다.
         # 버전을 못 읽어도, 기록이 실패해도 보내기는 막지 않는다(막는 것은 위의 모드 검사 몫).
