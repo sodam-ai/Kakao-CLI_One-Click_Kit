@@ -624,6 +624,26 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         ($script:ev -join ',') | Should Be 'set:hello,key:Ctrl+V,restore'
         $progress.KeysSent | Should Be $false
     }
+
+    It 'real provider: says the paste step never started when the clipboard refuses before the action (so certainly no key), and says it started once the action runs' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) throw 'clipboard holds an image' }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false }
+        { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'clipboard holds an image'
+        $progress.ContainsKey('ActionStarted') | Should Be $true
+        ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $false) | Should Be $true
+        $script:ev.Count | Should Be 0
+
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) throw 'guard refused or only part of the keys went in' }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false }
+        { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'guard refused or only part'
+        ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $true) | Should Be $true
+    }
 }
 
 Describe 'Send: 기록에 본문이 남지 않는다' {
@@ -1264,6 +1284,126 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
                 $r.Error.ExitCode | Should Be 2
                 (Get-SendInputCalls $r.F).Count | Should Be 0
             }
+        }
+    }
+
+    It 'does not block the same text when the paste step stopped before it even started (for example the clipboard holds an image), and still reports that error' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Now = $repeatBase
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $false; throw 'clipboard holds an image' }
+            { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '붙이기전' -Yes -AttemptId 'img-0001' -Provider $f.Provider } | Should Throw 'clipboard holds an image'
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            $raw = [System.IO.File]::ReadAllText((Get-StateFilePath))
+            $raw.Contains('"key"') | Should Be $false
+            $raw.Contains('img-0001') | Should Be $true
+            $r = Invoke-SendAt 5 '붙이기전'
+            $r.Error | Should BeNullOrEmpty
+            $r.Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'keeps blocking when the paste step had started (keys may have gone in partly) or the provider does not clearly say it never started' {
+        $pastes = @(
+            { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; throw 'refused or partial input' },
+            { param($hwnd, $text, $title, $progress) throw 'provider did not say' },
+            { param($hwnd, $text, $title, $progress) $progress.ActionStarted = 'False'; throw 'not a real boolean' }
+        )
+        foreach ($paste in $pastes) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Now = $repeatBase
+                $f.Provider.PasteEnter = $paste
+                [void](Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '불확실' -Yes -Provider $f.Provider })
+                $r = Invoke-SendAt 5 '불확실'
+                $r.Error.ExitCode | Should Be 2
+                (Get-SendInputCalls $r.F).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'keeps the original error and keeps blocking when the record cannot be taken back after an unstarted paste (safe side)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Now = $repeatBase
+            $tmp = (Get-StateFilePath) + '.tmp'
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) New-Item -ItemType Directory -Path $tmp | Out-Null; $progress.ActionStarted = $false; throw 'clipboard holds an image' }.GetNewClosure()
+            { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '되돌리기실패' -Yes -Provider $f.Provider } | Should Throw 'clipboard holds an image'
+            Remove-Item -LiteralPath $tmp -Force
+            (Invoke-SendAt 5 '되돌리기실패').Error.ExitCode | Should Be 2
+        }
+    }
+
+    It 'moves the recorded time to after the keys went out (a slow paste must not shorten the 90 seconds), also when interrupted' {
+        foreach ($interrupt in @($false, $true)) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Verify = $true
+                $f.Now = $repeatBase
+                # GetNewClosure 는 이 블록의 지역 변수만 가져가므로 바깥 반복 변수를 옮겨 담는다.
+                $boom = $interrupt
+                $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; $f.Now = $f.Now.AddSeconds(40); if ($boom) { throw 'paste interrupted' } }.GetNewClosure()
+                $res = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린붙이기' -Yes -Provider $f.Provider
+                $res.Status | Should Be $(if ($interrupt) { 'unknown' } else { 'confirmed' })
+                # 키 직전 시각(0초) 기준이면 95초는 통과하지만, 키가 나간 뒤(40초) 기준으로는 55초뿐이다.
+                (Invoke-SendAt 95 '느린붙이기').Error.ExitCode | Should Be 2
+                (Invoke-SendAt 130 '느린붙이기').Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'still returns the result and logs it when the later time cannot be written after the keys; the earlier record keeps blocking' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $tmp = (Get-StateFilePath) + '.tmp'
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; New-Item -ItemType Directory -Path $tmp | Out-Null }.GetNewClosure()
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '뒤기록실패' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            $logs = @(Get-ChildItem -LiteralPath (Get-KitPaths).LogsDir -File | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+            $logs | Should Match 'repeatTimeNotUpdated'
+            Remove-Item -LiteralPath $tmp -Force
+            (Invoke-SendAt 30 '뒤기록실패').Error.ExitCode | Should Be 2
+        }
+    }
+
+    It 'never moves the recorded times backwards when the clock jumps back during an attempt' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddHours(-1) }.GetNewClosure()
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '시계역행' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+            $json = [System.IO.File]::ReadAllText((Get-StateFilePath)) | ConvertFrom-Json
+            $json.lastAttemptUtc | Should Be '2026-11-13T09:00:00.0000000Z'
+            @($json.attempts)[0].at | Should Be '2026-11-13T09:00:00.0000000Z'
+        }
+    }
+
+    It 'after the second record fails: no key, the window is closed, the attempt number stays used, and the same text is not blocked' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Now = $repeatBase
+            $tmp = (Get-StateFilePath) + '.tmp'
+            $f.Provider.FocusInput = { param($hwnd, $title) New-Item -ItemType Directory -Path $tmp | Out-Null }.GetNewClosure()
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '둘째기록' -Yes -AttemptId 'two-0001' -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            Remove-Item -LiteralPath $tmp -Force
+            $f2 = New-FakeSendProvider
+            $f2.Now = $repeatBase.AddSeconds(5)
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '다른글' -Yes -AttemptId 'two-0001' -Provider $f2.Provider }).ExitCode | Should Be 2
+            (Get-SendInputCalls $f2).Count | Should Be 0
+            (Invoke-SendAt 10 '둘째기록').Error | Should BeNullOrEmpty
         }
     }
 

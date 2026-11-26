@@ -106,9 +106,13 @@ function Get-DefaultSendProvider {
         FocusInput = { param($hwnd, $title) [void](Confirm-InputFocus -Hwnd ([long]$hwnd) -Title $title) }
         # 블록을 닫지 않는다(클로저 금지): 닫힌 블록은 전역 함수만 보여서 스크립트 안에서 불러온 실제 실행에서 Send-KeyCombo 를 못 찾는다(S5 에서 확인).
         # $progress.KeysSent 는 Ctrl+V 가 실제로 나간 뒤에만 참이 된다. 그 전에 멈추면 "실패", 그 뒤에 멈추면 "불명"이다.
+        # $progress.ActionStarted 는 붙여넣기 동작이 시작됐는지다. 거짓이면(클립보드 준비에서 멈춤, 예: 이미지가 들어 있음) 키가 확실히 하나도 안 나갔다.
+        # KeysSent 가 거짓인 것만으로는 확실하지 않다: 키 입력이 일부만 들어가고 오류가 날 수 있다.
         PasteEnter = { param($hwnd, $text, $title, $progress)
             $settleMs = $script:SendSettleMs
+            $progress.ActionStarted = $false
             Use-TextClipboard -Text $text -Action {
+                $progress.ActionStarted = $true
                 Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title
                 $progress.KeysSent = $true
                 try { Send-KeyCombo -Hwnd $hwnd -Keys 'Enter' -ExpectedTitle $title }
@@ -289,8 +293,9 @@ function Send-KakaoMessage {
         if ($state.Attempts -ccontains $id) { throw (New-KitError -Key 'send.attemptRepeated' -ExitCode 2) }
         # 같은 방에 같은 글을 90초 안에 다시 보내려 하면 키를 하나도 보내지 않고 멈춘다. 기록은 바꾸지 않으므로 시도 번호도 쓰이지 않는다.
         # 시계가 거꾸로 갔으면(차이가 음수) 안전 쪽으로 "아직 90초 안"으로 본다. 옛 기록의 시도(key 없음)는 여기서 빠진다.
-        # 지문(key)과 시각(at)은 키가 나가기 바로 전에야 기록한다(아래). 그래서 90초는 "시도를 시작한 때"가 아니라 "실제로 키를 보낸 때"부터 잰다
-        # (사람 확인을 기다린 시간이 끼어도 같은 분 오판을 막는다). 키가 나가기 전에 멈춘 시도는 지문이 없어 같은 글을 막지 않는다.
+        # 지문(key)과 시각(at)은 키가 나가기 바로 전에 기록하고(아래), 키가 나간 뒤 시각을 한 번 더 늦춰 적는다. 그래서 90초는 "시도를 시작한 때"가 아니라
+        # 키를 보낸 때부터 잰다(사람 확인이나 느린 붙여넣기가 끼어도 줄지 않는다). 지문을 적기 전에 멈춘 시도(방 열기·입력란 확인·사람 답)는 같은 글을 막지 않고,
+        # 적은 뒤에는 붙여넣기 동작이 시작조차 안 한 것이 확실할 때만 되돌린다. 확실하지 않으면 계속 막는다.
         $repeatKey = Get-SendRepeatKey -Room $title -Text $Text
         foreach ($past in @($state.Entries)) {
             if ($null -ne $past.Key -and [string]::Equals([string]$past.Key, $repeatKey, [System.StringComparison]::Ordinal) -and (($now - $past.At).TotalSeconds -lt $script:SendRepeatSeconds)) {
@@ -333,14 +338,33 @@ function Send-KakaoMessage {
             # 보낸 분(내보낸 시각은 지역 시각의 분 단위). 키가 나가기 바로 전에 잡는다.
             $keyTimeUtc = ([datetime](& $Provider.Now)).ToUniversalTime()
             $sentAt = $keyTimeUtc.ToLocalTime()
+            # 기록 시각은 뒤로 가지 않는다: 시도 중에 시계가 거꾸로 가면 더 늦은 시각(시작 시각)을 쓴다.
+            $recordTime = if ($keyTimeUtc -lt $now) { $now } else { $keyTimeUtc }
             # 같은 글 지문과 시각을 여기서 기록한다(키가 나가기 전). 기록하지 못하면 키를 하나도 보내지 않고 멈춘다.
-            Save-SendState -LastAttemptUtc $keyTimeUtc -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $keyTimeUtc })
+            Save-SendState -LastAttemptUtc $recordTime -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $recordTime })
             $progress = @{ KeysSent = $false }
+            $interrupted = $false
             try { [void](& $Provider.PasteEnter ([long]$opened.Hwnd) $Text $title $progress) }
             catch {
-                if (-not $progress.KeysSent) { throw }
-                return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $title)
+                if (-not $progress.KeysSent) {
+                    # 붙여넣기 동작이 시작조차 안 했다고 분명히(진짜 거짓) 알려 준 때만 지문을 되돌린다. 시도 번호는 쓴 것으로 남긴다.
+                    # 되돌리지 못하면 막힌 채로 두고(안전 쪽) 원래 오류를 그대로 알린다.
+                    if ($progress.ContainsKey('ActionStarted') -and $progress['ActionStarted'] -is [bool] -and $progress['ActionStarted'] -eq $false) {
+                        try { Save-SendState -LastAttemptUtc $recordTime -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $null; At = $null }) } catch { }
+                    }
+                    throw
+                }
+                $interrupted = $true
             }
+
+            # 키가 나갔으니 같은 글 시각을 지금으로 늦춰 적는다. 적지 못해도 앞 기록이 남아 있고, 키는 이미 나갔으므로 결과는 그대로 알리고 기록에만 남긴다.
+            try {
+                $afterUtc = ([datetime](& $Provider.Now)).ToUniversalTime()
+                if ($afterUtc -lt $recordTime) { $afterUtc = $recordTime }
+                Save-SendState -LastAttemptUtc $afterUtc -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $afterUtc })
+            }
+            catch { Write-KitLog -Level 'warn' -Command 'send' -Room $title -Result ('repeatTimeNotUpdated id={0}' -f $id) }
+            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $title) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
