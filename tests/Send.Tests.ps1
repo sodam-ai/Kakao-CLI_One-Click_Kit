@@ -1132,7 +1132,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             [void](Invoke-SendAt 0 '같은글')
-            (Invoke-SendAt 89 '같은글').Error.ExitCode | Should Be 2
+            (Invoke-SendAt 89 '같은글').Error.Message | Should Match '90초'
             $ok = Invoke-SendAt 90 '같은글'
             $ok.Error | Should BeNullOrEmpty
             $ok.Result.Status | Should Be 'confirmed'
@@ -1154,7 +1154,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             [void](Invoke-SendAt 0 'A글')
             [void](Invoke-SendAt 5 'B글')
             $r = Invoke-SendAt 30 'A글'
-            $r.Error.ExitCode | Should Be 2
+            $r.Error.Message | Should Match '90초'
             (Get-SendInputCalls $r.F).Count | Should Be 0
         }
     }
@@ -1163,7 +1163,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             [void](Invoke-SendAt 0 "첫줄`r`n둘째줄")
-            (Invoke-SendAt 10 "첫줄`n둘째줄  ").Error.ExitCode | Should Be 2
+            (Invoke-SendAt 10 "첫줄`n둘째줄  ").Error.Message | Should Match '90초'
             (Invoke-SendAt 20 "첫줄`n셋째줄").Result.Status | Should Be 'confirmed'
         }
     }
@@ -1224,7 +1224,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린확인' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
             # 시작 시각 기준이면 95초는 통과하지만, 키가 나간 시각(80초) 기준으로는 15초뿐이다.
             $r = Invoke-SendAt 95 '느린확인'
-            $r.Error.ExitCode | Should Be 2
+            $r.Error.Message | Should Match '90초'
             (Get-SendInputCalls $r.F).Count | Should Be 0
             (Invoke-SendAt 170 '느린확인').Result.Status | Should Be 'confirmed'
         }
@@ -1318,7 +1318,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
                 $f.Provider.PasteEnter = $paste
                 [void](Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '불확실' -Yes -Provider $f.Provider })
                 $r = Invoke-SendAt 5 '불확실'
-                $r.Error.ExitCode | Should Be 2
+                $r.Error.Message | Should Match '90초'
                 (Get-SendInputCalls $r.F).Count | Should Be 0
             }
         }
@@ -1333,7 +1333,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) New-Item -ItemType Directory -Path $tmp | Out-Null; $progress.ActionStarted = $false; throw 'clipboard holds an image' }.GetNewClosure()
             { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '되돌리기실패' -Yes -Provider $f.Provider } | Should Throw 'clipboard holds an image'
             Remove-Item -LiteralPath $tmp -Force
-            (Invoke-SendAt 5 '되돌리기실패').Error.ExitCode | Should Be 2
+            (Invoke-SendAt 5 '되돌리기실패').Error.Message | Should Match '90초'
         }
     }
 
@@ -1350,7 +1350,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
                 $res = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린붙이기' -Yes -Provider $f.Provider
                 $res.Status | Should Be $(if ($interrupt) { 'unknown' } else { 'confirmed' })
                 # 키 직전 시각(0초) 기준이면 95초는 통과하지만, 키가 나간 뒤(40초) 기준으로는 55초뿐이다.
-                (Invoke-SendAt 95 '느린붙이기').Error.ExitCode | Should Be 2
+                (Invoke-SendAt 95 '느린붙이기').Error.Message | Should Match '90초'
                 (Invoke-SendAt 130 '느린붙이기').Result.Status | Should Be 'confirmed'
             }
         }
@@ -1369,7 +1369,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             $logs = @(Get-ChildItem -LiteralPath (Get-KitPaths).LogsDir -File | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
             $logs | Should Match 'repeatTimeNotUpdated'
             Remove-Item -LiteralPath $tmp -Force
-            (Invoke-SendAt 30 '뒤기록실패').Error.ExitCode | Should Be 2
+            (Invoke-SendAt 30 '뒤기록실패').Error.Message | Should Match '90초'
         }
     }
 
@@ -1387,6 +1387,41 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         }
     }
 
+    It 'does not block another text when the clock is briefly ahead while sending and is corrected afterwards (the 2 second gap keeps using the attempt start time)' {
+        foreach ($when in @('beforeKeys', 'afterKeys')) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Verify = $true
+                $f.Now = $repeatBase
+                $jumpAt = $when
+                $f.Provider.FocusInput = { param($hwnd, $title) if ($jumpAt -eq 'beforeKeys') { $f.Now = $f.Now.AddHours(1) } }.GetNewClosure()
+                $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; if ($jumpAt -eq 'afterKeys') { $f.Now = $f.Now.AddHours(1) } }.GetNewClosure()
+                (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '시계앞섬' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+                # 보정된 시계(10초)에서 다른 글은 보낼 수 있고, 같은 글은 안전 쪽으로 계속 막힌다.
+                (Invoke-SendAt 10 '시계앞섬').Error.Message | Should Match '90초'
+                $other = Invoke-SendAt 10 '다른글'
+                $other.Error | Should BeNullOrEmpty
+                $other.Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'keeps the time from just before the keys when the clock reads earlier right after the keys' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddSeconds(20) }.GetNewClosure()
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; $f.Now = $f.Now.AddHours(-1) }.GetNewClosure()
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '키뒤역행' -Yes -Provider $f.Provider)
+            $json = [System.IO.File]::ReadAllText((Get-StateFilePath)) | ConvertFrom-Json
+            @($json.attempts)[0].at | Should Be '2026-11-13T09:00:20.0000000Z'
+            $json.lastAttemptUtc | Should Be '2026-11-13T09:00:00.0000000Z'
+        }
+    }
+
     It 'after the second record fails: no key, the window is closed, the attempt number stays used, and the same text is not blocked' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
@@ -1401,7 +1436,8 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             Remove-Item -LiteralPath $tmp -Force
             $f2 = New-FakeSendProvider
             $f2.Now = $repeatBase.AddSeconds(5)
-            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '다른글' -Yes -AttemptId 'two-0001' -Provider $f2.Provider }).ExitCode | Should Be 2
+            # 종료 코드만 보지 않고, "같은 시도 번호" 때문에 멈췄는지 확인한다.
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '다른글' -Yes -AttemptId 'two-0001' -Provider $f2.Provider }).Message | Should Be ((New-KitError -Key 'send.attemptRepeated' -ExitCode 2).Message)
             (Get-SendInputCalls $f2).Count | Should Be 0
             (Invoke-SendAt 10 '둘째기록').Error | Should BeNullOrEmpty
         }
@@ -1412,7 +1448,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             Set-TestRooms @((New-TestRoom '켜짐' -AiSend $true))
             (Invoke-SendAt 0 'X글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-first-1').Result.Status | Should Be 'confirmed'
             $refused = Invoke-SendAt 10 'X글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-keep-2'
-            $refused.Error.ExitCode | Should Be 2
+            $refused.Error.Message | Should Match '90초'
             (Get-SendInputCalls $refused.F).Count | Should Be 0
             (Invoke-SendAt 20 'Y글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-keep-2').Result.Status | Should Be 'confirmed'
         }

@@ -338,10 +338,12 @@ function Send-KakaoMessage {
             # 보낸 분(내보낸 시각은 지역 시각의 분 단위). 키가 나가기 바로 전에 잡는다.
             $keyTimeUtc = ([datetime](& $Provider.Now)).ToUniversalTime()
             $sentAt = $keyTimeUtc.ToLocalTime()
-            # 기록 시각은 뒤로 가지 않는다: 시도 중에 시계가 거꾸로 가면 더 늦은 시각(시작 시각)을 쓴다.
+            # 아래에서 늦춰 적는 것은 같은 글 시각(at)뿐이다. 2초 간격의 기준(lastAttemptUtc)은 시도 시작 시각($now) 그대로 둔다:
+            # 보내는 중에 시계가 잠깐 앞섰다가 보정돼도 다른 글까지 막지 않게 하려는 것이다.
+            # 같은 글 시각은 뒤로 가지 않는다: 시도 중에 시계가 거꾸로 가면 더 늦은 시각(시작 시각)을 쓴다.
             $recordTime = if ($keyTimeUtc -lt $now) { $now } else { $keyTimeUtc }
             # 같은 글 지문과 시각을 여기서 기록한다(키가 나가기 전). 기록하지 못하면 키를 하나도 보내지 않고 멈춘다.
-            Save-SendState -LastAttemptUtc $recordTime -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $recordTime })
+            Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $recordTime })
             $progress = @{ KeysSent = $false }
             $interrupted = $false
             try { [void](& $Provider.PasteEnter ([long]$opened.Hwnd) $Text $title $progress) }
@@ -350,7 +352,7 @@ function Send-KakaoMessage {
                     # 붙여넣기 동작이 시작조차 안 했다고 분명히(진짜 거짓) 알려 준 때만 지문을 되돌린다. 시도 번호는 쓴 것으로 남긴다.
                     # 되돌리지 못하면 막힌 채로 두고(안전 쪽) 원래 오류를 그대로 알린다.
                     if ($progress.ContainsKey('ActionStarted') -and $progress['ActionStarted'] -is [bool] -and $progress['ActionStarted'] -eq $false) {
-                        try { Save-SendState -LastAttemptUtc $recordTime -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $null; At = $null }) } catch { }
+                        try { Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $null; At = $null }) } catch { }
                     }
                     throw
                 }
@@ -361,7 +363,7 @@ function Send-KakaoMessage {
             try {
                 $afterUtc = ([datetime](& $Provider.Now)).ToUniversalTime()
                 if ($afterUtc -lt $recordTime) { $afterUtc = $recordTime }
-                Save-SendState -LastAttemptUtc $afterUtc -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $afterUtc })
+                Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $afterUtc })
             }
             catch { Write-KitLog -Level 'warn' -Command 'send' -Room $title -Result ('repeatTimeNotUpdated id={0}' -f $id) }
             if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $title) }
