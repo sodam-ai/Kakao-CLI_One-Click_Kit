@@ -1108,6 +1108,11 @@ function Invoke-SendAt {
     try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
     return [pscustomobject]@{ F = $f; Error = $err; Result = $res }
 }
+# 같은 글 90초 거절은 종료 코드와 이유를 함께 확인한다: 코드만 보면 다른 확인(2초 간격 등)에서 멈춰도 통과하고, 문구만 보면 종료 코드가 바뀌어도 통과한다.
+function Assert-RefusedAsRepeat($Refusal) {
+    $Refusal.ExitCode | Should Be 2
+    $Refusal.Message | Should Match '90초'
+}
 function Write-RawSendState([string]$Json) {
     $path = Get-StateFilePath
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
@@ -1132,7 +1137,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             [void](Invoke-SendAt 0 '같은글')
-            (Invoke-SendAt 89 '같은글').Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat (Invoke-SendAt 89 '같은글').Error
             $ok = Invoke-SendAt 90 '같은글'
             $ok.Error | Should BeNullOrEmpty
             $ok.Result.Status | Should Be 'confirmed'
@@ -1154,7 +1159,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             [void](Invoke-SendAt 0 'A글')
             [void](Invoke-SendAt 5 'B글')
             $r = Invoke-SendAt 30 'A글'
-            $r.Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat $r.Error
             (Get-SendInputCalls $r.F).Count | Should Be 0
         }
     }
@@ -1163,7 +1168,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             [void](Invoke-SendAt 0 "첫줄`r`n둘째줄")
-            (Invoke-SendAt 10 "첫줄`n둘째줄  ").Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat (Invoke-SendAt 10 "첫줄`n둘째줄  ").Error
             (Invoke-SendAt 20 "첫줄`n셋째줄").Result.Status | Should Be 'confirmed'
         }
     }
@@ -1224,7 +1229,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린확인' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
             # 시작 시각 기준이면 95초는 통과하지만, 키가 나간 시각(80초) 기준으로는 15초뿐이다.
             $r = Invoke-SendAt 95 '느린확인'
-            $r.Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat $r.Error
             (Get-SendInputCalls $r.F).Count | Should Be 0
             (Invoke-SendAt 170 '느린확인').Result.Status | Should Be 'confirmed'
         }
@@ -1318,7 +1323,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
                 $f.Provider.PasteEnter = $paste
                 [void](Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '불확실' -Yes -Provider $f.Provider })
                 $r = Invoke-SendAt 5 '불확실'
-                $r.Error.Message | Should Match '90초'
+                Assert-RefusedAsRepeat $r.Error
                 (Get-SendInputCalls $r.F).Count | Should Be 0
             }
         }
@@ -1333,7 +1338,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) New-Item -ItemType Directory -Path $tmp | Out-Null; $progress.ActionStarted = $false; throw 'clipboard holds an image' }.GetNewClosure()
             { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '되돌리기실패' -Yes -Provider $f.Provider } | Should Throw 'clipboard holds an image'
             Remove-Item -LiteralPath $tmp -Force
-            (Invoke-SendAt 5 '되돌리기실패').Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat (Invoke-SendAt 5 '되돌리기실패').Error
         }
     }
 
@@ -1350,7 +1355,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
                 $res = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린붙이기' -Yes -Provider $f.Provider
                 $res.Status | Should Be $(if ($interrupt) { 'unknown' } else { 'confirmed' })
                 # 키 직전 시각(0초) 기준이면 95초는 통과하지만, 키가 나간 뒤(40초) 기준으로는 55초뿐이다.
-                (Invoke-SendAt 95 '느린붙이기').Error.Message | Should Match '90초'
+                Assert-RefusedAsRepeat (Invoke-SendAt 95 '느린붙이기').Error
                 (Invoke-SendAt 130 '느린붙이기').Result.Status | Should Be 'confirmed'
             }
         }
@@ -1369,7 +1374,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             $logs = @(Get-ChildItem -LiteralPath (Get-KitPaths).LogsDir -File | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
             $logs | Should Match 'repeatTimeNotUpdated'
             Remove-Item -LiteralPath $tmp -Force
-            (Invoke-SendAt 30 '뒤기록실패').Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat (Invoke-SendAt 30 '뒤기록실패').Error
         }
     }
 
@@ -1399,7 +1404,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
                 $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; if ($jumpAt -eq 'afterKeys') { $f.Now = $f.Now.AddHours(1) } }.GetNewClosure()
                 (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '시계앞섬' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
                 # 보정된 시계(10초)에서 다른 글은 보낼 수 있고, 같은 글은 안전 쪽으로 계속 막힌다.
-                (Invoke-SendAt 10 '시계앞섬').Error.Message | Should Match '90초'
+                Assert-RefusedAsRepeat (Invoke-SendAt 10 '시계앞섬').Error
                 $other = Invoke-SendAt 10 '다른글'
                 $other.Error | Should BeNullOrEmpty
                 $other.Result.Status | Should Be 'confirmed'
@@ -1437,7 +1442,9 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             $f2 = New-FakeSendProvider
             $f2.Now = $repeatBase.AddSeconds(5)
             # 종료 코드만 보지 않고, "같은 시도 번호" 때문에 멈췄는지 확인한다.
-            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '다른글' -Yes -AttemptId 'two-0001' -Provider $f2.Provider }).Message | Should Be ((New-KitError -Key 'send.attemptRepeated' -ExitCode 2).Message)
+            $dup = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '다른글' -Yes -AttemptId 'two-0001' -Provider $f2.Provider }
+            $dup.ExitCode | Should Be 2
+            $dup.Message | Should Be ((New-KitError -Key 'send.attemptRepeated' -ExitCode 2).Message)
             (Get-SendInputCalls $f2).Count | Should Be 0
             (Invoke-SendAt 10 '둘째기록').Error | Should BeNullOrEmpty
         }
@@ -1448,7 +1455,7 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
             Set-TestRooms @((New-TestRoom '켜짐' -AiSend $true))
             (Invoke-SendAt 0 'X글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-first-1').Result.Status | Should Be 'confirmed'
             $refused = Invoke-SendAt 10 'X글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-keep-2'
-            $refused.Error.Message | Should Match '90초'
+            Assert-RefusedAsRepeat $refused.Error
             (Get-SendInputCalls $refused.F).Count | Should Be 0
             (Invoke-SendAt 20 'Y글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-keep-2').Result.Status | Should Be 'confirmed'
         }
