@@ -186,12 +186,15 @@ function Read-SendState {
             if ($a -isnot [System.Management.Automation.PSCustomObject] -or $a.id -isnot [string] -or $a.id.Length -eq 0) { throw 'shape' }
             $ids += [string]$a.id
             $aNames = @($a.PSObject.Properties.Name)
+            # 아는 이름(id, key, at)만 받는다. 대소문자가 바뀐 이름("Key" 등)이나 모르는 이름은 손상으로 본다(옛 기록으로 잘못 읽어 같은 글 확인에서 빠지지 않게).
+            foreach ($n in $aNames) { if (@('id', 'key', 'at') -cnotcontains [string]$n) { throw 'shape' } }
             $hasKey = ($aNames -ccontains 'key')
             $hasAt = ($aNames -ccontains 'at')
             if ($hasKey -ne $hasAt) { throw 'shape' }
             $entryKey = $null; $entryAt = $null
             if ($hasKey) {
-                if ($a.key -isnot [string] -or $a.key -cnotmatch '\A[0-9a-f]{64}\z' -or $a.at -isnot [string]) { throw 'shape' }
+                # 시각은 이 키트가 쓰는 모양(UTC, 소수 7자리, Z) 그대로만 받는다. 다른 날짜 모양을 넓게 해석하지 않는다.
+                if ($a.key -isnot [string] -or $a.key -cnotmatch '\A[0-9a-f]{64}\z' -or $a.at -isnot [string] -or $a.at -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z\z') { throw 'shape' }
                 $entryKey = [string]$a.key
                 $entryAt = ([datetime]::Parse($a.at, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
             }
@@ -286,13 +289,15 @@ function Send-KakaoMessage {
         if ($state.Attempts -ccontains $id) { throw (New-KitError -Key 'send.attemptRepeated' -ExitCode 2) }
         # 같은 방에 같은 글을 90초 안에 다시 보내려 하면 키를 하나도 보내지 않고 멈춘다. 기록은 바꾸지 않으므로 시도 번호도 쓰이지 않는다.
         # 시계가 거꾸로 갔으면(차이가 음수) 안전 쪽으로 "아직 90초 안"으로 본다. 옛 기록의 시도(key 없음)는 여기서 빠진다.
+        # 지문(key)과 시각(at)은 키가 나가기 바로 전에야 기록한다(아래). 그래서 90초는 "시도를 시작한 때"가 아니라 "실제로 키를 보낸 때"부터 잰다
+        # (사람 확인을 기다린 시간이 끼어도 같은 분 오판을 막는다). 키가 나가기 전에 멈춘 시도는 지문이 없어 같은 글을 막지 않는다.
         $repeatKey = Get-SendRepeatKey -Room $title -Text $Text
         foreach ($past in @($state.Entries)) {
             if ($null -ne $past.Key -and [string]::Equals([string]$past.Key, $repeatKey, [System.StringComparison]::Ordinal) -and (($now - $past.At).TotalSeconds -lt $script:SendRepeatSeconds)) {
                 throw (New-KitError -Key 'send.sameTextRecent' -ExitCode 2)
             }
         }
-        Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $now })
+        Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $null; At = $null })
 
         # 입력 전에 카카오톡 버전을 기록한다(본문 없음). 실물 결과가 어느 버전에서 나왔는지 나중에 알 수 있게 하려는 것이다.
         # 버전을 못 읽어도, 기록이 실패해도 보내기는 막지 않는다(막는 것은 위의 모드 검사 몫).
@@ -326,7 +331,10 @@ function Send-KakaoMessage {
 
             # 키가 하나라도 나갔으면 중간에 멈춰도 오류가 아니라 '불명'이고 다시 시도하지 않는다. 하나도 안 나갔으면 "실패"(예외)다.
             # 보낸 분(내보낸 시각은 지역 시각의 분 단위). 키가 나가기 바로 전에 잡는다.
-            $sentAt = ([datetime](& $Provider.Now)).ToLocalTime()
+            $keyTimeUtc = ([datetime](& $Provider.Now)).ToUniversalTime()
+            $sentAt = $keyTimeUtc.ToLocalTime()
+            # 같은 글 지문과 시각을 여기서 기록한다(키가 나가기 전). 기록하지 못하면 키를 하나도 보내지 않고 멈춘다.
+            Save-SendState -LastAttemptUtc $keyTimeUtc -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $keyTimeUtc })
             $progress = @{ KeysSent = $false }
             try { [void](& $Provider.PasteEnter ([long]$opened.Hwnd) $Text $title $progress) }
             catch {

@@ -369,7 +369,8 @@ Describe 'Send: 2초 간격과 시도 번호 (프로세스가 달라도 지켜�
             $r.AttemptId | Should Be 'try-0001'
             $f2 = New-FakeSendProvider
             $f2.Now = $f1.Now.AddSeconds(10)
-            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one' -Yes -AttemptId 'try-0001' -Provider $f2.Provider }).ExitCode | Should Be 2
+            # 글을 다르게 써서, 같은 글 90초 거절이 아니라 "같은 시도 번호" 검사만으로 멈추는지 가린다.
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'other text' -Yes -AttemptId 'try-0001' -Provider $f2.Provider }).ExitCode | Should Be 2
             (Get-SendInputCalls $f2).Count | Should Be 0
             (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one again' -Yes -AttemptId 'try-0002' -Provider $f2.Provider).Sent | Should Be $true
         }
@@ -1190,6 +1191,80 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         $names = @([regex]::Matches($m.Groups[1].Value, "'([A-Za-z0-9]+)'") | ForEach-Object { $_.Groups[1].Value })
         ($names -contains 'Verify') | Should Be $true
         ([array]::IndexOf($names, 'Verify') -lt [array]::IndexOf($names, 'Send')) | Should Be $true
+    }
+
+    It 'measures the 90 seconds from the moment the keys go out, not from the start of the attempt (a slow human confirmation must not shorten it)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            # 방을 연 뒤 입력란 확인을 기다리는 동안 80초가 흐른 것처럼 한다(키는 그 뒤에 나간다).
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddSeconds(80) }.GetNewClosure()
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린확인' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+            # 시작 시각 기준이면 95초는 통과하지만, 키가 나간 시각(80초) 기준으로는 15초뿐이다.
+            $r = Invoke-SendAt 95 '느린확인'
+            $r.Error.ExitCode | Should Be 2
+            (Get-SendInputCalls $r.F).Count | Should Be 0
+            (Invoke-SendAt 170 '느린확인').Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'does not block the same text after an attempt that stopped before any key (room not opened, input not found, human did not confirm)' {
+        $stops = @(
+            { param($f) $f.OpenThrows = 'open failed' },
+            { param($f) $f.FocusThrows = $true },
+            { param($f) $f.EmptyAnswer = $false }
+        )
+        foreach ($stop in $stops) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방' -NoDraft $true))
+                $f1 = New-FakeSendProvider
+                $f1.Now = $repeatBase
+                & $stop $f1
+                $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '키전실패' -Yes -Provider $f1.Provider }
+                ($null -ne $e) | Should Be $true
+                @($f1.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+                ([System.IO.File]::ReadAllText((Get-StateFilePath))).Contains('"key"') | Should Be $false
+                $r = Invoke-SendAt 5 '키전실패'
+                $r.Error | Should BeNullOrEmpty
+                $r.Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'stops before any key when the fingerprint cannot be recorded just before the keys (fail closed)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            # 입력란 확인 중에 기록 파일 자리를 폴더로 바꿔 두 번째 기록이 실패하게 한다.
+            $path = Get-StateFilePath
+            $f.Provider.FocusInput = { param($hwnd, $title) Remove-Item -LiteralPath $path -Force; New-Item -ItemType Directory -Path $path | Out-Null }.GetNewClosure()
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '기록실패' -Yes -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'treats an attempt record with a changed-case name, an unknown name or a loose time format as damaged (exit 2, zero input)' {
+        $key = ('a' * 64)
+        $variants = @(
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","Key":"{0}","At":"2026-11-13T08:59:00.0000000Z"}}]}}' -f $key),
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","key":"{0}","at":"2026-11-13T08:59:00.0000000Z","extra":1}}]}}' -f $key),
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","key":"{0}","at":"11/13/2026 8:59 AM"}}]}}' -f $key),
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","key":"{0}","at":"2026-11-13"}}]}}' -f $key)
+        )
+        foreach ($json in $variants) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                Write-RawSendState $json
+                $r = Invoke-SendAt 0 '같은글'
+                $r.Error.ExitCode | Should Be 2
+                (Get-SendInputCalls $r.F).Count | Should Be 0
+            }
+        }
     }
 
     It 'a refused repeat does not use up the attempt number (the AI can use the same number for another text)' {
