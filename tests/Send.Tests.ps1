@@ -369,9 +369,10 @@ Describe 'Send: 2초 간격과 시도 번호 (프로세스가 달라도 지켜�
             $r.AttemptId | Should Be 'try-0001'
             $f2 = New-FakeSendProvider
             $f2.Now = $f1.Now.AddSeconds(10)
-            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one' -Yes -AttemptId 'try-0001' -Provider $f2.Provider }).ExitCode | Should Be 2
+            # 글을 다르게 써서, 같은 글 90초 거절이 아니라 "같은 시도 번호" 검사만으로 멈추는지 가린다.
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'other text' -Yes -AttemptId 'try-0001' -Provider $f2.Provider }).ExitCode | Should Be 2
             (Get-SendInputCalls $f2).Count | Should Be 0
-            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one' -Yes -AttemptId 'try-0002' -Provider $f2.Provider).Sent | Should Be $true
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one again' -Yes -AttemptId 'try-0002' -Provider $f2.Provider).Sent | Should Be $true
         }
     }
 
@@ -382,7 +383,7 @@ Describe 'Send: 2초 간격과 시도 번호 (프로세스가 달라도 지켜�
             $a = (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one' -Yes -Provider $f1.Provider).AttemptId
             $f2 = New-FakeSendProvider
             $f2.Now = $f1.Now.AddSeconds(5)
-            $b = (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'one' -Yes -Provider $f2.Provider).AttemptId
+            $b = (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'two' -Yes -Provider $f2.Provider).AttemptId
             $a | Should Match '^[A-Za-z0-9_-]{1,64}$'
             $b | Should Match '^[A-Za-z0-9_-]{1,64}$'
             $a | Should Not Be $b
@@ -434,7 +435,7 @@ Describe 'Send: 2초 간격과 시도 번호 (프로세스가 달라도 지켜�
             $f = New-FakeSendProvider
             for ($i = 0; $i -lt 130; $i++) {
                 $f.Now = $f.Now.AddSeconds(5)
-                [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'x' -Yes -AttemptId ('n' + $i) -Provider $f.Provider)
+                [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text ('x' + $i) -Yes -AttemptId ('n' + $i) -Provider $f.Provider)
             }
             $state = [System.IO.File]::ReadAllText((Get-StateFilePath), (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
             @($state.attempts).Count | Should Be 100
@@ -623,6 +624,26 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         ($script:ev -join ',') | Should Be 'set:hello,key:Ctrl+V,restore'
         $progress.KeysSent | Should Be $false
     }
+
+    It 'real provider: says the paste step never started when the clipboard refuses before the action (so certainly no key), and says it started once the action runs' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) throw 'clipboard holds an image' }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false }
+        { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'clipboard holds an image'
+        $progress.ContainsKey('ActionStarted') | Should Be $true
+        ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $false) | Should Be $true
+        $script:ev.Count | Should Be 0
+
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) throw 'guard refused or only part of the keys went in' }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false }
+        { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'guard refused or only part'
+        ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $true) | Should Be $true
+    }
 }
 
 Describe 'Send: 기록에 본문이 남지 않는다' {
@@ -631,15 +652,15 @@ Describe 'Send: 기록에 본문이 남지 않는다' {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeSendProvider
             $f.Verify = $true
-            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'ZZZ-BODY-7731' -Yes -Provider $f.Provider)
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'ZZZ-BODY-7731 a' -Yes -Provider $f.Provider)
             $f2 = New-FakeSendProvider
             $f2.Now = $f.Now.AddSeconds(10)
             $f2.PasteThrows = $true
-            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'ZZZ-BODY-7731' -Yes -Provider $f2.Provider)
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'ZZZ-BODY-7731 b' -Yes -Provider $f2.Provider)
             $f3 = New-FakeSendProvider
             $f3.Now = $f.Now.AddSeconds(20)
             $f3.OpenThrows = 'stopped ZZZ-BODY-7731'
-            [void](Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'ZZZ-BODY-7731' -Yes -Provider $f3.Provider })
+            [void](Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'ZZZ-BODY-7731 c' -Yes -Provider $f3.Provider })
             $dir = (Get-KitPaths).DataDir
             $texts = @(Get-ChildItem -LiteralPath $dir -Recurse -File | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName, (New-Object System.Text.UTF8Encoding($false))) })
             $texts.Count | Should BeGreaterThan 1
@@ -1069,5 +1090,374 @@ Describe 'Send: 시작할 때 카카오톡 버전을 기록한다 (본문은 기
         $p = Get-DefaultSendProvider
         $p.ContainsKey('KakaoVersion') | Should Be $true
         [string](& $p.KakaoVersion) | Should Not BeNullOrEmpty
+    }
+}
+
+# 같은 방에 같은 글을 90초 안에 다시 보내지 않는다. 카카오톡 내보내기의 시각은 분 단위라서, 같은 분에 같은 글이 이미 있으면
+# 두 번째 보내기가 실패해도 먼저 보낸 글 하나로 "확인됨"이 되거나, 성공해도 일치가 둘이라 "불명"이 되어 사람이 다시 보내게 된다(중복).
+# (2026-11-26 Codex 독립 검증이 지적했고 코드로 재확인함. 시도 사이 최소 간격은 2초뿐이라 막혀 있지 않았다.)
+$repeatBase = [datetime]::SpecifyKind([datetime]'2026-11-13T09:00:00', [System.DateTimeKind]::Utc)
+function Invoke-SendAt {
+    param([double]$Seconds, [string]$Text, [string]$Room = '테스트방', [string]$Caller = 'human', [string]$AttemptId = '')
+    $f = New-FakeSendProvider
+    $f.Verify = $true
+    $f.Now = $repeatBase.AddSeconds($Seconds)
+    $p = @{ Caller = $Caller; Room = $Room; Text = $Text; Yes = $true; Provider = $f.Provider }
+    if ($Caller -eq 'ai') { $p.AttemptId = $(if ($AttemptId) { $AttemptId } else { 'ai-' + [guid]::NewGuid().ToString('N').Substring(0, 8) }) }
+    $err = $null; $res = $null
+    try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
+    return [pscustomobject]@{ F = $f; Error = $err; Result = $res }
+}
+# 같은 글 90초 거절은 종료 코드와 이유를 함께 확인한다: 코드만 보면 다른 확인(2초 간격 등)에서 멈춰도 통과하고, 문구만 보면 종료 코드가 바뀌어도 통과한다.
+function Assert-RefusedAsRepeat($Refusal) {
+    $Refusal.ExitCode | Should Be 2
+    $Refusal.Message | Should Match '90초'
+}
+function Write-RawSendState([string]$Json) {
+    $path = Get-StateFilePath
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+    [System.IO.File]::WriteAllText($path, $Json, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는다 (같은 분 오판 방지, 입력 0)' {
+    It 'refuses the same text in the same room within 90 seconds (exit 2, zero input, a clear message) and leaves the record file untouched' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            (Invoke-SendAt 0 '같은글').Result.Status | Should Be 'confirmed'
+            $before = [System.IO.File]::ReadAllText((Get-StateFilePath))
+            $r = Invoke-SendAt 30 '같은글'
+            $r.Error.ExitCode | Should Be 2
+            $r.Error.Message | Should Match '90초'
+            (Get-SendInputCalls $r.F).Count | Should Be 0
+            [System.IO.File]::ReadAllText((Get-StateFilePath)) | Should Be $before
+        }
+    }
+
+    It 'is exactly 90 seconds: 89 seconds is still refused, 90 seconds is allowed' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            [void](Invoke-SendAt 0 '같은글')
+            Assert-RefusedAsRepeat (Invoke-SendAt 89 '같은글').Error
+            $ok = Invoke-SendAt 90 '같은글'
+            $ok.Error | Should BeNullOrEmpty
+            $ok.Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'allows the same text to another room, and another text to the same room, right after the 2 second gap' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'), (New-TestRoom '다른방'))
+            [void](Invoke-SendAt 0 '같은글')
+            (Invoke-SendAt 3 '같은글' -Room '다른방').Result.Status | Should Be 'confirmed'
+            (Invoke-SendAt 6 '다른글').Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'remembers more than the last attempt: text A, then text B, then A again within 90 seconds is refused' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            [void](Invoke-SendAt 0 'A글')
+            [void](Invoke-SendAt 5 'B글')
+            $r = Invoke-SendAt 30 'A글'
+            Assert-RefusedAsRepeat $r.Error
+            (Get-SendInputCalls $r.F).Count | Should Be 0
+        }
+    }
+
+    It 'treats a different line ending or trailing spaces as the same text, the way the check does' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            [void](Invoke-SendAt 0 "첫줄`r`n둘째줄")
+            Assert-RefusedAsRepeat (Invoke-SendAt 10 "첫줄`n둘째줄  ").Error
+            (Invoke-SendAt 20 "첫줄`n셋째줄").Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'reads an old record file (attempts without key and time) and refuses nothing because of it' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            Write-RawSendState '{"lastAttemptUtc":"2026-11-13T08:00:00.0000000Z","attempts":[{"id":"old-1"}]}'
+            (Invoke-SendAt 0 '같은글').Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'writes no message text and no room name into the record file (only a one-way fingerprint)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            [void](Invoke-SendAt 0 '비밀본문XYZ')
+            $raw = [System.IO.File]::ReadAllText((Get-StateFilePath))
+            $raw.Contains('비밀본문XYZ') | Should Be $false
+            $raw.Contains('테스트방') | Should Be $false
+            ($raw -match '"key":\s*"[0-9a-f]{64}"') | Should Be $true
+        }
+    }
+
+    It 'stops with exit 2 and zero input when an attempt record has a damaged key or time (fail closed)' {
+        $variants = @(
+            '{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{"id":"x","key":5,"at":"2026-11-13T08:59:00.0000000Z"}]}',
+            '{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{"id":"x","key":"abc","at":"not-a-date"}]}',
+            '{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{"id":"x","key":"abc"}]}'
+        )
+        foreach ($json in $variants) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                Write-RawSendState $json
+                $r = Invoke-SendAt 0 '같은글'
+                $r.Error.ExitCode | Should Be 2
+                (Get-SendInputCalls $r.F).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'the command line loads Verify.ps1 before Send.ps1 (Send needs its text normalization before any input)' {
+        $src = [System.IO.File]::ReadAllText((Join-Path (Split-Path -Parent $kitLibDir) 'kakao.ps1'))
+        $m = [regex]::Match($src, "foreach \(\`$name in ((?:'[A-Za-z0-9]+',\s*)+'SendCommand')\)")
+        $m.Success | Should Be $true
+        $names = @([regex]::Matches($m.Groups[1].Value, "'([A-Za-z0-9]+)'") | ForEach-Object { $_.Groups[1].Value })
+        ($names -contains 'Verify') | Should Be $true
+        ([array]::IndexOf($names, 'Verify') -lt [array]::IndexOf($names, 'Send')) | Should Be $true
+    }
+
+    It 'measures the 90 seconds from the moment the keys go out, not from the start of the attempt (a slow human confirmation must not shorten it)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            # 방을 연 뒤 입력란 확인을 기다리는 동안 80초가 흐른 것처럼 한다(키는 그 뒤에 나간다).
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddSeconds(80) }.GetNewClosure()
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린확인' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+            # 시작 시각 기준이면 95초는 통과하지만, 키가 나간 시각(80초) 기준으로는 15초뿐이다.
+            $r = Invoke-SendAt 95 '느린확인'
+            Assert-RefusedAsRepeat $r.Error
+            (Get-SendInputCalls $r.F).Count | Should Be 0
+            (Invoke-SendAt 170 '느린확인').Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'does not block the same text after an attempt that stopped before any key (room not opened, input not found, human did not confirm)' {
+        $stops = @(
+            { param($f) $f.OpenThrows = 'open failed' },
+            { param($f) $f.FocusThrows = $true },
+            { param($f) $f.EmptyAnswer = $false }
+        )
+        foreach ($stop in $stops) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방' -NoDraft $true))
+                $f1 = New-FakeSendProvider
+                $f1.Now = $repeatBase
+                & $stop $f1
+                $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '키전실패' -Yes -Provider $f1.Provider }
+                ($null -ne $e) | Should Be $true
+                @($f1.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+                ([System.IO.File]::ReadAllText((Get-StateFilePath))).Contains('"key"') | Should Be $false
+                $r = Invoke-SendAt 5 '키전실패'
+                $r.Error | Should BeNullOrEmpty
+                $r.Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'stops before any key when the fingerprint cannot be recorded just before the keys (fail closed)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            # 입력란 확인 중에 기록 파일 자리를 폴더로 바꿔 두 번째 기록이 실패하게 한다.
+            $path = Get-StateFilePath
+            $f.Provider.FocusInput = { param($hwnd, $title) Remove-Item -LiteralPath $path -Force; New-Item -ItemType Directory -Path $path | Out-Null }.GetNewClosure()
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '기록실패' -Yes -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'treats an attempt record with a changed-case name, an unknown name or a loose time format as damaged (exit 2, zero input)' {
+        $key = ('a' * 64)
+        $variants = @(
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","Key":"{0}","At":"2026-11-13T08:59:00.0000000Z"}}]}}' -f $key),
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","key":"{0}","at":"2026-11-13T08:59:00.0000000Z","extra":1}}]}}' -f $key),
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","key":"{0}","at":"11/13/2026 8:59 AM"}}]}}' -f $key),
+            ('{{"lastAttemptUtc":"2026-11-13T08:59:00.0000000Z","attempts":[{{"id":"x","key":"{0}","at":"2026-11-13"}}]}}' -f $key)
+        )
+        foreach ($json in $variants) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                Write-RawSendState $json
+                $r = Invoke-SendAt 0 '같은글'
+                $r.Error.ExitCode | Should Be 2
+                (Get-SendInputCalls $r.F).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'does not block the same text when the paste step stopped before it even started (for example the clipboard holds an image), and still reports that error' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Now = $repeatBase
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $false; throw 'clipboard holds an image' }
+            { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '붙이기전' -Yes -AttemptId 'img-0001' -Provider $f.Provider } | Should Throw 'clipboard holds an image'
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            $raw = [System.IO.File]::ReadAllText((Get-StateFilePath))
+            $raw.Contains('"key"') | Should Be $false
+            $raw.Contains('img-0001') | Should Be $true
+            $r = Invoke-SendAt 5 '붙이기전'
+            $r.Error | Should BeNullOrEmpty
+            $r.Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'keeps blocking when the paste step had started (keys may have gone in partly) or the provider does not clearly say it never started' {
+        $pastes = @(
+            { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; throw 'refused or partial input' },
+            { param($hwnd, $text, $title, $progress) throw 'provider did not say' },
+            { param($hwnd, $text, $title, $progress) $progress.ActionStarted = 'False'; throw 'not a real boolean' }
+        )
+        foreach ($paste in $pastes) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Now = $repeatBase
+                $f.Provider.PasteEnter = $paste
+                [void](Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '불확실' -Yes -Provider $f.Provider })
+                $r = Invoke-SendAt 5 '불확실'
+                Assert-RefusedAsRepeat $r.Error
+                (Get-SendInputCalls $r.F).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'keeps the original error and keeps blocking when the record cannot be taken back after an unstarted paste (safe side)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Now = $repeatBase
+            $tmp = (Get-StateFilePath) + '.tmp'
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) New-Item -ItemType Directory -Path $tmp | Out-Null; $progress.ActionStarted = $false; throw 'clipboard holds an image' }.GetNewClosure()
+            { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '되돌리기실패' -Yes -Provider $f.Provider } | Should Throw 'clipboard holds an image'
+            Remove-Item -LiteralPath $tmp -Force
+            Assert-RefusedAsRepeat (Invoke-SendAt 5 '되돌리기실패').Error
+        }
+    }
+
+    It 'moves the recorded time to after the keys went out (a slow paste must not shorten the 90 seconds), also when interrupted' {
+        foreach ($interrupt in @($false, $true)) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Verify = $true
+                $f.Now = $repeatBase
+                # GetNewClosure 는 이 블록의 지역 변수만 가져가므로 바깥 반복 변수를 옮겨 담는다.
+                $boom = $interrupt
+                $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; $f.Now = $f.Now.AddSeconds(40); if ($boom) { throw 'paste interrupted' } }.GetNewClosure()
+                $res = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '느린붙이기' -Yes -Provider $f.Provider
+                $res.Status | Should Be $(if ($interrupt) { 'unknown' } else { 'confirmed' })
+                # 키 직전 시각(0초) 기준이면 95초는 통과하지만, 키가 나간 뒤(40초) 기준으로는 55초뿐이다.
+                Assert-RefusedAsRepeat (Invoke-SendAt 95 '느린붙이기').Error
+                (Invoke-SendAt 130 '느린붙이기').Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'still returns the result and logs it when the later time cannot be written after the keys; the earlier record keeps blocking' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $tmp = (Get-StateFilePath) + '.tmp'
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; New-Item -ItemType Directory -Path $tmp | Out-Null }.GetNewClosure()
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '뒤기록실패' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            $logs = @(Get-ChildItem -LiteralPath (Get-KitPaths).LogsDir -File | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+            $logs | Should Match 'repeatTimeNotUpdated'
+            Remove-Item -LiteralPath $tmp -Force
+            Assert-RefusedAsRepeat (Invoke-SendAt 30 '뒤기록실패').Error
+        }
+    }
+
+    It 'never moves the recorded times backwards when the clock jumps back during an attempt' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddHours(-1) }.GetNewClosure()
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '시계역행' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+            $json = [System.IO.File]::ReadAllText((Get-StateFilePath)) | ConvertFrom-Json
+            $json.lastAttemptUtc | Should Be '2026-11-13T09:00:00.0000000Z'
+            @($json.attempts)[0].at | Should Be '2026-11-13T09:00:00.0000000Z'
+        }
+    }
+
+    It 'does not block another text when the clock is briefly ahead while sending and is corrected afterwards (the 2 second gap keeps using the attempt start time)' {
+        foreach ($when in @('beforeKeys', 'afterKeys')) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Verify = $true
+                $f.Now = $repeatBase
+                $jumpAt = $when
+                $f.Provider.FocusInput = { param($hwnd, $title) if ($jumpAt -eq 'beforeKeys') { $f.Now = $f.Now.AddHours(1) } }.GetNewClosure()
+                $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; if ($jumpAt -eq 'afterKeys') { $f.Now = $f.Now.AddHours(1) } }.GetNewClosure()
+                (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '시계앞섬' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+                # 보정된 시계(10초)에서 다른 글은 보낼 수 있고, 같은 글은 안전 쪽으로 계속 막힌다.
+                Assert-RefusedAsRepeat (Invoke-SendAt 10 '시계앞섬').Error
+                $other = Invoke-SendAt 10 '다른글'
+                $other.Error | Should BeNullOrEmpty
+                $other.Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'keeps the time from just before the keys when the clock reads earlier right after the keys' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddSeconds(20) }.GetNewClosure()
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $progress.ActionStarted = $true; $progress.KeysSent = $true; $f.Now = $f.Now.AddHours(-1) }.GetNewClosure()
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '키뒤역행' -Yes -Provider $f.Provider)
+            $json = [System.IO.File]::ReadAllText((Get-StateFilePath)) | ConvertFrom-Json
+            @($json.attempts)[0].at | Should Be '2026-11-13T09:00:20.0000000Z'
+            $json.lastAttemptUtc | Should Be '2026-11-13T09:00:00.0000000Z'
+        }
+    }
+
+    It 'after the second record fails: no key, the window is closed, the attempt number stays used, and the same text is not blocked' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Now = $repeatBase
+            $tmp = (Get-StateFilePath) + '.tmp'
+            $f.Provider.FocusInput = { param($hwnd, $title) New-Item -ItemType Directory -Path $tmp | Out-Null }.GetNewClosure()
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '둘째기록' -Yes -AttemptId 'two-0001' -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            Remove-Item -LiteralPath $tmp -Force
+            $f2 = New-FakeSendProvider
+            $f2.Now = $repeatBase.AddSeconds(5)
+            # 종료 코드만 보지 않고, "같은 시도 번호" 때문에 멈췄는지 확인한다.
+            $dup = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '다른글' -Yes -AttemptId 'two-0001' -Provider $f2.Provider }
+            $dup.ExitCode | Should Be 2
+            $dup.Message | Should Be ((New-KitError -Key 'send.attemptRepeated' -ExitCode 2).Message)
+            (Get-SendInputCalls $f2).Count | Should Be 0
+            (Invoke-SendAt 10 '둘째기록').Error | Should BeNullOrEmpty
+        }
+    }
+
+    It 'a refused repeat does not use up the attempt number (the AI can use the same number for another text)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '켜짐' -AiSend $true))
+            (Invoke-SendAt 0 'X글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-first-1').Result.Status | Should Be 'confirmed'
+            $refused = Invoke-SendAt 10 'X글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-keep-2'
+            Assert-RefusedAsRepeat $refused.Error
+            (Get-SendInputCalls $refused.F).Count | Should Be 0
+            (Invoke-SendAt 20 'Y글' -Room '켜짐' -Caller 'ai' -AttemptId 'ai-keep-2').Result.Status | Should Be 'confirmed'
+        }
     }
 }

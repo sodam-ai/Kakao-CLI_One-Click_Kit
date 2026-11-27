@@ -133,7 +133,11 @@ function Export-KakaoRoomMessages {
             if ($strays.Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow')) }
         }
         catch { }
-        try { & $Provider.DeleteFile $path } catch { }
+        # 임시 파일에는 대화 내용이 들어 있다. 지우기가 실패하면 조용히 넘기지 않고 알린다(경고에는 본문과 전체 경로를 넣지 않는다).
+        # 파일이 아직 없으면 지우기는 예외 없이 끝나므로, 예외가 났다는 것은 실제로 지우지 못했다는 뜻이다. 결과와 종료 코드는 바꾸지 않는다.
+        $deleteFailed = $false
+        try { & $Provider.DeleteFile $path } catch { $deleteFailed = $true }
+        if ($deleteFailed) { try { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft')) } catch { } }
     }
 }
 

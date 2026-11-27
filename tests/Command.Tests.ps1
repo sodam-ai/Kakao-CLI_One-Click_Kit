@@ -1,5 +1,5 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'Status', 'Room', 'Parse', 'Exporter', 'Send', 'SendCommand')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'Status', 'Room', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand')
 . (Join-Path $here '_Load.ps1')
 
 # 가짜 제공자: 방 열기·입력·확인을 시험이 정하고 호출을 기록한다. 실제 카카오톡은 건드리지 않는다.

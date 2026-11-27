@@ -1,6 +1,6 @@
 ﻿# rooms / read / search / status 명령 계층. 카카오톡을 건드리지 않는다: 임시 폴더(KAKAO_KIT_HOME)와 합성 자료, 가짜 설치 정보만 쓴다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Config', 'Log', 'Parse', 'Export', 'Search', 'Status', 'Send', 'InfoCommands')
+$libs = @('Config', 'Log', 'Parse', 'Export', 'Search', 'Status', 'Verify', 'Send', 'InfoCommands')
 . (Join-Path $here '_Load.ps1')
 
 $sample = Join-Path $here 'fixtures\export-sample.txt'   # 방 "테스트방", 메시지 4개(2026-10-21 00:05 ~ 2026-10-22 23:59)
