@@ -11,14 +11,42 @@ function Assert-HumanPath {
     if (Test-InputRedirected) { throw (New-KitError -Key 'error.humanNeedsConsole' -ExitCode 1) }
 }
 
+# 설정 파일을 읽는 순간과 바꿔 넣는 순간이 겹치지 않게 하는 짧은 잠금(키트 실행끼리). 겹치면 읽는 쪽이 파일이 없는 순간을 보고
+# "처음 설치"(허용 방 0, 동의 없음)로 읽었다. 입력 잠금(Guard 의 실행 잠금)과는 별개이고, 파일 하나를 읽거나 바꾸는 동안만 잡는다.
+$script:ConfigLockWaitMs = 5000
+
+function Invoke-WithConfigLock {
+    param([Parameter(Mandatory)][scriptblock]$Action)
+    $ErrorActionPreference = 'Stop'
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\KakaoKit.ConfigFileLock')
+    $held = $false
+    try {
+        try { $held = $mutex.WaitOne($script:ConfigLockWaitMs) }
+        catch [System.Threading.AbandonedMutexException] { $held = $true }
+        if (-not $held) { throw (New-KitError -Key 'error.configBusy' -ExitCode 3) }
+        & $Action
+    }
+    finally {
+        if ($held) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
+    }
+}
+
 function Get-KitConfig {
     $ErrorActionPreference = 'Stop'
     $file = (Get-KitPaths).ConfigFile
-    if (-not (Test-Path -LiteralPath $file)) {
+    try {
+        $text = Invoke-WithConfigLock {
+            if (Test-Path -LiteralPath $file) { [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false))) }
+            else { $null }
+        }
+    }
+    catch [KakaoKitException] { throw }
+    catch { throw (New-KitError -Key 'error.configCorrupt' -FormatArgs @($file) -ExitCode 3) }
+    if ($null -eq $text) {
         return [pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = @() }
     }
     try {
-        $text = [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $text | ConvertFrom-Json
         # -is [pscustomobject] 는 숫자·글자에도 참이라 쓸 수 없다. 정확한 타입 이름으로 "JSON 객체"인지 확인한다.
         if ($null -eq $cfg -or $cfg.GetType().FullName -ne 'System.Management.Automation.PSCustomObject') { throw 'not an object' }
@@ -36,10 +64,17 @@ function Save-KitConfig {
         if (-not (Test-Path -LiteralPath $paths.DataDir)) { New-Item -ItemType Directory -Path $paths.DataDir -Force | Out-Null }
         $json = ConvertTo-Json -InputObject $Config -Depth 5
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
-        Move-Item -LiteralPath $tmp -Destination $paths.ConfigFile -Force
+        # 한 번에 바꿔 넣는다. Move-Item -Force 는 먼저 지우고 옮겨서, 그 사이에 멈추면 설정이 사라진다.
+        # 백업 경로는 [NullString]::Value 여야 한다($null 은 빈 글자로 바뀌어 오류가 난다. Send.ps1 의 Save-SendState 와 같다).
+        Invoke-WithConfigLock {
+            if ([System.IO.File]::Exists($paths.ConfigFile)) { [System.IO.File]::Replace($tmp, $paths.ConfigFile, [NullString]::Value) }
+            else { [System.IO.File]::Move($tmp, $paths.ConfigFile) }
+        }
     }
     catch {
-        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        # 원본이 남아 있을 때만 임시 파일을 지운다. 원본 없이 새 파일만 남은 경우라면 그것이 하나뿐인 설정이다.
+        if ([System.IO.File]::Exists($paths.ConfigFile)) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        if ($_.Exception -is [KakaoKitException]) { throw }
         throw (New-KitError -Key 'error.configSaveFailed' -FormatArgs @($paths.ConfigFile) -ExitCode 3)
     }
 }

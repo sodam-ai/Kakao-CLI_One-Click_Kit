@@ -100,6 +100,35 @@ Describe 'Guard: Assert-InputTarget' {
 }
 
 Describe 'Guard: Send-KeyCombo' {
+    It 'runs the caller final check after every guard, immediately before the key is sent' {
+        $f = New-FakeProvider
+        $f.Foreground = 999
+        $f.RaiseOn = 2
+        Initialize-Guard $f
+        $script:calls = $f.Calls
+        # 사람 손 확인(마지막 입력 시각 읽기)까지 기록해, 마지막 확인이 그 뒤에서 도는지 본다.
+        $script:tickValue = $f.Tick
+        $f.Provider.LastInputTick = { [void]$script:calls.Add('tick'); $script:tickValue }
+        Send-KeyCombo -Hwnd 100 -Keys 'Ctrl+V' -ExpectedTitle '비밀방' -Provider $f.Provider -FinalCheck { [void]$script:calls.Add('final') }
+        $order = $f.Calls -join ','
+        # 키 바로 앞이 마지막 확인이고, 그 앞이 마지막 사람 손 확인이다. 키 뒤의 읽기는 다음 기준을 잡는 것이다.
+        $order | Should Match 'tick,final,Combo:100:11,56,tick$'
+    }
+
+    It 'sends no key when the caller final check throws, and does not run it when an earlier guard refuses' {
+        $f = New-FakeProvider
+        Initialize-Guard $f
+        { Send-KeyCombo -Hwnd 100 -Keys 'Enter' -ExpectedTitle '비밀방' -Provider $f.Provider -FinalCheck { throw 'too late' } } | Should Throw 'too late'
+        (Get-InputCalls $f).Count | Should Be 0
+
+        $f2 = New-FakeProvider
+        Initialize-Guard $f2
+        $script:finalRan = $false
+        { Send-KeyCombo -Hwnd 100 -Keys 'Enter' -ExpectedTitle '다른방' -Provider $f2.Provider -FinalCheck { $script:finalRan = $true } } | Should Throw
+        $script:finalRan | Should Be $false
+        (Get-InputCalls $f2).Count | Should Be 0
+    }
+
     It 'sends nothing when the title, process or foreground check fails' {
         foreach ($case in 'Title', 'Process', 'Foreground') {
             $f = New-FakeProvider
@@ -466,8 +495,12 @@ Describe 'Guard: 실제 Win32 (입력은 보내지 않는다)' {
     }
 
     It 'the native layer refuses a real KakaoTalk window whose title does not match (status 2)' -Skip:$noKakaoWindow {
-        [KakaoWin32]::SendCombo($kakaoWindow[0].Hwnd, 'definitely-not-this-title', [byte[]](0x11, 0x53), 0) | Should Be 2
-        [KakaoWin32]::ClickAt($kakaoWindow[0].Hwnd, 'definitely-not-this-title', 0, 0, 1, 0) | Should Be 2
+        # 파일을 불러올 때 잡아 둔 창은 이 시험 전에 사라질 수 있다(알림 창 등). 사라진 번호는 1 이 나오므로, 쓰기 직전에 다시 고르고 오래 남는 메인 창을 먼저 쓴다.
+        $now = @(Get-KakaoWindows)
+        $target = @(@($now | Where-Object { $_.Title -ceq '카카오톡' }) + $now)[0]
+        $target | Should Not BeNullOrEmpty
+        [KakaoWin32]::SendCombo($target.Hwnd, 'definitely-not-this-title', [byte[]](0x11, 0x53), 0) | Should Be 2
+        [KakaoWin32]::ClickAt($target.Hwnd, 'definitely-not-this-title', 0, 0, 1, 0) | Should Be 2
     }
 
     It 'HeldKey runs without throwing' {

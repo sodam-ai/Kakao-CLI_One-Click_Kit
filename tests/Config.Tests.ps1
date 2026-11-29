@@ -341,6 +341,90 @@ Describe 'Config: 손으로 고친 설정 파일 (이상한 값은 항상 거부
         }
     }
 
+    # 저장이 "지우고 옮기기"이면 그 틈에 읽는 쪽은 처음 설치한 것(허용 방 0, 동의 없음)으로 본다. 다른 실행 흐름에서 계속 읽으며 확인한다.
+    It 'a reader never sees an empty or unreadable config while it is being saved over and over' {
+        Use-TempHome {
+            $rooms = @(1..20 | ForEach-Object { [pscustomobject]@{ name = "합성방$_"; type = 'open'; verified = $true; canRead = $true; canSend = $false; selfOnly = $true; aiRead = $false; aiSend = $false; noDraft = $false } })
+            $cfg = [pscustomobject]@{ version = 1; consentAcceptedAt = '2026-01-01T00:00:00'; lastRoom = $null; rooms = $rooms }
+            Save-KitConfig -Config $cfg
+            $lib = [System.IO.Path]::GetFullPath((Join-Path $here '..\src\lib'))
+            $ready = Join-Path $env:KAKAO_KIT_HOME 'reader.ready'
+            $stop = Join-Path $env:KAKAO_KIT_HOME 'reader.stop'
+            $reader = [powershell]::Create()
+            [void]$reader.AddScript({
+                    param($lib, $ready, $stop)
+                    foreach ($n in 'Messages.ko', 'Paths', 'Errors', 'Config') { . (Join-Path $lib ($n + '.ps1')) }
+                    $reads = 0; $empty = 0; $failed = 0
+                    [System.IO.File]::WriteAllText($ready, 'x')
+                    $limit = [System.Diagnostics.Stopwatch]::StartNew()
+                    while (-not [System.IO.File]::Exists($stop) -and $limit.Elapsed.TotalSeconds -lt 60) {
+                        try { $c = Get-KitConfig; $reads++; if (@(Get-ConfigRooms -Config $c).Count -ne 20) { $empty++ } }
+                        catch { $failed++ }
+                    }
+                    [pscustomobject]@{ Reads = $reads; Empty = $empty; Failed = $failed }
+                }).AddArgument($lib).AddArgument($ready).AddArgument($stop)
+            try {
+                $handle = $reader.BeginInvoke()
+                $wait = [System.Diagnostics.Stopwatch]::StartNew()
+                while (-not (Test-Path -LiteralPath $ready) -and $wait.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 20 }
+                $saveFailed = 0
+                for ($i = 0; $i -lt 400; $i++) { try { Save-KitConfig -Config $cfg } catch { $saveFailed++ } }
+                [System.IO.File]::WriteAllText($stop, 'x')
+                $r = @($reader.EndInvoke($handle))[0]
+            }
+            finally { $reader.Dispose() }
+            ($r.Reads -gt 20) | Should Be $true
+            $r.Empty | Should Be 0
+            $r.Failed | Should Be 0
+            $saveFailed | Should Be 0
+        }
+    }
+
+    It 'a save that cannot replace the file keeps the old config and leaves no temp file behind' {
+        Use-TempHome {
+            Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human
+            $file = (Get-KitPaths).ConfigFile
+            $before = [System.IO.File]::ReadAllText($file)
+            $hold = [System.IO.File]::Open($file, 'Open', 'Read', 'Read')
+            try { $e = Get-ThrownError { Add-AllowedRoom -Name '둘째방' -Type 'open' -SelfOnly $true -Human } }
+            finally { $hold.Close() }
+            $e.ExitCode | Should Be 3
+            $e.Message | Should Match '저장'
+            [System.IO.File]::ReadAllText($file) | Should Be $before
+            Test-Path -LiteralPath ($file + '.tmp') | Should Be $false
+        }
+    }
+
+    It 'does not wait forever or call the config broken when another run holds the config lock' {
+        Use-TempHome {
+            Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human
+            $held = New-Object System.Threading.ManualResetEvent($false)
+            $release = New-Object System.Threading.ManualResetEvent($false)
+            $holder = [powershell]::Create()
+            [void]$holder.AddScript({
+                    param($held, $release)
+                    $m = New-Object System.Threading.Mutex($false, 'Local\KakaoKit.ConfigFileLock')
+                    try { [void]$m.WaitOne(); [void]$held.Set(); [void]$release.WaitOne(30000); $m.ReleaseMutex() } finally { $m.Dispose() }
+                }).AddArgument($held).AddArgument($release)
+            $oldWait = $script:ConfigLockWaitMs
+            try {
+                $handle = $holder.BeginInvoke()
+                $held.WaitOne(30000) | Should Be $true
+                $script:ConfigLockWaitMs = 200
+                $e = Get-ThrownError { Get-KitConfig }
+                $e.ExitCode | Should Be 3
+                $e.Message | Should Be (Get-Msg -Key 'error.configBusy')
+            }
+            finally {
+                $script:ConfigLockWaitMs = $oldWait
+                [void]$release.Set()
+                [void]$holder.EndInvoke($handle)
+                $holder.Dispose(); $held.Close(); $release.Close()
+            }
+            @(Get-ConfigRooms -Config (Get-KitConfig)).Count | Should Be 1
+        }
+    }
+
     # 손으로 고쳐 같은 이름이 둘이 되면 보내기·읽기는 거부(안전)된다. 그래도 지우는 것은(권한을 줄이는 방향) 막지 않는다.
     It 'duplicate room names are refused for use, but Remove-AllowedRoom can still clean them up' {
         Use-TempHome {

@@ -119,7 +119,9 @@ function Send-KeyCombo {
         [Parameter(Mandatory)][long]$Hwnd,
         [string]$Keys,
         [string]$ExpectedTitle,
-        [hashtable]$Provider
+        [hashtable]$Provider,
+        # 선택: 모든 확인을 통과한 뒤 키를 보내는 호출 바로 앞에서 부른다. 던지면 키는 하나도 안 나간다(막는 일만 할 수 있고 확인을 건너뛰게 하지는 못한다).
+        [scriptblock]$FinalCheck
     )
     $ErrorActionPreference = 'Stop'
     $codes = Get-AllowedKeyCodes -Keys $Keys
@@ -140,6 +142,7 @@ function Send-KeyCombo {
     }
     Assert-InputTarget -Hwnd $Hwnd -ExpectedTitle $ExpectedTitle -Provider $Provider
     Assert-NoUserInterference -Provider $Provider
+    if ($null -ne $FinalCheck) { [void](& $FinalCheck) }
     # 마지막 확인과 입력은 C# 한 번의 호출 안에서 이어서 한다(그 사이에 끼어들 틈이 없다).
     $status = [int](& $Provider.SendCombo $Hwnd $ExpectedTitle ([byte[]]$codes) $script:KitInputBaseline)
     if ($status -ne 0) { throw (New-GuardStatusError -Status $status -ExpectedTitle $ExpectedTitle) }
