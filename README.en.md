@@ -189,7 +189,7 @@ If you received the folder directly by USB or as a compressed file, install it w
 
 ### How to update
 
-There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub is from 2026-11-15 and does not contain later fixes.
+There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub was updated on 2026-11-29. Changes made to `main` after that are not in it until it is updated again; the base commit written in the release description shows what it contains.
 
 ### How to uninstall
 
@@ -1515,7 +1515,7 @@ There is **no** build step that compiles or bundles. The script files are run as
 - Branches: nothing is pushed straight to the default branch `main`; work goes from a working branch through a pull request (PR).
 - What is not uploaded: session records, checkpoints (`CHECKPOINT.md`), development-tool folders (`.remember`, `.sodam-re`, `.sodam-agent` and others) and secret values (`.env`, key files) are excluded by `.gitignore`.
 - Line-ending rules: `.gitattributes` fixes `.bat` and `.cmd` to CRLF and the other text files to LF. This is so that the tests give the same result whatever the git settings of the receiving PC are.
-- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. Later fixes are not in it. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
+- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. On 2026-11-16 and 2026-11-29 the tag `v1.0.0` was moved to the `main` of that time and the description was rewritten (the number shown by `kakao version` stays `1.0.0`). Because the tag was moved, a repository copied earlier needs `git fetch --tags --force` to match. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
 
 ### Development rules (enforced by the automated tests)
 
