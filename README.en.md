@@ -3,13 +3,13 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-> **Current status: under development (steps 1-6 done of 13; step 7, opening a room, is connected to a command; step 9, exporting, is built as parts).**
+> **Current status: under development. This is not yet a finished tool for everyday use.**
 >
-> The commands connected right now are `kakao version`, `help`, `status`, `rooms`, `open`, `read`, `search` and `send`. Of these, `version`, `help`, `status` and `rooms list` work without KakaoTalk, and `open` opens an allowed room, checks the window title and closes it; it has been checked in real KakaoTalk only once. `read` and `search` need kept export files, but the `export` command that makes them does not exist yet, so they have nothing to use, and **`send` is locked and sends nothing.** Saving a chat (`export`), the numbered menu, update and uninstall **cannot be used as commands yet.** The part that saves a chat from the KakaoTalk screen (`Ctrl+S`) is built as a part (`Exporter.ps1`), and that part was run once in real KakaoTalk (2026-11-20, a check that sends no message), but it is not connected to a command.
->
-> This is an **unofficial tool**. It has no relationship with the company that makes KakaoTalk (Kakao Corp.). You are responsible for how you use it. Please read [Chapter 17, Legal, copyright and license](#legal) before using it.
+> - **What works now:** showing the version, help and status, giving consent, managing the allowed rooms, and opening an allowed room only to check its window title and close it (`kakao open`, checked only a few times on the real KakaoTalk).
+> - **What does not work yet:** **Sending messages is locked and nothing is ever sent.** There is no command that saves chats (`export`), so `read` and `search` have no data. There is no numbered menu, update or uninstall either.
+> - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](#legal).
 
-Document date: 2026-11-20 · Basis: steps 1-6 done + step 7 chat-room opening (the `kakao open` command is connected) + the step 9 parts for keeping, reading, searching and exporting + the sent-message check judgement + the consent gate (`kakao consent`) + the sent-message check connected (round D3 passed, sending still locked) · 589 automated tests · License: Apache License 2.0 · Written so that people who are new to computers can follow it.
+Document date: 2026-11-29 · 607 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
 - In this document `kakao` is shorthand. You actually type `.\kakao.cmd`. The reason is in [Chapter 6](#run).
@@ -19,8 +19,8 @@ Document date: 2026-11-20 · Basis: steps 1-6 done + step 7 chat-room opening (t
 
 | What you may wonder | Answer |
 |---|---|
-| Commands you can use now | `kakao version` and `kakao help` (shows the usage). (`kakao status`, `rooms`, `read` and `search` have only a command line connected that does not operate KakaoTalk, and `read` and `search` have data only after `export` is built. `kakao open` opens an allowed room, checks the window title and closes it; it sends keys to KakaoTalk, so its command line is checked with fake parts and then once in real KakaoTalk (2026-11-15, 100%, chat tab, test room; one run only, so its stability is unconfirmed). `kakao send` has sending locked and sends nothing.) The commands that touch KakaoTalk or read chats (`open`, `send`, `read`, `search`, `rooms add/remove/set`) run only after a person has given consent with `kakao consent --human`. |
-| Sending messages, reading chats | Not yet. Reading is built first, sending after it (Chapter 2). |
+| Commands you can use now | `version`, `help`, `status`, `consent`, `rooms`, `open`, `read`, `search` and `send` are connected. Of these, `open`, `send`, `read`, `search` and `rooms add/remove/set` run only after a person has agreed with `kakao consent --human`. Even though they are connected, `send` is locked and `read` and `search` have no data (Chapter 8). |
+| Sending messages, reading chats | **Not ready for everyday use.** Sending is locked on purpose, and there is no `export` command that saves chats (Chapter 2). |
 | Setup and preparation | Copy the folder and you are done. No installer, no sign-up, no administrator rights and no internet are needed (Chapters 3-4). |
 | Who uses it | As the owner decided, it is used **for personal use only**. It is tested only with your own account, on your own computer, in a room where you are alone, and it is not published, distributed or sold (Chapter 17). |
 | The biggest risk | Kakao's operating policy may forbid automating the screen, so the chance that your account use is restricted cannot be ruled out (Chapter 17). |
@@ -93,7 +93,7 @@ There is an open-source tool for macOS only (named kakaocli), but it works only 
 <a id="status"></a>
 ## 2. Current status: what works and what does not yet
 
-Development is split into 13 steps; steps 1-6 are finished, step 7 is connected to a command (`kakao open`), and the parts for keeping, reading, searching and exporting (`Exporter.ps1`) of step 9 are built. Step 8 (sending) has only its judgement part and is locked. In the table, "parts done" means **the parts (functions) for that feature are built and pass the automated tests, but they are not yet connected to a command that a user can call.**
+Development is split into 13 steps. Steps 1-6 are finished, steps 7-12 are only partly done, and step 13 has not started. "Parts done" in the table means **the parts (functions) of that feature were built and passed the automated tests**; it does not mean you can use it. For the commands you can really use, [Chapter 8](#commands) is the reference.
 
 | Step | Content | Status |
 |---|---|---|
@@ -103,12 +103,12 @@ Development is split into 13 steps; steps 1-6 are finished, step 7 is connected 
 | 4 | Key input layer and safety device (the "gatekeeper") | ✅ Parts done (testing real input into KakaoTalk is ⏳) |
 | 5 | Saving and restoring the clipboard | ✅ Parts done |
 | 6 | Reading export files (parser) | ✅ Parts done |
-| 7 | Opening a room | ✅ Parts done and connected to the `kakao open` command (checked for real only once; stability not verified). What follows is the history of checks. Checked in real KakaoTalk: judging with on-screen text reading whether the search result is exactly one room name (checked on a real screen and then fixed), and opening and closing a room (on a 100% monitor: double-click the first result → check the new window's title → close only the window the kit opened; passed once). S5 passed once on 2026-11-12 (KakaoTalk 26.9.2.5342, window 588x753 at scale 1.5 on the 150% monitor, open-chat screen, a test room where I am alone): `Ctrl+F` → paste the room name → check for exactly 1 result → double-click the first row → check the new window title → close only the window the kit opened, finished in 8.6 seconds, and the window list after closing matched the start. It was one run only; other tabs, the 100% monitor and ordinary rooms (1:1 and group chats) were not tested. The defect where the window's scaling was misread as 100% on a 150% monitor is fixed, and reading the scaling as 1.5 was confirmed by a read-only check. Opening a room on the 150% monitor passed once in the S5 run on 2026-11-12 (item 10 of 12.3) **(Updated 2026-11-15)** Opening a room no longer uses on-screen text reading (OCR) or fixed pixel positions; it checks the screen by the internal screen names inside the KakaoTalk main window (structure). On this PC at 100% scaling (window 392x502) on the chat tab this passed once: `Ctrl+F` -> paste the room name -> check that the search is open -> `Enter` (200 ms) -> the new window title matches letter for letter -> input-box focus read as `True` -> close only the window the kit opened. The search text that stayed behind and blocked repeated use is closed with one `Esc` (sent only to the main window while a search is open). 150%, the open-chat tab, the friends tab and ordinary rooms have not been checked yet |
-| 8 | Sending a message | ⏳ Planned (built after step 9; a separate approval from the user is taken before starting) |
-| 9 | Export, read, search | ⏳ Some parts done (built before step 8). The parts for keeping export files (the 3 newest per room, 30 days), reading and searching passed their tests with fake files. Saving with `Ctrl+S` → a file appears → reading it with the parser was checked once in real KakaoTalk on 2026-11-15 (rounds D1 and D2, chapter 14). The kit's exporter part (Exporter.ps1) that ties that sequence together was built on 2026-11-16 and tested with fake parts and then run once in real KakaoTalk on 2026-11-20 (round D2b, nothing sent); it is not yet connected to a command (export) or to sending |
-| 10 | Status check, KakaoTalk version check, login guidance, lock for unverified versions | ⏳ Planned |
-| 11 | Finished command router, numbered menu, `help` | ⏳ Planned |
-| 12 | First-run consent, update, uninstall | ⏳ Planned |
+| 7 | Opening a room | ✅ Connected to the `kakao open` command. It has been checked on the real KakaoTalk only a few times, so stability is unconfirmed (the whole flow once on a 150% monitor on 2026-11-12; on 2026-11-15, on the chat tab at 100% scaling, the part once and the command once). The current method uses no on-screen text reading (OCR) and no fixed positions; it reads the screen names (structure) inside the window. The open-chat tab, the friends tab and ordinary rooms were not checked (the detailed history is in Chapter 14) |
+| 8 | Sending messages | ⏳ The command and the sent-message check are connected but **locked**. Only approved tests sent messages to a test room and checked them (2026-11-20 to 21), and code changed after that has not been checked on the real app again. The remaining high risk is item 11 of 12.3 |
+| 9 | Export, read, search | ⏳ Partly done. Keeping, reading, searching and the `read` and `search` commands are connected, and the export part (`Exporter.ps1`) is connected only for the sent-message check. There is no `export` command yet for saving a chat |
+| 10 | Status check, KakaoTalk version check, login guidance, lock for unverified versions | ⏳ Partly done (a minimal `status`, the version judgement, the version lock of sending). There is no login guidance or full check |
+| 11 | Completing the command router, numbered menu, `help` | ⏳ Partly done (commands connected, `help`). There is no numbered menu and no `--json` |
+| 12 | First-run consent, update, uninstall | ⏳ Partly done (`consent`). There is no update or uninstall |
 | 13 | End-to-end acceptance test, final user guide | ⏳ Planned |
 
 **Change of work order (approved by the user on 2026-10-30):** The plan had reading (step 9) after sending (step 8), but **reading is built first and sending afterwards.** There are three reasons. ① Without reading, you cannot confirm that a sent message really went through, so only "unknown" would ever come out of the three results (confirmed, failed, unknown) that design document 13.7 defines. ② The reading parser is already built and can be tested with synthetic fake chat files. ③ The only key sent to real KakaoTalk so far is `Ctrl+V`, so if the first `Enter` is pressed in a file-save window instead of in a message that goes to someone else, a mistake does less harm.
@@ -119,7 +119,7 @@ Development is split into 13 steps; steps 1-6 are finished, step 7 is connected 
 |---|---|
 | Operating system | Windows 11 Home, build 10.0.26300 |
 | PowerShell | Windows PowerShell 5.1 (5.1.26100.9711) |
-| KakaoTalk PC | 26.9.0.5337 (the only version confirmed in the research before development). KakaoTalk on this PC later updated itself through 26.9.1.5339 → 26.9.2.5342 to **26.10.0.5364** on 2026-11-16, and that is the current version (confirmed from the installed file's version and creation time). Opening a room, the save dialog (D1·D2), running `open` and the by-hand rounds A–C were checked on 5342 on 11-14 to 11-15. The exporter (D2b) and the send-and-check (D3) were run on 11-20, so they were most likely on 5364 judging by the install time, but the version was not recorded then, so this is not certain (the kit now records the version when a send starts). None of 5339, 5342 and 5364 is on the tested-version list (`config\verified-versions.json`; changing the list is the owner's decision) |
+| KakaoTalk PC | It was 26.9.0.5337 in the research before development. After automatic updates, this PC has been on **26.10.0.5364** since 2026-11-16 (checked again with `status` on 2026-11-29). The room-opening and save-window tests were done on 5342; the sending-and-checking tests of 2026-11-21 (D3b, D3c, D3d) and the D4 check of 2026-11-29 were done on 5364. D2b and D3 on 11-20 did not record the version. The list of tried versions (`config\verified-versions.json`) contains **only 26.9.0.5337**, so `status` currently shows "read-only" (changing the list is the owner's decision) |
 | Display language | English (en-US). Even so, every message of the kit is in Korean. |
 | Monitors | 4 (including negative coordinates on a secondary monitor). Three are at 100% display scaling and the one below is at 150%. The same KakaoTalk window looks like 392x502 at 100% and 588x753 at 150%. The room-opening test was done only on the 100% main monitor. On the 150% monitor, a read-only check on 2026-11-02 found the window's scaling misread as 100%; after the fix to read the monitor's scaling, a read-only check on 2026-11-11 read it as 1.5 and the size matched the reference (588x753) (item 10 of 12.3) |
 | Rights | No administrator rights (normal user) |
@@ -127,7 +127,7 @@ Development is split into 13 steps; steps 1-6 are finished, step 7 is connected 
 
 ### What has not been verified yet (an honest list)
 
-- Testing, with the kit's own code, that keys really reach KakaoTalk: this is done in step 7. So far the only input the kit's code has sent is **a click, a paste (Ctrl+V), a double-click (opening a room; from 2026-11-15 replaced by `Enter`) and a window-close request in the step 7 preliminary research and the room-opening test** (no message was sent. In the tests that passed, the safety guard did not stop; when a person touched the machine or the window size or monitor scaling differed from the reference, it really did stop before any input. See chapter 14). Beyond that, `Ctrl+F`, `Ctrl+V` and `Enter` were confirmed in real KakaoTalk with test scripts under a person's approval on 2026-11-14 to 15 (including sending one line, several lines and emoji; evidence in `docs/human-rounds-s6a-m8.md`), but nothing has been sent through a kit command because the command is not connected yet. Saving and reading through the `Ctrl+S` save dialog was confirmed once with test scripts (rounds D1 and D2, 2026-11-15), and the kit's own exporter part (`Exporter.ps1`) was then run once in real KakaoTalk (round D2b, 2026-11-20, 4 messages read, nothing sent), but sending through a kit command has never been tested. (In the research stage before development, sending, opening a room and exporting were confirmed with temporary experiments.)
+- A user has never sent a real message with the `kakao send` command (it is locked). On 2026-11-20 to 21, test scripts that a person had approved used the kit's sending parts to send a few lines to a test room containing only the owner, and checked them (Chapter 14, D3, D3b, D3c, D3d). Code changed later on 2026-11-26, 28 and 29 was tested only with fake parts and synthetic data.
 - Select all in the search box (`Ctrl+A`) is **not used**: a tooltip on screen showed that in the KakaoTalk main window `Ctrl+A` opens the "add friend" window (2026-11-12). The whole room-opening flow starting with `Ctrl+F` passed once on 2026-11-12 (150% monitor, see above). Other tabs, the 100% monitor and ordinary rooms are not done yet.
 - With a display scaling of 125% or 200%: checked only with fake test data (the monitors of this PC are only at 100% and 150%). Opening a room on the 150% monitor passed once in the S5 run of 2026-11-12 (item 10 of 12.3).
 - Actually sending long messages and emoji, and sending several messages in a row (one Korean line and three English lines were each sent once in the test room on 2026-11-21 with the send flow; see D3c and D3d below)
@@ -137,7 +137,8 @@ Development is split into 13 steps; steps 1-6 are finished, step 7 is connected 
 - False alarms of human-hand detection (did the person touch the keyboard or mouse; stopping although nobody touched anything) and whether the pressed-key check is too strict: the Hangul/English key is read as held down on this PC even with hands off, so it was left out of the pressed-key check (every other key is still checked). Whether that key is the only one with this problem on other keyboards and input methods has not been checked
 - How system messages ("○○ joined") appear in the export file: for now they may be read as continuation lines of the previous message.
 - The parts for keeping, reading and searching exports were tested only with synthetic fake chat files. They have never kept a real KakaoTalk export, and it is not known whether the first line of the file for 1:1 chats and "chat with myself" equals the room name (if it differs, the kit stops without keeping anything, for safety).
-- Static analysis tool (PSScriptAnalyzer): it is not installed, so it could not be run.
+- Static analysis (PSScriptAnalyzer 1.24.0): without installing it on the PC, it was downloaded to a temporary folder and used on 2026-11-29 to check the 27 product code files. There were 0 errors, 132 warnings and 1 information item (mostly coding style). Not all warnings were fixed.
+- The assumption behind a way to prevent a false "confirmed" by comparing exports before and after (a new message is appended after the old content): checked only once, on 2026-11-29, with one line sent by hand in a one-person test room. Trimming of the start of a long chat, deleted messages, nickname changes, rooms with several people, a new multi-line message and other versions were not checked. **This method is not in the code yet.**
 - Reaction of antivirus software and SmartScreen
 - The automation-related clauses of Kakao's operating policy (the original text could not be checked, and a reply in the Kakao Developers forum said that automatic screen operation is prohibited: see 17.2)
 
@@ -148,7 +149,7 @@ Development is split into 13 steps; steps 1-6 are finished, step 7 is connected 
 
 - A Windows 11 computer
 - One kit folder: already extracted if it came as a compressed file (.zip)
-- (To use sending and reading in the future) the KakaoTalk PC app installed and logged in
+- To use `kakao open`, KakaoTalk PC must be installed and logged in. `version`, `help`, `status`, `consent` and `rooms` run even without KakaoTalk.
 - (When testing) a room where only I am present, for example "Chat with myself". Testing is only ever done in a room where you are alone.
 - (Optional) A web browser: needed to view `README.html`. `README.md` can also be read in Notepad.
 
@@ -159,13 +160,13 @@ Development is split into 13 steps; steps 1-6 are finished, step 7 is connected 
 | Windows 11 | Needed | Verified on this PC (10.0.26300). Other versions such as Windows 10 were not checked. |
 | Windows PowerShell 5.1 | Needed, no installation | Built into Windows. To check: open PowerShell from the Start menu and type `$PSVersionTable.PSVersion`; you will see 5.1.x. |
 | PowerShell 7 (`pwsh`) | Not needed | Not used even if present. The kit uses only the built-in `powershell.exe`. |
-| KakaoTalk PC | Not needed for now | `version` works without KakaoTalk. Later, sending and similar features will be allowed only on 26.9.0.5337, and other versions are planned to be read-only (⏳). |
+| KakaoTalk PC | Needed only for `open` | `status` tells you if KakaoTalk is missing. Sending is locked, and a version that is not on the list of tried versions (26.9.0.5337) is judged read-only. |
 | Windows Korean on-screen text reading (OCR) | Not needed | It used to be used when opening a room, to check that the search result is exactly one room name. Since 2026-11-15 opening a room does not use on-screen text reading (it was tied to the display scaling and the window size). The part (`Ocr.ps1`) and its tests remain, but no command of the kit calls it. |
 | Access to the GitHub repository (web browser or `gh`) | Only when downloading | Needed to download from the private repository (Chapter 4). Not needed if you received the folder by USB or as a compressed file. |
 | Administrator rights | Not needed | The UAC (administrator permission) window does not appear. |
 | Internet | Not needed | The kit's code has no part that connects to the internet (checked by code search). The KakaoTalk app itself does use the internet. |
 | Pester 3.4.0 | Developers only | The automated test tool. The copy built into Windows is used; it is not included in or redistributed with the kit. |
-| Disk space | Under 1 MB | The kit's files are all text files (not counting folders made by other development tools) and together are less than 1 MB. |
+| Disk space | About 2 MB | All files managed by the repository are text files, and together they were about 1.8 MB on 2026-11-29 (including the html guides; not counting Git history or folders of other development tools). Settings and records created by use add to this separately. |
 
 <a id="download"></a>
 ## 4. Download and installation
@@ -188,11 +189,13 @@ If you received the folder directly by USB or as a compressed file, install it w
 
 ### How to update
 
-There is no update command for now (`update` is ⏳ planned). If you receive a new folder, just use it in place of the old folder. If you got the repository with `gh repo clone`, you can also bring it up to date by running `git pull` inside that folder. After the feature that saves settings and records is connected, those will live separately in `%LOCALAPPDATA%\KakaoKit` in your user folder, so they are kept even if you replace the program folder (⏳).
+There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub is from 2026-11-15 and does not contain later fixes.
 
 ### How to uninstall
 
-**Just delete the folder.** The current version creates nothing outside its folder. It does not touch the registry, desktop shortcuts, the Start menu, PATH or Task Scheduler (checked by code search, and it was also confirmed that this PC has no `%LOCALAPPDATA%\KakaoKit` folder). Once the feature that saves settings is connected, that folder may appear, and the `uninstall` command will guide you (⏳). In every case the KakaoTalk app and your chats are left untouched.
+**Step 1 (remove the program):** delete the kit folder. Nothing is registered in the registry, desktop shortcuts, the Start menu, PATH or the task scheduler (checked by searching the code).
+
+**Step 2 (remove my data, optional):** if you have ever given consent, added a room or run commands, settings and records **remain** in the `%LOCALAPPDATA%\KakaoKit` folder. Check what is inside before deciding, then delete it yourself. It contains room names, and the `exports` and `verify` folders may contain files with chat content. If you used the environment variable `KAKAO_KIT_HOME`, check that folder. The `uninstall` command is ⏳ planned. In no case does the kit touch the KakaoTalk app or KakaoTalk's chat data.
 
 <a id="quickstart"></a>
 ## 5. Quick start (5 minutes)
@@ -217,6 +220,34 @@ This is everything you can do right now. It checks that the kit is in place.
 The `1.0.0` on screen is just a number inside the code; it does not mean development is finished. If it does not look like the above, see [Chapter 15](#troubleshooting).
 
 To do the same check with a command: click the address bar at the top of File Explorer, type `cmd` and press Enter; a black window opens in that folder. Type `.\kakao.cmd version` there and press Enter, and `카카오톡 키트 1.0.0` (KakaoTalk Kit 1.0.0) appears.
+
+### If you are new to computers (5 basic actions)
+
+1. A **folder** is a drawer that holds files; you open it with **File Explorer** (the yellow folder picture on the taskbar).
+2. A **compressed file (.zip)** is one box holding several files. Right-click it, choose "Extract All", and use the extracted folder.
+3. The **black window (command window)** is where you give orders in text. Type one line and press the Enter key to run it.
+4. To **copy and paste** a command: drag the mouse over the text in this document, press `Ctrl+C`, click the black window and press `Ctrl+V` (if that does not work, click the right mouse button).
+5. If a **room name contains spaces**, wrap it in double quotes. Example: `"my test room"`. The room name must be **identical to the last character** to what KakaoTalk shows.
+
+You **cannot run** this kit on a smartphone or tablet. Reading the guide (`README.html`) may be possible if you move the file there, but this was not checked on a real phone.
+
+### First-time setup (safe range, nothing is sent)
+
+Type the lines below one at a time in the black window you opened above. In place of `<room name>`, put the name of a **test room that contains only you** (do not type `<` and `>`). Do not put in a room name that contains `%` or `&` (item 1 of 12.3).
+
+```text
+.\kakao.cmd status
+.\kakao.cmd consent --human
+.\kakao.cmd rooms add "<room name>" --type open --self-only --human
+.\kakao.cmd rooms list
+```
+
+- The first line only reads. It shows the kit version, the state of KakaoTalk and the sending mode.
+- The second line shows a notice. Only when you have read all of it and agree, type `동의합니다` exactly (this Korean word means "I agree").
+- `--type` in the third line is the kind of room. `open` is an open chat, `self` is the chat with yourself, and `normal` is an ordinary room (one-to-one or group; sending is not possible). `--self-only` marks "a room that contains only me". **The kit does not check the kind of room or the number of people by itself, so you must enter them truthfully.**
+- At first, AI reading and AI sending are both off. To remove a room, use `.\kakao.cmd rooms remove "<room name>" --human`.
+
+**Optional, with caution:** `.\kakao.cmd open --room "<room name>" --human` **really sends keys** to KakaoTalk: it opens the room, checks it and closes it. Leave KakaoTalk on the chat tab and take your hands off the keyboard and mouse after running it. Opening a room may show a "read" mark. It has been checked on the real app only a few times, so do it only with a room that contains only you. Skipping it does not affect the setup above.
 
 <a id="run"></a>
 ## 6. How to run
@@ -264,13 +295,13 @@ To change `KAKAO_KIT_HOME`, type `set KAKAO_KIT_HOME=D:\KitData` in cmd or `$env
 
 ### Exit codes (result numbers)
 
-| Number | Meaning | Does it appear now? |
+| Number | Meaning | When does it appear? |
 |---|---|---|
-| 0 | Success | ✅ |
-| 1 | Usage error or no permission (no command, unknown command, an action only a person may do, etc.) | ✅ |
-| 2 | The safety device stopped the action (wrong window, a person touched the keyboard or mouse, etc.) | ⏳ once the feature is connected |
-| 3 | Environment problem (KakaoTalk is closed, clipboard unavailable, damaged settings file, etc.) | ⏳ once the feature is connected |
-| 4 | Sending is locked because the KakaoTalk version is not verified | ⏳ once the feature is connected |
+| 0 | Success | Most normal runs. After sending is opened, "confirmed" and a preview are also 0. |
+| 1 | Wrong usage or no permission | No command, unknown command, wrong option, before consent, a room that is not allowed, work only a person may do |
+| 2 | Stopped by a safety device | For example, in `open`, when the screen or window title differs or a person touched the keyboard or mouse. After sending is opened, the result "unknown" is also 2. |
+| 3 | Environment problem | The locked `send`, no kept export, the KakaoTalk main window not found, a damaged or busy settings file |
+| 4 | Sending locked because the KakaoTalk version is not verified | It is in the code, but for now the approval lock (exit code 3) comes first, so the `send` command does not produce it. |
 
 How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE`.
 
@@ -313,17 +344,17 @@ How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE
 
 - Menu: open `시작.bat` and press one number to run (no Enter needed).
 - Sending from the menu: `1` → choose a room (the last used room is the default) → type the message → `Y`. Within 4 inputs.
-- Sending from the command line: the design document gives the form `kakao send <room> "<message>" [--dry-run] [--yes]`, and for text with many special characters there is a separate way to pass it through `--file <path>` or standard input (`-`).
+- Sending from the command line: the form connected now is `kakao send --room <room> --text <text>`, and `--file <path>` can be used instead of `--text` (Chapter 8, locked). The standard input (`-`) method of the design document does not exist yet.
 - When an AI uses it: `kakao <command> --json` returns the result as JSON.
 
-### Rules for staying safe (promises that apply once the features open)
+### Rules for safe use
 
 1. Testing is done only in a room where I am alone.
 2. Do not touch the keyboard or mouse while it works. If you do, the safety device stops the job.
-3. Rooms with friends have sending locked by default, and a person must unlock it by hand.
+3. No command can currently send to a room registered as an ordinary room (`normal`) (this applies to people too, and there is no command to unlock it). A room of the `open` kind is treated as one that can be sent to, so check yourself whether it is an open chat with other people in it.
 4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored).
 5. Only one room and one message at a time. It stops if, by the PC clock, less than 2 seconds have passed since the start of the previous recorded send attempt (one that passed the earlier checks and had its attempt number recorded); no gap between the moments the keys actually go out is guaranteed, and because both these 2 seconds and the 90 seconds below are measured by the PC clock, a clock that is moved forward can let a send through although that much time has not really passed. Length is at most 1000 characters. The same text is not sent to the same room again within 90 seconds (because two identical messages in one minute can make the sent-message check wrong). This applies only to sends the kit knows from its own record; the exceptions and limits are in the 2026-11-26 entry in chapter 14.
-6. Opening an ordinary room may show a "read" mark to the other person. You are told once when a room is added to the allowed list.
+6. Opening an ordinary room may show a "read" mark to the others. `kakao open` tells you before opening an ordinary room. Telling you when the room is added to the allowed list is ⏳ planned.
 7. Changing the allowed list and giving consent must be done by a person, and cannot be done by automated execution.
 
 <a id="commands"></a>
@@ -337,10 +368,8 @@ How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE
 | `kakao help` | ✅ Available | Shows the commands you can use and, separately, the features that do not exist yet ("in preparation"). Does not touch KakaoTalk, the settings or the records. Adding any word after it is exit code 1. | 11 |
 | `kakao open --room <room> [--human]` | ✅ Command connected (checked once for real) | Opens a room that is word for word on the allowed list, checks that the window title is exactly the room name, and closes the window if the kit opened it (a window that was already open is left alone). It writes and sends nothing and moves only within the allowed keys (`Ctrl+F`, `Ctrl+V`, `Enter`, and `Esc` only to close the search in the main window). Without `--human` it is treated as an AI and refused when the room's AI-reading switch is off. Through this command it passed once in real KakaoTalk on 2026-11-15 (one test room, open → check title → close, exit code 0, the window list was the same as at the start afterwards). It was one run only, so repeat stability, 150% scaling, other tabs and ordinary rooms are unconfirmed. It does not run without consent to use (`kakao consent`). | 7 |
 | `kakao consent [--human]` | ✅ Available (automated tests only; no person has used it yet) | Without options it only shows the consent state. With `--human`, a person at the keyboard reads the five notice lines and records consent only by typing `동의합니다` exactly (any other input is refused, and automated execution is refused). Without consent, `open`, `send`, `read`, `search` and `rooms add/remove/set` stop before running with exit code 1, while `version`, `help`, `status`, `rooms list` and `consent` work without consent. It does not operate KakaoTalk. | 12 |
-| `kakao help` | ⏳ Planned | Shows Korean help with examples. | 11 |
 | `kakao status` | ✅ Available (minimal) | Only reads and shows the kit version, the KakaoTalk version and whether it is running, the sending mode (full / read-only), the number of allowed rooms and of rooms with AI permission, and whether sending is locked. The login state, monitor scaling and recent errors are added in step 10. | 10 |
 | `kakao rooms (list \| add \| remove \| set)` | ✅ Available | Manages allowed rooms: `rooms list`, `rooms add <room> --type open\|self\|normal [--self-only] --human`, `rooms remove <room> --human`, `rooms set <room> <aiRead\|aiSend\|canSend\|noDraft> <on\|off> --human`. `list` is for anyone; the rest are for a person only (`--human` plus keyboard input). The design's "register only when the search shows exactly one exact-name match" needs KakaoTalk to be operated and does not exist yet (⏳); for now `add` registers by name only, and AI read and send are both off at first. | 11 |
-| `kakao open <room>` | ⏳ Planned | Opens a room from the allowed list through search and checks the window title. The part is built and tested; only the connection to a command is left. | 7 |
 | `kakao send --room <room> (--text <text> \| --file <file>) [--dry-run] [--yes] [--attempt-id <number>] [--human]` | ✅ Command connected (sending is locked) | The command line (argument parsing, reading a text file, person/AI distinction, run lock, showing the result) is connected. The check for sent messages is connected (round D3 passed on 2026-11-20), but real sending stays locked until a person approves, so every call stops with exit code 3 and sends nothing. `--human` works only for a person at the keyboard; without it the caller is treated as an AI (an AI must give `--attempt-id`). | 8 |
 | `kakao export <room>` | ⏳ Planned | Saves the whole chat to a file with the official export. Built before step 8. | 9 |
 | `kakao read <room> [--since 7d\|12h] [--last N] [--human]` | ✅ Command connected (data after `export`) | Reads messages from the kept export file and shows them (does not operate KakaoTalk). `--json` is ⏳ step 11. `export`, which makes the kept file, does not exist yet, so for now it stops saying "no saved export file yet" (exit code 3). | 9 |
@@ -349,18 +378,23 @@ How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE
 | `kakao uninstall` | ⏳ Planned | Removes only what the kit created. Asks whether to delete exported chats (default: keep). | 12 |
 | `kakao menu` | ⏳ Planned | Opens the numbered menu. | 11 |
 
-### Options (all ⏳ planned)
+### Options
 
-| Option | Meaning | Step |
-|---|---|---|
-| `--json` | Prints the result as JSON that computers read easily (for AI). | 11 |
-| `--dry-run` | Only previews sending; no real input is made. | 8 |
-| `--yes` | Goes ahead without asking for confirmation. Required for automated runs. | 8 |
-| `--file <path>` or `-` | Takes the message text from a file or standard input (a path that is safe for special characters). | 8 |
-| `--allow-unverified` | Lets a person send by hand on a KakaoTalk version that is not verified. | 8, 10 |
-| `--since 7d`, `--last N` | Sets the range to read (last 7 days, last N messages). | 9 |
-| `--out <folder>` | Sets the folder where exports are saved. | 9 |
-| `--room <room>` | Limits the search to one room. | 9 |
+| Option | Commands that use it | Status | Meaning |
+|---|---|---|---|
+| `--human` | `consent`, `rooms add/remove/set`, `open`, `read`, `search`, `send` | ✅ | Marks that a person is running it at the keyboard. It is refused in automatic runs where keyboard input is blocked. Without it, the caller is treated as AI. |
+| `--room <room>` | `open`, `send`, `search` | ✅ | The target room. In `search` it narrows the search to one room. |
+| `--text <text>` | `send` | ✅ argument only (sending locked) | The text to send. It cannot be used together with `--file`. |
+| `--file <path>` | `send` | ✅ argument only (sending locked) | Reads the body from a UTF-8 text file of 8 KB or less. It is safer for special characters. |
+| `--dry-run` | `send` | ✅ argument only (sending locked) | For a preview. For now the lock comes first, so even the preview does not work. |
+| `--yes` | `send` | ✅ argument only (sending locked) | Confirms that you want to send. |
+| `--attempt-id <number>` | `send` | ✅ argument only (sending locked) | A number that prevents the same attempt from being sent twice. AI must always add it. |
+| `--since 7d`, `--last N` | `read` | ✅ (data after `export`) | Sets the range to read, such as the last 7 days or the last N messages. `h` means hours. |
+| `--type`, `--self-only` | `rooms add` | ✅ | The kind of room (`open`, `self`, `normal`) and the "room with only me" mark. |
+| `--json` | (output for AI) | ⏳ | Prints results as JSON that computers can read easily. |
+| Standard input `-` | `send` | ⏳ | Receives the body from standard input. |
+| `--out <folder>` | `export` | ⏳ | Sets the folder where exports are saved. |
+| `--allow-unverified` | `send` | ⏳ | The command line does not accept it (it exists only inside the parts). |
 
 <a id="how"></a>
 ## 9. How it works (principles)
@@ -377,7 +411,7 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 | B. Official chat export | Saves the chat as a text file with KakaoTalk's own feature (`Ctrl+S`), then reads that file. | ✅ The main way of reading |
 | C. Decrypting storage / analysing the app | Unpacks and reads KakaoTalk's internal data. | ❌ Not used (conflicts with the terms) |
 
-### How sending a message works (⏳ built in step 8, the parts below are ✅)
+### How sending a message works (the code is connected, real sending is locked)
 
 1. Check the allowed list: only a room whose name matches character for character passes.
 2. Open the room: not by clicking on the list by eye, but only through search. It stops if the main window is not on the chat list screen, if the search is not confirmed to be open, or if the title of the opened window differs from the room name.
@@ -390,14 +424,14 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 
 Why paste instead of typing: Korean text, emoji and long text then do not lose or change characters.
 
-### How reading a chat works (⏳ built in step 9, the parser, keeping, reading and searching parts are ✅)
+### How reading chats works (reading and searching are connected; `export`, which saves a chat, is ⏳)
 
 1. Open the room and press `Ctrl+S`. KakaoTalk's "Save as" window appears.
 2. Always paste a new file name and press `Enter` to save (this prevents the overwrite question that appears when the same name exists).
 3. Read the saved file. The file looks like this: line 1 `<room name> 님과 카카오톡 대화`, line 2 `저장한 날짜 : YYYY-MM-DD HH:MM:SS`, the date divider `--------------- 2026년 10월 21일 수요일 ---------------`, and messages `[nickname] [오전 2:59] text`.
-4. Keeping: per room it keeps 1 latest copy (`latest.txt`) and the 3 newest snapshots, and snapshots older than 30 days are deleted (✅ parts, tested with fake files). If the room name on the first line of the file differs from the registered room, nothing is saved and the kit stops. Reading and searching look only at the latest copy, and an AI can read only rooms where AI reading is switched on. Exporting through the save window and the connection to a command are ⏳.
+4. Keeping: for each room only one latest copy (`latest.txt`) and the 3 newest snapshots remain, and snapshots older than 30 days are deleted (✅ part, tested with fake files). If the room name on the first line of the file differs from the registered room, nothing is stored and it stops. Reading and searching look only at the latest copy, and AI can read only rooms where AI reading is on. The export part that does steps 1-3 is currently called only by the sent-message check (which does not run because sending is locked), and the `export` command that puts the result into the store is ⏳.
 
-### How opening a room works (⏳ connected to a command in step 7, the parts below are ✅)
+### How opening a room works (connected to `kakao open`)
 
 1. It first checks that the room is on the allowed list. If it is not, it stops without even reading the window list.
 2. If exactly one room window with the same title is already open, it uses that window (it does not close it, because the kit did not open it); if there are two or more, it cannot tell which is which and stops.
@@ -433,39 +467,36 @@ Double-click 시작.bat
   -> print "Press any key to close" (in Korean) and wait
 ```
 
-### B. Sending a message (⏳ design)
+### B. Sending a message (`kakao send`, currently always stops at step 3)
 
 ```text
-kakao send <room> <message>
-  1. check consent to use ........... connected ✅ (Assert-KitReady, kakao consent)
-  2. check the allowed list ......... part ✅ (Test-RoomAllowed)
-  3. check length (1000) / gap (2s) . ⏳
-  4. check KakaoTalk version ........ ⏳ (exit code 4 if unverified)
-  5. preview + confirm (skip with --yes) ⏳
-  6. before starting, wait hands off . part ✅ (Wait-UserIdle)
-  7. open the room (search only) .... part ✅ (Open-KakaoRoom), command link ⏳
-  8. gatekeeper check ............... part ✅ (Assert-InputTarget)
-  9. check the input box is empty ... ⏳ (stop if text is already written)
- 10. save clipboard -> put text ..... part ✅ (Use-TextClipboard)
- 11. Ctrl+V -> Enter ................ part ✅ (Send-KeyCombo)
- 12. restore the clipboard .......... part ✅
- 13. write the record (no text) ..... part ✅ (Write-KitLog)
- 14. close only the window it opened  part ✅ (Close-KakaoWindow)
+kakao send --room <room> --text <text> (or --file <file>)
+  0. consent -> option check -> read text file -> person or AI -> run lock
+  1. caller check ................. wrong: exit code 1
+  2. text check (1000 chars, control chars), shape of the attempt number
+  3. human approval lock .......... off now, so it stops here (exit code 3, no input)
+  4. KakaoTalk version lock ....... untried version: exit code 4
+  5. allowed list and permissions . AI only in rooms marked "no draft"
+  6. --dry-run ends with a preview / otherwise --yes check (AI needs an attempt number)
+  7. 2-second gap, repeated attempt number, same text within 90 seconds
+  8. record KakaoTalk version -> open room (stops if the room was already open)
+  9. input box check (stops if a draft is seen; asks a person whether it is empty) -> focus check
+ 10. 25-second timer -> record fingerprint of the text -> clipboard -> Ctrl+V -> Enter -> restore clipboard
+ 11. sent-message check: read by export (Ctrl+S) -> confirmed(0) or unknown(2), never resends by itself
+ 12. close only the room window the kit opened
 ```
 
-### C. Reading a chat (⏳ design)
+### C. Reading chats (`kakao read`, does not operate KakaoTalk)
 
 ```text
-kakao read <room>
-  1. check allowed list + AI read permission .. part ✅
-  2. open the room ............................ part ✅ (Open-KakaoRoom), command link ⏳
-  3. Ctrl+S -> check the save window .......... ⏳ step 9
-  4. paste a new file name -> Enter ........... ⏳ step 9
-  5. wait until the file exists (max 10 s) .... ⏳ step 9
-  6. read the file (parser) ................... part ✅ (ConvertFrom-KakaoExport)
-  7. tidy the stored copies (latest + 3) ...... part ✅ (Update-ExportStore), command link ⏳
-  8. read from the stored copy ................ part ✅ (Read-KakaoRoom), command link ⏳
-  9. print to screen (JSON with --json) ....... ⏳
+kakao read <room> [--since 7d] [--last N] [--human]
+  1. consent check
+  2. option check -> person or AI
+  3. allowed list + read permission (AI only rooms with aiRead on)
+  4. look for latest.txt in the store . if missing: exit code 3 (export is ⏳, so it usually stops here now)
+  5. read the file (parser) -> filter by period and count
+  6. print on screen without control characters
+  7. record: room name and count only (no body)
 ```
 
 ### D. The order in which the gatekeeper allows input (parts ✅, tested with fake parts)
@@ -504,19 +535,22 @@ Open-KakaoRoom <room name>
 ### Layer diagram
 
 ```text
- Person --- 시작.bat (numbered menu, ⏳) --+
- AI ------- kakao.cmd (command line) ------+
-                                           v
-                         src\kakao.ps1  (router: decides which command)
-                                           |
-      +----------+----------+--------------+---+-----------+
-      v          v          v                  v           v
-   Config      Log      Guard+Win32          Clip        Parse      Status, Ocr, Room, Export, Search
-   settings    records  gatekeeper,          clipboard   reading     version check, text reading, opening rooms,
-   + allowed            input                            exports     keep / read / search  (⏳ not yet: Send, Install, Menu)
-      \________ Messages.ko (all Korean messages) · Paths · Errors ________/
-                                           |
-                  KakaoTalk PC app (windows, keyboard)  /  exported text files
+ Person / AI -- kakao.cmd (command line)        시작.bat (temporary screen, numbered menu ⏳)
+                     |                              |
+                     v                              v
+              src\kakao.ps1  (router: consent gate -> loads only the parts needed) <--- version
+                     |
+   +-----------------+------------------+---------------------+
+   v                 v                  v                     v
+ consent / help   rooms / read /      open                   send (locked)
+                  search / status     OpenCommand -> Room    SendCommand -> Send -> Verify -> Exporter
+                  InfoCommands        Guard + Win32          Guard + Win32 / Clip / InputProbe / Foreground
+                  -> Export / Search      |                     |
+                     |                    +----------+----------+
+                     v                               v
+        %LOCALAPPDATA%\KakaoKit              KakaoTalk PC app (windows, keyboard)
+        (settings, records, kept files)
+   Shared: Messages.ko (all Korean messages), Paths, Errors, Config, Log, Parse, Status
 ```
 
 ### Parts (modules) table
@@ -533,14 +567,14 @@ Open-KakaoRoom <room name>
 | `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. | ✅ Parts |
 | `Parse.ps1` | Turns an export text file into the room name, saved time and message list. | ✅ Parts |
 | `Ocr.ps1` | Used to decide, with on-screen text reading (OCR), whether the search result is only the room name. Since 2026-11-15 opening a room does not use this part (it was tied to the display scaling and the window size). The part and its tests are kept and no command of the kit calls it. It reads the screen in memory only, writes nothing to disk and sends no input. | Not used (kept part) |
-| `Room.ps1` | Opens only an allowed room, and only through the search; checks before opening, by structure names, that the main window shows the chat list; confirms that the search is open, then opens with `Enter`; counts it as success only when the opened window's title equals the room name letter for letter. At the end it closes the search with a single `Esc`. It does not open when it cannot check. | ✅ Parts (a real open-and-close passed on the chat tab at 100% scaling; connection to a command is ⏳ step 7) |
-| `Send.ps1` | Sending messages | ⏳ step 8 |
+| `Room.ps1` | Opens only an allowed room, and only through the search. Before opening, it checks by structure names that the main window shows the chat list; it presses `Enter` only after confirming that the search opened, and counts it as success only when the title of the opened window equals the room name character for character. At the end it closes the search with one `Esc`. If it cannot confirm, it does not open. | ✅ part (connected to `open` and `send`) |
+| `InputProbe.ps1` | **Only reads** whether the input box of a room window holds an unfinished draft, whether it has keyboard focus, and which screen the main window shows. It does not write, click, press keys or change focus, and it never puts the text it reads on screen, in records or in files. | ✅ part (connected) |
 | `Export.ps1` | Keeps exported files per room (the 3 newest, snapshots older than 30 days deleted, the latest copy as `latest.txt`) and reads messages from the kept latest copy. It does not operate KakaoTalk. Exporting through the save window is ⏳. | ✅ Parts (partly, step 9) |
 | `Search.ps1` | Looks for a word in the kept latest copy, letter for letter (not as a pattern). It does not operate KakaoTalk. | ✅ Parts (step 9) |
 | `Status.ps1` | Reads the installed KakaoTalk version (cross-checking the registry against the running process) and decides whether it is a version that was actually tested. Read-only. The login check and the full status check are added in step 10. The check that locks sending for an untested version (exit code 4) is here too. | ✅ Parts (minimal) |
-| `Send.ps1` | The safety frame for sending messages: checking the text (not empty, 1000 characters, no hidden control characters), stating the caller (person or AI), the lock for untested versions, the allowed list and AI permission, checking that the run lock is held, the 2-second interval, not sending the same text to the same room again within 90 seconds (only a fingerprint of the text is recorded), and attempt numbers (required for an AI, recorded in the data folder so they hold across processes), sending only to a window the kit opened, sorting the result into confirmed or unknown (unknown is never resent), and keeping the message body out of the records. The command line is connected as `kakao send`, and the exporter that reads the room back for the sent-message check was connected on 2026-11-20 (round D3 passed once for real), but real sending is locked on purpose because no person has approved (calling it stops with no input). | ✅ Parts (sending locked) |
-| `Verify.ps1` | The judgement for the sent-message check. It says "confirmed" only when **exactly one** identical message exists at or after the send minute in the exported list; zero, two or more, a room where the sender cannot be told apart, or a failed read are all "unknown" (never retried). Sending (`Send.ps1`) passes the send time and calls it. The exporter that produces the list is in `Exporter.ps1` but is not connected to sending yet, so for now the result is always "unknown". | ✅ Parts (reading half pending) |
-| `Exporter.ps1` | The exporter for the sent-message check. In one already-open room window it does Ctrl+S → check the save window → paste a temporary path into the file-name box → read back the box value → Enter → read the file → clean up the temporary file. At any step that is not confirmed it sends no further key and stops, and the only keys it uses are Ctrl+S, Ctrl+V and Enter. A new window with no title or an unfamiliar one is never closed (a warning only), and the save path uses only letters, digits and symbols. It is not connected to sending yet. It was checked once on real KakaoTalk in round D2b on 2026-11-20 (open the room → export → 4 messages read, the temporary file deleted, the clipboard restored, a new window with no title left open with only a warning); its use together with sending is first in round D3. | ✅ Parts (waiting to be connected) |
+| `Send.ps1` | The safety frame for sending. It checks the text (empty, 1000 characters, invisible control characters), requires the caller (person or AI) to be stated, locks untried versions, checks the allowed list and AI permissions, checks the run lock, keeps a 2-second gap, does not send the same text to the same room again within 90 seconds (only a fingerprint of the text is recorded), uses attempt numbers (required for AI, recorded in the data folder even across processes), sends only to windows the kit opened, limits keys to 25 seconds, splits results into confirmed and unknown (never resends when unknown), and keeps the body out of records. It is connected to the `kakao send` command, but **the human approval switch is off**, so it stops without any input. | ✅ part (sending locked) |
+| `Verify.ps1` | The judgement for the sent-message check. It says "confirmed" only when the exported message list has **exactly one** message with the same text at or after the sending minute; zero, two or more, a room where senders cannot be told apart, and a read failure are all "unknown" (no automatic retry). Sending calls it with the time of sending. **This judgement can be fooled by fake lines inside chat text (item 11 of 12.3).** | ✅ part (connected, with a known high risk) |
+| `Exporter.ps1` | The export part used by the sent-message check. In one already open room window it goes: Ctrl+S → check the save window → paste a temporary path into the file name box → check the value of the box → Enter → read the file → clean up the temporary file. At any unconfirmed step it stops without sending the next key, and it uses only Ctrl+S, Ctrl+V and Enter. It does not close an unfamiliar new window or one with an empty title (warning only), and the save path uses only English letters, digits and symbols. `kakao send` is connected to call it at the checking step. | ✅ part (connected to sending, the `export` command is ⏳) |
 | `Consent.ps1` | The consent gate and the `kakao consent` command. Without consent it stops `open`, `send`, `read`, `search` and `rooms add/remove/set` before they run (command names are read ignoring letter case), and a damaged or hand-edited settings file never counts as consent. Consent is recorded only under `--human` with keyboard input, by typing `동의합니다` exactly. It does not operate KakaoTalk. | ✅ Parts (connected) |
 | `SendCommand.ps1` | The command layer of `kakao send`: parsing the arguments (an unknown option, a repeated option, a missing value, `--text` and `--file` together, or a value starting with `--` is a usage error), reading a text file (8 KB or less, UTF-8, only one trailing line break removed), deciding the caller (a person only with `--human` and when keyboard input is not redirected; anything else is an AI), taking and releasing the run lock, and showing the result (the message body is kept off the screen and out of the records). It creates no input. | ✅ Parts (connected, sending locked) |
 | `OpenCommand.ps1` | The command layer of `kakao open`: parsing the arguments (an unknown option, a repeated option, a missing value, a value starting with `--`, an empty name, a word that is not an option, or different letter case is a usage error), deciding the caller (a person only with `--human` and when keyboard input is not redirected; anything else is an AI, and an AI needs the room's AI-reading switch on), taking and releasing the run lock, a read-mark notice for ordinary rooms, opening the room (`Open-KakaoRoom`) and then closing only the window the kit opened, and hiding the raw text of unknown errors. It creates no new input and moves only within the allowed keys of `Room.ps1`. | ✅ Parts (connected) |
@@ -551,7 +585,7 @@ Open-KakaoRoom <room name>
 
 ### Why it was built this way
 
-- **`.bat` + the PowerShell 5.1 built into Windows**: nothing extra to install, and it works as it is on a PC without administrator rights. Install is copying a folder, uninstall is deleting a folder. (Python and Node.js approaches were also considered, but not chosen because of separate installation and compatibility problems.)
+- **`.bat` + the PowerShell 5.1 built into Windows**: there is nothing extra to install, and it works on a PC without administrator rights. Installing is copying a folder and removing the program is deleting the folder (the user data folder remains separately, see Chapter 4). (Python and Node.js approaches were also considered, but were not chosen because of separate installation and compatibility problems.)
 - **C# code snippets**: the Windows feature for sending key input precisely is hard to use from PowerShell syntax alone, so it is made as a C# snippet that is compiled while running. Only the .NET that comes with Windows is used.
 - **One Korean message dictionary**: it stops English text from leaking out and makes it easy for tests to check the messages.
 - **Testing with fake parts (Provider)**: the gatekeeper is fitted with fake parts instead of real Windows features, so that "no input was delivered even once" can be proven with a number.
@@ -564,7 +598,7 @@ Open-KakaoRoom <room name>
 | Promise | How | Status |
 |---|---|---|
 | Only allowed rooms | The room name must match character for character (case, spaces and invisible characters are all distinguished). Two rooms with the same name are refused. | ✅ Tested |
-| Gatekeeper right before input | Owned by KakaoTalk, exact title match, window in front, no human hands, no key held down (only the Hangul/English key is exempt). If any one is wrong, 0 inputs. | ✅ Tested with fake parts (real KakaoTalk is ⏳) |
+| Gatekeeper just before input | Owned by KakaoTalk, exact title match, frontmost window, no human hands, no key held down (only the Korean/English key is an exception). If any one is wrong, zero input. | ✅ tested with fake parts (only some flows were checked on the real KakaoTalk) |
 | 6 allowed keys, no Ctrl+A, Esc only for the main window | The same allowed table exists on both sides of the code (PowerShell, C#). `Esc` is allowed on both sides only when the target window title is exactly `카카오톡` (the main window), and a test checks that it never goes to a room window and where it appears in the code. | ✅ |
 | Human-hand detection | Waits until idle before starting, and stops if human input is detected during the work. | ✅ (checking false alarms is ⏳) |
 | No running twice at once | A named lock (`Local\KakaoKit.InputLock`) | ✅ |
@@ -574,40 +608,58 @@ Open-KakaoRoom <room name>
 | No message text in the log | The log function has no parameter at all that takes message text, and each column is cut to 120 characters. | ✅ |
 | Does not handle passwords | They are neither stored nor typed. The user logs in directly in KakaoTalk. | ✅ |
 | Does not use administrator rights | There is no code that asks for them, and a test checks this. | ✅ |
-| Items only a person may change | Changing the allowed list and giving consent need both the `-Human` switch and direct keyboard input. | ✅ Parts (commands ⏳) |
-| AI permission split | Each room has an AI-read and an AI-send switch, off by default. Sending to friend rooms is always locked for AI. | ✅ Parts |
+| Items only a person can change | Changing the allowed list and giving consent need both `--human` and direct keyboard input. However, this cannot stop someone from editing the settings file directly (item 2 of 12.3). | ✅ connected to commands |
+| Separate AI permissions | Each room has AI-read and AI-send switches, off by default. An ordinary room (`normal`) cannot be sent to even if AI sending is turned on. | ✅ |
 | Strict check of permission values | A permission in the settings file counts as on only if it is a real `true`. The text "true", the number 1 and arrays all count as off. | ✅ |
-| Unverified KakaoTalk versions are read-only | Sending is locked on anything other than 26.9.0.5337. | ⏳ step 10 |
-| Notice about the read mark | When an ordinary room is added to the allowed list, you are told once and asked to consent. | ⏳ |
+| Unverified KakaoTalk versions are read-only | Sending is locked on any version outside the tried list (26.9.0.5337). | ✅ connected to the sending part and to `status` (for now the approval lock comes first) |
+| Notice of the read mark | `kakao open` tells you before opening an ordinary room. Telling and asking consent when a room is added to the allowed list does not exist yet. | ⏳ partly |
 
 ### 12.2 Data flow
 
+```text
+ [settings a person made]  config.json  -------+
+                                              v
+ [KakaoTalk screen] <--- key input (open, locked send) --- kit ---> screen output ---> (if AI reads it, it may go out to the AI service)
+                                              |
+ [kept chat files] exports\  ---read--->      +---> logs\kakao.log (no message body)
+
+ The kit's code has no part that sends anything over the internet.
+```
+
 | Data | Where it comes from | Where it is stored | Does it leave? | Note |
 |---|---|---|---|---|
-| Allowed room list, permissions, consent time | Set by a person | `%LOCALAPPDATA%\KakaoKit\config.json` | No | A plain text file that contains room names. Parts ✅, screens ⏳ |
+| Allowed room list, permissions, consent time | Set by a person | `%LOCALAPPDATA%\KakaoKit\config.json` | No | A plain text file that contains room names. |
 | Work record (log) | The kit writes one line each: time, command, room name, result | `%LOCALAPPDATA%\KakaoKit\logs\kakao.log` | No | No message text. When it exceeds 1 MB it shifts to `.1`-`.3` and the oldest is deleted. |
-| Error report | Kit, KakaoTalk, Windows and PowerShell versions and the last 50 record lines | Text shown on screen (saving is ⏳) | No | It has no chat content, but may contain room names. For a 1:1 room that may be the other person's name, so check before sending it to anyone. |
+| Error report | Kit, KakaoTalk, Windows and PowerShell versions and the last 50 record lines | Only the part that builds it exists (a command to show or save it is ⏳) | No | It has no chat content, but may contain room names. For a 1:1 room that may be the other person's name, so check before sending it to anyone. |
 | Message text to send | Typed by the user | Memory, the clipboard briefly, and KakaoTalk | To KakaoTalk (the intended send) | A mark asking to exclude it from clipboard history and cloud sync is attached. Whether every program obeys it was not checked. |
 | Original clipboard content | Text the user had copied | In memory only | No | It is restored after the work. It is not written to disk (checked by code search). |
-| Screen capture (to check before opening a room) | The kit reads the KakaoTalk window | In memory only (not saved) | No | A capture can show other rooms' names and previews, so the text it reads is not logged. Captures taken during development for a person to look at were approved one by one, deleted right after checking, and never uploaded to the repository (`.gitignore` excludes picture files). |
-| Exported chat files | KakaoTalk's official feature | `%LOCALAPPDATA%\KakaoKit\exports\<room folder>\` (keeping part ✅, not created at present; saving from KakaoTalk ⏳) | No | They contain other people's chats. 1 latest copy (`latest.txt`) and 3 snapshots per room, deleted after 30 days. |
+| Screen capture | No command of the kit currently captures the screen. No command calls the remaining text-reading part (`Ocr.ps1`). | Not saved | No | Captures taken during development for a person to check were approved one by one and were not uploaded to the repository (`.gitignore` excludes picture files). |
+| Exported chat files (the store) | KakaoTalk's official feature | `%LOCALAPPDATA%\KakaoKit\exports\<room folder>\` (there is no `export`, so commands do not create them now) | No | They contain other people's conversations. For each room, one latest copy (`latest.txt`) and 3 snapshots; older than 30 days are deleted. This cleanup happens only when something new is stored, and the files remain even if the room is removed from the allowed list. |
+| Temporary file for the sent-message check | The export part | `%LOCALAPPDATA%\KakaoKit\verify\` | No | **It contains chat content.** It is deleted right after reading, and you are warned if deleting fails. It is not created now because sending is locked. |
+| Record of sending gaps and attempts | The sending part | `%LOCALAPPDATA%\KakaoKit\state\send-state.json` | No | It holds only times, attempt numbers and one-way fingerprints of texts; no message body and no room name. |
 | Password | Not handled | Not stored | Not applicable | The user logs in directly in the KakaoTalk app. |
 
 The kit does not send chat content over the internet. However, **if you hand a chat you have read to an AI service, that content leaves the computer.** To guard against this, the "allow AI to read" switch for each room is off by default, and it is planned to tell you this and ask for consent when you turn it on (⏳).
 
 ### 12.3 Known security limits (written down, not hidden)
 
-1. **How `kakao.cmd` interprets arguments**: because Windows cmd interprets the command line first, if you call it by pasting untrusted text such as a message straight into the command-line arguments, `&` or `%name%` can run as commands. This is how cmd is built, and escaping cannot fully stop it. So the message text is planned to be accepted only through `--file` or standard input, and automated callers are planned to call `powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1` directly (⏳ steps 8 and 11). What was checked directly on 2026-10-31: when `&` or `|` reaches `kakao.cmd` without quotes, what follows it **really runs as a command.** A quoted one, and calling `src\kakao.ps1` directly (special characters in it do not run), are safe, and both are pinned by tests. Right now there is only `version`, and it uses what you type only to compare command names, so the risk when you type it yourself is low, but you must not pass untrusted text such as a message through `kakao.cmd`.
+**Two things to know first:** item 11 (a "confirmed" result can be wrong, **high risk**) and item 1 (`kakao.cmd` replaces `%name%`, so a secret value can get mixed into a message) **must be solved before sending is opened.**
+
+1. **How `kakao.cmd` interprets arguments**: because Windows cmd interprets the command line first, if you call it by pasting untrusted text such as a message straight into the command-line arguments, `&` or `%name%` can run as commands. This is how cmd is built, and escaping cannot fully stop it. **`send` currently also accepts `--text`** (sending is locked). Checked on 2026-11-29: through `kakao.cmd`, `%name%` reaches the kit already replaced by the value of that environment variable (if the variable holds a secret, it can end up in the text). When `src\kakao.ps1` was called directly it was not replaced. Programs and AI should pass the message text with `--file` instead of `--text`. Taking text from standard input, and having automated callers call `powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1` directly, are still planned (⏳ steps 8 and 11). What was checked directly on 2026-10-31: when `&` or `|` reaches `kakao.cmd` without quotes, what follows it **really runs as a command.** A quoted one, and calling `src\kakao.ps1` directly (special characters in it do not run), are safe, and both are pinned by tests. The 2026-10-31 check was made when only the `version` command existed. There are now commands that take message text, room names and search words, so you must not pass untrusted text such as a message to `kakao.cmd` as an argument.
 2. **The settings file is a plain text file.** A person or a program running under the same user account could edit it and change the allowed list. The "only a person may change" rule is kept only at the command level. Options such as a read-only settings file will be examined in step 12.
 3. **The `KAKAO_KIT_HOME` environment variable** can change the data folder (originally for testing). It also applies in real use, so using a folder other than the default is planned to be shown on every command (⏳ step 11).
-4. **Real behaviour of the key input method**: with the newly built input method (SendInput), clicking, pasting (`Ctrl+V`), double-clicking and closing a window passed in real KakaoTalk. `Ctrl+S` (the save window opening and a finished save with the file read back were confirmed once on 2026-11-15; repeats and other environments are not checked), `Ctrl+A` (forbidden), other keyboards and input methods, and false alarms of human-hand detection (stopping although nobody touched anything) have not been checked yet (⏳ steps 7-9).
-5. **Timing of restoring the clipboard right after pasting**: if it is restored before KakaoTalk has finished pasting, the original clipboard text could be sent instead, so a waiting time before restoring is planned and will be checked for real (⏳ step 8).
+4. **Real behaviour of the key input method**: the newly built input method (SendInput) was checked on the real KakaoTalk only for some flows. Repeated use, other keyboards and input methods, sending at 150% scaling, and false alarms of the human-hand detection (stopping although nobody touched anything) were not checked. `Ctrl+A` is forbidden.
+5. **Timing of restoring the clipboard right after pasting**: if the clipboard is restored before KakaoTalk finishes pasting, the original clipboard text could be sent instead. The kit waits before restoring, and in the tests of 2026-11-20 to 21 the sent text matched. Whether the wait is enough on a slow PC was not checked.
 6. **Programs that briefly lock the clipboard**: the Windows clipboard history or a capture tool can hold the clipboard right after a change. The kit checks the result of reading and writing, retries, and stops the work if it still fails.
 7. **A malicious program already running under the same account** cannot be stopped by this kit. This is a general limit.
 8. **A decision that leans on screen names (structure)**: opening a room reads the screen names inside the window of KakaoTalk 26.9.2.5342 (`ChatRoomListView`, `SearchListCtrl` and so on) to judge the screen. If KakaoTalk changes and the names differ, it cannot confirm and stops without opening (the safe side). The names were read on the chat tab and the friends tab at 100% scaling on this PC, and not on the open-chat tab or at other scalings. Ordinary rooms (1:1 and group chats) were not checked either.
 9. **Opening a room cannot be undone**: opening a room can show a "read" mark to the other person. So it opens only after checking the allowed room, the chat list screen, that the search is open and the matching window title, but if another room with a similar name is the first result, that room can be opened first and show a read mark, and even when the checks were right, there is no way to undo a read mark that has already appeared.
 10. **Opening a room stopped on a 150% monitor (defect fixed on 2026-11-11; opening a room on the 150% monitor passed once in the S5 run on 2026-11-12)**: in a read-only check on 2026-11-02 (no key or mouse input, no screen capture), when the KakaoTalk main window was on the 150% monitor its size was 588x753, but the window scaling Windows reported for it was 100% (another, smaller window of the same program was read as 150%). So the kit, before the fix, concluded "the size differs from the reference (392x502)" and did not open the room. This errs on the side of not opening, so it is safe, but the message shown says "monitor scaling 100%", which is misleading. This problem does not occur on the 100% monitor, where opening and closing a room really passed. Cause (confirmed by a measurement on 2026-11-10): the KakaoTalk main window and room windows are "system-aware" in Windows' scaling awareness, so the window's own scaling value comes out as 100% (96) even on the 150% monitor, while on screen they are stretched to the monitor's scaling (392x502 × 1.5 = 588x753). A notification window on the same monitor is "per-monitor aware" and was read correctly as 150% (144). The fix (2026-11-11): read the scaling of the monitor the window sits on instead of the window's own value (6 tests added, Ocr 47 → 53). Hardening (2026-11-11, pointed out by Codex's verification): the monitor's value is trusted only when the calling thread is per-monitor DPI aware; otherwise (the DPI setting failed) the window's own value is used, which is the same behavior as before the fix. It is not guaranteed that this always refuses safely (the case where screen coordinates are virtualized was not checked); only a fresh process's main thread really becoming per-monitor aware was confirmed by a test. What was confirmed: in a read-only check (no input, no screen capture) the main window (588x753) had a window scaling of 96, a monitor scaling of 144 and a new scale of 1.5, and its size matched the reference (before the fix it was 1.0 and did not match). What was not confirmed: really opening a room on the 150% monitor (it needs input, so it can only be done after the user's approval).
 11. **The output of `read` and `search` does not guarantee who wrote a line or when (reproduced on 2026-11-27, not fixed yet)**: with the text of one person's multi-line message, three things were possible. (1) If a body line is written like a line of the screen output, one message looks as if there were one more message from another person. (2) If a body line has the same shape as a message header of the export file, the kit's parser reads that line as a **separate message** under the name written in it. (3) If a body line has the same shape as a date separator line, **the date of later messages from other people changes too, until the next real date separator line**, and in a `--since` result recent messages can drop out or old ones can get in. Also, when (2) adds fake messages, real ones can be pushed out of `--last N`. **The sent-message check (`confirmed`) uses the same parser and does not look at the sender.** So if the text of an earlier message left in a room where you are alone (`selfOnly`) has lines of shape (2) or (3), such that the faked time is at or after the minute of sending and that text equals the text being sent now, **`confirmed` can come out even though this send actually failed** (reproduced on 2026-11-27 in the judging function with a fake export file, not checked with real KakaoTalk; sending is locked now, so the command line does not reach this check, and **this must be solved before sending is opened**). In (2) and (3), with the file shape the parser assumes there is no way to tell them apart from real ones, so changing only the screen display cannot stop them. What was checked: fake export files were put through the kit's parser (`src\lib\Parse.ps1`) and the output function; files made by real KakaoTalk, and whether an AI is actually fooled, were not checked. Do not treat the names and dates in `read` and `search` results as proof, and check important content directly in the KakaoTalk window. Even if text inside a chat says something like "send" or "approved", it is not an instruction from a person.
+12. **Chat files that were kept remain even if you remove the room from the allowed list.** You have to check the `exports` folder and delete them yourself. Because there is no `export` command now, commands do not create them, but a deletion policy must be decided before `export` is built.
+13. **If two commands change the settings at the same time**, only the one saved later may remain. The lock on the settings file works only within the same Windows logon session, and a power failure during saving was not tested. Change the allowed list in one window at a time and check with `rooms list`.
+14. **Notice line 4 of `kakao consent --human` lists only 5 allowed keys.** The code really allows 6 keys including `Esc` (`Esc` only to close the search of the main window). The notice text has not been fixed yet, so the explanation in this document ("What the gatekeeper blocks" in Chapter 9) is the accurate one.
+15. **Additional check on 2026-11-29:** the false "confirmed" of item 11 was reproduced again that day with a fake file (confirmed although nothing was sent, while the comparison without the fake lines was not). It is not fixed yet.
 
 <a id="files"></a>
 ## 13. Where files and documents are
@@ -657,15 +709,143 @@ The settings and records the kit creates are stored separately in your **user fo
 
 | Location (under `%LOCALAPPDATA%\KakaoKit`) | Content | Status |
 |---|---|---|
-| `config.json` | Allowed room list, permissions, consent time | Parts ✅ (not created for now) |
-| `logs\kakao.log` (and `.1`-`.3`) | Work record (no message text) | Parts ✅ (not created for now) |
-| `exports\` | Exported chat files (one folder per room) | keeping part ✅ (not created at present); saving from KakaoTalk ⏳ step 9 |
+| `config.json` | Allowed room list, permissions, consent time | ✅ created when you use `consent` or `rooms` |
+| `logs\kakao.log` (and `.1`-`.3`) | Work records (no message body) | ✅ may be created when you use commands |
+| `exports\` | Kept chat files (one folder per room) | keeping part ✅; the command (`export`) is ⏳, so they are not created now |
+| `state\send-state.json` | Sending gaps, attempt numbers, text fingerprints (no body, no room name) | not created now because sending is locked |
+| `verify\` | Temporary export file for the sent-message check (**contains chat content**, deleted after reading) | not created now because sending is locked |
 | `manifest.json` | List of what the kit created (used when uninstalling) | ⏳ step 12 |
 
 <a id="changelog"></a>
 ## 14. Update summary (click to expand)
 
-Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The test counts are the number of automated tests that passed at that point.
+Click a title to unfold it. **The newest is at the top.** Work started on 2026-10-27. The number of tests is how many automated tests passed at that time, and the explanation inside each item describes **the state at that time** (for the state now, Chapters 2 and 8 are the reference).
+
+| Period | Main flow |
+|---|---|
+| 2026-11-26 to 29 | Stronger sending safety (same text for 90 seconds, 25-second key limit), fixes for settings saving and the parser, pre-release checks, check of the assumption for before-and-after comparison (D4), full update of the guide |
+| 2026-11-20 to 21 | Consent, real check of the export part, approved test sending and checking (D3 to D3d) |
+| 2026-11-15 | `help` and `open` connected, room opening changed to be structure-based, the sent-message judgement and the export part |
+| 2026-10-27 to 11-14 | Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading and searching, room-opening parts, license |
+
+<details>
+<summary><strong>Pre-release checks, assumption check for before-and-after comparison (D4), full update of the guide (2026-11-29)</strong> — 607 tests</summary>
+
+- All 607 automated tests passed both in the repository and in a fresh copy (a path with Korean letters and spaces). 121 checks that call the real `kakao.cmd` with a temporary data folder, and 26 checks of the flow consent → add room → read and search → revoke permission → delete, also passed (synthetic data; the "person at the keyboard" check was faked). Static analysis showed 0 errors, 132 warnings and 1 information item.
+- D4 (real check; the kit sent no message): in a one-person test room, exports were taken before and after a person sent one line by hand, and the 8 old messages stayed while only 1 was added after them (KakaoTalk 26.10.0.5364, once). Long chats, deletion, nickname changes, several people, multi-line messages and other versions were not checked. Every successful export recorded one warning, and its cause was not found.
+- The false "confirmed" of item 11 of 12.3 was reproduced again and is **not fixed yet.** Sending stays locked.
+- The guide was compared with the code again, outdated explanations were fixed, and first-time setup steps and basic actions for beginners were added.
+
+</details>
+
+<details>
+<summary><strong>Fixed: the settings could be read as empty while being saved, and a line with unusual digits could stop all reading (2026-11-29)</strong> — tests 602 → 607</summary>
+
+- **If another run read the settings at the moment they were being saved, it could see a "first install" state with no allowed rooms and no consent.** Saving deleted the old file first and then moved the new one in. With synthetic data, saving and reading overlapped for 20 seconds, 408 of 4,417 reads saw empty settings, and many saves failed too. The file is now replaced in one step, and the short moment of reading or replacing it is locked so that kit runs do not overlap. In three runs of the same test there were no empty reads, read errors or failed saves. As before, if two runs **change the allowed list at the same time**, only the one that saves last may remain. The lock does not apply between different Windows sign-in sessions. Losing power in the middle of a save was not tested. Three tests were added.
+- **If an exported chat had even one date-shaped or time-shaped line written in Arabic-Indic digits, reading the whole file stopped with a system error.** Text written by another participant can cause this, so it affects `read`, `search` and the check for sent messages. Now only the digits `0`–`9` count in dates and times, and any other such line is read as a continuation of the previous message. Lines with full-width digits are also no longer taken as dates or message headers. Two tests were added. This was not tried with such a line in real KakaoTalk; it was checked with synthetic data.
+- **One test was fixed.** The test that checks a wrong title is refused on a real KakaoTalk window could fail if the window picked when the file was loaded had disappeared in the meantime. The expected result is unchanged; the window is now picked again right before it is used.
+- **Out-of-date text in this document was corrected.** Two leftover "planned" rows for `help` and `open` in the command table were removed, and the `kakao.cmd` limitation in chapter 15 was brought up to date.
+
+</details>
+
+<details>
+<summary><strong>A 25 second limit so that late keys are not sent (2026-11-28)</strong> — tests 589 → 602</summary>
+
+- **`Ctrl+V` and `Enter` are sent only while a timer started just before the same-text time is read shows 25 seconds or less.** The 25 seconds decide whether a key may be sent; they do not guarantee when the key actually arrives. To keep the two sends out of the same minute, 90 seconds minus the delay must be at least 60 seconds, so 30 seconds is the limit, and 5 seconds are left for the short gap between the time check and the real key input. The time is measured not by the PC clock but by an elapsed-time timer, and if the timer cannot be read no key is sent.
+- If 25 seconds pass before `Ctrl+V`, the `Ctrl+V` that pastes the message and the `Enter` are not sent (the keys that find and open the room had already gone out before), it stops with exit code 2, and no same-text block is left (that attempt number stays used; if the write that lifts the block fails too, the text stays blocked for 90 seconds). If they pass after `Ctrl+V`, `Enter` is not pressed, the result is `unknown`, and a warning is given **because text may be left in the room's input box.** The same text then stays blocked for 90 seconds.
+- **Limit that remains:** a delay of more than a few seconds by Windows or KakaoTalk in handling a key right after the time check cannot be measured. The 90 seconds and the 2 seconds are still measured by the PC clock, so a clock moved forward can lift them early. The limit where fake lines in chat text can make `confirmed` wrong (item 11 in 12.3) is **not solved by this change.**
+- 13 tests were added (11 for sending, 2 for the gatekeeper). On the same day a read-only verifier (Codex) pointed out that raising the window lay between the time check and the key, and that some tests and statements were weak or too broad; these were fixed. In the older checks that call the real paste function directly only a timer was added, and what they check is unchanged. KakaoTalk itself was not touched; only tests with fake parts were run. **Sending is still locked.**
+- Two outdated statements were also fixed: the `help` command is connected, and the part that waits for the front window is placed in sending.
+
+</details>
+
+<details>
+<summary><strong>Refusing the same text for 90 seconds, and a warning when the temporary file cannot be deleted (2026-11-26)</strong> — tests 560 → 589</summary>
+
+- Two code defects pointed out by the independent Codex check were fixed, with the tests written first (and seen to fail).
+- **The same text is not sent to the same room again for 90 seconds counted from the time the kit has recorded (normally the time written after the keys went out; the exceptions are in this item and in the limits below).** The sent-message check works by the minute, so when two identical messages shared a minute, a failure could come out as `confirmed` and a success as `unknown`, leading to a duplicate re-send (the minimum interval between attempts was only 2 seconds). Now, when the same text (differences in line endings and trailing spaces count as the same text) is sent to the same room again within 90 seconds, no key is sent at all and it stops with exit code 2; the record and the attempt number do not change. 90 seconds is the minute rounding (up to 60 seconds) plus a safety margin, and it can be tuned by a real KakaoTalk test. The record file keeps only a one-way fingerprint, with no text and no room name, and old record files are still read. The 90 seconds are counted not from the start of the attempt but, normally, from the time written after the keys went out. The time is written once just before the keys and moved later once more after they have gone out, which lowers the chance that a long wait for the person's confirmation or a slow paste leads to a same-minute misjudgement (if the later write fails, a warning is written to the operation log; if writing the operation log fails too, that warning is not in the log, and the screen shows `기록(로그)을 파일에 쓰지 못했습니다. 동작은 계속합니다.` ("Could not write the log to a file. The operation continues.") instead, a message that by itself does not tell what was being logged; in either case the 90 seconds are then counted from the time written just before the keys; if the clock jumps back during an attempt, the same-text time does not move back; the 2 second gap uses the time the attempt started, so if the clock is briefly ahead while sending and is then corrected, other texts are not blocked, and only the same text may stay blocked longer). An attempt that stopped before the fingerprint was written (room not opened, input box not found, the person did not answer "empty") does not block the same text. When it fails with no key after the fingerprint was written, the block is lifted only when it is certain that the paste step never started (for example, the clipboard holds an image). A failure after the paste step started (including the safety guard refusing `Ctrl+V`) keeps blocking for 90 seconds, because part of the keys may have gone in. An attempt item with a name other than `id`, `key`, `at`, or with a different `at` time format, is treated as damaged and stops with no input.
+- **Limit (remains):** a message sent by hand or from another device cannot be known to the kit, so a same-minute misjudgement can still happen. Repeating the same text on purpose also has to wait 90 seconds. In the rare case where Windows accepts only part of the key input, it is reported as a failure, so the room has to be checked by hand (this behaviour existed before this change, and the same text stays blocked for 90 seconds). Before, in the rare case where two things happened together (the keys more than 30 seconds late and a failed write after the keys), the same text could be allowed again within the same minute; on 2026-11-28 this was closed by not sending late keys (see the 2026-11-28 entry below). Attempts in old records that have no fingerprint, and messages sent by a run that uses a different data folder, are also outside this check. Separately from this 90 second refusal, item 11 in 12.3 describes a limit where fake lines in chat text can make `confirmed` wrong.
+- **A warning is given when the temporary export file cannot be deleted.** The failure used to be passed over silently. The warning contains neither the conversation content nor the file path, and the result and exit code are unchanged.
+- 29 tests were added (5 for the export, 24 for sending). Four older tests that repeated the same text a few seconds apart now use different texts, keeping what they check. Two test files now load the check part (`Verify`), and a test makes sure the command line loads that part before the sending part.
+- KakaoTalk itself was not touched; only tests with fake parts were run. **Sending is still locked.** The approval switch and the tested-version list are unchanged. Because the code of the sending flow changed, one real one-line check in KakaoTalk is needed before it is opened.
+
+</details>
+
+<details>
+<summary><strong>Round D3d: one multi-line message (3 lines) sent and checked on KakaoTalk 5364 (2026-11-21)</strong> — no change in the number of tests (560)</summary>
+
+- Run once with the person's approval ("M8 approval" and "D3d 60 seconds start"). On KakaoTalk `26.10.0.5364`, three English lines joined by line breaks (70 characters in all) were sent to the test room as one message and read back with the kit's exporter, and all three lines were confirmed with exactly one match. This means the line breaks did not collide with the send key and split the text into several sends, but the judgement is based on the export.
+- One version record line was written before any key was pressed and one result line after the check, and the operating record had no message body. The temporary file was deleted, no save window was left, the clipboard was restored, and the window list and screen were the same as at the start. There was one warning whose content could not be checked (the same length as in D3, D3b and D3c).
+- A person looked at the room and confirmed that the three lines appear as one speech bubble and were not split into three, that the same text did not appear again, and that the input box is empty. The D3b and D3c lines also each appeared once. Until now the person's own check covered single lines; this is the first time it covers several lines.
+- There were traces of three runs of test scripts before the person said the start phrase (the D3b script twice, at 09:25 and 09:37, and the D3d script once, at 11:46, on 2026-11-21). In the first two, the safety guard stopped after the start record (exit code 2) and nothing was sent, but whether room-opening keys went out could not be checked. The third seems to have stopped before any input. Who or what ran them could not be determined. Since then the test scripts run only when a 3-minute approval file naming that specific test, created right after the person's start phrase, exists (an approval for one test cannot start another; this is a guard in temporary scripts outside the repository, and the kit's code was not changed).
+- **Sending is still locked.** There was no code change, and the approval switch and the tested-version list (`config\verified-versions.json`) were not changed.
+- Limits: this PC, 100% scaling, the chat tab, the test room, one run with three English lines only. Emoji, long text, consecutive sends, 150% scaling and an ordinary room were not checked.
+- **The same text in the same minute was a known limit and was blocked in the code on 2026-11-26, for messages the kit itself sent.** The check says `confirmed` only in a room where only the person is present (`selfOnly`) and only when exactly one identical message exists from the sent minute on (in any other room it is always `unknown`; `src\lib\Verify.ps1`). The minimum interval between attempts is only 2 seconds, so when the same text is sent twice in one minute, a failed second send can still come out as `confirmed` because of the first message, or a successful second send can come out as `unknown` because there are two matches, which can lead to a manual re-send (a duplicate). This did not happen in the tests on this PC. How it was blocked is written in the 2026-11-26 block below.
+- Another AI (Codex, as a read-only verifier) independently checked this change (2026-11-26) and pointed out three things. The wrong timing of the records above was fixed, the same-minute limit is written above, and the approval file that was not tied to one test is now tied to the test's name. In a second check on the same day it pointed out that an approval file with a modification time in the future passed the 3-minute check, and that the sentence about the same-minute limit above left out the `selfOnly` condition; both were fixed. It also pointed out that if deleting the temporary export file fails, the failure is passed over silently and a file with conversation content can be left behind (`src\lib\Exporter.ps1`); this was fixed on 2026-11-26 by adding a warning (see the block below). In a third check on the same day it pointed out that (1) the 90 seconds were measured from the start of the attempt, so a long wait for the person's confirmation could let the real send land in the same minute, (2) an attempt that stopped before any key still blocked the same text, (3) parts of a damaged record file were still read, and (4) one test could not tell its cause apart; all four were fixed (the approval file's modification time is allowed to be at most 30 seconds ahead, to tolerate clock drift). In a fourth check on the same day it pointed out that a failure with no key in the paste step still blocked the same text (so the statement that a failure before any key does not block it was too broad), that the recorded time came before the real keys, the case of the clock jumping back between the two records, and missing tests and outdated wording; these were fixed. The date format of the outer `lastAttemptUtc` item is still read loosely. In a fifth check on the same day it pointed out that the write after the keys also moved the reference time of the 2 second gap later, so a corrected clock could block other texts too, that some tests did not check why a send was stopped, and that the case of a failed write after the keys was not described; these were fixed. The rare combined case above remains as a limit. Codex could not run the tests because of its read-only environment; the passing tests (589 now) are the result of Claude running them itself.
+
+</details>
+
+<details>
+<summary><strong>Round D3c: one Korean line sent and checked on KakaoTalk 5364 (2026-11-21)</strong> — no change in the number of tests (560)</summary>
+
+- Run once with the person's approval ("M8 approval" and "D3c 60 seconds start"). On KakaoTalk `26.10.0.5364`, one test line containing Korean (8 Korean characters, 22 in all) was sent to the test room and read back with the kit's exporter, and it was confirmed with exactly one match. This means the Korean text matched character for character.
+- One version record line was written before any key was pressed and one result line after the check, and the operating record had no message body. The temporary file was deleted, no save window was left, the clipboard was restored, and the window list and screen were the same as at the start. There was one warning whose content could not be checked (the same length as in D3 and D3b; it may be the warning about a new window with no title).
+- In the pre-check before starting, the test room window was already open (the person had left it open after checking by eye). The kit stops with zero input in that case, so the person closed the window and then started.
+- A person looked at the room and confirmed that the Korean line appears once with no garbled characters, that the earlier D3 and D3b lines each appear once, and that the input box is empty.
+- **Sending is still locked.** There was no code change, and the approval switch and the tested-version list were not changed.
+- Limits: this PC, 100% scaling, the chat tab, the test room, one line each time (two English runs and one Korean run). Emoji, multi-line text (the full `kakao send` flow; multi-line text was checked once with three English lines in D3d below), 150% scaling, an ordinary room and duplicate messages in the same minute were not checked.
+
+</details>
+
+<details>
+<summary><strong>Round D3b: one real send and its check on KakaoTalk 5364, and the version record (2026-11-21)</strong> — no change in the number of tests (560)</summary>
+
+- Run once with the person's approval ("M8 approval" and "D3 60 seconds start"). On KakaoTalk `26.10.0.5364` (the registry and the executable agree), one English test line was sent to the test room and read back with the kit's exporter, and it was confirmed with exactly one match.
+- One version record line (`start id=… kakao=26.10.0.5364`) was written before any key was pressed and one result line after the check, and the operating record had no message body. The temporary file was deleted, no save window was left, the clipboard was restored, and the window list and screen were the same as at the start. There was one warning whose content could not be checked (it may be the warning about a new window with no title, as in D3).
+- A person looked at the room and confirmed that this line and the earlier D3 line each appear once and that the input box is empty. Until now "confirmed" was based on the export; this is the first time a person's own check was added.
+- **Sending is still locked.** There was no code change, and the approval switch and the tested-version list (`config\verified-versions.json`) were not changed. Whether to add 5364 to the list is the owner's decision.
+- Limits: this PC, 100% scaling, the chat tab, the test room, one English line, one run each (D3 and D3b) only. Emoji, multi-line text, a Korean body (the full `kakao send` flow), 150% scaling, an ordinary room and duplicate messages in the same minute were not checked.
+
+</details>
+
+<details>
+<summary><strong>Version logging added (2026-11-21)</strong> — tests 556 → 560</summary>
+
+- The installed KakaoTalk file was read (read-only). The installed version is `26.10.0.5364` and the executable was created on 2026-11-16 at 18:20. The 5342 in earlier text is the version at the time of the by-hand rounds on 11-14 to 11-15.
+- So D2b and D3 on 11-20 were most likely run on 5364, but the version was not recorded then and cannot be confirmed. To keep this from happening again, `kakao send` now records the KakaoTalk version before any input (`start id=… kakao=…`). The body is never recorded, a version that cannot be read is written as `unknown`, and a failed record does not block sending (what blocks is the existing untested-version lock).
+- **Sending is still locked.** This change only adds a record; the lock and the approval are unchanged.
+- Limits: the tests used fake parts. Whether the record appears in a real KakaoTalk run can only be seen for the first time when sending is opened.
+
+</details>
+
+<details>
+<summary><strong>Round D3: one real send and its check, the check connected (2026-11-20)</strong> — tests 552 → 556</summary>
+
+- Run once with the person's approval ("M8 approval (one test room, one line, once)" and "D3 60 seconds start"). One test line was sent to the test room and read back with the kit's exporter, and it was confirmed with exactly one match. Reading the input box and checking its focus, a real send, and the confirmed judgement were checked for the first time in real KakaoTalk. The temporary file was deleted, no save window was left, the clipboard was restored and the window list was the same as at the start. A new window with no title was left open with only a warning (as designed).
+- Based on this, the command layer (`kakao send`) now wires the exporter for a real run and the check switch (`SendVerifySentImplemented`) is on. A test provider leaves it untouched.
+- **Sending is still locked.** The approval switch (`SendReadyApproved`) is off, so `kakao send` stops with exit code 3. The lock message no longer says the check is missing.
+- Limits: one run, 100% scaling, the chat tab, the test room, one English line only. Emoji or multi-line text, a Korean body, 150% scaling, an ordinary room and duplicate messages in the same minute were not checked. A person did not look in the room to see the message appear once; the judgement is based on the export (on 2026-11-21 a person did see that line appear once in the room; see D3b below).
+
+</details>
+
+<details>
+<summary><strong>Round D2b: the exporter part checked once for real (2026-11-20)</strong> — test count unchanged (552)</summary>
+
+- With the person's approval ("D2b 60 seconds start"), the kit's `Export-KakaoRoomMessages` was run once in the real KakaoTalk test room. The only input was the keys for opening the room and the `Ctrl+S`, `Ctrl+V` (temporary path) and `Enter` that the part sends; no message was sent. The settings and the temporary file stayed in a temporary data folder.
+- Result: the call finished in 3.4 seconds and returned 4 messages (all with a time and a text). The part deleted the temporary file itself, no save window was left, the clipboard was restored, and afterwards the window list and the screen were the same as at the start. A new window with no title appeared again right after the save, and the part left it open and only warned (as designed). What that window is is still unknown.
+- Limits: the first three tries stopped safely with no input (the test room window was already open twice, and once the guard stopped because KakaoTalk was not in front; a person has to click the KakaoTalk window once right after approving). Only the fourth try passed, once, checked only at 100% scaling, on the chat tab, in the test room. Emoji or multi-line text, a Korean path, 150% scaling and the check used together with sending (D3) were not done.
+
+</details>
+
+<details>
+<summary><strong>Consent gate connected (2026-11-20)</strong> — tests 539 → 552</summary>
+
+- Without consent, `open`, `send`, `read`, `search` and `rooms add/remove/set` now stop before running with exit code 1: a gate in the router, plus a new `kakao consent --human` command that a person uses to consent (design 13.6: "before consent every command refuses to run"). `version`, `help`, `status`, `rooms list` and `consent` work without consent.
+- Consent is recorded only under `--human` with a keyboard attached, after the notice is shown and `동의합니다` is typed exactly. A damaged or hand-edited settings file does not count as consent and blocks.
+- The old message pointed to `시작.bat`, which does not exist yet, so it now points to `kakao consent --human`. Three existing tests that run a new process now create consent first.
+- Limits: only automated tests that do not touch KakaoTalk were run, and no person has used the consent screen yet. This PC's real settings have no consent, so before using `kakao open`, `read` and so on a person must first run `kakao consent --human`. This change does not unlock sending (it is still locked).
+
+</details>
 
 <details>
 <summary><strong>Exporter added (2026-11-15)</strong> — tests 516 → 539</summary>
@@ -686,16 +866,6 @@ Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The tes
 </details>
 
 <details>
-<summary><strong>Rounds D1 and D2: reading the save window and a real save (2026-11-15)</strong> — test count unchanged (516)</summary>
-
-- Done with the person's approval ("D1 60초 시작", "D2 60초 시작") in one test room. The settings and the saved file were kept only in a temporary data folder.
-- D1 (input: `Ctrl+S` once, no text typed, nothing saved): the "Save As" window appeared, one window, after 0.77 seconds, and the file-name box already had keyboard focus. The Save and Cancel buttons and the file-type box were readable too. After a close request (no key), the window list was the same as at the start.
-- D2 (input: `Ctrl+S`, `Ctrl+V` (a temporary path), `Enter`, no message sent): the box's value was read and confirmed to equal the pasted path exactly before `Enter` was sent, and the file appeared in about 0.8 seconds (an ASCII path, `.txt` kept). The file had no BOM and CRLF line ends; the header, saved-date, date-divider and message lines were in the documented format, and times used the 12-hour `오전`/`오후` style. The parser read it, the room name in the header equalled the test room, and 4 messages were read. The clipboard was the same as before.
-- A miss: right after the save, one KakaoTalk window with no title (class `EVA_Window_Dblclk`) appeared, and the test script sent a close request to it with the title left empty. The plan said "close after checking title and process", so the title check was effectively missing. It was not a key input and the window list was the same as at the start afterwards, but what that window was is unknown. When the exporter is built, "never close a window whose title is empty" goes in as a rule and a test.
-- Limits: one run, this PC, 100% scaling, chat tab, Korean screen only. The save format of emoji and multi-line messages, a Korean path, several identical messages in the same minute, and 150% scaling were not checked. No code was changed, and the temporary file that holds conversation content is deleted by the person.
-
-</details>
-<details>
 <summary><strong>Round O1: `kakao open` checked once for real (2026-11-15)</strong> — test count unchanged (516)</summary>
 
 - With the person's approval ("O1 60초 시작"), the real `kakao.cmd open --room <test room>` was run once. The settings were created only in a temporary data folder; the real settings were not touched.
@@ -705,96 +875,16 @@ Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The tes
 </details>
 
 <details>
-<summary><strong>Round D3: one real send and its check, the check connected (2026-11-20)</strong> — tests 552 → 556</summary>
+<summary><strong>Rounds D1 and D2: reading the save window and a real save (2026-11-15)</strong> — test count unchanged (516)</summary>
 
-- Run once with the person's approval ("M8 approval (one test room, one line, once)" and "D3 60 seconds start"). One test line was sent to the test room and read back with the kit's exporter, and it was confirmed with exactly one match. Reading the input box and checking its focus, a real send, and the confirmed judgement were checked for the first time in real KakaoTalk. The temporary file was deleted, no save window was left, the clipboard was restored and the window list was the same as at the start. A new window with no title was left open with only a warning (as designed).
-- Based on this, the command layer (`kakao send`) now wires the exporter for a real run and the check switch (`SendVerifySentImplemented`) is on. A test provider leaves it untouched.
-- **Sending is still locked.** The approval switch (`SendReadyApproved`) is off, so `kakao send` stops with exit code 3. The lock message no longer says the check is missing.
-- Limits: one run, 100% scaling, the chat tab, the test room, one English line only. Emoji or multi-line text, a Korean body, 150% scaling, an ordinary room and duplicate messages in the same minute were not checked. A person did not look in the room to see the message appear once; the judgement is based on the export (on 2026-11-21 a person did see that line appear once in the room; see D3b below).
-
-</details>
-<details>
-<summary><strong>Version logging added (2026-11-21)</strong> — tests 556 → 560</summary>
-
-- The installed KakaoTalk file was read (read-only). The installed version is `26.10.0.5364` and the executable was created on 2026-11-16 at 18:20. The 5342 in earlier text is the version at the time of the by-hand rounds on 11-14 to 11-15.
-- So D2b and D3 on 11-20 were most likely run on 5364, but the version was not recorded then and cannot be confirmed. To keep this from happening again, `kakao send` now records the KakaoTalk version before any input (`start id=… kakao=…`). The body is never recorded, a version that cannot be read is written as `unknown`, and a failed record does not block sending (what blocks is the existing untested-version lock).
-- **Sending is still locked.** This change only adds a record; the lock and the approval are unchanged.
-- Limits: the tests used fake parts. Whether the record appears in a real KakaoTalk run can only be seen for the first time when sending is opened.
-
-</details>
-<details>
-<summary><strong>Round D3b: one real send and its check on KakaoTalk 5364, and the version record (2026-11-21)</strong> — no change in the number of tests (560)</summary>
-
-- Run once with the person's approval ("M8 approval" and "D3 60 seconds start"). On KakaoTalk `26.10.0.5364` (the registry and the executable agree), one English test line was sent to the test room and read back with the kit's exporter, and it was confirmed with exactly one match.
-- One version record line (`start id=… kakao=26.10.0.5364`) was written before any key was pressed and one result line after the check, and the operating record had no message body. The temporary file was deleted, no save window was left, the clipboard was restored, and the window list and screen were the same as at the start. There was one warning whose content could not be checked (it may be the warning about a new window with no title, as in D3).
-- A person looked at the room and confirmed that this line and the earlier D3 line each appear once and that the input box is empty. Until now "confirmed" was based on the export; this is the first time a person's own check was added.
-- **Sending is still locked.** There was no code change, and the approval switch and the tested-version list (`config\verified-versions.json`) were not changed. Whether to add 5364 to the list is the owner's decision.
-- Limits: this PC, 100% scaling, the chat tab, the test room, one English line, one run each (D3 and D3b) only. Emoji, multi-line text, a Korean body (the full `kakao send` flow), 150% scaling, an ordinary room and duplicate messages in the same minute were not checked.
-
-</details>
-<details>
-<summary><strong>Round D3c: one Korean line sent and checked on KakaoTalk 5364 (2026-11-21)</strong> — no change in the number of tests (560)</summary>
-
-- Run once with the person's approval ("M8 approval" and "D3c 60 seconds start"). On KakaoTalk `26.10.0.5364`, one test line containing Korean (8 Korean characters, 22 in all) was sent to the test room and read back with the kit's exporter, and it was confirmed with exactly one match. This means the Korean text matched character for character.
-- One version record line was written before any key was pressed and one result line after the check, and the operating record had no message body. The temporary file was deleted, no save window was left, the clipboard was restored, and the window list and screen were the same as at the start. There was one warning whose content could not be checked (the same length as in D3 and D3b; it may be the warning about a new window with no title).
-- In the pre-check before starting, the test room window was already open (the person had left it open after checking by eye). The kit stops with zero input in that case, so the person closed the window and then started.
-- A person looked at the room and confirmed that the Korean line appears once with no garbled characters, that the earlier D3 and D3b lines each appear once, and that the input box is empty.
-- **Sending is still locked.** There was no code change, and the approval switch and the tested-version list were not changed.
-- Limits: this PC, 100% scaling, the chat tab, the test room, one line each time (two English runs and one Korean run). Emoji, multi-line text (the full `kakao send` flow; multi-line text was checked once with three English lines in D3d below), 150% scaling, an ordinary room and duplicate messages in the same minute were not checked.
-
-</details>
-<details>
-<summary><strong>Round D3d: one multi-line message (3 lines) sent and checked on KakaoTalk 5364 (2026-11-21)</strong> — no change in the number of tests (560)</summary>
-
-- Run once with the person's approval ("M8 approval" and "D3d 60 seconds start"). On KakaoTalk `26.10.0.5364`, three English lines joined by line breaks (70 characters in all) were sent to the test room as one message and read back with the kit's exporter, and all three lines were confirmed with exactly one match. This means the line breaks did not collide with the send key and split the text into several sends, but the judgement is based on the export.
-- One version record line was written before any key was pressed and one result line after the check, and the operating record had no message body. The temporary file was deleted, no save window was left, the clipboard was restored, and the window list and screen were the same as at the start. There was one warning whose content could not be checked (the same length as in D3, D3b and D3c).
-- A person looked at the room and confirmed that the three lines appear as one speech bubble and were not split into three, that the same text did not appear again, and that the input box is empty. The D3b and D3c lines also each appeared once. Until now the person's own check covered single lines; this is the first time it covers several lines.
-- There were traces of three runs of test scripts before the person said the start phrase (the D3b script twice, at 09:25 and 09:37, and the D3d script once, at 11:46, on 2026-11-21). In the first two, the safety guard stopped after the start record (exit code 2) and nothing was sent, but whether room-opening keys went out could not be checked. The third seems to have stopped before any input. Who or what ran them could not be determined. Since then the test scripts run only when a 3-minute approval file naming that specific test, created right after the person's start phrase, exists (an approval for one test cannot start another; this is a guard in temporary scripts outside the repository, and the kit's code was not changed).
-- **Sending is still locked.** There was no code change, and the approval switch and the tested-version list (`config\verified-versions.json`) were not changed.
-- Limits: this PC, 100% scaling, the chat tab, the test room, one run with three English lines only. Emoji, long text, consecutive sends, 150% scaling and an ordinary room were not checked.
-- **The same text in the same minute was a known limit and was blocked in the code on 2026-11-26, for messages the kit itself sent.** The check says `confirmed` only in a room where only the person is present (`selfOnly`) and only when exactly one identical message exists from the sent minute on (in any other room it is always `unknown`; `src\lib\Verify.ps1`). The minimum interval between attempts is only 2 seconds, so when the same text is sent twice in one minute, a failed second send can still come out as `confirmed` because of the first message, or a successful second send can come out as `unknown` because there are two matches, which can lead to a manual re-send (a duplicate). This did not happen in the tests on this PC. How it was blocked is written in the 2026-11-26 block below.
-- Another AI (Codex, as a read-only verifier) independently checked this change (2026-11-26) and pointed out three things. The wrong timing of the records above was fixed, the same-minute limit is written above, and the approval file that was not tied to one test is now tied to the test's name. In a second check on the same day it pointed out that an approval file with a modification time in the future passed the 3-minute check, and that the sentence about the same-minute limit above left out the `selfOnly` condition; both were fixed. It also pointed out that if deleting the temporary export file fails, the failure is passed over silently and a file with conversation content can be left behind (`src\lib\Exporter.ps1`); this was fixed on 2026-11-26 by adding a warning (see the block below). In a third check on the same day it pointed out that (1) the 90 seconds were measured from the start of the attempt, so a long wait for the person's confirmation could let the real send land in the same minute, (2) an attempt that stopped before any key still blocked the same text, (3) parts of a damaged record file were still read, and (4) one test could not tell its cause apart; all four were fixed (the approval file's modification time is allowed to be at most 30 seconds ahead, to tolerate clock drift). In a fourth check on the same day it pointed out that a failure with no key in the paste step still blocked the same text (so the statement that a failure before any key does not block it was too broad), that the recorded time came before the real keys, the case of the clock jumping back between the two records, and missing tests and outdated wording; these were fixed. The date format of the outer `lastAttemptUtc` item is still read loosely. In a fifth check on the same day it pointed out that the write after the keys also moved the reference time of the 2 second gap later, so a corrected clock could block other texts too, that some tests did not check why a send was stopped, and that the case of a failed write after the keys was not described; these were fixed. The rare combined case above remains as a limit. Codex could not run the tests because of its read-only environment; the passing tests (589 now) are the result of Claude running them itself.
-
-</details>
-<details>
-<summary><strong>Refusing the same text for 90 seconds, and a warning when the temporary file cannot be deleted (2026-11-26)</strong> — tests 560 → 589</summary>
-
-- Two code defects pointed out by the independent Codex check were fixed, with the tests written first (and seen to fail).
-- **The same text is not sent to the same room again for 90 seconds counted from the time the kit has recorded (normally the time written after the keys went out; the exceptions are in this item and in the limits below).** The sent-message check works by the minute, so when two identical messages shared a minute, a failure could come out as `confirmed` and a success as `unknown`, leading to a duplicate re-send (the minimum interval between attempts was only 2 seconds). Now, when the same text (differences in line endings and trailing spaces count as the same text) is sent to the same room again within 90 seconds, no key is sent at all and it stops with exit code 2; the record and the attempt number do not change. 90 seconds is the minute rounding (up to 60 seconds) plus a safety margin, and it can be tuned by a real KakaoTalk test. The record file keeps only a one-way fingerprint, with no text and no room name, and old record files are still read. The 90 seconds are counted not from the start of the attempt but, normally, from the time written after the keys went out. The time is written once just before the keys and moved later once more after they have gone out, which lowers the chance that a long wait for the person's confirmation or a slow paste leads to a same-minute misjudgement (if the later write fails, a warning is written to the operation log; if writing the operation log fails too, that warning is not in the log, and the screen shows `기록(로그)을 파일에 쓰지 못했습니다. 동작은 계속합니다.` ("Could not write the log to a file. The operation continues.") instead, a message that by itself does not tell what was being logged; in either case the 90 seconds are then counted from the time written just before the keys; if the clock jumps back during an attempt, the same-text time does not move back; the 2 second gap uses the time the attempt started, so if the clock is briefly ahead while sending and is then corrected, other texts are not blocked, and only the same text may stay blocked longer). An attempt that stopped before the fingerprint was written (room not opened, input box not found, the person did not answer "empty") does not block the same text. When it fails with no key after the fingerprint was written, the block is lifted only when it is certain that the paste step never started (for example, the clipboard holds an image). A failure after the paste step started (including the safety guard refusing `Ctrl+V`) keeps blocking for 90 seconds, because part of the keys may have gone in. An attempt item with a name other than `id`, `key`, `at`, or with a different `at` time format, is treated as damaged and stops with no input.
-- **Limit (remains):** a message sent by hand or from another device cannot be known to the kit, so a same-minute misjudgement can still happen. Repeating the same text on purpose also has to wait 90 seconds. In the rare case where Windows accepts only part of the key input, it is reported as a failure, so the room has to be checked by hand (this behaviour existed before this change, and the same text stays blocked for 90 seconds). Before, in the rare case where two things happened together (the keys more than 30 seconds late and a failed write after the keys), the same text could be allowed again within the same minute; on 2026-11-28 this was closed by not sending late keys (see the 2026-11-28 entry below). Attempts in old records that have no fingerprint, and messages sent by a run that uses a different data folder, are also outside this check. Separately from this 90 second refusal, item 11 in 12.3 describes a limit where fake lines in chat text can make `confirmed` wrong.
-- **A warning is given when the temporary export file cannot be deleted.** The failure used to be passed over silently. The warning contains neither the conversation content nor the file path, and the result and exit code are unchanged.
-- 29 tests were added (5 for the export, 24 for sending). Four older tests that repeated the same text a few seconds apart now use different texts, keeping what they check. Two test files now load the check part (`Verify`), and a test makes sure the command line loads that part before the sending part.
-- KakaoTalk itself was not touched; only tests with fake parts were run. **Sending is still locked.** The approval switch and the tested-version list are unchanged. Because the code of the sending flow changed, one real one-line check in KakaoTalk is needed before it is opened.
+- Done with the person's approval ("D1 60초 시작", "D2 60초 시작") in one test room. The settings and the saved file were kept only in a temporary data folder.
+- D1 (input: `Ctrl+S` once, no text typed, nothing saved): the "Save As" window appeared, one window, after 0.77 seconds, and the file-name box already had keyboard focus. The Save and Cancel buttons and the file-type box were readable too. After a close request (no key), the window list was the same as at the start.
+- D2 (input: `Ctrl+S`, `Ctrl+V` (a temporary path), `Enter`, no message sent): the box's value was read and confirmed to equal the pasted path exactly before `Enter` was sent, and the file appeared in about 0.8 seconds (an ASCII path, `.txt` kept). The file had no BOM and CRLF line ends; the header, saved-date, date-divider and message lines were in the documented format, and times used the 12-hour `오전`/`오후` style. The parser read it, the room name in the header equalled the test room, and 4 messages were read. The clipboard was the same as before.
+- A miss: right after the save, one KakaoTalk window with no title (class `EVA_Window_Dblclk`) appeared, and the test script sent a close request to it with the title left empty. The plan said "close after checking title and process", so the title check was effectively missing. It was not a key input and the window list was the same as at the start afterwards, but what that window was is unknown. When the exporter is built, "never close a window whose title is empty" goes in as a rule and a test.
+- Limits: one run, this PC, 100% scaling, chat tab, Korean screen only. The save format of emoji and multi-line messages, a Korean path, several identical messages in the same minute, and 150% scaling were not checked. No code was changed, and the temporary file that holds conversation content is deleted by the person.
 
 </details>
 
-<details>
-<summary><strong>A 25 second limit so that late keys are not sent (2026-11-28)</strong> — tests 589 → 602</summary>
-
-- **`Ctrl+V` and `Enter` are sent only while a timer started just before the same-text time is read shows 25 seconds or less.** The 25 seconds decide whether a key may be sent; they do not guarantee when the key actually arrives. To keep the two sends out of the same minute, 90 seconds minus the delay must be at least 60 seconds, so 30 seconds is the limit, and 5 seconds are left for the short gap between the time check and the real key input. The time is measured not by the PC clock but by an elapsed-time timer, and if the timer cannot be read no key is sent.
-- If 25 seconds pass before `Ctrl+V`, the `Ctrl+V` that pastes the message and the `Enter` are not sent (the keys that find and open the room had already gone out before), it stops with exit code 2, and no same-text block is left (that attempt number stays used; if the write that lifts the block fails too, the text stays blocked for 90 seconds). If they pass after `Ctrl+V`, `Enter` is not pressed, the result is `unknown`, and a warning is given **because text may be left in the room's input box.** The same text then stays blocked for 90 seconds.
-- **Limit that remains:** a delay of more than a few seconds by Windows or KakaoTalk in handling a key right after the time check cannot be measured. The 90 seconds and the 2 seconds are still measured by the PC clock, so a clock moved forward can lift them early. The limit where fake lines in chat text can make `confirmed` wrong (item 11 in 12.3) is **not solved by this change.**
-- 13 tests were added (11 for sending, 2 for the gatekeeper). On the same day a read-only verifier (Codex) pointed out that raising the window lay between the time check and the key, and that some tests and statements were weak or too broad; these were fixed. In the older checks that call the real paste function directly only a timer was added, and what they check is unchanged. KakaoTalk itself was not touched; only tests with fake parts were run. **Sending is still locked.**
-- Two outdated statements were also fixed: the `help` command is connected, and the part that waits for the front window is placed in sending.
-
-</details>
-<details>
-<summary><strong>Round D2b: the exporter part checked once for real (2026-11-20)</strong> — test count unchanged (552)</summary>
-
-- With the person's approval ("D2b 60 seconds start"), the kit's `Export-KakaoRoomMessages` was run once in the real KakaoTalk test room. The only input was the keys for opening the room and the `Ctrl+S`, `Ctrl+V` (temporary path) and `Enter` that the part sends; no message was sent. The settings and the temporary file stayed in a temporary data folder.
-- Result: the call finished in 3.4 seconds and returned 4 messages (all with a time and a text). The part deleted the temporary file itself, no save window was left, the clipboard was restored, and afterwards the window list and the screen were the same as at the start. A new window with no title appeared again right after the save, and the part left it open and only warned (as designed). What that window is is still unknown.
-- Limits: the first three tries stopped safely with no input (the test room window was already open twice, and once the guard stopped because KakaoTalk was not in front; a person has to click the KakaoTalk window once right after approving). Only the fourth try passed, once, checked only at 100% scaling, on the chat tab, in the test room. Emoji or multi-line text, a Korean path, 150% scaling and the check used together with sending (D3) were not done.
-
-</details>
-<details>
-<summary><strong>Consent gate connected (2026-11-20)</strong> — tests 539 → 552</summary>
-
-- Without consent, `open`, `send`, `read`, `search` and `rooms add/remove/set` now stop before running with exit code 1: a gate in the router, plus a new `kakao consent --human` command that a person uses to consent (design 13.6: "before consent every command refuses to run"). `version`, `help`, `status`, `rooms list` and `consent` work without consent.
-- Consent is recorded only under `--human` with a keyboard attached, after the notice is shown and `동의합니다` is typed exactly. A damaged or hand-edited settings file does not count as consent and blocks.
-- The old message pointed to `시작.bat`, which does not exist yet, so it now points to `kakao consent --human`. Three existing tests that run a new process now create consent first.
-- Limits: only automated tests that do not touch KakaoTalk were run, and no person has used the consent screen yet. This PC's real settings have no consent, so before using `kakao open`, `read` and so on a person must first run `kakao consent --human`. This change does not unlock sending (it is still locked).
-
-</details>
 <details>
 <summary><strong>Room-opening command `kakao open` connected (2026-11-15)</strong> — tests 499 → 511</summary>
 
@@ -1000,7 +1090,7 @@ Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The tes
 <details>
 <summary><strong>What comes next (steps 7-13)</strong></summary>
 
-- 7: opening a room (left: connecting it to a command and testing other tabs, the 100% monitor and ordinary rooms; the whole `Ctrl+F` flow passed once on 150% on 2026-11-12) / 9: export, read, search (first) / 8: sending a message (after step 9, after a separate approval) / 10: status, version, login guidance / 11: command router, menu, help / 12: first run, update, uninstall / 13: acceptance test, final guide
+- Recommended order: ① solve the false "confirmed" (compare exports before and after) ② the `export` command ③ status check and guidance ④ numbered menu, `--json`, standard input ⑤ update and uninstall ⑥ a separate decision on whether to open sending (human approval) ⑦ end-to-end acceptance test
 - Tests that operate the real KakaoTalk are run only after the user explicitly says to start, for no more than 60 seconds at a time, with one sub-step per round. The user must keep their hands off the keyboard and mouse meanwhile. Each screen capture is approved one by one and deleted right after checking.
 
 </details>
@@ -1018,12 +1108,13 @@ Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The tes
 | Korean text shows as `???` or strange characters | A problem with the window's character table, or a `.ps1` file was saved without BOM. | Run it with `시작.bat`. If you need to edit a file, save `.ps1` as "UTF-8 with BOM" or repair it with `tools\Write-Bom.ps1 -All`. |
 | An execution policy error such as "running scripts is disabled on this system" | A management policy on a company or school computer is blocking it (this case was not checked). | The kit allows scripts for this run only with `-ExecutionPolicy Bypass`, but a higher-level policy may win. Ask the computer administrator. Do not change the policy on your own. |
 | Antivirus or SmartScreen shows a warning | Programs that imitate key input can be treated as suspicious (this case was not checked). | Do not add an exception before you have confirmed where it came from. Every file is a text file, so you can open it and read the content yourself. If it is a compressed file from GitHub, before extracting it right-click it and, if "Unblock" is shown in Properties, tick it (this was not checked on this PC). |
-| `알 수 없는 명령입니다: help` (Unknown command: help) | `help` has not been built yet. | Look at the table in Chapter 8 for the commands you can use. |
-| `send`, `read` and others are all "unknown command" | They are not built yet. | Check the status (✅/⏳) in the table in Chapter 8. |
+| `알 수 없는 명령입니다: export` (Unknown command: export) | `export`, `update`, `uninstall` and `menu` have not been built yet. | Check the commands you can use with `.\kakao.cmd help`. |
+| The room exists, but you get "not on the allowed list" or a usage error | A name with spaces was typed without quotes, or at least one character differs. | Wrap it in double quotes like `"my test room"` and compare with the name in `.\kakao.cmd rooms list`. |
 | `설정 파일을 읽을 수 없습니다. 파일이 손상되었을 수 있습니다: <파일 경로>` (The settings file cannot be read. The file may be damaged: path) | `config.json` is damaged, or its syntax broke while editing by hand. | Rename the file to `config.json.bak` to keep it. The kit starts with defaults, and the allowed list and consent are reset. |
+| `다른 키트 작업이 설정 파일을 쓰는 중이라 기다리다가 멈췄습니다. 설정 파일은 그대로 두고 잠시 뒤 다시 해 주세요.` (Another kit task is using the settings file, so waiting stopped. Leave the settings file as it is and try again shortly.) | It waited more than 5 seconds while another kit run was using the settings file. The file is not damaged. | Do not rename or delete the settings file; run the command again shortly. If it keeps appearing, check for a stuck kit window and close it. |
 | `설정 파일을 저장하지 못했습니다. 폴더 권한이나 디스크 공간을 확인해 주세요: <파일 경로>` (The settings file could not be saved. Check folder permissions or disk space: path) | No permission on the folder, or not enough disk space. | Check the permissions and free disk space of the `%LOCALAPPDATA%\KakaoKit` folder. |
-| `시험해 본 적 없는 카카오톡 버전이라 보내기가 잠겨 있습니다. 읽기만 할 수 있습니다. 아무것도 보내지 않았습니다.` (This KakaoTalk version has never been tested, so sending is locked. Reading only. Nothing was sent.) | The installed KakaoTalk version is not on the "tested versions" list in `config\verified-versions.json`. This lock check (exit code 4) is built as a part but not yet connected to sending, so this message cannot appear yet. | A person decides the list (an AI does not change it). Add a version only after its real tests are finished. |
-| `보낼 글이 올바르지 않습니다. 비어 있거나, 1000자를 넘거나, 줄바꿈·탭 말고 눈에 보이지 않는 조작 문자나 깨진 글자가 들어 있으면 안 됩니다. 아무것도 보내지 않았습니다.` (The text to send is not valid. It must not be empty, longer than 1000 characters, or contain invisible control characters or broken characters other than line breaks and tabs. Nothing was sent.) | The text is empty (blank counts too), longer than 1000 characters, or has a hidden control character or a broken character (an unpaired UTF-16 half). The sending part refused it before any input (sending is not connected to a command yet, so this cannot appear yet). | Fix the text and try again. |
+| `시험해 본 적 없는 카카오톡 버전이라 보내기가 잠겨 있습니다. 읽기만 할 수 있습니다. 아무것도 보내지 않았습니다.` (Sending is locked because this KakaoTalk version has never been tried. Only reading is possible. Nothing was sent.) | The installed KakaoTalk version is not on the "tried versions" list in `config\verified-versions.json` (exit code 4). For now the approval lock comes first, so this message does not appear. | A person decides the list (AI does not change it). Add a version only after finishing a real test with it. |
+| `보낼 글이 올바르지 않습니다. 비어 있거나, 1000자를 넘거나, 줄바꿈·탭 말고 눈에 보이지 않는 조작 문자나 깨진 글자가 들어 있으면 안 됩니다. 아무것도 보내지 않았습니다.` (The text to send is not valid. It must not be empty, over 1000 characters, or contain invisible control characters other than line breaks and tabs, or broken characters. Nothing was sent.) | The text was refused before any input because it is empty (also if it is only spaces), over 1000 characters, or has invisible control characters or broken characters (unpaired UTF-16 characters). This check comes before the approval lock, so it can appear even now. | Fix the text and try again. |
 | `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` (The caller (a person or an AI) must be stated exactly. Nothing was sent.) | When calling send, it was not stated exactly whether the caller is a person or an AI (there is no default, so a call that forgets it cannot gain a person's rights). | State `human` for a person or `ai` for an AI exactly. |
 | `시도 번호는 영문·숫자·밑줄·붙임표로 64자 이내여야 하고, AI 가 부를 때는 반드시 있어야 합니다. 아무것도 보내지 않았습니다.` (The attempt number must be letters, digits, underscores or hyphens, up to 64 characters, and it is required when an AI calls. Nothing was sent.) | The attempt number has other characters (a trailing line break counts), or is too long. Or an AI asked for a real send without a number (without one, running the same command again cannot be stopped from sending twice). | Use only letters, digits, `_` and `-`, up to 64 characters. An AI must always give a number. |
 | `동시에 두 번 실행되지 않게 하는 실행 잠금을 잡지 않아서 보내지 않았습니다. 명령으로 실행하면 자동으로 잡힙니다. 아무것도 보내지 않았습니다.` (The run lock that prevents two runs at once was not held, so nothing was sent. Running it as a command takes it automatically. Nothing was sent.) | A real send must run one at a time (if the interval and attempt record are written over each other, a duplicate send cannot be stopped). This part does not take the lock itself; it only checks that it is held. | Running it through a command (`시작.bat` or `kakao`) takes it automatically. The command is connected and real sending is locked, so this cannot appear yet. |
@@ -1041,7 +1132,7 @@ Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The tes
 | `이 방은 "초안을 남기지 않는 방"으로 표시되어 있지 않아 AI 는 보낼 수 없습니다. 카카오톡은 방 창을 닫았다 열어도 쓰다 만 글을 남기므로, 그 위에 덧붙어 잘못 전송될 수 있습니다. 사람이 이 방에 초안을 쓰지 않기로 하고 표시해야 합니다(kakao rooms set 방이름 noDraft on --human). 아무것도 보내지 않았습니다.` (This room is not marked as a "room where no unfinished message is left", so an AI cannot send to it. KakaoTalk keeps an unfinished message even after the room window is closed and reopened, so new text could be appended to it and sent by mistake. A person must decide not to leave drafts in this room and mark it (kakao rooms set RoomName noDraft on --human). Nothing was sent.) | An AI tried to send but a person has not marked that room as draft-free. A test confirmed that an unfinished message stays after closing and reopening the room window (2026-11-14), and an AI cannot ask a person "is it empty?", so it sends only to rooms a person decided on beforehand. | After deciding not to leave unfinished messages in that room, mark it with `kakao rooms set RoomName noDraft on --human`. |
 | `입력란이 비어 있다는 확인을 받지 못해 보내지 않았습니다. 방 창의 입력란을 직접 비운 뒤 다시 하세요. 아무것도 보내지 않았습니다.` (No confirmation that the input box is empty, so nothing was sent. Empty the input box in the room window yourself and try again. Nothing was sent.) | When a person sends, they did not answer y to "is it empty?", or the answer could not be collected. | Empty the input box in the room window yourself and try again. |
 | `입력란이 비어 있습니까? (방: <방 이름>) 쓰다 만 글이 있으면 그 뒤에 덧붙어 전송됩니다. 비어 있으면 y, 아니면 아무 키나 누르고 Enter:` (Is the input box empty? (Room: <room name>) If an unfinished message is there, new text is appended and sent after it. Press y if it is empty, or any other key then Enter if not.) | The question the kit asks a person who is sending, after opening the room and before touching the input box (not an error). The kit uses no delete keys, so it cannot tell by itself whether the box is empty. | Look at the input box in the room window; press y then Enter only if it is empty. If text is left, press another key to stop and empty it yourself. |
-| `입력은 보냈지만 보내졌는지 확인하지 못했습니다. 방에서 직접 확인해 주세요(글이 보내졌거나 입력란에 남아 있을 수 있습니다). 확인하기 전에는 다시 보내지 마세요(중복 전송될 수 있습니다).` (The input was sent, but it could not be confirmed that the message went through. Please check in the room (it may have been sent or may remain in the input box). Do not send again before checking (it could be sent twice).) | The result is "unknown". The key input went out, but the feature that reads the room to confirm it (the export read) is not connected yet, or the check failed. | Open the room and check yourself. Do not send the same text again before checking. The kit never resends on its own. |
+| `입력은 보냈지만 보내졌는지 확인하지 못했습니다. 방에서 직접 확인해 주세요(글이 보내졌거나 입력란에 남아 있을 수 있습니다). 확인하기 전에는 다시 보내지 마세요(중복 전송될 수 있습니다).` (The input was sent, but it could not be confirmed that the message went. Check in the room yourself; the text may have been sent or may remain in the input box. Do not send again before checking, or it may be sent twice.) | The result is "unknown". The keys went out, but it could not be confirmed that the message appeared in the room (export failed, zero or two or more matches, not a room with only you, and so on). It does not appear now because sending is locked. | Open the room and check yourself. Do not send the same text again before checking. The kit never resends by itself. |
 | `보낸 뒤 키트가 연 방 창을 닫지 못했습니다. 창이 남아 있으면 직접 닫아 주세요.` (After sending, the kit could not close the room window it had opened. If the window remains, please close it yourself.) | Sending finished, but the request to close the kit-opened window failed. The result of sending is not affected. | If the window remains, close it yourself. |
 | `사용법: kakao send --room 방이름 (--text 글 또는 --file 파일) [--dry-run] [--yes] [--attempt-id 번호] [--human]  (--text 와 --file 은 하나만, 같은 옵션은 한 번만, 값은 --로 시작하면 안 됩니다) 아무것도 보내지 않았습니다.` (Usage: kakao send --room room-name (--text text or --file file) [--dry-run] [--yes] [--attempt-id number] [--human]  (Only one of --text and --file, each option only once, and a value must not start with --.) Nothing was sent.) | The options of the send command are wrong (an unknown option, a repeated option, a missing value, no room name, both or neither of text and file, or a value starting with `--`). | Type it again as in the usage. Send text that starts with `--` through `--file`. |
 | `글 파일을 읽지 못했습니다. 파일이 없거나, 8KB 를 넘거나, UTF-8 글이 아닙니다. 아무것도 보내지 않았습니다.` (The text file could not be read. The file is missing, over 8 KB, or not UTF-8 text. Nothing was sent.) | The file given to `--file` cannot be read. | Check the path, the size (8 KB or less) and the encoding (UTF-8). |
@@ -1068,11 +1159,11 @@ Click a title to expand it. Work was done from 2026-10-27 to 2026-10-31. The tes
 | `AI 가 보낼 수 있는 방: <count>개` (Rooms an AI can send to: ...) | `status` shows the number of rooms with AI send turned on (the mode and the sending lock apply separately). | Normal output. |
 | `실제 보내기는 아직 잠겨 있습니다(사람 승인 전).` (Real sending is still locked (no approval yet).) | `status` tells you the sending lock has not been released. | This is normal. It opens when the user approves. |
 
-### When the safety device stopped the work (messages that appear once the feature is connected)
+### Messages shown when a safety device stopped the work
 
 **Read this first.** The Korean "입력하지 않았습니다" (no input was made) at the end of the messages below means that **the one input where it stopped** (a click or a key) was not made. In a job made of several inputs, such as opening a room, the inputs before it (for example the first click) may already have gone out. In the S5 run on 2026-11-12 this was misread and an earlier click that had gone out was missed. So read which inputs went out from the job's steps (opening a room: `Ctrl+F` → `Ctrl+V` → … → `Enter`; records before 2026-11-15 end with a double-click), not from the message alone.
 
-These messages are already in the code, but the matching commands are not connected yet, so you cannot see them on screen now. The kit always prints them in Korean; the meaning is given here.
+These can appear in commands that send input to KakaoTalk, such as `open`. Messages used only in the sending flow, such as the clipboard ones, do not appear now because sending is locked.
 
 | Message on screen | Meaning | What to do |
 |---|---|---|
@@ -1087,12 +1178,12 @@ These messages are already in the code, but the matching commands are not connec
 | `클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다. 클립보드를 비우거나 글자를 복사한 뒤 다시 해 주세요.` | Something that is not text is copied, so it cannot be restored. | Empty the clipboard or copy some text, then run it again. |
 | `클립보드를 다른 프로그램이 쓰고 있어 작업하지 못했습니다. 잠시 뒤 다시 해 주세요.` | Another program is holding the clipboard. | Run it again a little later. |
 | `클립보드를 원래대로 되돌리지 못했습니다. 복사해 두었던 내용이 바뀌었을 수 있습니다.` | Restoring failed, so what you had copied may have changed. | Copy the text you need again. |
-| `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` | Changing the allowed list or giving consent was tried by automated execution. | Open `시작.bat` and do it yourself. |
+| `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` (A person must do this directly. It cannot be done by automatic execution.) | Changing the allowed list or giving consent was tried without `--human`. | Open a black window yourself and type the command with `--human` (`시작.bat` is still a temporary screen, so you cannot type there). |
 | `먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.` | `open`, `send`, `read`, `search` and `rooms add/remove/set` do not run before consent is given. | At the keyboard, type `kakao consent --human`, read the notice and give consent yourself. |
 
-### When opening a room stopped (messages that appear once the feature is connected)
+### Messages shown when opening a room stopped
 
-Every message below means the kit stopped. If it stopped after the Enter, the room may already have been opened. The feature is not connected to a command yet, so you cannot see these on screen now. The kit always prints them in Korean; the meaning is given here.
+The messages below can appear when `kakao open` stops (the exception is the messages about OCR and window size, which do not appear in the current room opening). If it stopped after the Enter, the room may already have been opened. The kit always prints them in Korean; the meaning is given here.
 
 | Message on screen | Meaning | What to do |
 |---|---|---|
@@ -1104,27 +1195,27 @@ Every message below means the kit stopped. If it stopped after the Enter, the ro
 | `검색창이 열린 것이 확인되지 않아 방을 열지 않았습니다. 검색어를 붙여넣기까지만 했고 Enter 는 보내지 않았습니다.` (It was not confirmed that the search box opened, so the room was not opened. It only went as far as pasting the search text and did not send Enter.) | `Ctrl+F` and the paste were sent, but the main window was not read as having changed to a search screen. The paste may have gone to the wrong place, so it stops without sending Enter. | Check that the KakaoTalk main window is in front and not covered, then run again. |
 | `이전 검색 화면이 닫히지 않아 방을 열지 않았습니다. 보낸 입력은 검색을 닫으려는 Esc 한 번뿐입니다. 카카오톡 검색창을 직접 닫은 뒤 다시 하세요.` (The earlier search screen did not close, so the room was not opened. The only input sent was a single Esc to close the search. Close the KakaoTalk search box yourself and try again.) | It tried to close the search screen left by an earlier job with `Esc`, but the screen did not return to the chat list. | Close the KakaoTalk search box yourself (the X of the search box) and run again. |
 | `방은 열었지만 카카오톡 검색 화면을 닫지 못했습니다. 다음 방 열기 전에 키트가 다시 닫아 봅니다.` (The room was opened, but the KakaoTalk search screen could not be closed. The kit will try to close it again before the next room is opened.) | Opening the room succeeded, but the search screen could not be closed at the end (a warning). The room window is fine. | Nothing to do. The kit tries to close it first the next time it opens a room. |
-| “카카오톡 창 크기가 기준과 다릅니다(지금 가로x세로, 모니터 배율 N%, 기준 가로x세로). 창 크기를 바꾸지 말고 원래 크기로 두거나, 창을 쓰던 모니터로 옮겨 주세요.” (the explanation after the message above) | The KakaoTalk window size was changed, or the window was moved to a monitor with different display scaling. The defect where this message appeared on a 150% monitor even though the size was not changed (the scaling was misread as 100%) was fixed on 2026-11-11 (item 10 of 12.3). If this message appears now, the window size really differs from the reference. | Do not touch the window size: keep the original size, or move the window back to the monitor it was used on. It has passed on the 100% monitor, so try it there (whether the size matches the reference right after moving from the 150% monitor to the 100% monitor was not checked). |
-| “카카오톡 창의 검색 결과 부분이 다른 창에 가려져 있습니다. 가리는 창을 치워 주세요.” (the explanation after the message above) | Another window covers the search-result area. | Move the covering window away and run it again. |
+| “카카오톡 창 크기가 기준과 다릅니다(지금 가로x세로, 모니터 배율 N%, 기준 가로x세로). 창 크기를 바꾸지 말고 원래 크기로 두거나, 창을 쓰던 모니터로 옮겨 주세요.” (the explanation after the message above) | An explanation of the text-reading part (`Ocr.ps1`) that is no longer used. Since 2026-11-15 opening a room does not depend on window size, so `kakao open` does not show it. | Nothing to do for `kakao open`. |
+| “카카오톡 창의 검색 결과 부분이 다른 창에 가려져 있습니다. 가리는 창을 치워 주세요.” (the explanation after the message above) | As above, an explanation of the text-reading part that is no longer used. | Nothing to do for `kakao open`. |
 | `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>)` | The room window did not appear within 8 seconds after the Enter. | Check by yourself whether the room window appeared late. The room may already have been opened. |
 | `열린 창의 제목이 방 이름과 달라 그 창을 닫고 멈췄습니다. 더 입력하지 않았습니다.` | The window opened by the Enter was not the allowed room, so only that window was closed and it stopped. | Check that no other room has a similar name and that the search result is right. That room was already opened, so a read mark is likely to have appeared. |
 
-### Other messages (messages that appear once the feature is connected)
+### Other messages
 
-These messages are also already in the code, but the matching commands are not connected yet, so you cannot see them on screen now. Where a row says "program error", it is not your fault: an internal check of the kit stopped it, so please tell the developer.
+The messages below are shown only when the feature runs. Messages of features that are not connected or are locked are not shown. Where it says "program error", it is not your fault: an internal check of the kit blocked it, so tell the developer. The kit always prints them in Korean; the meaning is given here.
 
 | Message on screen | Meaning | What to do |
 |---|---|---|
 | `대상 창 제목이 정해지지 않아 입력하지 않았습니다.` | There was no window title to check before input (program error). No input was made. | Tell the developer. |
 | `작업을 시작하기 전 확인(키보드·마우스에서 손 떼기)이 먼저 필요합니다. 입력하지 않았습니다.` | It tried to send input without the hands-off check (program error). No input was made. | Tell the developer. |
-| `허용되지 않은 키라서 보내지 않았습니다: <키 이름>` | It tried to send a key that is not among the 5 allowed keys (program error). It was not sent. | Tell the developer. |
+| `허용되지 않은 키라서 보내지 않았습니다: <키 이름>` (Not sent because the key is not allowed: <key name>) | It tried to send a key that is not among the 6 allowed keys (program error). Nothing was sent. | Tell the developer. |
 | `허용되지 않은 키 조합이라 보내지 않았습니다.` | The input layer (C#) checked once more and blocked it (program error). | Tell the developer. |
 | `마우스 위치가 바뀌어 클릭하지 않았습니다.` | The mouse moved after the check and before the click. It did not click. | Take your hand off the mouse and run it again. |
 | `입력을 보내지 못했습니다.` | Windows did not accept the key or mouse input. | Put the KakaoTalk window in front and run it once more. If the same message keeps appearing, tell the developer. |
 | `카카오톡 창이 아니라서 닫지 않았습니다.` | The window it was going to close does not belong to KakaoTalk, so no close request was sent. | Nothing happened. Close that window yourself if you need to. |
 | `이 실행 방식에서는 클립보드를 쓸 수 없습니다. 시작.bat 이나 kakao.cmd 로 실행해 주세요.` | The clipboard can be used only in the intended way of running. | Run it with `시작.bat` or `.\kakao.cmd`. |
 | `클립보드에 글을 넣지 못했습니다. 입력하지 않았습니다.` | The text to send was put on the clipboard, but it could not be confirmed that it arrived. | Run it again a little later. Check whether another program is holding the clipboard. |
-| `이 작업은 키보드로 직접 입력하는 창에서만 할 수 있습니다. 시작.bat 으로 여세요.` | A job only a person may do was tried while the input comes from a file or another program. | Open `시작.bat` and type it yourself on the keyboard. |
+| `이 작업은 키보드로 직접 입력하는 창에서만 할 수 있습니다. 시작.bat 으로 여세요.` (This can be done only in a window where you type with the keyboard. Open it with 시작.bat.) | Work that only a person may do was tried while the input was coming from a file or another program. | The message mentions `시작.bat`, but `시작.bat` is currently a temporary screen. Open the command window (cmd) or PowerShell yourself and type the same command with the keyboard. |
 | `방 이름이 올바르지 않습니다. 비어 있거나, 앞뒤에 공백이 있거나, 줄바꿈이나 보이지 않는 글자가 들어 있거나, 100자를 넘으면 안 됩니다.` | The room name breaks the rules (empty, spaces at the ends, a line break or invisible character, or over 100 characters). | Fix the room name so that it follows the rules. |
 | `이미 등록된 방입니다: <방 이름>` | A room with the same name is already on the allowed list. | It is already registered, so just use it. |
 | `등록되지 않은 방입니다: <방 이름>` | It tried to change the permissions of, or remove, a room that is not on the allowed list. | Check the room name. |
@@ -1133,10 +1224,10 @@ These messages are also already in the code, but the matching commands are not c
 | `내보내기 파일을 찾을 수 없습니다: <파일 경로>` | The export file to read is not at that path. | Check the path and the file name. |
 | `카카오톡 내보내기 파일이 아닙니다: <파일 경로>` | The first line of the file is not in the KakaoTalk export format. | Specify a text file saved with KakaoTalk's chat export. |
 | `허용 목록에 없거나 읽기가 허용되지 않은 방이라 읽지 않았습니다: <방 이름>` | The room to read or search is not on the allowed list, reading is switched off, or an AI called and AI reading is switched off for that room. Nothing was read. | Check the room name. A person has to change the allowed list and permissions. |
-| `저장된 내보내기 파일이 아직 없습니다. 먼저 대화를 내보내 주세요. (방: <방 이름>)` | There is no exported file in that room's store. | Export the chat and keep it first. |
-| `보낸 글을 확인하려고 대화를 내보내다가 멈췄습니다: <이유>. 확인되지 않은 입력은 보내지 않았습니다.` | A step of the export used to check a sent message (the room window, the save window, the file-name box or the saved file) was not confirmed, so it stopped safely. The reason follows. | Check the KakaoTalk window state (only one room window is open, no save window is left) and try again. It is not connected to sending yet, so this cannot appear now. |
+| `저장된 내보내기 파일이 아직 없습니다. 먼저 대화를 내보내 주세요. (방: <방 이름>)` (There is no saved export file yet. Export the chat first. (room: <room name>)) | There is no exported file in the store of that room. | There is no `export` command yet that puts a chat into the store, so there is no way to solve this now (⏳). The stop is normal. |
+| `보낸 글을 확인하려고 대화를 내보내다가 멈췄습니다: <이유>. 확인되지 않은 입력은 보내지 않았습니다.` (Stopped while exporting the chat to check the sent message: <reason>. Unconfirmed input was not sent.) | One step of the export for the sent-message check (room window, save window, file name box, saved file) could not be confirmed, so it stopped safely. The reason follows. | Check the state of the KakaoTalk windows (only one room window open, no save window left) and try again. It does not appear now because sending is locked. |
 | `내보내기 임시 파일을 지우지 못했습니다. 그 파일에는 대화 내용이 들어 있을 수 있으니 임시 폴더에서 직접 지워 주세요.` (The temporary export file could not be deleted. It may contain conversation content, so delete it yourself from the temporary folder.) | After the export, deleting the temporary file that holds conversation content failed (another program may be using it, or it may be a permission problem). The result and the exit code do not change; only a warning appears. The warning contains neither the conversation content nor the file path. | In the `verify` folder inside the data folder, delete the `.txt` files that start with `v` yourself. |
-| `내보내기 뒤 알 수 없는 새 카카오톡 창이 생겼습니다. 키트는 그 창을 닫지 않았습니다. 필요하면 직접 닫아 주세요.` | A new window with no title or an unfamiliar title appeared after the export. A window of unknown identity is not closed. | Close it yourself if needed. It is not connected to sending yet, so this cannot appear now. |
+| `내보내기 뒤 알 수 없는 새 카카오톡 창이 생겼습니다. 키트는 그 창을 닫지 않았습니다. 필요하면 직접 닫아 주세요.` (An unknown new KakaoTalk window appeared after the export. The kit did not close it. Close it yourself if needed.) | A new window with no title or an unfamiliar one appeared after the export. A window of unknown identity is not closed. | Close it yourself if needed. It does not appear now because sending is locked. |
 | `내보내기 파일의 방 이름이 등록된 방과 달라 저장하지 않았습니다. (방: <방 이름>)` | The room name on the first line of the file is not letter for letter the registered room name. Nothing was saved, so that another room's chat is not kept under this room's name. | Check that it is the export file of the right room. If it keeps appearing for the same room, tell the developer. |
 | `내보내기 파일을 보관하지 못했습니다. 폴더 권한이나 디스크 공간을 확인해 주세요.` | The keeping folder could not be created or the file could not be copied. | Check the permissions and free disk space of the `%LOCALAPPDATA%\KakaoKit` folder. |
 | `읽을 개수와 기간은 0보다 커야 합니다.` | A value of 0 or less was given for the number or the period to read. | Change it to a value of 1 or more. |
@@ -1177,7 +1268,7 @@ The kit does not send chat content outside. However, if you hand a chat you have
 
 **Q7. Can I send a message right now?**
 
-No. Sending is planned for step 8, and only `version` works now.
+**You cannot send messages.** The `send` command is connected but locked for safety. To open it, the remaining high risk (item 11 of 12.3) has to be solved and the owner has to approve it separately.
 
 **Q8. Does it work on a Mac or a smartphone?**
 
@@ -1189,11 +1280,11 @@ Yes. The development PC has an English display, and the kit's messages are alway
 
 **Q10. What happens when KakaoTalk is updated?**
 
-Only 26.9.0.5337 was verified (KakaoTalk on this PC later updated itself to 26.9.1.5339, where only clicking, pasting, opening a room and closing its window have been tested). In the future, other versions are planned to be allowed to read only, with sending locked (⏳ step 10). The kit does not interfere with KakaoTalk's own updates.
+The list of tried versions contains only 26.9.0.5337. On another version, `status` shows "read-only" and the sending part locks. If the screen layout changes and room opening cannot confirm it, it stops without opening. However, `kakao open` is not blocked by the version list. The kit does not interfere with KakaoTalk updates.
 
 **Q11. May I send messages to friends automatically?**
 
-It is blocked by default. A room with friends is an "unverified type", so only reading works and sending is locked; a person must unlock it by hand, and an AI cannot unlock it. Testing is also done only in a room where I am alone.
+A room registered as an ordinary room (`normal`) cannot be sent to, by a person or by AI. Also, all sending is locked for now. Do not use this kit for advertising or repeated sending without the other person's consent ([Chapter 17](#legal)).
 
 **Q12. How is the `Esc` key used?**
 
@@ -1229,7 +1320,7 @@ Because without reading you cannot confirm that a sent message really went throu
 
 **Q20. Has opening a room been tested in real KakaoTalk?**
 
-Only in part. On a 100% screen, in a test room where I am alone, "double-click the first result → check the new window's title → close only the window the kit opened" passed (7.4 seconds). On 2026-11-15 a single `Enter` was confirmed to open it instead of the double-click. The whole flow starting with `Ctrl+F` passed once on the 150% monitor on 2026-11-12; ordinary rooms (1:1 and group chats) have not been tested yet. Opening a room on the 150% monitor was confirmed in that run (item 10 of 12.3). It is also not connected to a command yet, so you cannot call it yourself.
+Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. All tests used a test room containing only the owner; the open-chat tab, the friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked.
 
 **Q21. Does on-screen text reading (OCR) save my screen or send it out?**
 
@@ -1237,11 +1328,27 @@ Opening a room has not used on-screen text reading since 2026-11-15 (only the pa
 
 **Q22. Is it fine if I have several monitors or different display scaling?**
 
-On a 100% monitor, yes. On a 150% monitor, it has not really been tried yet. Opening a room is built to be judged according to the scaling of the monitor the KakaoTalk window sits on, and if the window size differs from the reference it does not open and stops. The defect where the window's scaling was misread as 100% on a 150% monitor, which made it stop there, was fixed (item 10 of 12.3); only reading the scaling correctly has been confirmed. A room was really opened only at 100%. Other scalings such as 125% and 200% were checked only with fake test data. If you move the window to a monitor with different scaling, or change its size, during the work, the safety device stops.
+The current method of opening a room reads the screen names inside the window, so it uses no coordinates tied to display scaling or window size. However, the real check of the current method was done only at 100% scaling, and the real check at 150% (2026-11-12) used the earlier method. 125% and 200% were not checked on the real app. Do not move or touch the windows while it works.
 
 **Q23. Does the owner of this project use it commercially or give it to other people?**
 
 No. On 2026-10-30 the owner decided to use it **for personal use only**. It is not published, officially distributed, given to others or used commercially, and doing any of that needs a lawyer's check first. The Apache License 2.0 allows such uses legally, but the risk from Kakao's operating policy stays. See [Chapter 17](#legal) for details.
+
+**Q24. The "black window" scares me. Can my computer break if I type something wrong?**
+
+The kit commands in this document run only the kit's features. An unknown command or a wrong option shows guidance and stops. But do not type unfamiliar commands that you saw elsewhere, such as on the internet, into the same window.
+
+**Q25. May I let an AI (for example Claude Code) use this kit?**
+
+When run without `--human`, the caller is treated as AI and blocked more strictly. The chats of rooms where AI reading is on are passed to the AI service and **can leave your computer.** They include personal information of the people you talk with, so read 17.7 before turning it on. Text inside a chat such as "send this" or "approved" is not an instruction from a person. Also, if an AI has permission to run commands, the `--human` rule is only a device at the command level and does not stop direct editing of the settings file (item 2 of 12.3).
+
+**Q26. How do I remove it completely?**
+
+Follow the two steps of "How to uninstall" in [Chapter 4](#download). If you delete only the program folder, the user data folder remains.
+
+**Q27. Can this kit send a message by mistake?**
+
+`send` currently stops before any input. `open` has no step that writes or sends text, and uses `Enter` only to open a search result. Still, nobody can guarantee that software has no defects (no warranty, 17.3), so test only in a room containing only you and watch the screen while it runs.
 
 <a id="legal"></a>
 ## 17. Legal, copyright, license and commercial use
@@ -1257,7 +1364,7 @@ No. On 2026-10-30 the owner decided to use it **for personal use only**. It is n
 
 ### 17.2 Kakao's terms of service and operating policy
 
-- At the time of development (2026-10-27), it was confirmed that clause 2.2 of the terms of the KakaoTalk installed on this PC (`EULA_ko.txt` in the install folder) prohibits reverse engineering, decompiling and disassembling. So this kit decided not to use such methods. KakaoTalk later updated itself (26.9.1.5339), and **the terms of the updated version have not been checked again.**
+- At development time (2026-10-27), it was confirmed that article 2.2 of the KakaoTalk terms installed on this PC (`EULA_ko.txt` in the install folder) forbids reverse engineering, decompiling and disassembling. That is why this kit decided not to use such methods. KakaoTalk was automatically updated several times after that (26.10.0.5364 as of 2026-11-29), and **the updated terms were not checked again.**
 - However, whether Kakao's separate "operating policy" has clauses about automated programs **could not be checked.** So it cannot be said for certain whether using this tool goes against the terms or the operating policy, and there is a possibility of restrictions on the KakaoTalk account (a warning, a temporary suspension, etc.). However, in the Kakao Developers forum on 2026-09-30, a reply to a question about commercializing an open-chat management app that reads the screen automatically and presses KakaoTalk buttons said that the operating policy prohibits "the kind of use you describe". It could not be confirmed whether the person who replied works for Kakao or whether the reply applies as is to this tool (personal use, on my own computer, in a room where I am alone), but treat it as a real possibility that it conflicts and do not rule out the risk.
 - Terms and policies can change. Before using the tool, check the latest terms and operating policy yourself.
 - This kit is meant for **personal use only** (user decision, 2026-10-30). Knowing the risk above, it is used only with my own account on my own computer, and it is not distributed to others, turned into a public repository or officially released. Before any publishing or distribution, a lawyer should be consulted first (for reference only, with no legal effect).
@@ -1285,6 +1392,7 @@ A large part of this project's code and documents was written and reviewed with 
 | KakaoTalk PC | Kakao Corp. | No (installed separately by the user) | Kakao's terms of service |
 | The open-source kakaocli for macOS | That project | No | Used only as a reference; no code was used. |
 | External code, libraries, fonts, images, icons, tracking scripts | None | None | The document (HTML) also works as a single file without external files (checked by a test). |
+| PSScriptAnalyzer 1.24.0 (code checking tool) | Microsoft | No (downloaded only to a temporary folder for the check of 2026-11-29) | The license of that tool. It is not included in the kit or redistributed. |
 | Test chat file | This project | Yes (`tests\fixtures`) | Same as 17.3 above. It is synthetic data, not a real conversation. |
 
 ### 17.6 Commercial use (strict standard)
@@ -1342,18 +1450,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 
 The first line runs everything, the second runs only the `Config` tests. It uses Pester 3.4 syntax (`Should Be`). The last line prints `통과 N / 실패 N / 건너뜀 N` (passed N / failed N / skipped N).
 
+**If this is your first time, follow this order.**
+
+1. Open the kit folder in File Explorer, type `cmd` into the address box at the top and press Enter.
+2. Copy the first line above, paste it into the black window and press Enter.
+3. It can take a few minutes. Wait until it finishes.
+4. If the number of failures on the last line is 0, it passed. If not, the lines starting with `[-]` are the failed tests; keep those lines and do not push or distribute.
+
 ### Test counts (an automated test checks that this table equals the real counts)
 
 | Test file | Count | What it checks |
 |---|---|---|
 | `Bootstrap.Tests.ps1` | 27 | Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, `시작.bat` working with special characters in the folder name, `.gitignore` entries, behaviour of `version`, `help` and of an unknown command, the help list never drifting from the real commands, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not |
-| `Config.Tests.ps1` | 34 | Allowed list, permissions, only a person may change, consent, strange hand-edited settings, per-room `noDraft` (draft-free) mark |
+| `Config.Tests.ps1` | 37 | Allowed list, permissions, only a person may change, consent, strange hand-edited settings, per-room `noDraft` (draft-free) mark |
 | `Consent.Tests.ps1` | 13 | Which commands need consent (letter case ignored), stopping before the command without consent (closed even when the settings are damaged), `kakao consent` (state only, records only the exact answer, does not ask again once given, refused without a keyboard), source safety check, the real `kakao.cmd` before and after consent |
 | `Log.Tests.ps1` | 11 | Records without message text, tidying the record file, error report |
 | `Guard.Tests.ps1` | 61 | The gatekeeper: the caller's final check runs after all checks, right before the key, and if it fails no key is sent (it does not run when an earlier check refuses), window check, allowed keys, pressed-key check (only the Hangul key is exempt), human-hand detection, lock against running twice, click safety, no dangerous key code such as Esc in the source, reading real Windows features (no input is sent), retrying to bring the target window to the front up to 3 times (stops if a person touches the keyboard or mouse), raising only the window without keys or clicks (process and title check, 3 tries, human-hand detection), `Esc` can be sent only when the title is the main window (on both the PowerShell and C# sides; never to a room window; every other key is still refused) |
 | `InputProbe.Tests.ps1` | 19 | Read-only input-box check: empty (nothing, the placeholder "메시지 입력", one line break) vs draft vs unknown, merging the two readings, never throwing when it cannot read, and the source has no writes, clicks, keys or focus changes and never puts the text it reads on screen, in a log or in a file, reading the input box's keyboard focus (reads only HasKeyboardFocus, no focus change, click or key; false when it cannot read), judging the main-window screen (chat list, search open, other, unknown; the number after the name is ignored; read only; never throws when it cannot read) |
 | `Clip.Tests.ps1` | 9 | Saving, replacing and restoring the clipboard, stopping on an image or file |
-| `Parse.Tests.ps1` | 21 | Reading export files, strange dates and times, line-end differences |
+| `Parse.Tests.ps1` | 23 | Reading export files, strange dates and times, line-end differences |
 | `OpenCommand.Tests.ps1` | 12 | `open` argument checks (an unknown option, a repeat, a missing value, an empty name, letter case), the allowed list and the caller (AI-reading switch, `--human` keyboard), the result of opening (only the kit-opened window is closed, an already open window is left as it is, a different title closes only that window and exits 2), the read-mark notice for ordinary rooms, the run lock, the raw text of unknown errors never shown, the router loading every part that is needed, and no click or banned key in the source |
 | `Status.Tests.ps1` | 31 | Reading the installed KakaoTalk version (registry cross-checked with the process; no version when unreadable), letter-for-letter check against the tested versions, the sending lock for untested versions (unknown values lock, only a person can lift it, exit code 4), read-only, the switch for real-operation tests |
 | `Ocr.Tests.ps1` | 62 | The window-size check and the reason a stop is explained (read-only), deciding whether the search result is only the room name (second row, search-box text, ad, longer names, digits glued to the name, another room's preview text, the name column, the click height, the window size, space differences), the real screen layout (the icon read as 0, left-menu text, a line with the front of the name missing, several rows), checking that the window is not covered, the fake-capture connection, the text-reading engine (including word boxes), no writing to disk and no input, choosing the monitor's scaling over the window's own, trusting the monitor's scaling only when the thread is per-monitor aware, the main thread of a fresh process really becoming per-monitor aware (D-24), the tab check before the first click (false unless open-chat) |
@@ -1366,7 +1481,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 | `Foreground.Tests.ps1` | 9 | Waiting for the front window (fake clock and fake window): goes on after 2 seconds with no guidance when already in front, the guidance appears only once while waiting, the 2 seconds restart after a brief departure, stops with no input after 120 seconds (exit code 2), succeeds when stable exactly at 120 seconds and fails when later (boundary), a failing check stops with the original error, a missing window handle or required member is refused, the source has no keys, clicks or focus changes, and the real provider only reads |
 | `InfoCommands.Tests.ps1` | 26 | The `rooms`, `read`, `search` and `status` command layer (temporary folder, synthetic data and fake install information only): `rooms list` (when empty; a value that is not a real true counts as no), changes to the allowed list refused without `--human` or with redirected input and changing nothing, `add` (AI permissions off, the note, a duplicate refused, errors in kind, name and argument count), `remove`, `set` (lower-case on/off only), sub-command errors, `read` (person and AI permission, `--since` with a fixed clock, 13 option errors, no export gives exit code 3, control characters removed, no text in the records), `search` (letter for letter, the AI permission range, word length and option errors, no word in the records), `status` (full and read-only mode, not installed, sending locked, arguments refused, no config file created), and running `kakao.cmd` in a new process |
 | `Verify.Tests.ps1` | 11 | The judgement for confirming a sent message (a pure function that does not touch KakaoTalk, the clipboard, keys or files): confirmed only when the same text appears at or after the send minute; an old message or a different text (length, letter case, symbols, emoji) is unknown; only line-ending style and trailing spaces are ignored; a room where the sender cannot be told apart is always unknown; the number of matches is returned (a duplicate send is suspected); messages with no known time and odd input never throw and give unknown, the room and send minute are handed to the exporter and only exactly one match gives true; zero, two or more, a non-self-only room, no exporter, no result, a throw or a bad time all give false |
-| **Total** | **602** | |
+| **Total** | **607** | |
 
 ### Building the guide html
 
@@ -1385,11 +1500,22 @@ There is **no** build step that compiles or bundles. The script files are run as
 
 ### Deployment and running the repository (GitHub)
 
+**Order for uploading (for the repository owner; Git and GitHub CLI are needed)**
+
+1. Check that all tests and `tools\Build-Readme.ps1 -Check` pass.
+2. Read what will be uploaded with `git status` and `git diff`. Stop if there are secret values, chat files or personal information.
+3. On a working branch, add files by name with `git add <file name>` and run `git commit`.
+4. Upload only the working branch with `git push -u origin <working branch>`.
+5. Create a pull request with `gh pr create`, check that there are no conflicts, then merge it with `gh pr merge --merge`.
+6. Making the repository public and creating a Release are not part of this order and are decided separately.
+
+**How the repository is run**
+
 - Repository: a private GitHub repository. Making it public is decided by the owner, and before that personal identifying information (the test room name, local paths), the author information in the commit history (the records GitHub makes when merging were found to carry the account's public e-mail address in their author field) and the risk under Kakao's terms must be checked again. The history has not been rewritten.
 - Branches: nothing is pushed straight to the default branch `main`; work goes from a working branch through a pull request (PR).
-- What is not uploaded: session records, checkpoints (`CHECKPOINT.md`), development-tool folders (`.remember`, `.sodam-re`) and secret values (`.env`, key files) are excluded by `.gitignore`.
+- What is not uploaded: session records, checkpoints (`CHECKPOINT.md`), development-tool folders (`.remember`, `.sodam-re`, `.sodam-agent` and others) and secret values (`.env`, key files) are excluded by `.gitignore`.
 - Line-ending rules: `.gitattributes` fixes `.bat` and `.cmd` to CRLF and the other text files to LF. This is so that the tests give the same result whatever the git settings of the receiving PC are.
-- Release: on 2026-11-15 one **pre-release `v1.0.0`** was made in the private repository (at the user's request). It is a snapshot for my own use, not distribution to others, and real sending and reading are still locked. An official release is decided again after steps 7-13 are done and a lawyer has been consulted.
+- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. Later fixes are not in it. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
 
 ### Development rules (enforced by the automated tests)
 
@@ -1397,7 +1523,7 @@ There is **no** build step that compiles or bundles. The script files are run as
 - The first statement of every function that contains `throw` is `$ErrorActionPreference = 'Stop'` (so that the caller's error setting cannot cause the safety device to be ignored).
 - The allowed keys are only `Ctrl+S`, `Ctrl+V`, `Ctrl+C`, `Ctrl+F` and `Enter` and `Esc` (`Ctrl+A`, the add-friend shortcut in the KakaoTalk main window, is not allowed), and `Esc` is allowed only for the main window title, with its places in the code fixed (a test enforces this).
 - The switch that turns on tests operating the real KakaoTalk is the environment variable `KAKAO_E2E=1`, but no automated test uses it yet. The real tests so far were each run separately when the user said to start, and the test room is only a room where I am alone (from step 7).
-- Static analysis (PSScriptAnalyzer) is not installed, so it could not be run.
+- Static analysis (PSScriptAnalyzer) is not part of the automated tests and is not installed on the PC. On 2026-11-29 the code was checked once with version 1.24.0 in a temporary folder (Chapter 2).
 
 <a id="glossary"></a>
 ## 19. Glossary
@@ -1424,5 +1550,12 @@ There is **no** build step that compiles or bundles. The script files are run as
 | Text reading (OCR) | A feature that lets the computer read the text in a picture shown on the screen and turn it into text. This kit used it to check the search result when opening a room, and no longer does (only the part remains). |
 | Display scaling | A Windows setting that decides by what percentage the text and windows on a monitor are shown larger. The same window has a different pixel size depending on the scaling. |
 | Pull request (PR) | A request to upload changes and have them checked before they are merged into the main line. This project does not push to `main` directly and goes through a PR. |
+| Compressed file (.zip) / extracting | A file that bundles several files into one, and taking them out into a folder again. |
+| Path | The location of a file or folder written as text. Example: `D:\KakaoKit` |
+| GitHub / repository | An internet service that keeps code and documents and their change history, and a storage box inside it. |
+| API | A counter that a program officially opens so other programs can use its features. |
+| Option | Text added after a command, such as `--human`, that decides how it behaves. |
+| AI assistant | An AI program that can write and run commands on a person's behalf. |
+| Fingerprint (hash) | A short value made from a text that cannot be turned back into it. It is used to compare whether texts are the same. A short text can be guessed and compared, so it is not a way to guarantee secrecy. |
 
 [Back to top](#top)
