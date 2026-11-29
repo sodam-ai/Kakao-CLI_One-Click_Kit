@@ -22,6 +22,10 @@ $script:SendAttemptKeep = 100
 # 두 번째 보내기가 실패해도 "확인됨"이 되거나, 성공해도 일치가 둘이라 "불명"이 되어 사람이 다시 보내게 된다(중복).
 # 90초 = 분 단위 내림(최대 60초) + 방 열기·붙여넣기에 걸리는 시간 여유. 이 값은 실제 카카오톡 확인으로 조정할 수 있다.
 $script:SendRepeatSeconds = 90
+# 같은 글 지문과 시각을 적은 뒤 이 초 안에만 Ctrl+V 와 Enter 를 보낸다. 키가 많이 늦은 뒤 키 뒤 기록까지 실패하면 90초를 앞 시각부터 세게 되어
+# 같은 분에 같은 글이 다시 허용될 수 있었다. 같은 분이 되지 않으려면 90 - (늦은 시간) 이 60초 이상이어야 해서 30초가 한계이고,
+# 시간 확인과 실제 키 입력 사이의 짧은 틈을 위해 5초를 남겨 25초로 둔다. 시간은 PC 시계가 아니라 경과 시간 타이머로 잰다.
+$script:SendKeyDeadlineSeconds = 25
 # 붙여넣기(Ctrl+V)를 보낸 뒤 클립보드를 되돌리기 전에 기다리는 시간. 카카오톡이 아직 붙여넣기 전인데 사용자의 원래 클립보드 글로 되돌리면
 # 그 글이 대신 전송될 수 있다(위험 R-04). Enter 가 실패해도 기다린다. 값(0.8초)은 측정 전 추정이며 실제 시험에서 확인해야 한다.
 $script:SendSettleMs = 800
@@ -112,10 +116,24 @@ function Get-DefaultSendProvider {
             $settleMs = $script:SendSettleMs
             $progress.ActionStarted = $false
             Use-TextClipboard -Text $text -Action {
+                # 늦었으면 아직 아무 키도 안 나갔으므로 ActionStarted 를 거짓으로 둔 채 멈춘다(같은 글 차단이 풀린다).
+                if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) { throw (New-KitError -Key 'send.keyTooLate' -ExitCode 2) }
                 $progress.ActionStarted = $true
-                Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title
+                # 키 함수는 창을 다시 올리고 확인하느라 시간이 걸릴 수 있어, 키를 보내는 바로 앞에서 한 번 더 확인한다(-FinalCheck).
+                # 블록을 닫지 않는다(클로저 금지, 위와 같은 이유): $progress 는 부르는 쪽 범위에서 찾는다.
+                Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title -FinalCheck {
+                    if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) { $progress.ActionStarted = $false; throw (New-KitError -Key 'send.keyTooLate' -ExitCode 2) } }
                 $progress.KeysSent = $true
-                try { Send-KeyCombo -Hwnd $hwnd -Keys 'Enter' -ExpectedTitle $title }
+                try {
+                    # 붙여넣기 뒤에 늦었으면 Enter 를 누르지 않는다. 글이 입력란에 남을 수 있어 경고한다.
+                    $enterCheck = {
+                        if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) {
+                            Add-KitWarning -Warning (Get-Msg -Key 'send.enterTooLate')
+                            throw (New-KitError -Key 'send.enterTooLate' -ExitCode 2)
+                        } }
+                    & $enterCheck
+                    Send-KeyCombo -Hwnd $hwnd -Keys 'Enter' -ExpectedTitle $title -FinalCheck $enterCheck
+                }
                 finally { Start-Sleep -Milliseconds $settleMs }
             } }
         # 보낸 글이 방에 나타났는지 확인하는 판정(Confirm-SentMessage). 메시지 목록은 $script:SendExporter 가 준다.
@@ -147,6 +165,18 @@ function Assert-SendTextValid {
 
 function Get-SendStatePath {
     return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json')
+}
+
+# 아직 키를 보내도 되는 시간인가. 타이머가 없거나 경과 시간을 읽을 수 없거나 음수이면 $false(모르면 보내지 않는다).
+function Test-SendKeyWithinDeadline {
+    param($Timer)
+    try {
+        if ($null -eq $Timer) { return $false }
+        $elapsed = $Timer.Elapsed
+        if ($elapsed -isnot [timespan]) { return $false }
+        return ($elapsed -ge [timespan]::Zero -and $elapsed.TotalSeconds -le $script:SendKeyDeadlineSeconds)
+    }
+    catch { return $false }
 }
 
 # 방 이름과 글(줄바꿈·줄 끝 공백 차이는 같은 글로 본다. 보낸 글 확인과 같은 기준)의 한 방향 지문. 기록 파일에 방 이름·본문을 남기지 않으려고 지문만 쓴다.
@@ -336,6 +366,8 @@ function Send-KakaoMessage {
 
             # 키가 하나라도 나갔으면 중간에 멈춰도 오류가 아니라 '불명'이고 다시 시도하지 않는다. 하나도 안 나갔으면 "실패"(예외)다.
             # 보낸 분(내보낸 시각은 지역 시각의 분 단위). 키가 나가기 바로 전에 잡는다.
+            # 키를 보낼 수 있는 시간은 여기서부터 잰다. 기록할 시각을 읽기 전에 타이머를 켜야 잰 시간이 실제보다 짧아지지 않는다.
+            $keyTimer = if ($Provider.ContainsKey('NewKeyTimer')) { & $Provider.NewKeyTimer } else { [System.Diagnostics.Stopwatch]::StartNew() }
             $keyTimeUtc = ([datetime](& $Provider.Now)).ToUniversalTime()
             $sentAt = $keyTimeUtc.ToLocalTime()
             # 아래에서 늦춰 적는 것은 같은 글 시각(at)뿐이다. 2초 간격의 기준(lastAttemptUtc)은 시도 시작 시각($now) 그대로 둔다:
@@ -344,7 +376,7 @@ function Send-KakaoMessage {
             $recordTime = if ($keyTimeUtc -lt $now) { $now } else { $keyTimeUtc }
             # 같은 글 지문과 시각을 여기서 기록한다(키가 나가기 전). 기록하지 못하면 키를 하나도 보내지 않고 멈춘다.
             Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $recordTime })
-            $progress = @{ KeysSent = $false }
+            $progress = @{ KeysSent = $false; KeyTimer = $keyTimer }
             $interrupted = $false
             try { [void](& $Provider.PasteEnter ([long]$opened.Hwnd) $Text $title $progress) }
             catch {

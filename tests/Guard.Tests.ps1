@@ -100,6 +100,35 @@ Describe 'Guard: Assert-InputTarget' {
 }
 
 Describe 'Guard: Send-KeyCombo' {
+    It 'runs the caller final check after every guard, immediately before the key is sent' {
+        $f = New-FakeProvider
+        $f.Foreground = 999
+        $f.RaiseOn = 2
+        Initialize-Guard $f
+        $script:calls = $f.Calls
+        # 사람 손 확인(마지막 입력 시각 읽기)까지 기록해, 마지막 확인이 그 뒤에서 도는지 본다.
+        $script:tickValue = $f.Tick
+        $f.Provider.LastInputTick = { [void]$script:calls.Add('tick'); $script:tickValue }
+        Send-KeyCombo -Hwnd 100 -Keys 'Ctrl+V' -ExpectedTitle '비밀방' -Provider $f.Provider -FinalCheck { [void]$script:calls.Add('final') }
+        $order = $f.Calls -join ','
+        # 키 바로 앞이 마지막 확인이고, 그 앞이 마지막 사람 손 확인이다. 키 뒤의 읽기는 다음 기준을 잡는 것이다.
+        $order | Should Match 'tick,final,Combo:100:11,56,tick$'
+    }
+
+    It 'sends no key when the caller final check throws, and does not run it when an earlier guard refuses' {
+        $f = New-FakeProvider
+        Initialize-Guard $f
+        { Send-KeyCombo -Hwnd 100 -Keys 'Enter' -ExpectedTitle '비밀방' -Provider $f.Provider -FinalCheck { throw 'too late' } } | Should Throw 'too late'
+        (Get-InputCalls $f).Count | Should Be 0
+
+        $f2 = New-FakeProvider
+        Initialize-Guard $f2
+        $script:finalRan = $false
+        { Send-KeyCombo -Hwnd 100 -Keys 'Enter' -ExpectedTitle '다른방' -Provider $f2.Provider -FinalCheck { $script:finalRan = $true } } | Should Throw
+        $script:finalRan | Should Be $false
+        (Get-InputCalls $f2).Count | Should Be 0
+    }
+
     It 'sends nothing when the title, process or foreground check fails' {
         foreach ($case in 'Title', 'Process', 'Foreground') {
             $f = New-FakeProvider

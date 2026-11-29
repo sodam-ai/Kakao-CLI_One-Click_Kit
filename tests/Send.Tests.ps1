@@ -44,6 +44,28 @@ function New-FakeSendProvider {
     return $s
 }
 
+# Elapsed 를 시험이 마음대로 정하는 가짜 경과 시간 타이머. 진짜 붙여넣기 제공자는 타이머가 없으면 키를 보내지 않는다.
+function New-FakeKeyTimer([double]$Seconds = 0) { return [pscustomobject]@{ Elapsed = [timespan]::FromTicks([long]($Seconds * [timespan]::TicksPerSecond)) } }
+
+# 같은 글 확인 시험들이 함께 쓰는 기준 시각과 "그 시각에 한 번 보내 보기" 도우미.
+$repeatBase = [datetime]::SpecifyKind([datetime]'2026-11-13T09:00:00', [System.DateTimeKind]::Utc)
+function Invoke-SendAt {
+    param([double]$Seconds, [string]$Text, [string]$Room = '테스트방', [string]$Caller = 'human', [string]$AttemptId = '')
+    $f = New-FakeSendProvider
+    $f.Verify = $true
+    $f.Now = $repeatBase.AddSeconds($Seconds)
+    $p = @{ Caller = $Caller; Room = $Room; Text = $Text; Yes = $true; Provider = $f.Provider }
+    if ($Caller -eq 'ai') { $p.AttemptId = $(if ($AttemptId) { $AttemptId } else { 'ai-' + [guid]::NewGuid().ToString('N').Substring(0, 8) }) }
+    $err = $null; $res = $null
+    try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
+    return [pscustomobject]@{ F = $f; Error = $err; Result = $res }
+}
+# 같은 글 90초 거절은 종료 코드와 이유를 함께 확인한다: 코드만 보면 다른 확인(2초 간격 등)에서 멈춰도 통과하고, 문구만 보면 종료 코드가 바뀌어도 통과한다.
+function Assert-RefusedAsRepeat($Refusal) {
+    $Refusal.ExitCode | Should Be 2
+    $Refusal.Message | Should Match '90초'
+}
+
 function Set-TestRooms([object[]]$Rooms) { Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = $Rooms }) }
 # NoDraft 기본값이 참인 것은 기존 시험이 "초안 없음 표시가 된 방"에서 원래 뜻대로 돌게 하려는 것이다. 새 시험은 -NoDraft $false 를 직접 쓴다.
 function New-TestRoom([string]$Name, [bool]$AiSend = $false, [bool]$Verified = $true, [bool]$CanSend = $true, [bool]$NoDraft = $true) {
@@ -595,7 +617,7 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys + ':' + $ExpectedTitle) }
         function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
         $p = Get-DefaultSendProvider
-        $progress = @{ KeysSent = $false }
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer) }
         & $p.PasteEnter 20 'a&b|c^d%e!' '테스트방' $progress
         ($script:ev -join ',') | Should Be 'set:a&b|c^d%e!,key:Ctrl+V:테스트방,key:Enter:테스트방,sleep:800,restore'
         $progress.KeysSent | Should Be $true
@@ -607,7 +629,7 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys); if ($Keys -eq 'Enter') { throw 'enter refused' } }
         function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
         $p = Get-DefaultSendProvider
-        $progress = @{ KeysSent = $false }
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer) }
         { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'enter refused'
         ($script:ev -join ',') | Should Be 'set:hello,key:Ctrl+V,key:Enter,sleep:800,restore'
         $progress.KeysSent | Should Be $true
@@ -619,7 +641,7 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys); throw 'guard refused' }
         function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
         $p = Get-DefaultSendProvider
-        $progress = @{ KeysSent = $false }
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer) }
         { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'guard refused'
         ($script:ev -join ',') | Should Be 'set:hello,key:Ctrl+V,restore'
         $progress.KeysSent | Should Be $false
@@ -631,7 +653,7 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
         function Start-Sleep { param([int]$Milliseconds) }
         $p = Get-DefaultSendProvider
-        $progress = @{ KeysSent = $false }
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer) }
         { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'clipboard holds an image'
         $progress.ContainsKey('ActionStarted') | Should Be $true
         ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $false) | Should Be $true
@@ -640,9 +662,222 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
         function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) throw 'guard refused or only part of the keys went in' }
         $p = Get-DefaultSendProvider
-        $progress = @{ KeysSent = $false }
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer) }
         { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw 'guard refused or only part'
         ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $true) | Should Be $true
+    }
+}
+
+# 키는 지문·시각을 적은 뒤 25초 안에만 나간다. 늦은 키 뒤에 기록까지 실패하면 같은 분에 같은 글이 다시 허용될 수 있었기 때문이다.
+# 시간은 PC 시계가 아니라 경과 시간 타이머로 잰다(가짜 타이머 New-FakeKeyTimer 는 파일 위쪽).
+Describe 'Send: 키는 기록 뒤 25초 안에만 나간다 (늦은 키로 생기는 같은 분 중복 방지)' {
+    It 'real provider: refuses Ctrl+V once more than 25 seconds have passed, sends no key, and says the paste step never started' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) try { & $Action } finally { [void]$script:ev.Add('restore') } }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer 25.001) }
+        $e = Get-ThrownError { & $p.PasteEnter 20 'hello' '테스트방' $progress }
+        $e.ExitCode | Should Be 2
+        $e.Message | Should Be (Get-Msg -Key 'send.keyTooLate')
+        ($script:ev -join ',') | Should Be 'restore'
+        $progress.KeysSent | Should Be $false
+        ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $false) | Should Be $true
+    }
+
+    It 'real provider: exactly 25 seconds is still allowed for both keys' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer 25) }
+        & $p.PasteEnter 20 'hello' '테스트방' $progress
+        ($script:ev -join ',') | Should Be 'key:Ctrl+V,key:Enter'
+    }
+
+    It 'real provider: when the limit passes between Ctrl+V and Enter, Enter is not pressed, it still waits before restoring, and it warns that text may be left in the input box' {
+        Clear-KitWarnings
+        $script:ev = New-Object System.Collections.ArrayList
+        $script:timer = New-FakeKeyTimer 1
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) try { & $Action } finally { [void]$script:ev.Add('restore') } }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys); if ($Keys -eq 'Ctrl+V') { $script:timer.Elapsed = [timespan]::FromSeconds(26) } }
+        function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false; KeyTimer = $script:timer }
+        $e = Get-ThrownError { & $p.PasteEnter 20 'hello' '테스트방' $progress }
+        $e.Message | Should Be (Get-Msg -Key 'send.enterTooLate')
+        ($script:ev -join ',') | Should Be 'key:Ctrl+V,sleep:800,restore'
+        $progress.KeysSent | Should Be $true
+        @(Get-KitWarnings) -ccontains (Get-Msg -Key 'send.enterTooLate') | Should Be $true
+        Clear-KitWarnings
+    }
+
+    It 'real provider: refuses to send any key when the timer is missing or unreadable (fails closed)' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) }
+        $p = Get-DefaultSendProvider
+        foreach ($bad in @($null, [pscustomobject]@{ Elapsed = '00:00:01' }, [pscustomobject]@{ Elapsed = 1 }, (New-FakeKeyTimer -1), [pscustomobject]@{ Other = 1 }, 'timer')) {
+            $progress = @{ KeysSent = $false; KeyTimer = $bad }
+            (Get-ThrownError { & $p.PasteEnter 20 'hello' '테스트방' $progress }).ExitCode | Should Be 2
+        }
+        $progress = @{ KeysSent = $false }
+        (Get-ThrownError { & $p.PasteEnter 20 'hello' '테스트방' $progress }).ExitCode | Should Be 2
+        $script:ev.Count | Should Be 0
+    }
+
+    It 'real provider: a delay inside the key function itself (bringing the window to the front) is also caught, before Ctrl+V and before Enter' {
+        foreach ($slowKey in @('Ctrl+V', 'Enter')) {
+            Clear-KitWarnings
+            $script:ev = New-Object System.Collections.ArrayList
+            $script:timer = New-FakeKeyTimer 1
+            $script:slow = $slowKey
+            function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+            # 진짜 Send-KeyCombo 처럼: 창을 올리는 동안 시간이 흐르고, 그 뒤 마지막 확인을 부르고, 그 다음에야 키를 보낸다.
+            function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle, [scriptblock]$FinalCheck) if ($Keys -eq $script:slow) { $script:timer.Elapsed = [timespan]::FromSeconds(26) }; if ($null -ne $FinalCheck) { & $FinalCheck }; [void]$script:ev.Add('key:' + $Keys) }
+            function Start-Sleep { param([int]$Milliseconds) }
+            $p = Get-DefaultSendProvider
+            $progress = @{ KeysSent = $false; KeyTimer = $script:timer }
+            $e = Get-ThrownError { & $p.PasteEnter 20 'hello' '테스트방' $progress }
+            if ($slowKey -eq 'Ctrl+V') {
+                $e.Message | Should Be (Get-Msg -Key 'send.keyTooLate')
+                $script:ev.Count | Should Be 0
+                $progress.KeysSent | Should Be $false
+                ($progress.ActionStarted -is [bool] -and $progress.ActionStarted -eq $false) | Should Be $true
+            }
+            else {
+                $e.Message | Should Be (Get-Msg -Key 'send.enterTooLate')
+                ($script:ev -join ',') | Should Be 'key:Ctrl+V'
+                $progress.KeysSent | Should Be $true
+                @(Get-KitWarnings) -ccontains (Get-Msg -Key 'send.enterTooLate') | Should Be $true
+            }
+        }
+        Clear-KitWarnings
+    }
+
+    It 'turns the timer on before reading the time that gets recorded' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $script:seq = New-Object System.Collections.ArrayList
+            $script:clock = $f.Now
+            $f.Provider.Now = { [void]$script:seq.Add('now'); $script:clock }
+            $f.Provider.NewKeyTimer = { [void]$script:seq.Add('timer'); New-FakeKeyTimer 0 }
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '순서' -Yes -Provider $f.Provider)
+            # 순서: 시도 시작 시각 -> 타이머 켜기 -> 기록할 시각 -> 키 뒤 시각
+            ($script:seq -join ',') | Should Be 'now,timer,now,now'
+        }
+    }
+
+    It 'the real stopwatch is already running while the recorded time is read (time spent there counts against the limit)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $script:nowCalls = 0
+            $script:clock = $f.Now
+            # 두 번째로 읽는 시각이 기록할 시각이다. 여기서 400ms 를 쓰면, 타이머가 먼저 켜졌을 때만 잰 시간이 400ms 이상이다.
+            $f.Provider.Now = { $script:nowCalls++; if ($script:nowCalls -eq 2) { [System.Threading.Thread]::Sleep(400) }; $script:clock }
+            $script:elapsedAtPaste = $null
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $script:elapsedAtPaste = $progress.KeyTimer.Elapsed.TotalMilliseconds; $progress.ActionStarted = $true; $progress.KeysSent = $true }
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '실제타이머' -Yes -Provider $f.Provider)
+            ($script:elapsedAtPaste -ge 390) | Should Be $true
+        }
+    }
+
+    It 'starts a running stopwatch before the same-text record is written and hands it to the paste step' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $script:seenTimer = $null
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) $script:seenTimer = $progress.KeyTimer; $progress.ActionStarted = $true; $progress.KeysSent = $true }
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '타이머' -Yes -Provider $f.Provider)
+            ($script:seenTimer -is [System.Diagnostics.Stopwatch]) | Should Be $true
+            $script:seenTimer.IsRunning | Should Be $true
+
+            $f2 = New-FakeSendProvider
+            $f2.Verify = $true
+            $f2.Now = $f.Now.AddMinutes(5)
+            $script:keyAtTimerStart = 'not called'
+            $script:statePath = Get-StateFilePath
+            $f2.Provider.NewKeyTimer = { $script:keyAtTimerStart = @((([System.IO.File]::ReadAllText($script:statePath)) | ConvertFrom-Json).attempts | Where-Object { $_.id -eq 'timer-0002' }).key; New-FakeKeyTimer 0 }
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '타이머둘' -Yes -AttemptId 'timer-0002' -Provider $f2.Provider)
+            $script:keyAtTimerStart | Should BeNullOrEmpty
+        }
+    }
+
+    It 'a send that is too late before Ctrl+V fails with no key, closes the window, and does not block the same text' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $script:ev = New-Object System.Collections.ArrayList
+            function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+            function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+            function Start-Sleep { param([int]$Milliseconds) }
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.PasteEnter = (Get-DefaultSendProvider).PasteEnter
+            $f.Provider.NewKeyTimer = { New-FakeKeyTimer 40 }
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '늦은시작' -Yes -Provider $f.Provider }
+            $e.Message | Should Be (Get-Msg -Key 'send.keyTooLate')
+            $script:ev.Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -eq 'Verify' }).Count | Should Be 0
+            (Invoke-SendAt 5 '늦은시작').Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'a send that becomes too late between Ctrl+V and Enter is unknown, never presses Enter, and keeps blocking the same text' {
+        Use-TempHome {
+            Clear-KitWarnings
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $script:ev = New-Object System.Collections.ArrayList
+            $script:timer = New-FakeKeyTimer 1
+            function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+            function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys); $script:timer.Elapsed = [timespan]::FromSeconds(40) }
+            function Start-Sleep { param([int]$Milliseconds) }
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.PasteEnter = (Get-DefaultSendProvider).PasteEnter
+            $f.Provider.NewKeyTimer = { $script:timer }
+            $res = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '늦은엔터' -Yes -Provider $f.Provider
+            $res.Status | Should Be 'unknown'
+            ($script:ev -join ',') | Should Be 'key:Ctrl+V'
+            @($f.Calls | Where-Object { $_ -eq 'Verify' }).Count | Should Be 0
+            Assert-RefusedAsRepeat (Invoke-SendAt 30 '늦은엔터').Error
+            Clear-KitWarnings
+        }
+    }
+
+    It 'the double failure can no longer happen: a 40 second delay plus an unwritable later record sends no key, even if the PC clock went backwards meanwhile' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $script:ev = New-Object System.Collections.ArrayList
+            $script:timer = New-FakeKeyTimer 0
+            $script:tmpPath = (Get-StateFilePath) + '.tmp'
+            # 클립보드 준비가 40초 걸리고, 그 사이에 기록 파일을 더는 쓸 수 없게 된다.
+            function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) $script:timer.Elapsed = [timespan]::FromSeconds(40); New-Item -ItemType Directory -Path $script:tmpPath | Out-Null; & $Action }
+            function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+            function Start-Sleep { param([int]$Milliseconds) }
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Now = $repeatBase
+            $f.Provider.FocusInput = { param($hwnd, $title) $f.Now = $f.Now.AddHours(-1) }.GetNewClosure()
+            $f.Provider.PasteEnter = (Get-DefaultSendProvider).PasteEnter
+            $f.Provider.NewKeyTimer = { $script:timer }
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '두실패' -Yes -Provider $f.Provider }
+            $e.Message | Should Be (Get-Msg -Key 'send.keyTooLate')
+            $script:ev.Count | Should Be 0
+            Remove-Item -LiteralPath $script:tmpPath -Force
+            # 키가 없었어도 차단을 푸는 기록까지 실패하면, 안전 쪽으로 같은 글 차단은 남는다.
+            Assert-RefusedAsRepeat (Invoke-SendAt 30 '두실패').Error
+        }
     }
 }
 
@@ -1096,23 +1331,6 @@ Describe 'Send: 시작할 때 카카오톡 버전을 기록한다 (본문은 기
 # 같은 방에 같은 글을 90초 안에 다시 보내지 않는다. 카카오톡 내보내기의 시각은 분 단위라서, 같은 분에 같은 글이 이미 있으면
 # 두 번째 보내기가 실패해도 먼저 보낸 글 하나로 "확인됨"이 되거나, 성공해도 일치가 둘이라 "불명"이 되어 사람이 다시 보내게 된다(중복).
 # (2026-11-26 Codex 독립 검증이 지적했고 코드로 재확인함. 시도 사이 최소 간격은 2초뿐이라 막혀 있지 않았다.)
-$repeatBase = [datetime]::SpecifyKind([datetime]'2026-11-13T09:00:00', [System.DateTimeKind]::Utc)
-function Invoke-SendAt {
-    param([double]$Seconds, [string]$Text, [string]$Room = '테스트방', [string]$Caller = 'human', [string]$AttemptId = '')
-    $f = New-FakeSendProvider
-    $f.Verify = $true
-    $f.Now = $repeatBase.AddSeconds($Seconds)
-    $p = @{ Caller = $Caller; Room = $Room; Text = $Text; Yes = $true; Provider = $f.Provider }
-    if ($Caller -eq 'ai') { $p.AttemptId = $(if ($AttemptId) { $AttemptId } else { 'ai-' + [guid]::NewGuid().ToString('N').Substring(0, 8) }) }
-    $err = $null; $res = $null
-    try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
-    return [pscustomobject]@{ F = $f; Error = $err; Result = $res }
-}
-# 같은 글 90초 거절은 종료 코드와 이유를 함께 확인한다: 코드만 보면 다른 확인(2초 간격 등)에서 멈춰도 통과하고, 문구만 보면 종료 코드가 바뀌어도 통과한다.
-function Assert-RefusedAsRepeat($Refusal) {
-    $Refusal.ExitCode | Should Be 2
-    $Refusal.Message | Should Match '90초'
-}
 function Write-RawSendState([string]$Json) {
     $path = Get-StateFilePath
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
