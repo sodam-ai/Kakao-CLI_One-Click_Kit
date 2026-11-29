@@ -495,8 +495,12 @@ Describe 'Guard: 실제 Win32 (입력은 보내지 않는다)' {
     }
 
     It 'the native layer refuses a real KakaoTalk window whose title does not match (status 2)' -Skip:$noKakaoWindow {
-        [KakaoWin32]::SendCombo($kakaoWindow[0].Hwnd, 'definitely-not-this-title', [byte[]](0x11, 0x53), 0) | Should Be 2
-        [KakaoWin32]::ClickAt($kakaoWindow[0].Hwnd, 'definitely-not-this-title', 0, 0, 1, 0) | Should Be 2
+        # 파일을 불러올 때 잡아 둔 창은 이 시험 전에 사라질 수 있다(알림 창 등). 사라진 번호는 1 이 나오므로, 쓰기 직전에 다시 고르고 오래 남는 메인 창을 먼저 쓴다.
+        $now = @(Get-KakaoWindows)
+        $target = @(@($now | Where-Object { $_.Title -ceq '카카오톡' }) + $now)[0]
+        $target | Should Not BeNullOrEmpty
+        [KakaoWin32]::SendCombo($target.Hwnd, 'definitely-not-this-title', [byte[]](0x11, 0x53), 0) | Should Be 2
+        [KakaoWin32]::ClickAt($target.Hwnd, 'definitely-not-this-title', 0, 0, 1, 0) | Should Be 2
     }
 
     It 'HeldKey runs without throwing' {
