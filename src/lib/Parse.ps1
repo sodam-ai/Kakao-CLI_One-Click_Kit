@@ -7,10 +7,11 @@
 
 $script:ReExportHeader = New-Object System.Text.RegularExpressions.Regex('^(?<room>.+?)(?: 님과)? 카카오톡 대화\s*$')
 $script:ReExportSaved = New-Object System.Text.RegularExpressions.Regex('^저장한 날짜 : (?<d>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*$')
-$script:ReExportDate = New-Object System.Text.RegularExpressions.Regex('^-{3,}\s*(?<y>\d{4})년\s*(?<mo>\d{1,2})월\s*(?<d>\d{1,2})일.*?-{3,}\s*$')
+# 날짜·시각의 숫자는 [0-9] 만 받는다. 숫자 약자(d)는 아랍계·전각 숫자도 받아들이는데, 그런 줄은 [int] 변환이 시스템 오류를 내어 파일 전체 읽기가 멈췄다(남의 글 한 줄로 생김).
+$script:ReExportDate = New-Object System.Text.RegularExpressions.Regex('^-{3,}\s*(?<y>[0-9]{4})년\s*(?<mo>[0-9]{1,2})월\s*(?<d>[0-9]{1,2})일.*?-{3,}\s*$')
 # 시각은 12시간제(0~12시, 00~59분)만 인정한다. [오후 99:99] 같은 값은 메시지 머리글이 아니라 일반 글로 본다.
 # 글이 빈 메시지("[나] [오전 1:01]")도 머리글이다(뒤의 공백+글은 선택).
-$script:ReExportMessage = New-Object System.Text.RegularExpressions.Regex('^\[(?<n>[^\]]+)\] \[(?<ap>오전|오후) (?<h>1[0-2]|0?\d):(?<m>[0-5]\d)\](?: (?<t>.*))?$')
+$script:ReExportMessage = New-Object System.Text.RegularExpressions.Regex('^\[(?<n>[^\]]+)\] \[(?<ap>오전|오후) (?<h>1[0-2]|0?[0-9]):(?<m>[0-5][0-9])\](?: (?<t>.*))?$')
 
 function ConvertFrom-KakaoExport {
     param([Parameter(Mandatory)][string]$Path)

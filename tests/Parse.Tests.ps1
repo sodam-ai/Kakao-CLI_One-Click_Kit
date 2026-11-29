@@ -180,6 +180,37 @@ Describe 'Parse: 파일 형식 차이' {
         finally { Remove-Item -LiteralPath $p -Force }
     }
 
+    It 'does not throw on a date-shaped line written with non-ASCII digits; it stays part of the previous message' {
+        # 남이 쓴 한 줄(아랍계·전각 숫자) 때문에 파일 전체 읽기가 시스템 오류로 멈추면 안 된다. 공식 내보내기의 날짜 줄은 0-9 만 쓴다.
+        $arabic = -join (0x662, 0x660, 0x662, 0x666 | ForEach-Object { [char]$_ })
+        $fullwidth = -join (0xFF12, 0xFF10, 0xFF12, 0xFF16 | ForEach-Object { [char]$_ })
+        foreach ($year in $arabic, $fullwidth) {
+            $line = "--- ${year}년 1월 2일 ---"
+            $p = New-TempExport ("테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-10-27 04:10:00`r`n`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n[나] [오전 1:00] a`r`n$line`r`n[나] [오전 1:01] b`r`n")
+            try {
+                $m = @((ConvertFrom-KakaoExport -Path $p).Messages)
+                $m.Count | Should Be 2
+                $m[0].Text | Should Be "a`n$line"
+                $m[1].Timestamp | Should Be (New-Object DateTime 2026, 10, 21, 1, 1, 0)
+            }
+            finally { Remove-Item -LiteralPath $p -Force }
+        }
+    }
+
+    It 'does not read a header-shaped line with non-ASCII digits in its time as a new message' {
+        $arabicOne = [string][char]0x661
+        $fullwidthFive = [string][char]0xFF15
+        foreach ($line in "[남] [오전 0${arabicOne}:00] x", "[남] [오전 1:0${fullwidthFive}] x", "[남] [오전 1:${arabicOne}0] x") {
+            $p = New-TempExport ("테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-10-27 04:10:00`r`n`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n[나] [오전 1:00] a`r`n$line`r`n")
+            try {
+                $m = @((ConvertFrom-KakaoExport -Path $p).Messages)
+                $m.Count | Should Be 1
+                $m[0].Text | Should Be "a`n$line"
+            }
+            finally { Remove-Item -LiteralPath $p -Force }
+        }
+    }
+
     It 'parses a few thousand messages quickly' {
         $sb = New-Object System.Text.StringBuilder
         [void]$sb.Append("테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-10-27 04:10:00`r`n`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n")
