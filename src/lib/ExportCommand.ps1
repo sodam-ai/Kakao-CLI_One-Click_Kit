@@ -30,6 +30,29 @@ function Write-ExportWarnings {
     Clear-KitWarnings
 }
 
+# 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
+# 상대 경로, 드라이브 종류를 알 수 없는 경로는 거절한다(다른 사람의 대화가 PC 밖에 저장되지 않게, 저장 창에는 영문 경로만 확인했다).
+function Test-ExportDataDirLocal {
+    param(
+        [AllowEmptyString()][string]$Path,
+        [scriptblock]$DriveType = { param($root) (New-Object System.IO.DriveInfo($root)).DriveType }
+    )
+    if ($Path -cnotmatch '\A[A-Za-z]:[\\/][\x20-\x7E]*\z') { return $false }
+    try { $type = [System.IO.DriveType](& $DriveType $Path.Substring(0, 3)) }
+    catch { return $false }
+    return ($type -eq [System.IO.DriveType]::Fixed -or $type -eq [System.IO.DriveType]::Removable -or $type -eq [System.IO.DriveType]::Ram)
+}
+
+# 닫기 요청은 거절돼도 알려 주지 않으므로, 연 창이 실제로 사라졌는지 잠깐 지켜본다(읽기만). 남아 있으면 $false.
+function Test-ExportRoomWindowGone {
+    param([long]$Hwnd, [hashtable]$RoomProvider)
+    for ($i = 0; $i -lt 15; $i++) {
+        if (@(@(& $RoomProvider.Windows) | Where-Object { [long]$_.Hwnd -eq $Hwnd }).Count -eq 0) { return $true }
+        & $RoomProvider.Sleep 200
+    }
+    return $false
+}
+
 # 실제 부품 묶음. Room 과 Exporter 는 $null 이면 각 부품의 실제 제공자를 쓴다.
 function Get-DefaultExportCommandProvider {
     return @{
@@ -71,13 +94,14 @@ function Invoke-ExportCommand {
         Enter-KitLock
         $locked = $true
 
-        # 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
+        # 저장 위치부터 본다: 내보내기 부품은 영문 경로만 쓰고, 네트워크 폴더라면 설정을 읽기도 전에 멈춘다.
+        # (방을 연 뒤에야 거절되면 읽음 표시만 남으므로 키를 보내기 전이어야 한다.)
+        if (-not (Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir))) { throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3) }
+
+        # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
         if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 1) }
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
         $logRoom = [string]$room.name
-
-        # 내보내기 부품은 영문·숫자·기호로 된 저장 경로만 쓴다. 방을 연 뒤에야 거절되면 읽음 표시만 남으므로 키를 보내기 전에 확인한다.
-        if ([string](Get-KitPaths).DataDir -cnotmatch '\A[\x20-\x7E]+\z') { throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3) }
 
         if ([string](& $Provider.Mode) -cne 'full') {
             if ($caller -cne 'human') { throw (New-KitError -Key 'export.unverifiedAi' -ExitCode 4) }
@@ -100,7 +124,7 @@ function Invoke-ExportCommand {
         try {
             # 아래 블록은 닫지 않는다(클로저 금지: 닫힌 블록은 전역 함수만 보여 실제 실행에서 함수를 못 찾는다).
             $exportStoreRoom = [string]$opened.Title
-            $exportParams = @{ Room = $exportStoreRoom; OnExportFile = { param($file) [void](Update-ExportStore -Room $exportStoreRoom -SourcePath $file) } }
+            $exportParams = @{ Room = $exportStoreRoom; ExpectedHwnd = [long]$opened.Hwnd; OnExportFile = { param($file) [void](Update-ExportStore -Room $exportStoreRoom -SourcePath $file) } }
             if ($null -ne $Provider.Exporter) { $exportParams.Provider = $Provider.Exporter }
             $messages = @(Export-KakaoRoomMessages @exportParams)
         }
@@ -113,7 +137,12 @@ function Invoke-ExportCommand {
             # 성공하든 멈추든 키트가 연 창은 닫는다(그 창 자신의 제목일 때만 닫힌다). 실패해도 원래 결과를 바꾸지 않는다.
             $closeParams = @{ Opened = $opened }
             if ($null -ne $Provider.Room) { $closeParams.Provider = $Provider.Room }
-            try { [void](Close-KitOpenedWindow @closeParams) }
+            try {
+                [void](Close-KitOpenedWindow @closeParams)
+                $roomProvider = $Provider.Room
+                if ($null -eq $roomProvider) { $roomProvider = Get-DefaultRoomProvider }
+                if (-not (Test-ExportRoomWindowGone -Hwnd ([long]$opened.Hwnd) -RoomProvider $roomProvider)) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed')) }
+            }
             catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed')) }
             Remove-LeftoverExportTemps
         }

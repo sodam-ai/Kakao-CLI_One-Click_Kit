@@ -85,6 +85,28 @@ Describe 'Exporter: 정상 흐름' {
     }
 }
 
+Describe 'Exporter: 부른 쪽이 연 창에서만 한다(-ExpectedHwnd)' {
+    It '제목이 같아도 창 번호가 다르면(그사이 다른 창으로 바뀜) 키를 보내지 않는다' {
+        $f = New-FakeExporter; $f.RoomWindows = @((New-ExWin 3 '테스트방'))
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -ExpectedHwnd 2 }
+        $e.ExitCode | Should Be 2
+        (Get-KeyCalls $f).Count | Should Be 0
+    }
+    It '창 번호가 같으면 그 창에서 그대로 진행한다' {
+        $f = New-FakeExporter
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -ExpectedHwnd 2).Count | Should Be 1
+        (Get-ExCalls $f 'CtrlS:2:*').Count | Should Be 1
+    }
+    It '붙여넣은 뒤 파일 이름 칸의 포커스가 사라졌으면 Enter 를 보내지 않는다' {
+        $f = New-FakeExporter
+        $f.Provider.PasteText = { param($dlg, $text, $title) [void]$f.Calls.Add(('Paste:{0}:{1}' -f $dlg, $title)); $f.Pasted = $text; $f.Focus = $false }.GetNewClosure()
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 1
+        (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+    }
+}
+
 Describe 'Exporter: 시작 전 확인(하나라도 어긋나면 키 0)' {
     It '방 창이 없으면 멈추고 키를 보내지 않는다' {
         $f = New-FakeExporter; $f.RoomWindows = @()

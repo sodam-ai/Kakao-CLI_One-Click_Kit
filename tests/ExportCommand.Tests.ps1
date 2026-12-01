@@ -35,7 +35,7 @@ function New-FakeExportFlow {
         OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenSearch'); $s.Screen = 'chat-search' }.GetNewClosure()
         MainScreen  = { param($hwnd) $s.Screen }.GetNewClosure()
         CloseSearch = { param($hwnd, $title) [void]$s.Calls.Add('Key:Esc'); $s.Screen = 'chat-list' }.GetNewClosure()
-        CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)); if ($s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText) }; if ($s.CloseThrows) { throw 'close failed' } }.GetNewClosure()
+        CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)); if ($s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText) }; if ($s.CloseThrows) { throw 'close failed' }; if ($hwnd -eq 20 -and -not $s.CloseIgnored) { $s.RoomOpen = $false } }.GetNewClosure()
         Sleep       = { param($ms) }.GetNewClosure()
     }
     $exporter = @{
@@ -299,6 +299,31 @@ Describe 'ExportCommand: 중간에 멈추면 보관하지 않고 정리한다' {
         }
     }
 
+    It 'a close request that is silently ignored (the window stays) is reported; a window that really closes is not' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            (Invoke-X @('테스트방') (New-FakeExportFlow).Provider).Out | Should Not Match '닫지 못했습니다'
+            $f = New-FakeExportFlow
+            $f.CloseIgnored = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Out | Should Match '닫지 못했습니다'
+        }
+    }
+
+    It 'the opened room window is replaced by another window with the same title: exit 2, no Ctrl+S, nothing stored' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.OtherWin = New-XWin 21 '테스트방'
+            $f.Provider.Exporter.Windows = { @($f.MainWin, $f.OtherWin) }.GetNewClosure()
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            @($f.Calls | Where-Object { $_ -ceq 'Key:CtrlS' }).Count | Should Be 0
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
+        }
+    }
+
     It 'an unexpected error exits 3 without the raw text on screen, and frees the lock' {
         Use-TempHome {
             Set-XRooms @((New-XRoom 'open' $true))
@@ -329,6 +354,33 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
                 $f.Calls.Count | Should Be 0
             }
             finally { $env:KAKAO_KIT_HOME = $ascii }
+        }
+    }
+
+    It 'only a folder on a local drive is accepted: network paths, mapped network drives and relative paths are refused' {
+        $local = { param($root) [System.IO.DriveType]::Fixed }
+        Test-ExportDataDirLocal -Path 'C:\Users\me\AppData\Local\KakaoKit' -DriveType $local | Should Be $true
+        foreach ($bad in '\\server\share\kit', '\\?\C:\kit', '//server/share/kit', 'kit\data', 'C:kit', 'C:\한글', '') {
+            Test-ExportDataDirLocal -Path $bad -DriveType $local | Should Be $false
+        }
+        Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) [System.IO.DriveType]::Network } | Should Be $false
+        Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) throw 'cannot tell' } | Should Be $false
+        Test-ExportDataDirLocal -Path (Join-Path ([System.IO.Path]::GetTempPath()) 'kit') | Should Be $true
+    }
+
+    It 'a network data folder stops the command before anything else: exit 3, no call' {
+        Use-TempHome {
+            $keepHome = $env:KAKAO_KIT_HOME
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $env:KAKAO_KIT_HOME = '\\127.0.0.1\kk-no-such-share\kit'
+            try {
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 3
+                $r.Out | Should Match '내 PC 의 드라이브'
+                $f.Calls.Count | Should Be 0
+            }
+            finally { $env:KAKAO_KIT_HOME = $keepHome }
         }
     }
 

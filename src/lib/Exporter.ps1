@@ -73,7 +73,8 @@ function Stop-Export {
 # 방 창 하나에서 내보내기를 해 메시지 목록을 돌려준다. 어느 단계든 확인되지 않으면 던진다(종료 코드 2). 잠금은 부르는 쪽이 잡는다.
 # -OnExportFile 은 방 이름까지 확인된 저장 파일의 경로를 받는 선택 단계다(kakao export 의 보관). 임시 파일을 지우기 전에 한 번 부르고, 그 출력은 버린다.
 function Export-KakaoRoomMessages {
-    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile)
+    # -ExpectedHwnd 는 부른 쪽이 직접 연 방 창의 번호다. 주면 그 창일 때만 진행한다(제목이 같은 다른 창으로 바뀐 경우를 막는다).
+    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd)
     $ErrorActionPreference = 'Stop'
     if ([string]::IsNullOrEmpty($Room)) { Stop-Export '방 이름이 비어 있습니다' }
     if (-not $Provider) { $Provider = Get-DefaultExporterProvider }
@@ -82,7 +83,8 @@ function Export-KakaoRoomMessages {
     $roomWins = @($windows | Where-Object { Test-SameRoomName $_.Title $Room })
     if ($roomWins.Count -ne 1) { Stop-Export '열려 있는 방 창을 정확히 하나만 찾지 못했습니다' }
     $roomHwnd = [long]$roomWins[0].Hwnd
-    $path = & $Provider.MakePath
+    if ($PSBoundParameters.ContainsKey('ExpectedHwnd') -and $roomHwnd -ne $ExpectedHwnd) { Stop-Export '방 창이 처음에 연 창과 다릅니다' }
+    $path =& $Provider.MakePath
     if ($path -isnot [string] -or $path -cnotmatch '^[\x20-\x7E]+\.txt$') { Stop-Export '임시 저장 경로가 영문·숫자·기호만으로 된 .txt 경로가 아닙니다' }
     $before = @($windows | ForEach-Object { [long]$_.Hwnd })
     $dlgTitle = $script:ExporterDialogTitle
@@ -108,6 +110,9 @@ function Export-KakaoRoomMessages {
         & $Provider.PasteText $dlg $path $dlgTitle
         $shown = & $Provider.FileNameValue $dlg
         if ($shown -isnot [string] -or -not [string]::Equals($shown, $path, [System.StringComparison]::Ordinal)) { Stop-Export '파일 이름 칸의 값이 붙여넣은 경로와 다릅니다' }
+        # Enter 직전에 다시 본다: 값이 맞아도 포커스가 다른 곳(다른 단추 등)으로 옮겨 갔으면 Enter 가 그곳을 누른다.
+        $focus = & $Provider.FileNameFocus $dlg
+        if ($focus -isnot [bool] -or -not $focus) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' }
         & $Provider.PressEnter $dlg $dlgTitle
 
         $ready = $false

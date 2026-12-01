@@ -173,9 +173,9 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         @{ ExitCode = $proc.ExitCode; Out = $out }
     }
 
-    It 'before consent: open, send, read, search and rooms add stop with exit 1 and the consent message; version, help, status, rooms list and consent still work' {
+    It 'before consent: open, export, send, read, search and rooms add stop with exit 1 and the consent message; version, help, status, rooms list and consent still work' {
         Use-TempHome {
-            foreach ($c in 'open --room x', 'send --room x --text hi --dry-run', 'read x', 'search x', 'rooms add x --type open --human') {
+            foreach ($c in 'open --room x', 'export x','send --room x --text hi --dry-run', 'read x', 'search x', 'rooms add x --type open --human') {
                 $r = Invoke-RealConsentCli $c
                 $r.ExitCode | Should Be 1
                 $r.Out | Should Match '사용 동의가 필요합니다'
