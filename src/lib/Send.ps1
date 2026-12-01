@@ -245,6 +245,7 @@ function Save-SendState {
     param([Parameter(Mandatory)][datetime]$LastAttemptUtc, [Parameter(Mandatory)][object[]]$Entries)
     $ErrorActionPreference = 'Stop'
     $path = Get-SendStatePath
+    $step = 'write-temp'
     try {
         $dir = Split-Path -Parent $path
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -259,10 +260,14 @@ function Save-SendState {
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
         # 백업 경로는 진짜 null 이어야 한다. PowerShell 5.1 은 .NET 문자열 인자에 $null 을 넘겨도 빈 글자("")로 바꿔 "경로 형식이 올바르지 않다"는 오류가 난다
         # (직접 재현해 확인함). [NullString]::Value 를 쓰면 진짜 null 이 전달된다.
+        $step = 'replace'
         if (Test-Path -LiteralPath $path) { [System.IO.File]::Replace($tmp, $path, [NullString]::Value) }
         else { [System.IO.File]::Move($tmp, $path) }
     }
-    catch { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path) -ExitCode 2) }
+    catch {
+        if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'send-state' -Step $step -Exception $_.Exception } catch { } }
+        throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path) -ExitCode 2)
+    }
 }
 
 # 한 방에 한 글을 보낸다. 키가 나가기 전의 모든 검사는 "하나라도 틀리면 입력 0"이다.

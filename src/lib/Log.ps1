@@ -53,6 +53,18 @@ function Write-KitLog {
     catch { Add-KitWarning -Warning (Get-Msg -Key 'warn.logFailed') }
 }
 
+# 저장이 실패했을 때 원인을 찾을 단서만 남긴다: 어느 저장의 어느 단계에서 어떤 종류·번호의 오류였나.
+# 오류 문장은 남기지 않는다(전체 경로가 들어 있다). 이 기록이 실패해도 부르는 쪽의 원래 오류는 바뀌지 않는다.
+function Write-KitSaveFailure {
+    param([string]$Area, [string]$Step, [System.Exception]$Exception)
+    try {
+        $inner = $Exception
+        while ($null -ne $inner.InnerException) { $inner = $inner.InnerException }
+        Write-KitLog -Level 'warn' -Command 'save' -Result ('failed area={0} step={1} type={2} hresult=0x{3:x8}' -f $Area, $Step, $inner.GetType().Name, $inner.HResult)
+    }
+    catch { }
+}
+
 # 환경 정보 + 최근 기록 50줄. 사용자가 복사해서 개발자에게 보여주는 용도라 대화 내용이 들어갈 길이 없다.
 function New-KitErrorReport {
     $kakao = Get-Msg -Key 'report.unknown'
