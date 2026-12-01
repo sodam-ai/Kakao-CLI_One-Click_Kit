@@ -1,4 +1,4 @@
-﻿# 보낸 글 확인(VerifySent)에 쓸 "내보내기" 부품. 열려 있는 방 창에서 카카오톡 공식 대화 내보내기(Ctrl+S)를 한 번 하고, 저장된 파일을 읽어 메시지 목록을 돌려준다.
+﻿# "내보내기" 부품(kakao export 와 보낸 글 확인이 함께 쓴다). 열려 있는 방 창에서 카카오톡 공식 대화 내보내기(Ctrl+S)를 한 번 하고, 저장된 파일을 읽어 메시지 목록을 돌려준다.
 # 실제 확인(2026-11-15 D1·D2, 카카오톡 26.9.2.5342, 100%, 채팅 탭, 한국어)에 맞춰 만들었다:
 #   Ctrl+S → "다른 이름으로 저장" 창(#32770)이 0.8초쯤 뒤 뜸 → 파일 이름 칸(Edit, id 1001)에 처음부터 키보드 포커스가 있음 →
 #   임시 경로를 붙여넣고(클립보드는 저장→복원) → 칸의 값을 읽어 같은지 확인 → Enter → 파일이 0.8초쯤 뒤 생김 → ConvertFrom-KakaoExport 로 읽음.
@@ -9,7 +9,7 @@
 #   - 저장 창은 "제목과 종류가 정확히 맞고, 그것 하나만 새로 뜬" 경우에만 다룬다. 남은 저장 창은 그 창 자신의 제목으로만 닫는다.
 #   - 제목이 비었거나 낯선 새 창은 어떤 경우에도 닫지 않는다(D2 에서 제목 확인 없이 닫기 요청을 보낸 일이 있었다). 경고만 남긴다.
 #   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다).
-# 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다. 아직 Send 에 연결하지 않았다.
+# 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
 # 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse.
 
 $script:ExporterDialogTitle = '다른 이름으로 저장'
@@ -71,8 +71,9 @@ function Stop-Export {
 }
 
 # 방 창 하나에서 내보내기를 해 메시지 목록을 돌려준다. 어느 단계든 확인되지 않으면 던진다(종료 코드 2). 잠금은 부르는 쪽이 잡는다.
+# -OnExportFile 은 방 이름까지 확인된 저장 파일의 경로를 받는 선택 단계다(kakao export 의 보관). 임시 파일을 지우기 전에 한 번 부르고, 그 출력은 버린다.
 function Export-KakaoRoomMessages {
-    param([string]$Room, [hashtable]$Provider)
+    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile)
     $ErrorActionPreference = 'Stop'
     if ([string]::IsNullOrEmpty($Room)) { Stop-Export '방 이름이 비어 있습니다' }
     if (-not $Provider) { $Provider = Get-DefaultExporterProvider }
@@ -118,6 +119,7 @@ function Export-KakaoRoomMessages {
         if (-not $ready) { Stop-Export '저장된 파일이 시간 안에 생기지 않았습니다' }
         $parsed = & $Provider.ReadExport $path
         if ($null -eq $parsed -or -not (Test-SameRoomName $parsed.Room $Room)) { Stop-Export '내보낸 파일의 방 이름이 요청한 방과 다릅니다' }
+        if ($null -ne $OnExportFile) { [void](& $OnExportFile $path) }
         return @($parsed.Messages)
     }
     catch {
@@ -142,7 +144,7 @@ function Export-KakaoRoomMessages {
 }
 
 # 보내기(Send)의 내보내기 훅($script:SendExporter)에 넣을 스크립트 블록: 방 이름과 보낸 분을 받아 그 방의 메시지 목록을 돌려준다.
-# 지금은 Send 에 연결하지 않는다(실제 확인 라운드 D3 를 거친 뒤에 연결한다).
+# kakao send 명령이 실제 실행일 때 연결한다(SendCommand.ps1). 보내기는 잠겨 있어 지금은 불리지 않는다.
 function Get-DefaultSendExporter {
     return { param($room, $since) Export-KakaoRoomMessages -Room ([string]$room) }
 }

@@ -247,6 +247,42 @@ Describe 'Exporter: 임시 파일을 못 지우면 조용히 넘기지 않고 �
     }
 }
 
+Describe 'Exporter: 지우기 전에 파일을 넘기는 단계(-OnExportFile, kakao export 의 보관용)' {
+    It '방 이름이 확인된 뒤, 지우기 전에 임시 파일 경로로 한 번만 부르고, 돌려주는 목록은 그대로다(블록의 출력은 섞이지 않는다)' {
+        $f = New-FakeExporter
+        $script:seenPath = @(); $script:callsAtHook = $null
+        $r = @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -OnExportFile { param($p) $script:seenPath += $p; $script:callsAtHook = @($f.Calls) ; 'NOISE' })
+        $r.Count | Should Be 1
+        $r[0].Text | Should Be '안녕'
+        $script:seenPath.Count | Should Be 1
+        $script:seenPath[0] | Should Be $f.Path
+        @($script:callsAtHook | Where-Object { $_ -like 'Read' }).Count | Should Be 1
+        @($script:callsAtHook | Where-Object { $_ -like 'Delete' }).Count | Should Be 0
+        (Get-ExCalls $f 'Delete').Count | Should Be 1
+    }
+    It '방 이름이 다르면 부르지 않는다' {
+        $f = New-FakeExporter; $f.Parsed = [pscustomobject]@{ Room = '다른방'; SavedAt = $null; Messages = @() }
+        $script:hookCount = 0
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -OnExportFile { param($p) $script:hookCount++ } }
+        $e.ExitCode | Should Be 2
+        $script:hookCount | Should Be 0
+    }
+    It '블록이 키트 예외를 던지면 그 오류가 그대로 나가고 임시 파일은 지운다' {
+        $f = New-FakeExporter
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -OnExportFile { param($p) throw (New-KitError -Key 'export.storeFailed' -ExitCode 3) } }
+        $e.ExitCode | Should Be 3
+        $e.Message | Should Be (Get-Msg -Key 'export.storeFailed')
+        (Get-ExCalls $f 'Delete').Count | Should Be 1
+    }
+    It '블록이 알 수 없는 오류를 던져도 멈추고(종료 코드 2) 원문은 문구에 넣지 않으며 임시 파일은 지운다' {
+        $f = New-FakeExporter
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -OnExportFile { param($p) throw 'SECRET-HOOK' } }
+        $e.ExitCode | Should Be 2
+        $e.Message.Contains('SECRET-HOOK') | Should Be $false
+        (Get-ExCalls $f 'Delete').Count | Should Be 1
+    }
+}
+
 Describe 'Exporter: 안전 규칙을 소스에서 강제한다' {
     $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Exporter.ps1'))
     It '키는 Ctrl+S, Ctrl+V(붙여넣기), Enter 만 쓴다(Ctrl+A·Esc·Delete·Backspace·클릭 없음)' {
