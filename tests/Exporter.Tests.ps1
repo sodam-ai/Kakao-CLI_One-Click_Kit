@@ -45,7 +45,8 @@ function New-FakeExporter {
         FileNameFocus = { param($dlg) [void]$s.Calls.Add('Focus'); $s.Focus }.GetNewClosure()
         PasteText = { param($dlg, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}' -f $dlg, $title)); $s.Pasted = $text }.GetNewClosure()
         FileNameValue = { param($dlg) [void]$s.Calls.Add('Value'); if ($null -ne $s.BoxValue) { $s.BoxValue } else { $s.Pasted } }.GetNewClosure()
-        PressEnter = { param($dlg, $title) [void]$s.Calls.Add(('Enter:{0}:{1}' -f $dlg, $title)); $s.Phase = 2 }.GetNewClosure()
+        # 실제 Send-KeyCombo 처럼, 넘겨받은 마지막 확인을 키를 보내기 바로 앞에서 부른다.
+        PressEnter = { param($dlg, $title, $finalCheck) if ($null -ne $finalCheck) { & $finalCheck }; [void]$s.Calls.Add(('Enter:{0}:{1}' -f $dlg, $title)); $s.Phase = 2 }.GetNewClosure()
         FileReady = { param($p) [void]$s.Calls.Add('FileReady'); $s.FileAppears }.GetNewClosure()
         ReadExport = { param($p) [void]$s.Calls.Add('Read'); if ($s.ReadThrows) { throw 'bad export' }; $s.Parsed }.GetNewClosure()
         DeleteFile = { param($p) [void]$s.Calls.Add('Delete'); if ($s.DeleteThrows) { throw 'file in use' } }.GetNewClosure()
@@ -103,6 +104,36 @@ Describe 'Exporter: 부른 쪽이 연 창에서만 한다(-ExpectedHwnd)' {
         $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
         $e.ExitCode | Should Be 2
         (Get-ExCalls $f 'Paste:*').Count | Should Be 1
+        (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+    }
+}
+
+Describe 'Exporter: Enter 직전 확인은 창을 되찾은 뒤, 키를 보내기 바로 앞에서 한다' {
+    # 실제 Send-KeyCombo 는 창을 앞으로 다시 올린 뒤 -FinalCheck 를 부르고 키를 보낸다. 같은 이름의 $Provider 매개변수도 가진다.
+    function Invoke-ThroughDefaultEnter($f, [bool]$FocusComesBack) {
+        $script:xFake = $f; $script:xComesBack = $FocusComesBack
+        $f.Provider.PressEnter = (Get-DefaultExporterProvider).PressEnter
+        $f.Provider.PasteText = { param($dlg, $text, $title) [void]$f.Calls.Add(('Paste:{0}:{1}' -f $dlg, $title)); $f.Pasted = $text; $f.Focus = $false }.GetNewClosure()
+        function Send-KeyCombo {
+            param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle, [hashtable]$Provider, [scriptblock]$FinalCheck)
+            $Provider = @{}
+            $dlg = -1
+            $script:xFake.Focus = $script:xComesBack
+            if ($null -ne $FinalCheck) { [void](& $FinalCheck) }
+            [void]$script:xFake.Calls.Add(('Enter:{0}:{1}' -f $Hwnd, $ExpectedTitle)); $script:xFake.Phase = 2
+        }
+        Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider
+    }
+    It '터미널이 가져간 포커스를 창을 올려 되찾으면 정상으로 Enter 를 보낸다(미리 확인해 멈추지 않는다)' {
+        $f = New-FakeExporter
+        @(Invoke-ThroughDefaultEnter $f $true).Count | Should Be 1
+        (Get-ExCalls $f 'Enter:9:*').Count | Should Be 1
+    }
+    It '창을 올린 뒤에도 파일 이름 칸에 포커스가 없으면 Enter 를 보내지 않고 종료 코드 2' {
+        $f = New-FakeExporter
+        $e = Get-ThrownError { Invoke-ThroughDefaultEnter $f $false }
+        $e.ExitCode | Should Be 2
+        $e.Message | Should Match 'Enter 직전'
         (Get-ExCalls $f 'Enter:*').Count | Should Be 0
     }
 }

@@ -77,6 +77,8 @@ function Invoke-ExportCommand {
     Clear-KitWarnings
     $locked = $false
     $logRoom = '-'
+    # 데이터 폴더를 거절하면 기록도 쓰지 않는다(기록 폴더가 그 폴더 아래에 있다).
+    $logAllowed = $true
     try {
         $o = ConvertFrom-ExportArgv -Argv $Argv
         if ($null -ne $Provider) {
@@ -96,7 +98,10 @@ function Invoke-ExportCommand {
 
         # 저장 위치부터 본다: 내보내기 부품은 영문 경로만 쓰고, 네트워크 폴더라면 설정을 읽기도 전에 멈춘다.
         # (방을 연 뒤에야 거절되면 읽음 표시만 남으므로 키를 보내기 전이어야 한다.)
-        if (-not (Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir))) { throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3) }
+        if (-not (Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir))) {
+            $logAllowed = $false
+            throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3)
+        }
 
         # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
         if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 1) }
@@ -154,7 +159,7 @@ function Invoke-ExportCommand {
         return 0
     }
     catch [KakaoKitException] {
-        Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode)
+        if ($logAllowed) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode) }
         Write-ExportWarnings
         Write-Host $_.Exception.Message
         return [int]$_.Exception.ExitCode

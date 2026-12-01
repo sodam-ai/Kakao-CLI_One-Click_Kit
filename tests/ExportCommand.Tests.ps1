@@ -46,7 +46,7 @@ function New-FakeExportFlow {
         FileNameFocus = { param($dlg) $true }
         PasteText     = { param($dlg, $text, $title) [void]$s.Calls.Add('Key:SavePaste') }.GetNewClosure()
         FileNameValue = { param($dlg) $s.Path }.GetNewClosure()
-        PressEnter    = { param($dlg, $title) [void]$s.Calls.Add('Key:SaveEnter'); $s.Phase = 2; if (-not $s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText, (New-Object System.Text.UTF8Encoding($false))) } }.GetNewClosure()
+        PressEnter    = { param($dlg, $title, $finalCheck) if ($null -ne $finalCheck) { & $finalCheck }; [void]$s.Calls.Add('Key:SaveEnter'); $s.Phase = 2; if (-not $s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText, (New-Object System.Text.UTF8Encoding($false))) } }.GetNewClosure()
         FileReady     = { param($p) Test-Path -LiteralPath $p -PathType Leaf }
         ReadExport    = { param($p) ConvertFrom-KakaoExport -Path $p }
         DeleteFile    = { param($p) [System.IO.File]::Delete($p) }
@@ -374,8 +374,12 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
             Set-XRooms @((New-XRoom 'open' $true))
             $f = New-FakeExportFlow
             $env:KAKAO_KIT_HOME = '\\127.0.0.1\kk-no-such-share\kit'
+            # 거절한 폴더에는 기록도 쓰지 않는다(기록 폴더가 그 폴더 아래에 있다).
+            $script:xLogCalls = 0
+            function Write-KitLog { $script:xLogCalls++ }
             try {
                 $r = Invoke-X @('테스트방') $f.Provider
+                $script:xLogCalls | Should Be 0
                 $r.Exit | Should Be 3
                 $r.Out | Should Match '내 PC 의 드라이브'
                 $f.Calls.Count | Should Be 0

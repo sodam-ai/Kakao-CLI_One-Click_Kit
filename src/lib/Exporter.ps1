@@ -49,7 +49,7 @@ function Get-DefaultExporterProvider {
         PasteText     = { param($dlg, $text, $title) Use-TextClipboard -Text $text -Action { Send-KeyCombo -Hwnd $dlg -Keys 'Ctrl+V' -ExpectedTitle $title } }
         # 칸의 UIA 이름이 현재 값(붙여넣은 전체 경로)을 그대로 보여 준다(2026-11-15 D2 확인).
         FileNameValue = { param($dlg) $box = Get-ExporterFileNameBox -Dialog ([long]$dlg); if ($null -eq $box) { return $null }; return [string]$box.Current.Name }
-        PressEnter    = { param($dlg, $title) Send-KeyCombo -Hwnd $dlg -Keys 'Enter' -ExpectedTitle $title }
+        PressEnter    = { param($dlg, $title, $finalCheck) Send-KeyCombo -Hwnd $dlg -Keys 'Enter' -ExpectedTitle $title -FinalCheck $finalCheck }
         # 파일이 있고, 비어 있지 않고, 잠깐 사이에 크기가 변하지 않으면(쓰기가 끝났으면) 참.
         FileReady     = { param($p)
             if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return $false }
@@ -111,9 +111,15 @@ function Export-KakaoRoomMessages {
         $shown = & $Provider.FileNameValue $dlg
         if ($shown -isnot [string] -or -not [string]::Equals($shown, $path, [System.StringComparison]::Ordinal)) { Stop-Export '파일 이름 칸의 값이 붙여넣은 경로와 다릅니다' }
         # Enter 직전에 다시 본다: 값이 맞아도 포커스가 다른 곳(다른 단추 등)으로 옮겨 갔으면 Enter 가 그곳을 누른다.
-        $focus = & $Provider.FileNameFocus $dlg
-        if ($focus -isnot [bool] -or -not $focus) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' }
-        & $Provider.PressEnter $dlg $dlgTitle
+        # 여기서 바로 보지 않고 키 보내기의 마지막 확인으로 넘긴다: 터미널이 포커스를 가져간 경우는 저장 창을 다시 올린 뒤에 봐야 한다.
+        # 변수 이름은 Send-KeyCombo 의 매개변수($Provider, $Hwnd 등)와 겹치면 안 된다(블록은 그 함수 안에서 실행된다).
+        $exportFocusProbe = $Provider.FileNameFocus
+        $exportDialogHandle = $dlg
+        $beforeEnter = {
+            $stillThere = & $exportFocusProbe $exportDialogHandle
+            if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' }
+        }
+        & $Provider.PressEnter $dlg $dlgTitle $beforeEnter
 
         $ready = $false
         for ($i = 0; $i -lt $script:ExporterFilePollCount; $i++) {
