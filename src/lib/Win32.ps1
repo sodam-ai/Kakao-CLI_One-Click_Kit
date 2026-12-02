@@ -31,6 +31,7 @@ public static class KakaoWin32 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -105,6 +106,11 @@ public static class KakaoWin32 {
     public static long Root(long h) {
         if (h == 0) return 0;
         return GetAncestor(new IntPtr(h), 2).ToInt64();
+    }
+    // 창의 바로 위 주인 창(GW_OWNER = 4). 없으면 0. 읽기만 한다(2026-12-02 E0: 저장 창의 주인 = Ctrl+S 를 누른 방 창).
+    public static long Owner(long h) {
+        if (h == 0) return 0;
+        return GetWindow(new IntPtr(h), 4).ToInt64();
     }
     public static long RootAtPoint(int x, int y) {
         POINT p = new POINT();
@@ -254,6 +260,12 @@ function Get-DefaultInputProvider {
 
 # 창 좌표를 실제 화면 픽셀로 읽어야 하는 곳(화면 캡처, Ocr.ps1)이 DPI 설정을 켤 때 쓴다. [KakaoWin32]:: 호출은 이 파일에만 둔다.
 function Enable-KitDpiAwareness { [KakaoWin32]::EnableDpiAwareness() }
+
+# 창의 바로 위 주인 창 번호를 읽는다(읽기만, 입력·창 조작 없음). 주인이 없으면 0. 네이티브 클래스는 이 파일만 직접 부른다(Guard 시험).
+function Get-KakaoWindowOwner {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    return [long][KakaoWin32]::Owner($Hwnd)
+}
 
 # 창 DPI 와 모니터 DPI 중 쓸 값을 고른다. 모니터 값이 우선이다: 카카오톡 창은 "시스템 DPI 인식"이라 150% 모니터에서도 창 DPI 가 96 으로 나오지만 화면에는 150% 크기로 보인다(D-24).
 # 모니터 값은 호출한 스레드가 모니터별 DPI 인식(-Awareness 2)일 때만 믿는다: 아니면 모니터 값도 시스템 값으로 나와 같은 결함이 조용히 되살아난다(Codex 검증 지적).

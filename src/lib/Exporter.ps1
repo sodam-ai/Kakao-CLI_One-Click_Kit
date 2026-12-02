@@ -7,6 +7,7 @@
 #   - 쓰는 키는 Ctrl+S, Ctrl+V(붙여넣기), Enter 뿐이다. 클릭, 전체 선택, Esc, 지우기 키는 쓰지 않는다.
 #   - 저장 경로는 키트 데이터 폴더 아래 영문·숫자·기호(ASCII) 임시 경로만 쓴다(한글 경로는 확인하지 못했다).
 #   - 저장 창은 "제목과 종류가 정확히 맞고, 그것 하나만 새로 뜬" 경우에만 다룬다. 남은 저장 창은 그 창 자신의 제목으로만 닫는다.
+#   - 저장 창의 바로 위 주인 창이 Ctrl+S 를 누른 방 창과 같을 때만 경로를 붙여넣는다(2026-12-02 E0 실측: 3회 모두 일치, 다른 방과는 불일치. 한 PC·방 2개·수동으로 연 방 기준).
 #   - 제목이 비었거나 낯선 새 창은 어떤 경우에도 닫지 않는다(D2 에서 제목 확인 없이 닫기 요청을 보낸 일이 있었다). 경고만 남긴다.
 #   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다).
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
@@ -44,6 +45,8 @@ function Get-DefaultExporterProvider {
         WaitIdle      = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
         # 키 하나도 가드를 거친다(대상 창·제목·맨 앞·사람 손 확인).
         PressCtrlS    = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+S' -ExpectedTitle $title }
+        # 저장 창의 바로 위 주인 창 번호(읽기만). 정상이면 Ctrl+S 를 누른 방 창이다(2026-12-02 실측).
+        DialogOwner   = { param($dlg) Get-KakaoWindowOwner -Hwnd ([long]$dlg) }
         FileNameFocus = { param($dlg) $box = Get-ExporterFileNameBox -Dialog ([long]$dlg); return ($null -ne $box -and $box.Current.HasKeyboardFocus -eq $true) }
         # 닫지 않은 블록(.GetNewClosure() 없음): 라이브러리를 스크립트 안에서 불러온 실제 실행에서 함수를 찾아야 한다(Room.ps1 와 같은 이유).
         PasteText     = { param($dlg, $text, $title) Use-TextClipboard -Text $text -Action { Send-KeyCombo -Hwnd $dlg -Keys 'Ctrl+V' -ExpectedTitle $title } }
@@ -62,6 +65,14 @@ function Get-DefaultExporterProvider {
         CloseWindow   = { param($hwnd, $title) Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title }
         Sleep         = { param($ms) Start-Sleep -Milliseconds $ms }
     }
+}
+
+# 저장 창의 주인 창 번호가 Ctrl+S 를 누른 방 창과 같은지 본다. 숫자(long·int)가 아니거나 0(주인 없음)이거나 다르면 거짓.
+function Test-ExporterDialogOwner {
+    param($Owner, [long]$RoomHwnd)
+    if ($Owner -isnot [long] -and $Owner -isnot [int]) { return $false }
+    if ([long]$Owner -eq 0) { return $false }
+    return ([long]$Owner -eq $RoomHwnd)
 }
 
 function Stop-Export {
@@ -102,7 +113,12 @@ function Export-KakaoRoomMessages {
             if ($dialogs.Count -gt 0) { break }
         }
         if ($dialogs.Count -ne 1) { Stop-Export '저장 창이 확인되지 않았습니다' }
-        $dlg = [long]$dialogs[0].Hwnd
+        # 이 저장 창이 Ctrl+S 를 누른 그 방 창에 딸린 창인지 확인한다(다른 방·메인 창에서 뜬 저장 창에 경로를 붙이는 사고를 막는다).
+        # 읽을 수 없거나 숫자가 아니거나 0(주인 없음)이거나 다르면 키를 더 보내지 않는다.
+        # 주인이 확인되지 않은 창은 $dlg 에 넣지 않는다: 정리 단계가 닫지 않고(다른 방의 창일 수 있음) 낯선 새 창으로 경고만 남긴다.
+        $dlgCandidate = [long]$dialogs[0].Hwnd
+        if (-not (Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlgCandidate) -RoomHwnd $roomHwnd)) { Stop-Export '저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' }
+        $dlg = $dlgCandidate
         if ($new.Count -ne 1) { Stop-Export '저장 창 말고 다른 새 창이 함께 떴습니다' }
 
         $focus = & $Provider.FileNameFocus $dlg
@@ -115,9 +131,13 @@ function Export-KakaoRoomMessages {
         # 변수 이름은 Send-KeyCombo 의 매개변수($Provider, $Hwnd 등)와 겹치면 안 된다(블록은 그 함수 안에서 실행된다).
         $exportFocusProbe = $Provider.FileNameFocus
         $exportDialogHandle = $dlg
+        $exportOwnerProbe = $Provider.DialogOwner
+        $exportRoomHandle = $roomHwnd
         $beforeEnter = {
             $stillThere = & $exportFocusProbe $exportDialogHandle
             if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' }
+            # 주인 창도 Enter 직전에 다시 읽는다(처음 확인한 뒤 바뀌었으면 Enter 를 보내지 않는다).
+            if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { Stop-Export 'Enter 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' }
         }
         & $Provider.PressEnter $dlg $dlgTitle $beforeEnter
 

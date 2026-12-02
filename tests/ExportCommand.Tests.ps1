@@ -43,6 +43,7 @@ function New-FakeExportFlow {
         MakePath      = { $s.Path }.GetNewClosure()
         WaitIdle      = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
         PressCtrlS    = { param($hwnd, $title) [void]$s.Calls.Add('Key:CtrlS'); $s.Phase = 1 }.GetNewClosure()
+        DialogOwner   = { param($dlg) [long]20 }
         FileNameFocus = { param($dlg) $true }
         PasteText     = { param($dlg, $text, $title) [void]$s.Calls.Add('Key:SavePaste') }.GetNewClosure()
         FileNameValue = { param($dlg) $s.Path }.GetNewClosure()

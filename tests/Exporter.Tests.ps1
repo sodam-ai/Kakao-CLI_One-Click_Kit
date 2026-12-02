@@ -24,6 +24,8 @@ function New-FakeExporter {
         ExtraAfterSave = @()
         DialogGoesAway = $true
         Focus = $true
+        Owner = 2
+        OwnerReads = 0
         BoxValue = $null
         FileAppears = $true
         Path = 'C:\Temp\KakaoKit\verify\v12345678.txt'
@@ -42,6 +44,8 @@ function New-FakeExporter {
         MakePath = { [void]$s.Calls.Add('MakePath'); $s.Path }.GetNewClosure()
         WaitIdle = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
         PressCtrlS = { param($hwnd, $title) [void]$s.Calls.Add(('CtrlS:{0}:{1}' -f $hwnd, $title)); $s.Phase = 1 }.GetNewClosure()
+        # 저장 창(9)의 주인만 답한다. 다른 창 번호로 물으면 주인 없음(0): 엉뚱한 번호로 읽는 코드를 시험이 잡는다. OwnerAfter 가 있으면 두 번째 읽기부터 그 값(주인이 바뀐 경우).
+        DialogOwner = { param($dlg) [void]$s.Calls.Add('Owner'); if ([long]$dlg -ne 9) { return 0 }; $s.OwnerReads++; if ($s.OwnerReads -gt 1 -and $s.ContainsKey('OwnerAfter')) { return $s.OwnerAfter }; return $s.Owner }.GetNewClosure()
         FileNameFocus = { param($dlg) [void]$s.Calls.Add('Focus'); $s.Focus }.GetNewClosure()
         PasteText = { param($dlg, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}' -f $dlg, $title)); $s.Pasted = $text }.GetNewClosure()
         FileNameValue = { param($dlg) [void]$s.Calls.Add('Value'); if ($null -ne $s.BoxValue) { $s.BoxValue } else { $s.Pasted } }.GetNewClosure()
@@ -105,6 +109,91 @@ Describe 'Exporter: 부른 쪽이 연 창에서만 한다(-ExpectedHwnd)' {
         $e.ExitCode | Should Be 2
         (Get-ExCalls $f 'Paste:*').Count | Should Be 1
         (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+    }
+}
+
+Describe 'Exporter: 저장 창의 주인 창이 Ctrl+S 를 누른 방 창일 때만 붙여넣는다' {
+    # 2026-12-02 E0 실측: 저장 창의 바로 위 주인 창 = Ctrl+S 를 누른 방 창. 다르면 다른 방·메인 창에서 뜬 창일 수 있다.
+    It '주인 창이 같으면(2 = 2) 그대로 진행하고, 주인 확인은 붙여넣기보다 먼저이며 Enter 직전에 한 번 더 한다' {
+        $f = New-FakeExporter
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider).Count | Should Be 1
+        $order = @($f.Calls | Where-Object { $_ -eq 'Owner' -or $_ -like 'Paste:*' -or $_ -like 'Enter:*' })
+        ($order -join '|') | Should Be ('Owner|Paste:9:{0}|Owner|Enter:9:{0}' -f $dlgTitle)
+    }
+    It '주인 창이 다른 창(다른 방·메인 창)이면 붙여넣기와 Enter 를 보내지 않고 멈춘다' {
+        foreach ($other in @(1, 3, 99)) {
+            $f = New-FakeExporter; $f.Owner = $other
+            $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+            (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+            (Get-KeyCalls $f) -join '|' | Should Be ('CtrlS:2:{0}' -f $roomTitle)
+        }
+    }
+    It '주인 창이 없거나(0) 읽을 수 없거나(빈 값·문자) 숫자가 아니면 멈춘다' {
+        foreach ($bad in @(0, $null, 'abc', $true, 2.5)) {
+            $f = New-FakeExporter; $f.Owner = $bad
+            $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+            (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+        }
+    }
+    It '방 번호도 0이고 주인도 0(없음)인 경우에도 같다고 보지 않고 멈춘다' {
+        $f = New-FakeExporter; $f.RoomWindows = @((New-ExWin 0 '테스트방')); $f.Owner = 0
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+    }
+    It '기본 제공자의 주인 읽기는 실제 읽기 함수를 거치고 숫자(long)를 돌려준다(주인 없음 0, 번호 0도 0)' {
+        (Get-DefaultExporterProvider).DialogOwner.ToString() | Should Match 'Get-KakaoWindowOwner'
+        (Get-KakaoWindowOwner -Hwnd 0) | Should Be 0
+        (Get-KakaoWindowOwner -Hwnd 0) -is [long] | Should Be $true
+    }
+    It '주인 확인이 예외를 내면 붙여넣기 없이 멈추고, 주인이 확인되지 않은 저장 창은 닫지 않고 경고만 남긴다' {
+        $f = New-FakeExporter
+        $f.Provider.DialogOwner = { param($dlg) throw 'owner read failed' }
+        Clear-KitWarnings
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        (Get-KitWarnings).Count | Should Be 1
+    }
+    It '주인이 다른 창으로 확인된 저장 창(다른 방의 창일 수 있음)은 닫기 요청을 보내지 않고 경고만 남긴다' {
+        $f = New-FakeExporter; $f.Owner = 3
+        Clear-KitWarnings
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        (Get-KitWarnings).Count | Should Be 1
+    }
+    It '처음에는 주인이 맞았다가 Enter 직전에 바뀌면 Enter 를 보내지 않고, 주인이 확인된 저장 창은 자기 제목으로 닫는다' {
+        $f = New-FakeExporter; $f.OwnerAfter = 3
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+        (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
+    }
+    It '기본 제공자의 주인 읽기는 저장 창의 번호를 그대로 넘긴다(방 창이나 0 이 아님)' {
+        $script:ownerArg = $null
+        function Get-KakaoWindowOwner { param([long]$Hwnd) $script:ownerArg = $Hwnd; return [long]2 }
+        $r = & (Get-DefaultExporterProvider).DialogOwner 9
+        $script:ownerArg | Should Be 9
+        $r | Should Be 2
+    }
+    It '주인 확인 도구가 아예 없는 제공자는 붙여넣기 없이 멈춘다' {
+        $f = New-FakeExporter
+        $f.Provider.Remove('DialogOwner')
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+    }
+    It '-ExpectedHwnd 가 있어도 주인 창은 실제로 찾은 방 창과 비교한다' {
+        $f = New-FakeExporter; $f.Owner = 77
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -ExpectedHwnd 2 }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
     }
 }
 
@@ -351,7 +440,7 @@ Describe 'Exporter: 안전 규칙을 소스에서 강제한다' {
     }
     It '기본 제공자가 필요한 부품을 모두 갖추고, 보내기용 내보내기 훅은 스크립트 블록이다' {
         $p = Get-DefaultExporterProvider
-        foreach ($k in 'Windows', 'MakePath', 'WaitIdle', 'PressCtrlS', 'FileNameFocus', 'PasteText', 'FileNameValue', 'PressEnter', 'FileReady', 'ReadExport', 'DeleteFile', 'CloseWindow', 'Sleep') {
+        foreach ($k in 'Windows', 'MakePath', 'WaitIdle', 'PressCtrlS', 'DialogOwner', 'FileNameFocus', 'PasteText', 'FileNameValue', 'PressEnter', 'FileReady', 'ReadExport', 'DeleteFile', 'CloseWindow', 'Sleep') {
             ($p.ContainsKey($k) -and $p[$k] -is [scriptblock]) | Should Be $true
         }
         (Get-DefaultSendExporter) -is [scriptblock] | Should Be $true
