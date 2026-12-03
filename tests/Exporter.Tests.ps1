@@ -203,6 +203,25 @@ Describe 'Exporter: 저장 창의 주인 창이 Ctrl+S 를 누른 방 창일 때
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
         (Get-KitWarnings).Count | Should Be 0
     }
+    It '붙여넣기 직전에 파일 이름 칸 포커스가 사라지면 붙여넣기와 Enter 를 보내지 않는다(처음 확인 때는 포커스가 있었음)' {
+        $f = New-FakeExporter
+        $f.Reads = 0
+        $f.Provider.FileNameFocus = { param($dlg) [void]$f.Calls.Add('Focus'); $f.Reads++; return ($f.Reads -le 1) }.GetNewClosure()
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+    }
+    It '닫기 요청을 보낸 뒤 300 ms 기다렸다가 다시 보고, 저장 창이 스스로 사라진 정상 흐름에서는 기다리지 않는다' {
+        $f = New-FakeExporter; $f.DialogGoesAway = $false
+        $f.Provider.Sleep = { param($ms) [void]$f.Calls.Add(('Sleep:{0}' -f $ms)) }.GetNewClosure()
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        (Get-ExCalls $f 'Sleep:300').Count | Should Be 1
+        $g = New-FakeExporter
+        $g.Provider.Sleep = { param($ms) [void]$g.Calls.Add(('Sleep:{0}' -f $ms)) }.GetNewClosure()
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $g.Provider)
+        (Get-ExCalls $g 'Sleep:300').Count | Should Be 0
+    }
     It '실제 주인 읽기 함수는 이 시험이 만든 창의 주인 번호(0 이 아닌 값)를 돌려준다' {
         Add-Type -AssemblyName System.Windows.Forms
         $a = New-Object System.Windows.Forms.Form
