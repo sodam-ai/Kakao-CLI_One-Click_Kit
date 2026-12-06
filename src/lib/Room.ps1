@@ -98,6 +98,10 @@ function Open-KakaoRoom {
     if (Wait-KakaoFrontBeforeKey -Hwnd $main -Title $mainTitle -Provider $Provider -NoWait:$AfterFrontWait) {
         return (Open-KakaoRoom -Name $Name -Caller $Caller -Action $Action -Provider $Provider -AfterFrontWait)
     }
+    # 위의 첫 화면 읽기는 손 뗄 때까지 기다리고 창을 올리는 사이(최대 10초)에 낡을 수 있다(사람이 다른 탭을 누르면 채팅 목록이 아닌 화면에 Ctrl+F 가 나간다).
+    # 그래서 첫 키 직전에 한 번 더 읽고, 이 값으로 결정한다. 위의 첫 읽기는 아무것도 하기 전에 빨리 멈추기 위해 남겨 둔다.
+    $screen = [string](& $Provider.MainScreen $main)
+    if ($screen -cne 'chat-list' -and $screen -cne 'chat-search') { throw (New-KitError -Key 'room.unknownScreen' -ExitCode 2) }
     if ($screen -ceq 'chat-search') {
         # 이전 작업이 남긴 검색 화면: 검색창에 글자가 남아 있어 새 검색어가 덧붙으므로, 먼저 닫는다. 닫히지 않으면 더 입력하지 않는다.
         if (-not (Close-KakaoMainSearch -Main $main -Provider $Provider)) { throw (New-KitError -Key 'room.searchNotClosed' -ExitCode 2) }
