@@ -1,5 +1,5 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'Parse', 'Exporter')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'Parse', 'Foreground', 'Exporter')
 . (Join-Path $here '_Load.ps1')
 
 # 내보내기 부품(Exporter)을 가짜 제공자로 시험한다. 실제 카카오톡·키·클립보드·파일은 건드리지 않는다.
@@ -13,6 +13,8 @@ function New-ExWin([long]$Hwnd, [string]$Title, [string]$Class = 'EVA_Window_Dbl
 
 # 상태를 가진 가짜 제공자. Phase: 0 = 방 창만, 1 = Ctrl+S 후(저장 창), 2 = Enter 후(저장 창 사라짐).
 function New-FakeExporter {
+    # 닫은 블록(.GetNewClosure)은 이 파일의 함수를 못 찾으므로 던질 오류를 미리 만들어 둔다.
+    $stopErr = New-KitError -Key 'guard.notForeground' -ExitCode 2
     $s = @{
         Calls = (New-Object System.Collections.ArrayList)
         Phase = 0
@@ -34,16 +36,23 @@ function New-FakeExporter {
         ReadThrows = $false
         DeleteThrows = $false
         Pasted = $null
+        # 첫 키 직전의 창 올리기: Front 가 거짓이면 사람이 클릭하기를 기다린다. OnWait 는 기다리는 동안 일어나는 일을, Always 는 언제나 보이는 추가 창을 흉내 낸다.
+        Front = $true
+        WaitThrows = $false
+        OnWait = $null
+        Always = @()
     }
     $s.Parsed = [pscustomobject]@{ Room = '테스트방'; SavedAt = [datetime]'2026-11-15 13:06:00'; Messages = @([pscustomobject]@{ Timestamp = [datetime]'2026-11-15 13:05:00'; Sender = '나'; Text = '안녕' }) }
     $s.Provider = @{
         Windows = { [void]$s.Calls.Add('Windows')
-            $list = @($s.Main) + @($s.RoomWindows)
+            $list = @($s.Main) + @($s.RoomWindows) + @($s.Always)
             if ($s.Phase -eq 1) { if ($s.DialogAppears) { $list += $s.DialogWindow }; $list += @($s.ExtraOnCtrlS) }
             if ($s.Phase -eq 2) { if (-not $s.DialogGoesAway) { $list += $s.DialogWindow }; $list += @($s.ExtraAfterSave) }
             $list }.GetNewClosure()
         MakePath = { [void]$s.Calls.Add('MakePath'); $s.Path }.GetNewClosure()
         WaitIdle = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        Raise = { param($hwnd, $title) [void]$s.Calls.Add(('Raise:{0}:{1}' -f $hwnd, $title)); $s.Front }.GetNewClosure()
+        WaitForeground = { param($hwnd) [void]$s.Calls.Add(('WaitFg:{0}' -f $hwnd)); if ($s.WaitThrows) { throw $stopErr }; $s.Front = $true; if ($null -ne $s.OnWait) { & $s.OnWait } }.GetNewClosure()
         PressCtrlS = { param($hwnd, $title) [void]$s.Calls.Add(('CtrlS:{0}:{1}' -f $hwnd, $title)); $s.Phase = 1 }.GetNewClosure()
         # 저장 창(9)의 주인만 답한다. 다른 창 번호로 물으면 주인 없음(0): 엉뚱한 번호로 읽는 코드를 시험이 잡는다. OwnerAfter 가 있으면 두 번째 읽기부터 그 값(주인이 바뀐 경우).
         DialogOwner = { param($dlg) [void]$s.Calls.Add('Owner'); if ([long]$dlg -ne 9) { return 0 }; $s.OwnerReads++; if ($s.ContainsKey('OwnerAfter') -and $s.OwnerReads -ge $s.ChangeAt) { return $s.OwnerAfter }; return $s.Owner }.GetNewClosure()
@@ -88,6 +97,65 @@ Describe 'Exporter: 정상 흐름' {
         $f = New-FakeExporter
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
         (Get-ExCalls $f 'Close:*').Count | Should Be 0
+    }
+}
+
+# 첫 키(Ctrl+S) 직전: 방 창을 키 없이 올려 보고, 맨 앞이 안 되면 사람이 한 번 클릭하기를 기다린다. 기다렸으면 방 창과 기준 창 목록을 다시 읽는다. 다시 읽기 전에는 키가 하나도 나가지 않는다.
+Describe 'Exporter: 첫 키 직전 맨 앞 확인 (클릭 대기)' {
+    It '손 뗄 때까지 기다린 뒤, 첫 키 전에 방 창을 키 없이 올려 보고, 이미 맨 앞이면 기다리지 않는다' {
+        $f = New-FakeExporter
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        (Get-ExCalls $f 'Raise:*').Count | Should Be 1
+        (Get-ExCalls $f 'WaitFg:*').Count | Should Be 0
+        $iRaise = $f.Calls.IndexOf('Raise:2:' + $roomTitle)
+        $iRaise | Should BeGreaterThan $f.Calls.IndexOf('WaitIdle')
+        $iRaise | Should BeLessThan $f.Calls.IndexOf('CtrlS:2:' + $roomTitle)
+    }
+    It '올려도 맨 앞이 안 되면 클릭을 기다리고, 기다린 뒤 창 목록을 다시 읽은 다음에야 Ctrl+S 를 보낸다' {
+        $f = New-FakeExporter
+        $f.Front = $false
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider).Count | Should Be 1
+        (Get-ExCalls $f 'WaitFg:*').Count | Should Be 1
+        $iWait = $f.Calls.IndexOf('WaitFg:2')
+        $iKey = $f.Calls.IndexOf('CtrlS:2:' + $roomTitle)
+        $iWait | Should BeLessThan $iKey
+        @($f.Calls | Select-Object -Skip ($iWait + 1) | Where-Object { $_ -eq 'Windows' }).Count | Should BeGreaterThan 0
+        (Get-KeyCalls $f) -join '|' | Should Be ('CtrlS:2:{0}|Paste:9:{1}|Enter:9:{1}' -f $roomTitle, $dlgTitle)
+    }
+    It '기다림이 맨 앞 없이 끝나면 종료 코드 2 로 멈추고 키를 하나도 보내지 않는다' {
+        $f = New-FakeExporter
+        $f.Front = $false
+        $f.WaitThrows = $true
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).ExitCode | Should Be 2
+        (Get-KeyCalls $f).Count | Should Be 0
+    }
+    It '기다리는 동안 방 창이 사라지거나 다른 창으로 바뀌었으면 키를 보내지 않는다' {
+        $f = New-FakeExporter
+        $f.Front = $false
+        $swapped = @((New-ExWin 3 '테스트방'))
+        $f.OnWait = { $f.RoomWindows = $swapped }.GetNewClosure()
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).ExitCode | Should Be 2
+        (Get-KeyCalls $f).Count | Should Be 0
+        $g = New-FakeExporter
+        $g.Front = $false
+        $g.OnWait = { $g.RoomWindows = @() }.GetNewClosure()
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $g.Provider }).ExitCode | Should Be 2
+        (Get-KeyCalls $g).Count | Should Be 0
+    }
+    It '기다리는 동안 사람이 연 다른 창은 처음부터 있던 창으로 본다(저장 창과 함께 뜬 새 창으로 오해해 멈추지 않는다)' {
+        $f = New-FakeExporter
+        $f.Front = $false
+        $extra = @((New-ExWin 55 '다른창'))
+        $f.OnWait = { $f.Always = $extra }.GetNewClosure()
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider).Count | Should Be 1
+        (Get-ExCalls $f 'Close:55:*').Count | Should Be 0
+    }
+    It '진짜 제공자에 두 단계가 있고, 창을 올리거나 맨 앞을 읽기만 한다' {
+        $p = Get-DefaultExporterProvider
+        $p.ContainsKey('Raise') | Should Be $true
+        $p.ContainsKey('WaitForeground') | Should Be $true
+        $p.Raise.ToString() | Should Match 'Set-KakaoWindowFront'
+        $p.WaitForeground.ToString() | Should Match 'Wait-KakaoForeground'
     }
 }
 

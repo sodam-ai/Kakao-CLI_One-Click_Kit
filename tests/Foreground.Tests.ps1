@@ -89,3 +89,72 @@ Describe 'Foreground: 카카오톡이 맨 앞이 될 때까지 입력 0 으로 �
         ((& $p.NowMs) -is [long]) | Should Be $true
     }
 }
+
+# 첫 키 직전의 "창 올려 보기 → 안 되면 사람이 한 번 클릭하기를 입력 0 으로 기다림 → 손 뗄 때까지 기다려 기준 다시 잡기".
+# 가짜 제공자는 호출 순서만 기록한다. 실제 카카오톡·키·클릭은 없다.
+function New-FakeFrontProvider {
+    $s = @{ Calls = (New-Object System.Collections.ArrayList); RaiseResult = $true; WaitThrows = $false; IdleThrows = $false }
+    $stopErr = New-KitError -Key 'guard.notForeground' -ExitCode 2
+    $s.Provider = @{
+        Raise          = { param($hwnd, $title) [void]$s.Calls.Add(('Raise:{0}:{1}' -f $hwnd, $title)); $s.RaiseResult }.GetNewClosure()
+        WaitForeground = { param($hwnd) [void]$s.Calls.Add(('Wait:{0}' -f $hwnd)); if ($s.WaitThrows) { throw $stopErr } }.GetNewClosure()
+        WaitIdle       = { [void]$s.Calls.Add('Idle'); if ($s.IdleThrows) { throw $stopErr } }.GetNewClosure()
+    }
+    return $s
+}
+
+Describe 'Foreground: Wait-KakaoFrontBeforeKey (첫 키 직전, 입력 0)' {
+    It 'does not wait and returns false when raising the window brought it to the front' {
+        $f = New-FakeFrontProvider
+        (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $false
+        ($f.Calls -join ',') | Should Be 'Raise:20:방'
+    }
+
+    It 'waits for a person to click, then waits for hands-off to reset the input baseline, and returns true' {
+        $f = New-FakeFrontProvider
+        $f.RaiseResult = $false
+        (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $true
+        ($f.Calls -join ',') | Should Be 'Raise:20:방,Wait:20,Idle'
+    }
+
+    It 'treats anything but a single real true as "not in front" (no truthy guessing)' {
+        foreach ($odd in @($null, 1, 'True', @(), @($true, $true))) {
+            $f = New-FakeFrontProvider
+            $f.RaiseResult = $odd
+            (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $true
+            ($f.Calls -join ',') | Should Be 'Raise:20:방,Wait:20,Idle'
+        }
+    }
+
+    It 'stops with exit 2 when the wait ends without the window in front, and never resets the baseline' {
+        $f = New-FakeFrontProvider
+        $f.RaiseResult = $false
+        $f.WaitThrows = $true
+        (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider }).ExitCode | Should Be 2
+        ($f.Calls -join ',') | Should Be 'Raise:20:방,Wait:20'
+    }
+
+    It 'with -NoWait it never waits: in front returns false, not in front stops with exit 2 right after the raise' {
+        $f = New-FakeFrontProvider
+        (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider -NoWait) | Should Be $false
+        $g = New-FakeFrontProvider
+        $g.RaiseResult = $false
+        (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $g.Provider -NoWait }).ExitCode | Should Be 2
+        ($g.Calls -join ',') | Should Be 'Raise:20:방'
+    }
+
+    It 'stops with exit 2 when hands never come off after the click' {
+        $f = New-FakeFrontProvider
+        $f.RaiseResult = $false
+        $f.IdleThrows = $true
+        (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider }).ExitCode | Should Be 2
+    }
+
+    It 'refuses a missing window handle, an empty title and a provider without the needed members (exit 2, no call)' {
+        $f = New-FakeFrontProvider
+        (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 0 -Title '방' -Provider $f.Provider }).ExitCode | Should Be 2
+        (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '' -Provider $f.Provider }).ExitCode | Should Be 2
+        (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider @{ Raise = { $true } } }).ExitCode | Should Be 2
+        $f.Calls.Count | Should Be 0
+    }
+}

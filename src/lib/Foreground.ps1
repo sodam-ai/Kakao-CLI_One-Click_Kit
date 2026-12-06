@@ -2,6 +2,7 @@
 # 이 파일은 맨 앞 창을 "읽기만" 한다. 키·클릭·포커스 변경은 하지 않는다(시험이 소스를 검사해 강제한다).
 # 규칙: 카카오톡이 2초 연속 맨 앞이면 진행하고, 최대 120초 안에 안 되면 입력 0 으로 멈춘다(종료 코드 2).
 # [연결됨, 2026-11-15] 보내기의 입력란 포커스 확인(Send.ps1 의 Confirm-InputFocus)이 창을 키 없이 올려 본 뒤에도 맨 앞이 아닐 때만 이 대기로 넘어온다(마지막 수단).
+# [연결됨, 2026-12-06] 방 열기(Room.ps1)와 내보내기(Exporter.ps1)도 첫 키 직전에 같은 방식으로 쓴다(Wait-KakaoFrontBeforeKey). 2026-12-05 E1 에서 4번 중 2번 "맨 앞에 있지 않습니다"로 멈춘 일(원인은 추정).
 
 $script:ForegroundStableMs = 2000
 $script:ForegroundMaxWaitMs = 120000
@@ -48,4 +49,25 @@ function Wait-KakaoForeground {
         if (($now - $start) -ge $script:ForegroundMaxWaitMs) { throw (New-GuardError -Key 'guard.notForeground') }
         & $Provider.Sleep $script:ForegroundPollMs
     }
+}
+
+# 첫 키를 보내기 직전의 맨 앞 확인(방 열기·내보내기가 쓴다). 순서: 창을 키 없이 올려 본다(Raise) → 맨 앞이 아니면 사람이 한 번 클릭하기를 기다린다(WaitForeground)
+# → 클릭이 키보드·마우스 사용으로 잡히므로 손 뗄 때까지 기다려 사람 손 감지 기준을 다시 잡는다(WaitIdle). 이 함수는 키·클릭을 보내지 않는다.
+# 돌려주는 값: 기다렸으면 $true(부르는 쪽은 기다리는 동안 바뀐 화면·창을 처음부터 다시 읽어야 한다), 기다리지 않았으면 $false.
+# Raise 의 결과는 진짜 불리언 $true 하나일 때만 "맨 앞"으로 인정한다. 기다려도 맨 앞이 안 되면 WaitForeground 가 던진다(종료 코드 2).
+function Wait-KakaoFrontBeforeKey {
+    # -NoWait: 한 번 기다린 뒤 다시 읽은 두 번째 실행에서 쓴다. 올려도 맨 앞이 아니면 다시 기다리지 않고 멈춘다(종료 코드 2).
+    param([long]$Hwnd, [string]$Title, [hashtable]$Provider, [switch]$NoWait)
+    $ErrorActionPreference = 'Stop'
+    foreach ($member in 'Raise', 'WaitForeground', 'WaitIdle') {
+        if (-not $Provider -or -not $Provider.ContainsKey($member)) { throw (New-GuardError -Key 'guard.notForeground') }
+    }
+    if ($Hwnd -le 0) { throw (New-GuardError -Key 'guard.notForeground') }
+    if ([string]::IsNullOrEmpty($Title)) { throw (New-GuardError -Key 'guard.noExpectedTitle') }
+    $raised = @(& $Provider.Raise $Hwnd $Title)
+    if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $false }
+    if ($NoWait) { throw (New-GuardError -Key 'guard.notForeground') }
+    [void](& $Provider.WaitForeground $Hwnd)
+    [void](& $Provider.WaitIdle)
+    return $true
 }

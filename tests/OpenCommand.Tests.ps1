@@ -1,5 +1,5 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Room', 'OpenCommand')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Room', 'Foreground', 'OpenCommand')
 . (Join-Path $here '_Load.ps1')
 
 # kakao open 명령 계층 시험: 가짜 제공자만 쓴다. 실제 카카오톡은 건드리지 않는다.
@@ -9,6 +9,9 @@ function New-FakeOpenProvider {
     $s.Provider = @{
         Windows     = { [void]$s.Calls.Add('Windows'); if ($s.Queue.Count -gt 0) { $s.Last = @($s.Queue.Dequeue()) }; $s.Last }.GetNewClosure()
         WaitIdle    = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        # 첫 키 직전의 맨 앞 확인: 이 시험들에서는 창이 이미 맨 앞이다(기다림 자체의 시험은 Room 시험이 맡는다).
+        Raise       = { param($hwnd, $title) $true }
+        WaitForeground = { param($hwnd) }
         PressEnter  = { param($hwnd, $title) [void]$s.Calls.Add(('Enter:{0}:{1}' -f $hwnd, $title)); if ($s.Boom) { throw 'SECRET-RAW-ERROR' } }.GetNewClosure()
         PasteText   = { param($hwnd, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}' -f $hwnd, $title)) }.GetNewClosure()
         OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add(('OpenSearch:{0}' -f $hwnd)); $s.Screen = 'chat-search' }.GetNewClosure()

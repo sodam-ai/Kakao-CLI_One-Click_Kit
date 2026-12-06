@@ -1,5 +1,5 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Status', 'Room', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ExportCommand')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Status', 'Room', 'Foreground', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ExportCommand')
 . (Join-Path $here '_Load.ps1')
 
 # kakao export 명령 계층 시험. 방 열기와 키 입력은 가짜 제공자만 쓴다(실제 카카오톡은 건드리지 않는다).
@@ -30,6 +30,9 @@ function New-FakeExportFlow {
     $room = @{
         Windows     = { $list = @($s.MainWin); if ($s.RoomOpen -or $s.AlreadyOpen) { $list += $s.RoomWin }; $list }.GetNewClosure()
         WaitIdle    = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        # 첫 키 직전의 맨 앞 확인: 이 시험들에서는 창이 이미 맨 앞이다(기다림 자체의 시험은 Room·Exporter·Foreground 시험이 맡는다).
+        Raise       = { param($hwnd, $title) $true }
+        WaitForeground = { param($hwnd) }
         PressEnter  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenEnter'); if ($s.Boom) { throw 'SECRET-RAW-ERROR' }; $s.RoomOpen = $true }.GetNewClosure()
         PasteText   = { param($hwnd, $text, $title) [void]$s.Calls.Add('Key:OpenPaste') }.GetNewClosure()
         OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenSearch'); $s.Screen = 'chat-search' }.GetNewClosure()
@@ -42,6 +45,8 @@ function New-FakeExportFlow {
         Windows       = { $list = @($s.MainWin, $s.RoomWin); if ($s.Phase -eq 1 -and $s.DialogAppears) { $list += $s.DialogWin }; $list }.GetNewClosure()
         MakePath      = { $s.Path }.GetNewClosure()
         WaitIdle      = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        Raise         = { param($hwnd, $title) $true }
+        WaitForeground = { param($hwnd) }
         PressCtrlS    = { param($hwnd, $title) [void]$s.Calls.Add('Key:CtrlS'); $s.Phase = 1 }.GetNewClosure()
         DialogOwner   = { param($dlg) [long]20 }
         FileNameFocus = { param($dlg) $true }

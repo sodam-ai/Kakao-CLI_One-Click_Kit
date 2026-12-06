@@ -11,7 +11,7 @@
 #   - 제목이 비었거나 낯선 새 창은 어떤 경우에도 닫지 않는다(D2 에서 제목 확인 없이 닫기 요청을 보낸 일이 있었다). 경고만 남긴다.
 #   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다).
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
-# 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse.
+# 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse, Foreground(Wait-KakaoFrontBeforeKey).
 
 $script:ExporterDialogTitle = '다른 이름으로 저장'
 $script:ExporterDialogClass = '#32770'
@@ -43,6 +43,9 @@ function Get-DefaultExporterProvider {
             [void][System.IO.Directory]::CreateDirectory($dir)
             [System.IO.Path]::Combine($dir, ('v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')) }
         WaitIdle      = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
+        # 첫 키 직전의 맨 앞 확인(Wait-KakaoFrontBeforeKey): 창을 키 없이 올려 보고, 안 되면 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
+        Raise         = { param($hwnd, $title) Set-KakaoWindowFront -Hwnd ([long]$hwnd) -ExpectedTitle $title }
+        WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd)) }
         # 키 하나도 가드를 거친다(대상 창·제목·맨 앞·사람 손 확인).
         PressCtrlS    = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+S' -ExpectedTitle $title }
         # 저장 창의 바로 위 주인 창 번호(읽기만). 정상이면 Ctrl+S 를 누른 방 창이다(2026-12-02 실측).
@@ -105,6 +108,14 @@ function Export-KakaoRoomMessages {
     $exportState = @{ OwnerLost = $false }
 
     & $Provider.WaitIdle
+    # 첫 키(Ctrl+S) 직전: 방 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로, 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
+    # 기다리는 동안 방 창이 바뀌거나 다른 창이 열렸을 수 있으므로, 기다렸으면 방 창이 처음 그 창 하나뿐인지 다시 보고 기준 창 목록을 다시 잡는다(그 사이 생긴 창을 저장 창과 함께 뜬 새 창으로 오해하지 않게).
+    if (Wait-KakaoFrontBeforeKey -Hwnd $roomHwnd -Title $Room -Provider $Provider) {
+        $windows = @(& $Provider.Windows)
+        $roomAgain = @($windows | Where-Object { Test-SameRoomName $_.Title $Room })
+        if ($roomAgain.Count -ne 1 -or [long]$roomAgain[0].Hwnd -ne $roomHwnd) { Stop-Export '기다리는 동안 방 창이 바뀌었거나 사라졌습니다' }
+        $before = @($windows | ForEach-Object { [long]$_.Hwnd })
+    }
     try {
         & $Provider.PressCtrlS $roomHwnd $Room
         # 새로 생긴 창만 본다. 저장 창은 1초 안에 뜬다.
