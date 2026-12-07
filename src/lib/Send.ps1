@@ -58,7 +58,13 @@ function Confirm-InputFocus {
     if (-not $Provider) { $Provider = Get-DefaultFocusProvider }
     $raised = @(& $Provider.Raise $Hwnd $Title)
     $front = ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true)
-    if (-not $front) { [void](& $Provider.WaitForeground $Hwnd) }
+    if (-not $front) {
+        # 사람이 창을 눌러 준 것은 키보드·마우스 사용으로 잡히므로, 손을 뗄 때까지 기다려 사람 손 감지 기준을 다시 잡는다(방 열기·내보내기의 Wait-KakaoFrontBeforeKey 와 같은 순서).
+        # 손 떼기를 확인할 장치가 없으면 건너뛰지 않고 키 없이 멈춘다.
+        if (-not $Provider.ContainsKey('WaitIdle')) { throw (New-KitError -Key 'send.noInputFocus' -ExitCode 2) }
+        [void](& $Provider.WaitForeground $Hwnd)
+        [void](& $Provider.WaitIdle)
+    }
     $start = [long](& $Provider.NowMs)
     while ($true) {
         $focused = $false
@@ -77,7 +83,8 @@ function Get-DefaultFocusProvider {
     return @{
         Raise          = { param($hwnd, $title) Set-KakaoWindowFront -Hwnd ([long]$hwnd) -ExpectedTitle $title }
         WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd)) }
-        HasFocus       = { param($hwnd) Get-KakaoInputFocus -Hwnd ([long]$hwnd) }
+        WaitIdle       = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
+        HasFocus      = { param($hwnd) Get-KakaoInputFocus -Hwnd ([long]$hwnd) }
         NowMs          = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
         Sleep          = { param($ms) Start-Sleep -Milliseconds ([int]$ms) }
     }
@@ -136,13 +143,21 @@ function Get-DefaultSendProvider {
                 }
                 finally { Start-Sleep -Milliseconds $settleMs }
             } }
-        # 보낸 글이 방에 나타났는지 확인하는 판정(Confirm-SentMessage). 메시지 목록은 $script:SendExporter 가 준다.
-        # 내보내기 제공자는 아직 없다(Ctrl+S 저장 창 실측 D1·D2 뒤에 만든다): 그전에는 항상 못 읽으므로 결과는 불명이다. 판정은 보낸 분 이후의 정확히 1개 일치일 때만 확인됨이다.
+        # 키를 하나도 보내기 전에 방의 대화 목록을 읽어 둔다(보낸 뒤 목록과 비교할 기준). 메시지 목록은 $script:SendExporter 가 준다.
+        # 내보내기 제공자가 없으면(시험이 끼우지 않았고 명령 계층도 연결하지 않음) 던진다: 보낸 뒤 확인할 수 없는 채로 보내지 않는다.
+        # 내보내기 제공자는 (방 이름, $since) 를 받는다. 보내기 전 읽기는 $since 로 $null 을, 보낸 뒤 읽기(VerifySent)는 보낸 분을 넘긴다.
+        # 기본 내보내기(Get-DefaultSendExporter)는 $since 를 쓰지 않고 항상 방의 전체 목록을 준다. 시각 조건은 Confirm-SentMessage 가 마지막 새 글에만 건다.
         # 블록을 닫지 않는다(클로저 금지, 위와 같은 이유).
-        VerifySent = { param($room, $text, $attemptId, $sentAt)
+        ReadBaseline = { param($room)
+            if ($script:SendExporter -isnot [scriptblock]) { throw (New-KitError -Key 'send.baselineFailed' -ExitCode 2) }
+            & $script:SendExporter $room $null }
+        # 보낸 글이 방에 나타났는지 확인하는 판정(Confirm-SentMessage). 보낸 뒤 목록은 $script:SendExporter 가 주고, 보내기 전 목록($baseline)은 ReadBaseline 이 읽어 둔 것이다.
+        # 확인됨은 보낸 뒤 목록이 보내기 전 목록에서 정확히 1개(보낸 글)만 늘었을 때뿐이다. 한 번의 내보내기만으로는 확인되지 않는다.
+        # 블록을 닫지 않는다(클로저 금지, 위와 같은 이유).
+        VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline)
             $cfgRoom = Find-Room -Config (Get-KitConfig) -Name $room
             $self = ($null -ne $cfgRoom -and $cfgRoom.selfOnly -is [bool] -and $cfgRoom.selfOnly -eq $true)
-            Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $self -Export $script:SendExporter }
+            Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $self -Export $script:SendExporter -Baseline $baseline }
         CloseRoom  = { param($opened) [void](Close-KitOpenedWindow -Opened $opened) }
     }
 }
@@ -367,6 +382,20 @@ function Send-KakaoMessage {
                 }
                 & $Provider.WaitIdle
             }
+            # 보낼 글을 입력하기 전에 방의 대화 목록을 읽어 둔다. 보낸 뒤 목록과 비교해야만 확인됨이 되기 때문이다(한 번의 내보내기로는 확인하지 않는다).
+            # 주의: 목록을 읽는 일 자체가 내보내기라서 Ctrl+S·붙여넣기·Enter 를 쓴다(글 입력 키가 아니다). 저장 창이 닫힌 뒤 입력란 포커스가 돌아오는지는 실제 카카오톡에서 확인하지 못했다.
+            # 읽지 못하거나 읽는 장치가 없으면 키를 하나도 보내지 않고 멈춘다(보낸 뒤 확인할 수 없는 채로 보내면 같은 글을 다시 보내게 된다).
+            # 같은 글 지문은 아직 기록하기 전이라 이 멈춤은 같은 글을 막지 않는다. 키트가 내는 멈춤(사람 손 감지, 창 확인 등)은 그 이유 그대로 알린다.
+            $baseline = $null
+            if ($Provider.ContainsKey('ReadBaseline')) {
+                try { $baseline = @(& $Provider.ReadBaseline $title) }
+                catch { if ($_.Exception -is [KakaoKitException]) { throw }; $baseline = $null }
+            }
+            if ($baseline -isnot [array]) { throw (New-KitError -Key 'send.baselineFailed' -ExitCode 2) }
+            # @() 로 감싸면 $null 이나 글자 하나도 "1개짜리 목록"이 되므로, 항목이 모두 메시지 객체일 때만 읽은 것으로 본다(아니면 키 0 으로 멈춤).
+            foreach ($item in $baseline) {
+                if ($null -eq $item -or $item -is [string] -or $item -is [ValueType]) { throw (New-KitError -Key 'send.baselineFailed' -ExitCode 2) }
+            }
             [void](& $Provider.FocusInput ([long]$opened.Hwnd) $title)
 
             # 키가 하나라도 나갔으면 중간에 멈춰도 오류가 아니라 '불명'이고 다시 시도하지 않는다. 하나도 안 나갔으면 "실패"(예외)다.
@@ -407,7 +436,7 @@ function Send-KakaoMessage {
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
-            try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt) } catch { $verified = @() }
+            try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt $baseline) } catch { $verified = @() }
             if ($verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) {
                 return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $title)
             }

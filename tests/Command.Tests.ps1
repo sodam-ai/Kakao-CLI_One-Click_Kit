@@ -23,7 +23,9 @@ function New-FakeCmdProvider {
         WaitIdle   = { }.GetNewClosure()
         FocusInput = { param($hwnd, $title) [void]$s.Calls.Add('Focus') }.GetNewClosure()
         PasteEnter = { param($hwnd, $text, $title, $progress) [void]$s.Bodies.Add($text); [void]$s.Calls.Add('PasteEnter'); $progress.KeysSent = $true }.GetNewClosure()
-        VerifySent = { param($room, $text, $attemptId) $s.Verify }.GetNewClosure()
+        # 보내기 전 대화 목록 읽기(비교 기준). 이 파일의 시험은 명령 계층만 보므로 빈 목록을 돌려준다.
+        ReadBaseline = { param($room) @() }.GetNewClosure()
+        VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline) $s.Verify }.GetNewClosure()
         CloseRoom  = { param($opened) [void]$s.Calls.Add('Close') }.GetNewClosure()
     }
     return $s
