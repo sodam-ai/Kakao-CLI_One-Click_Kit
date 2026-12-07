@@ -270,6 +270,82 @@ Describe 'Bootstrap: kakao.cmd' {
     }
 }
 
+Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가려지지 않는다 (kakao.cmd, 시작.bat)' {
+    # 부모 환경에 errorlevel 이라는 일반 환경 변수가 있으면 cmd 는 %errorlevel% 을 진짜 종료 코드가 아니라 그 변수의 값으로 바꾼다.
+    # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(시작.bat, 앞으로의 메뉴)가 속는다.
+    # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 시작.bat 만 진짜로 실행한다.
+    # 변수는 자식 프로세스에만 넣는다(시험 프로세스의 환경은 건드리지 않는다).
+    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel) {
+        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
+            Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
+            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $env:ComSpec
+            $psi.Arguments = '/c ""' + (Join-Path $dir $Wrapper) + '""'
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.CreateNoWindow = $true
+            $psi.EnvironmentVariables['KK_STUB_CODE'] = $Code
+            if ($ShadowErrorlevel) { $psi.EnvironmentVariables['errorlevel'] = $ShadowErrorlevel }
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $proc.StandardInput.Close()
+            $done = $proc.WaitForExit(30000)
+            if (-not $done) { $proc.Kill() }
+            $out = $proc.StandardOutput.ReadToEnd()
+            return @{ TimedOut = (-not $done); ExitCode = $proc.ExitCode; Out = $out }
+        }
+        finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'control: kakao.cmd passes exit code 1 through when no errorlevel variable exists (proves the stub setup works)' {
+        $r = Invoke-WrapperWithStub 'kakao.cmd' '1' ''
+        $r.TimedOut | Should Be $false
+        $r.ExitCode | Should Be 1
+    }
+    It 'kakao.cmd still reports failure (1) when the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub 'kakao.cmd' '1' '0'
+        $r.TimedOut | Should Be $false
+        $r.ExitCode | Should Be 1
+    }
+    It 'kakao.cmd passes exit code 4 through when the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub 'kakao.cmd' '4' '0'
+        $r.ExitCode | Should Be 4
+    }
+    It 'kakao.cmd passes a negative exit code through when the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub 'kakao.cmd' '-196608' '0'
+        $r.ExitCode | Should Be -196608
+    }
+    It 'kakao.cmd still reports success (0) when the parent has an errorlevel variable set to 1' {
+        $r = Invoke-WrapperWithStub 'kakao.cmd' '0' '1'
+        $r.ExitCode | Should Be 0
+    }
+    It 'control: 시작.bat says in Korean that it could not run when the kit fails and no errorlevel variable exists' {
+        $r = Invoke-WrapperWithStub '시작.bat' '1' ''
+        $r.TimedOut | Should Be $false
+        $r.Out | Should Match '실행하지 못했습니다'
+    }
+    It '시작.bat still says it could not run when the kit fails (1) and the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub '시작.bat' '1' '0'
+        $r.TimedOut | Should Be $false
+        $r.Out | Should Match '실행하지 못했습니다'
+    }
+    It '시작.bat still says it could not run when the kit fails with a negative code and the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub '시작.bat' '-196608' '0'
+        $r.Out | Should Match '실행하지 못했습니다'
+    }
+    It '시작.bat does not raise a false alarm when the kit succeeds (0) and the parent has an errorlevel variable set to 1' {
+        $r = Invoke-WrapperWithStub '시작.bat' '0' '1'
+        $r.TimedOut | Should Be $false
+        $r.Out | Should Not Match '실행하지 못했습니다'
+    }
+}
+
 Describe 'Bootstrap: 인자의 특수 글자는 어디서 실행되는가 (알려진 한계 D-07 를 시험으로 고정)' {
     function Invoke-PsDirect([string]$ArgText, [string]$WorkDir) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
