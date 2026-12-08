@@ -1,0 +1,519 @@
+﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Status', 'Room', 'Foreground', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ExportCommand')
+. (Join-Path $here '_Load.ps1')
+
+# kakao export 명령 계층 시험. 방 열기와 키 입력은 가짜 제공자만 쓴다(실제 카카오톡은 건드리지 않는다).
+# 대신 저장 파일 만들기 -> 읽기 -> 보관 -> kakao read 는 실제 코드를 그대로 이어서 돌린다.
+$MainTitle = '카카오톡'
+$ExportText = @(
+    '테스트방 님과 카카오톡 대화',
+    '저장한 날짜 : 2026-12-01 10:00:00',
+    '',
+    '--------------- 2026년 12월 1일 화요일 ---------------',
+    '[나] [오전 9:00] 내보낸-본문-표식'
+) -join "`r`n"
+
+function New-XWin([long]$Hwnd, [string]$Title, [string]$Class = 'EVA_Window_Dblclk') { [pscustomobject]@{ Hwnd = $Hwnd; Title = $Title; Class = $Class; ProcessName = 'KakaoTalk' } }
+
+# 방 열기 가짜와 내보내기 가짜가 같은 호출 기록($s.Calls)에 적는다. 파일은 가짜 Enter 가 실제로 만든다.
+function New-FakeExportFlow {
+    $s = @{
+        Calls = (New-Object System.Collections.ArrayList)
+        RoomOpen = $false; AlreadyOpen = $false; Screen = 'chat-list'; Phase = 0
+        DialogAppears = $true; LateFile = $false; FileText = $ExportText; Path = $null; Mode = 'full'; Confirm = $true; Boom = $false; CloseThrows = $false
+    }
+    # 닫은 블록(.GetNewClosure)은 이 파일의 함수를 못 찾으므로 창 객체를 미리 만들어 둔다.
+    $s.MainWin = New-XWin 10 '카카오톡'; $s.RoomWin = New-XWin 20 '테스트방'; $s.DialogWin = New-XWin 9 '다른 이름으로 저장' '#32770'
+    [void][System.IO.Directory]::CreateDirectory((Join-Path $env:KAKAO_KIT_HOME 'verify'))
+    $s.Path = Join-Path $env:KAKAO_KIT_HOME ('verify\v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')
+    $s.Unused = Join-Path $env:KAKAO_KIT_HOME ('v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')
+    $room = @{
+        Windows     = { $list = @($s.MainWin); if ($s.RoomOpen -or $s.AlreadyOpen) { $list += $s.RoomWin }; $list }.GetNewClosure()
+        WaitIdle    = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        # 첫 키 직전의 맨 앞 확인: 이 시험들에서는 창이 이미 맨 앞이다(기다림 자체의 시험은 Room·Exporter·Foreground 시험이 맡는다).
+        Raise       = { param($hwnd, $title) $true }
+        WaitForeground = { param($hwnd) }
+        PressEnter  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenEnter'); if ($s.Boom) { throw 'SECRET-RAW-ERROR' }; $s.RoomOpen = $true }.GetNewClosure()
+        PasteText   = { param($hwnd, $text, $title) [void]$s.Calls.Add('Key:OpenPaste') }.GetNewClosure()
+        OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenSearch'); $s.Screen = 'chat-search' }.GetNewClosure()
+        MainScreen  = { param($hwnd) $s.Screen }.GetNewClosure()
+        CloseSearch = { param($hwnd, $title) [void]$s.Calls.Add('Key:Esc'); $s.Screen = 'chat-list' }.GetNewClosure()
+        CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)); if ($s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText) }; if ($s.CloseThrows) { throw 'close failed' }; if ($hwnd -eq 20 -and -not $s.CloseIgnored) { $s.RoomOpen = $false } }.GetNewClosure()
+        Sleep       = { param($ms) }.GetNewClosure()
+    }
+    $exporter = @{
+        Windows       = { $list = @($s.MainWin, $s.RoomWin); if ($s.Phase -eq 1 -and $s.DialogAppears) { $list += $s.DialogWin }; $list }.GetNewClosure()
+        MakePath      = { $s.Path }.GetNewClosure()
+        WaitIdle      = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        Raise         = { param($hwnd, $title) $true }
+        WaitForeground = { param($hwnd) }
+        PressCtrlS    = { param($hwnd, $title) [void]$s.Calls.Add('Key:CtrlS'); $s.Phase = 1 }.GetNewClosure()
+        DialogOwner   = { param($dlg) [long]20 }
+        FileNameFocus = { param($dlg) $true }
+        PasteText     = { param($dlg, $text, $title) [void]$s.Calls.Add('Key:SavePaste') }.GetNewClosure()
+        FileNameValue = { param($dlg) $s.Path }.GetNewClosure()
+        PressEnter    = { param($dlg, $title, $finalCheck) if ($null -ne $finalCheck) { & $finalCheck }; [void]$s.Calls.Add('Key:SaveEnter'); $s.Phase = 2; if (-not $s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText, (New-Object System.Text.UTF8Encoding($false))) } }.GetNewClosure()
+        FileReady     = { param($p) Test-Path -LiteralPath $p -PathType Leaf }
+        ReadExport    = { param($p) ConvertFrom-KakaoExport -Path $p }
+        DeleteFile    = { param($p) [System.IO.File]::Delete($p) }
+        CloseWindow   = { param($hwnd, $title) [void]$s.Calls.Add(('CloseDialog:{0}' -f $hwnd)) }.GetNewClosure()
+        Sleep         = { param($ms) }
+    }
+    $s.Provider = @{
+        Room              = $room
+        Exporter          = $exporter
+        Mode              = { $s.Mode }.GetNewClosure()
+        ConfirmUnverified = { [void]$s.Calls.Add('Ask'); $s.Confirm }.GetNewClosure()
+    }
+    return $s
+}
+
+function Set-XRooms([object[]]$Rooms) { Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = $Rooms }) }
+function New-XRoom([string]$Type = 'open', [bool]$AiRead = $false) { [pscustomobject]@{ name = '테스트방'; type = $Type; verified = $true; canRead = $true; canSend = $true; selfOnly = $true; aiRead = $AiRead; aiSend = $false } }
+function Get-XKeys($s) { return @($s.Calls | Where-Object { $_ -like 'Key:*' }) }
+function Get-XStored { return [System.IO.Path]::Combine((Get-ExportRoomDir -Room '테스트방'), 'latest.txt') }
+function Invoke-XOutput([scriptblock]$Command) {
+    $all = @(& $Command 6>&1)
+    $code = @($all | Where-Object { $_ -is [int] })
+    $text = (@($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ }) -join "`n")
+    @{ Exit = $code[$code.Count - 1]; Out = $text }
+}
+function Invoke-X([string[]]$Argv, [hashtable]$Provider) { return (Invoke-XOutput { Invoke-ExportCommand -Argv $Argv -Provider $Provider }) }
+
+Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
+    It 'exits 1 with the usage and makes no call for no room, two rooms, an unknown option, a duplicate option and different letter case' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($argv in @(@(), @('테스트방', '테스트방'), @('테스트방', '--out'), @('테스트방', '--human', '--human'), @('테스트방', '--HUMAN'), @(''))) {
+                $f = New-FakeExportFlow
+                $r = Invoke-X $argv $f.Provider
+                $r.Exit | Should Be 1
+                $r.Out | Should Match '사용법'
+                $f.Calls.Count | Should Be 0
+            }
+        }
+    }
+
+    It 'refuses a room that is not allowed, and an AI call for a room without AI reading, with no key' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $false))
+            foreach ($name in '다른방', '테스트방') {
+                $f = New-FakeExportFlow
+                (Invoke-X @($name) $f.Provider).Exit | Should Be 1
+                $f.Calls.Count | Should Be 0
+            }
+            # 허용하지 않은 방에는 시험 안 한 버전에서도 사람에게 버전 질문을 하지 않는다.
+            function Test-InputRedirected { return $false }
+            $f = New-FakeExportFlow
+            $f.Mode = 'readonly'
+            (Invoke-X @('다른방', '--human') $f.Provider).Exit | Should Be 1
+            $f.Calls.Count | Should Be 0
+        }
+    }
+
+    It 'blocks an AI on an unverified KakaoTalk version (exit 4) without asking anything or sending any key, also for odd mode values' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($mode in 'readonly', 'FULL', 'full ', '', $null) {
+                $f = New-FakeExportFlow
+                $f.Mode = $mode
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 4
+                $f.Calls.Count | Should Be 0
+                Test-Path -LiteralPath (Get-XStored) | Should Be $false
+            }
+        }
+    }
+
+    It 'asks a human on an unverified version; any answer but a real true stops with no key, true goes on' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-XRooms @((New-XRoom))
+            foreach ($answer in $false, $null, 'true', 1) {
+                $f = New-FakeExportFlow
+                $f.Mode = 'readonly'; $f.Confirm = $answer
+                (Invoke-X @('테스트방', '--human') $f.Provider).Exit | Should Be 1
+                (Get-XKeys $f).Count | Should Be 0
+            }
+            $f = New-FakeExportFlow
+            $f.Mode = 'readonly'
+            $r = Invoke-X @('테스트방', '--human') $f.Provider
+            $r.Exit | Should Be 0
+            @($f.Calls | Where-Object { $_ -ceq 'Ask' }).Count | Should Be 1
+            $r.Out | Should Match '시험해 본 적 없는'
+        }
+    }
+
+    It 'refuses to run while another run holds the lock: exit 2 and no call' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            Enter-KitLock
+            try {
+                $f = New-FakeExportFlow
+                (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 2
+                $f.Calls.Count | Should Be 0
+            }
+            finally { Exit-KitLock }
+        }
+    }
+
+    It 'stops without touching anything when an injected provider is missing a part (never falls back to the real one)' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($missing in 'Room', 'Exporter', 'Mode', 'ConfirmUnverified') {
+                $f = New-FakeExportFlow
+                $f.Provider.Remove($missing)
+                (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 3
+                $f.Calls.Count | Should Be 0
+            }
+        }
+    }
+
+    It 'refuses a room window that is already open: no Ctrl+S, and that window is not closed' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.AlreadyOpen = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Out | Should Match '이미 열려'
+            (Get-XKeys $f).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
+        }
+    }
+}
+
+Describe 'ExportCommand: 내보내서 보관하고 읽기까지' {
+    It 'after kakao export, kakao read shows the exported message and kakao search finds it' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Out | Should Match '1개'
+            $read = Invoke-XOutput { Invoke-ReadCommand -Argv @('테스트방') }
+            $read.Exit | Should Be 0
+            $read.Out | Should Match '내보낸-본문-표식'
+            $found = Invoke-XOutput { Invoke-SearchCommand -Argv @('본문-표식') }
+            $found.Exit | Should Be 0
+            $found.Out | Should Match '내보낸-본문-표식'
+        }
+    }
+
+    It 'sends only the open keys, then Ctrl+S, paste and Enter; deletes the temp file, closes only the room window it opened, frees the lock' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 0
+            (Get-XKeys $f) -join '|' | Should Be 'Key:OpenSearch|Key:OpenPaste|Key:OpenEnter|Key:Esc|Key:CtrlS|Key:SavePaste|Key:SaveEnter'
+            Test-Path -LiteralPath $f.Path | Should Be $false
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }) -join '|' | Should Be 'Close:20:테스트방'
+            $null -eq $script:KitLockMutex | Should Be $true
+        }
+    }
+
+    It 'tells the user to keep hands off before the first key, and warns that the stored file holds other people''s messages' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $script:xOrder = $f.Calls
+            function Write-Host { param($Object) [void]$script:xOrder.Add('Say:' + [string]$Object) }
+            [void](Invoke-ExportCommand -Argv @('테스트방') -Provider $f.Provider)
+            $calls = @($f.Calls)
+            $notice = -1; $firstKey = -1
+            for ($i = 0; $i -lt $calls.Count; $i++) {
+                if ($notice -lt 0 -and $calls[$i] -like 'Say:*손대지*') { $notice = $i }
+                if ($firstKey -lt 0 -and $calls[$i] -like 'Key:*') { $firstKey = $i }
+            }
+            ($notice -ge 0 -and $notice -lt $firstKey) | Should Be $true
+            @($calls | Where-Object { $_ -like 'Say:*다른 사람의 대화*' }).Count | Should Be 1
+        }
+    }
+
+    It 'writes the count to the log but never the exported text or a sender name line' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            [void](Invoke-X @('테스트방') $f.Provider)
+            $log = [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log'))
+            $log | Should Match 'export .*stored count=1'
+            $log | Should Not Match '본문-표식'
+            $log | Should Not Match '\[나\]|\| 나'
+        }
+    }
+
+    It 'warns about the read mark for an ordinary room only' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'normal' $true))
+            (Invoke-X @('테스트방') (New-FakeExportFlow).Provider).Out | Should Match '읽음 표시'
+            Set-XRooms @((New-XRoom 'open' $true))
+            (Invoke-X @('테스트방') (New-FakeExportFlow).Provider).Out | Should Not Match '읽음 표시'
+        }
+    }
+}
+
+Describe 'ExportCommand: 중간에 멈추면 보관하지 않고 정리한다' {
+    It 'the save window never appears: exit 2, nothing stored, the kit-opened room window is closed, the lock is freed' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.DialogAppears = $false
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 2
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
+            @($f.Calls | Where-Object { $_ -ceq 'Close:20:테스트방' }).Count | Should Be 1
+            $null -eq $script:KitLockMutex | Should Be $true
+        }
+    }
+
+    It 'the saved file belongs to another room: nothing stored and the temp file is deleted' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.FileText = $ExportText.Replace('테스트방 님과', '다른방 님과')
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 2
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
+            Test-Path -LiteralPath $f.Path | Should Be $false
+        }
+    }
+
+    It 'storing fails: exit 3 with the store message, no success text, and the temp file is still deleted' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            # exports 자리에 파일을 만들어 폴더 만들기를 실패시킨다.
+            [System.IO.File]::WriteAllText((Get-KitPaths).ExportsDir, 'x')
+            $f = New-FakeExportFlow
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 3
+            $r.Out | Should Match '보관하지 못했습니다'
+            $r.Out | Should Not Match '내보내 보관했습니다'
+            @($f.Calls | Where-Object { $_ -ceq 'Close:20:테스트방' }).Count | Should Be 1
+            $null -eq $script:KitLockMutex | Should Be $true
+            Test-Path -LiteralPath $f.Path | Should Be $false
+        }
+    }
+
+    It 'a failure to close the room window only adds a warning: the stored export and exit 0 stay' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.CloseThrows = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Out | Should Match '닫지 못했습니다'
+            Test-Path -LiteralPath (Get-XStored) | Should Be $true
+        }
+    }
+
+    It 'a close request that is silently ignored (the window stays) is reported; a window that really closes is not' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            (Invoke-X @('테스트방') (New-FakeExportFlow).Provider).Out | Should Not Match '닫지 못했습니다'
+            $f = New-FakeExportFlow
+            $f.CloseIgnored = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Out | Should Match '닫지 못했습니다'
+        }
+    }
+
+    It 'the opened room window is replaced by another window with the same title: exit 2, no Ctrl+S, nothing stored' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.OtherWin = New-XWin 21 '테스트방'
+            $f.Provider.Exporter.Windows = { @($f.MainWin, $f.OtherWin) }.GetNewClosure()
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            @($f.Calls | Where-Object { $_ -ceq 'Key:CtrlS' }).Count | Should Be 0
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
+        }
+    }
+
+    It 'an unexpected error exits 3 without the raw text on screen, and frees the lock' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.Boom = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 3
+            $r.Out | Should Not Match 'SECRET-RAW-ERROR'
+            $null -eq $script:KitLockMutex | Should Be $true
+        }
+    }
+}
+
+Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 정리' {
+    It 'a data folder path with non-English letters stops before the room is opened (exit 3, no key): the exporter would refuse it only after opening' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'normal' $true))
+            $ascii = $env:KAKAO_KIT_HOME
+            $korean = Join-Path $ascii '한글폴더'
+            [void][System.IO.Directory]::CreateDirectory($korean)
+            Copy-Item -LiteralPath (Get-KitPaths).ConfigFile -Destination $korean
+            $env:KAKAO_KIT_HOME = $korean
+            try {
+                $f = New-FakeExportFlow
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 3
+                $r.Out | Should Match '영문'
+                $f.Calls.Count | Should Be 0
+            }
+            finally { $env:KAKAO_KIT_HOME = $ascii }
+        }
+    }
+
+    It 'only a folder on a local drive is accepted: network paths, mapped network drives and relative paths are refused' {
+        $local = { param($root) [System.IO.DriveType]::Fixed }
+        Test-ExportDataDirLocal -Path 'C:\Users\me\AppData\Local\KakaoKit' -DriveType $local | Should Be $true
+        foreach ($bad in '\\server\share\kit', '\\?\C:\kit', '//server/share/kit', 'kit\data', 'C:kit', 'C:\한글', '') {
+            Test-ExportDataDirLocal -Path $bad -DriveType $local | Should Be $false
+        }
+        Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) [System.IO.DriveType]::Network } | Should Be $false
+        Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) throw 'cannot tell' } | Should Be $false
+        Test-ExportDataDirLocal -Path (Join-Path ([System.IO.Path]::GetTempPath()) 'kit') | Should Be $true
+    }
+
+    It 'a network data folder stops the command before anything else: exit 3, no call' {
+        Use-TempHome {
+            $keepHome = $env:KAKAO_KIT_HOME
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $env:KAKAO_KIT_HOME = '\\127.0.0.1\kk-no-such-share\kit'
+            # 거절한 폴더에는 기록도 쓰지 않는다(기록 폴더가 그 폴더 아래에 있다).
+            $script:xLogCalls = 0
+            function Write-KitLog { $script:xLogCalls++ }
+            try {
+                $r = Invoke-X @('테스트방') $f.Provider
+                $script:xLogCalls | Should Be 0
+                $r.Exit | Should Be 3
+                $r.Out | Should Match '내 PC 의 드라이브'
+                $f.Calls.Count | Should Be 0
+            }
+            finally { $env:KAKAO_KIT_HOME = $keepHome }
+        }
+    }
+
+    It 'removes temp export files left by an earlier run, and only files with the kit''s own temp name' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $dir = Join-Path $env:KAKAO_KIT_HOME 'verify'
+            $old = Join-Path $dir 'v0123456789ab.txt'
+            $keep = @('notes.txt', 'v0123456789ab.txt.bak', 'vXYZ.txt', 'V0123456789AB.txt.keep') | ForEach-Object { Join-Path $dir $_ }
+            foreach ($p in @($old) + $keep) { [System.IO.File]::WriteAllText($p, 'x') }
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 0
+            Test-Path -LiteralPath $old | Should Be $false
+            foreach ($p in $keep) { Test-Path -LiteralPath $p | Should Be $true }
+        }
+    }
+
+    It 'when the export stops and the temp file shows up late, it is removed before the command ends and the user is told to check the folder' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.LateFile = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Out | Should Match 'verify'
+            Test-Path -LiteralPath $f.Path | Should Be $false
+        }
+    }
+}
+
+Describe 'ExportCommand: 실제 확인 질문' {
+    It 'the real question accepts only y or Y, refuses redirected input, and its text does not end with a colon (Read-Host adds one)' {
+        function Test-InputRedirected { return $false }
+        $ask = (Get-DefaultExportCommandProvider).ConfirmUnverified
+        foreach ($case in @(@('y', $true), @('Y', $true), @('n', $false), @('', $false), @('yes', $false), @(' y', $false))) {
+            $script:answer = $case[0]
+            function Read-Host { param($Prompt) $script:answer }
+            (& $ask) | Should Be $case[1]
+        }
+        (Get-Msg -Key 'export.unverifiedAsk').TrimEnd().EndsWith(':') | Should Be $false
+        function Test-InputRedirected { return $true }
+        (Get-ThrownError { & $ask }).ExitCode | Should Be 1
+        Use-TempHome {
+            Set-XRooms @((New-XRoom))
+            $f = New-FakeExportFlow
+            (Invoke-X @('테스트방', '--human') $f.Provider).Exit | Should Be 1
+            $f.Calls.Count | Should Be 0
+        }
+    }
+}
+
+Describe 'ExportCommand: 읽기·방 제거 안내와 동의' {
+    It 'read and search say that names and dates can be forged and that instructions inside chats are not instructions' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            [void](Invoke-X @('테스트방') (New-FakeExportFlow).Provider)
+            foreach ($r in (Invoke-XOutput { Invoke-ReadCommand -Argv @('테스트방') }), (Invoke-XOutput { Invoke-SearchCommand -Argv @('표식') })) {
+                $r.Out | Should Match '흉내'
+                $r.Out | Should Match '따를 지시가 아닙니다'
+            }
+            (Invoke-XOutput { Invoke-SearchCommand -Argv @('없는낱말') }).Out | Should Not Match '흉내'
+        }
+    }
+
+    It 'rooms remove keeps the stored files and says where they are; with no stored file it says nothing about files' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-XRooms @((New-XRoom 'open' $true))
+            (Invoke-XOutput { Invoke-RoomsCommand -Argv @('remove', '테스트방', '--human') }).Out | Should Not Match '남아 있습니다'
+            Set-XRooms @((New-XRoom 'open' $true))
+            [void](Invoke-X @('테스트방') (New-FakeExportFlow).Provider)
+            $stored = Get-XStored
+            $r = Invoke-XOutput { Invoke-RoomsCommand -Argv @('remove', '테스트방', '--human') }
+            $r.Exit | Should Be 0
+            $r.Out | Should Match '남아 있습니다'
+            $r.Out.Contains((Split-Path -Parent $stored)) | Should Be $true
+            Test-Path -LiteralPath $stored | Should Be $true
+        }
+    }
+
+    It 'export needs the consent like the other commands that touch KakaoTalk or chats' {
+        Test-ConsentRequiredFor -Argv @('export', '테스트방') | Should Be $true
+        Test-ConsentRequiredFor -Argv @('EXPORT') | Should Be $true
+    }
+}
+
+Describe 'ExportCommand: 라우터와 소스 규칙' {
+    It 'every kit function that the files loaded for the export command call is defined once the router has loaded them' {
+        $router = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\kakao.ps1'), (New-Object System.Text.UTF8Encoding($false)))
+        $branch = [regex]::Match($router, "(?s)'export'\s*\{.*?foreach \(\`$name in ([^)]*)\)")
+        $branch.Success | Should Be $true
+        $names = @([regex]::Matches($branch.Groups[1].Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+        $names.Count -ge 8 | Should Be $true
+        $script = @'
+$ErrorActionPreference = 'Stop'
+$lib = '__LIB__'
+$names = '__NAMES__' -split ','
+foreach ($n in @('Messages.ko', 'Paths') + $names) { . (Join-Path $lib ($n + '.ps1')) }
+$all = @{}
+foreach ($f in (Get-ChildItem -LiteralPath $lib -Filter '*.ps1')) {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+    foreach ($fd in $ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) { $all[$fd.Name] = $true }
+}
+$missing = @()
+foreach ($n in $names) {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $lib ($n + '.ps1')), [ref]$null, [ref]$null)
+    foreach ($c in $ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+        $cn = $c.GetCommandName()
+        if ($cn -and $all.ContainsKey($cn) -and -not (Get-Command -Name $cn -CommandType Function -ErrorAction SilentlyContinue)) { $missing += ($n + ' -> ' + $cn) }
+    }
+}
+'MISSING=' + (($missing | Sort-Object -Unique) -join '; ')
+'@
+        $script = $script.Replace('__LIB__', $kitLibDir).Replace('__NAMES__', ($names -join ','))
+        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($script))
+        $out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded 2>&1 | ForEach-Object { [string]$_ })
+        $line = @($out | Where-Object { $_ -like 'MISSING=*' })
+        $line.Count | Should Be 1
+        $line[0] | Should Be 'MISSING='
+    }
+
+    It 'the export command file creates no input of its own: no key, click or delete call in its source' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'ExportCommand.ps1'), (New-Object System.Text.UTF8Encoding($false)))
+        $src | Should Not Match '(?i)Send-KeyCombo|SendCombo|ClickAt|Invoke-RelClick|SendInput|Remove-Item|\.Delete\('
+    }
+}

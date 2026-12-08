@@ -66,6 +66,23 @@ function Remove-ExpiredExportSnapshots {
     return $removed
 }
 
+# 내보내기 부품이 만드는 임시 파일(verify\v + 16진수 12자리 + .txt) 가운데 남은 것을 지운다. 대화 내용이 들어 있다.
+# 남는 경우: 저장이 늦어 기다리기를 끝낸 뒤에 파일이 생김, 작업 중에 창을 닫음·강제 종료. 이름이 정확히 이 모양인 파일만 지우고 그 밖의 파일은 건드리지 않는다.
+# 부르는 쪽이 실행 잠금을 잡은 상태에서만 부른다(다른 실행이 지금 쓰는 파일을 지우지 않게). 던지지 않고, 못 지우면 경고만 남긴다.
+function Remove-LeftoverExportTemps {
+    $ErrorActionPreference = 'Stop'
+    try {
+        $dir = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+        if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return }
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -File)) {
+            if ($f.Name -cnotmatch '\Av[0-9a-f]{12}\.txt\z') { continue }
+            try { Remove-Item -LiteralPath $f.FullName -Force }
+            catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft')) }
+        }
+    }
+    catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft')) }
+}
+
 # 내보낸 파일 하나를 그 방의 보관함에 넣는다. 원본 파일은 건드리지 않는다(임시 파일 정리는 부른 쪽이 한다).
 # 파일이 카카오톡 내보내기가 아니거나 머리글의 방 이름이 -Room 과 글자 그대로 다르면 아무것도 쓰지 않고 멈춘다
 # (다른 방의 대화가 이 방의 이름으로 보관되어 AI 읽기 권한을 통해 새는 것을 막는다).

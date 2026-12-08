@@ -1,10 +1,12 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Room')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Foreground', 'Room')
 . (Join-Path $here '_Load.ps1')
 
 # 가짜 제공자: 창 목록을 정해 둔 순서대로 돌려주고, 입력·닫기·확인 호출을 모두 기록한다. 실제 카카오톡은 건드리지 않는다.
 # 메인 창 화면(Screen)은 상태를 가진다: 검색을 열면 'chat-search', Esc 로 닫으면 'chat-list' (실제 카카오톡처럼 Enter 로 방을 열어도 검색은 남는다).
 function New-FakeRoomProvider {
+    # 닫은 블록(.GetNewClosure)은 이 파일의 함수를 못 찾으므로 던질 오류를 미리 만들어 둔다.
+    $stopErr = New-KitError -Key 'guard.notForeground' -ExitCode 2
     $s = @{
         Calls         = (New-Object System.Collections.ArrayList)
         WindowsQueue  = (New-Object System.Collections.Queue)
@@ -14,10 +16,18 @@ function New-FakeRoomProvider {
         EscWorks      = $true
         EscThrows     = $false
         EnterThrows   = $false
+        # 첫 키 직전의 창 올리기: Front 가 거짓이면 올려도 맨 앞이 안 되어 사람이 클릭하기를 기다린다(WaitForeground). OnWait 는 기다리는 동안 일어나는 일(화면·창 변화)을 흉내 낸다.
+        Front         = $true
+        WaitThrows    = $false
+        OnWait        = $null
+        # 손 뗄 때까지 기다리는 동안 일어나는 일(예: 사람이 다른 탭을 누름)을 흉내 낸다.
+        OnIdle        = $null
     }
     $s.Provider = @{
+        Raise          = { param($hwnd, $title) [void]$s.Calls.Add(('Raise:{0}:{1}' -f $hwnd, $title)); $s.Front }.GetNewClosure()
+        WaitForeground = { param($hwnd) [void]$s.Calls.Add(('WaitFg:{0}' -f $hwnd)); if ($s.WaitThrows) { throw $stopErr }; $s.Front = $true; if ($null -ne $s.OnWait) { & $s.OnWait } }.GetNewClosure()
         Windows        = { [void]$s.Calls.Add('Windows'); if ($s.WindowsQueue.Count -gt 0) { $s.Last = @($s.WindowsQueue.Dequeue()) }; $s.Last }.GetNewClosure()
-        WaitIdle       = { [void]$s.Calls.Add('WaitIdle') }.GetNewClosure()
+        WaitIdle       = { [void]$s.Calls.Add('WaitIdle'); if ($null -ne $s.OnIdle) { & $s.OnIdle } }.GetNewClosure()
         # 첫 결과를 여는 Enter 하나(2026-11-15 확인: 클릭 없이 Enter 로 열린다). 마우스 클릭 자리는 없다.
         PressEnter     = { param($hwnd, $title) [void]$s.Calls.Add(('Enter:{0}:{1}' -f $hwnd, $title)); if ($s.EnterThrows) { throw 'enter broke' } }.GetNewClosure()
         PasteText      = { param($hwnd, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}:{2}' -f $hwnd, $text, $title)) }.GetNewClosure()
@@ -293,6 +303,158 @@ Describe 'Room: 열기 전 화면 확인 (구조로 읽음, fail-closed)' {
             @(Get-Calls $f 'Close:*').Count | Should Be 0
             $f.Screen | Should Be 'chat-list'
         }
+    }
+}
+
+# 첫 키 직전: 메인 창을 키 없이 올려 보고, 맨 앞이 안 되면 사람이 한 번 클릭하기를 기다린다(2026-12-05 E1 에서 4번 중 2번 "대상 창이 맨 앞에 있지 않습니다"로 멈춘 일).
+# 기다리는 동안 사람이 화면을 바꾸거나 창을 열 수 있으므로, 기다렸으면 허용·창 목록·메인 창·화면을 처음부터 다시 읽는다. 다시 읽기 전에는 키가 하나도 나가지 않는다.
+Describe 'Room: 첫 키 직전 맨 앞 확인 (클릭 대기)' {
+    It 'raises the main window without a key after the idle wait and before the first key, and does not wait when it is already in front' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-OpenScenario
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $true
+            @(Get-Calls $f 'Raise:*').Count | Should Be 1
+            @(Get-Calls $f 'WaitFg:*').Count | Should Be 0
+            $iRaise = $f.Calls.IndexOf('Raise:10:카카오톡')
+            $iRaise | Should BeGreaterThan $f.Calls.IndexOf('WaitIdle')
+            $iRaise | Should BeLessThan $f.Calls.IndexOf('OpenSearch:10:카카오톡')
+        }
+    }
+
+    It 'waits for a click when raising did not help, then re-reads everything before the first key and opens as usual' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-OpenScenario
+            $f.Front = $false
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $true
+            @(Get-Calls $f 'WaitFg:*').Count | Should Be 1
+            $iWait = $f.Calls.IndexOf('WaitFg:10')
+            $iOpen = $f.Calls.IndexOf('OpenSearch:10:카카오톡')
+            $iWait | Should BeLessThan $iOpen
+            # 기다린 뒤에 창 목록과 화면을 다시 읽고 손 뗄 때까지 다시 기다린다.
+            @($f.Calls | Select-Object -Skip ($iWait + 1) | Where-Object { $_ -eq 'Windows' }).Count | Should BeGreaterThan 0
+            @($f.Calls | Select-Object -Skip ($iWait + 1) | Where-Object { $_ -eq 'WaitIdle' }).Count | Should BeGreaterThan 0
+            $iScreenAfter = $f.Calls.IndexOf('Screen', $iWait)
+            $iScreenAfter | Should BeGreaterThan $iWait
+            $iScreenAfter | Should BeLessThan $iOpen
+        }
+    }
+
+    It 'stops with exit 2 and sends no key when the wait ends without the window in front' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-OpenScenario
+            $f.Front = $false
+            $f.WaitThrows = $true
+            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }).ExitCode | Should Be 2
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'stops with exit 2 and sends no key when the window is still not in front after the wait (it waits only once)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-OpenScenario
+            $f.Front = $false
+            $f.OnWait = { $f.Front = $false }.GetNewClosure()
+            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }).ExitCode | Should Be 2
+            @(Get-Calls $f 'WaitFg:*').Count | Should Be 1
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'stops with exit 2 and sends no key when the person switched the main window to another tab while it waited' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $f.Front = $false
+            $f.OnWait = { $f.Screen = 'other' }.GetNewClosure()
+            $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            $e.Message | Should Match '채팅'
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'reads the screen once more right before the first key (after the idle wait and the raise), not only at the start' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-OpenScenario
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $true
+            $iRaise = $f.Calls.IndexOf('Raise:10:카카오톡')
+            $iOpen = $f.Calls.IndexOf('OpenSearch:10:카카오톡')
+            $screensBetween = 0
+            for ($i = $iRaise + 1; $i -lt $iOpen; $i++) { if ($f.Calls[$i] -eq 'Screen') { $screensBetween++ } }
+            $screensBetween | Should Be 1
+        }
+    }
+
+    It 'stops with exit 2 and sends no key when the person switched the main window to another tab during the idle wait (the first screen read is already stale then)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-OpenScenario
+            $f.OnIdle = { $f.Screen = 'other' }.GetNewClosure()
+            $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            $e.Message | Should Match '채팅'
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'stops with exit 3 and sends no key when the main window disappeared while it waited' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $f.WindowsQueue.Enqueue(@())
+            $f.Front = $false
+            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }).ExitCode | Should Be 3
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'reuses the room window the person opened while it waited, without any key (not opened by the kit)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 77 '테스트방')))
+            $f.Front = $false
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $false
+            $r.Hwnd | Should Be 77
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'does not close a window the person opened while it waited (it counts as already there, not as a new window of the kit)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $other = New-Win 55 '다른창'
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $f.WindowsQueue.Enqueue(@($MainWin, $other))
+            $f.WindowsQueue.Enqueue(@($MainWin, $other, (New-Win 20 '테스트방')))
+            $f.Front = $false
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $true
+            $r.Hwnd | Should Be 20
+            @(Get-Calls $f 'Close:55:*').Count | Should Be 0
+        }
+    }
+
+    It 'the real provider has both steps, and they only raise the window or read the foreground (no key, no click)' {
+        $p = Get-DefaultRoomProvider
+        $p.ContainsKey('Raise') | Should Be $true
+        $p.ContainsKey('WaitForeground') | Should Be $true
+        $p.Raise.ToString() | Should Match 'Set-KakaoWindowFront'
+        $p.WaitForeground.ToString() | Should Match 'Wait-KakaoForeground'
     }
 }
 

@@ -134,6 +134,14 @@ function Invoke-RoomsCommand {
                     if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
                     Remove-AllowedRoom -Name $o.Positional[0] -Human:([bool]($o.Flags -ccontains '--human'))
                     Write-Host (Get-Msg -Key 'rooms.removed' -FormatArgs @(ConvertTo-SafeDisplay $o.Positional[0]))
+                    # 보관한 대화 파일은 지우지 않는다. 남아 있으면 어디 있는지 알려 준다(알리지 못해도 방 제거 결과는 그대로다).
+                    $left = $null
+                    try {
+                        $dir = Get-ExportRoomDir -Room $o.Positional[0]
+                        if ((Test-Path -LiteralPath $dir -PathType Container) -and @(Get-ChildItem -LiteralPath $dir -File).Count -gt 0) { $left = $dir }
+                    }
+                    catch { }
+                    if ($null -ne $left) { Write-Host (Get-Msg -Key 'rooms.exportsLeft' -FormatArgs @($left)) }
                     return 0
                 }
                 'set' {
@@ -169,6 +177,7 @@ function Invoke-ReadCommand {
             $params.Caller = Resolve-InfoCaller -Human ([bool]($o.Flags -ccontains '--human'))
             $messages = @(Read-KakaoRoom @params)
             if ($messages.Count -eq 0) { Write-Host (Get-Msg -Key 'read.none') }
+            else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             foreach ($m in $messages) { Write-Host (Format-MessageLine $m) }
             Write-KitLog -Level 'info' -Command 'read' -Room $params.Room -Result ('count=' + $messages.Count)
             return 0
@@ -187,6 +196,7 @@ function Invoke-SearchCommand {
             $params.Caller = Resolve-InfoCaller -Human ([bool]($o.Flags -ccontains '--human'))
             $found = @(Search-KakaoExports @params)
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
+            else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             foreach ($f in $found) { Write-Host ('[' + (ConvertTo-SafeDisplay $f.Room) + '] ' + (Format-MessageLine $f)) }
             # 찾은 낱말은 기록하지 않는다(개수만).
             Write-KitLog -Level 'info' -Command 'search' -Result ('count=' + $found.Count)

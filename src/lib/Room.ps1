@@ -6,7 +6,7 @@
 #   - 연 뒤에는 검색을 Esc 로 닫아 다음 사용을 막지 않게 한다(검색창에 글자가 남으면 다음 검색어가 덧붙어 열리지 않는다, 2026-11-15 T3).
 #     Esc 는 메인 창 제목일 때만 가드가 보내고, 이 파일은 "검색이 열려 있다고 읽힐 때만" 보낸다(Close-KakaoMainSearch).
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
-# 필요한 부품: Config(Test-RoomAllowed, Find-Room, Get-KitConfig), Log(Add-KitWarning), Guard, Win32, Clip, InputProbe(Get-KakaoMainScreen).
+# 필요한 부품: Config(Test-RoomAllowed, Find-Room, Get-KitConfig), Log(Add-KitWarning), Guard, Win32, Clip, InputProbe(Get-KakaoMainScreen), Foreground(Wait-KakaoFrontBeforeKey).
 
 $script:RoomMainTitle = '카카오톡'
 # 검색은 돋보기 좌표를 누르지 않고 Ctrl+F 로 연다: 같은 좌표가 탭에 따라 다른 버튼(친구 탭=친구 추가, 채팅 탭=새 채팅)이라 S5 에서 사고가 났다(D-25).
@@ -21,6 +21,9 @@ function Get-DefaultRoomProvider {
     return @{
         Windows        = { Get-KakaoWindows }
         WaitIdle       = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
+        # 첫 키 직전의 맨 앞 확인(Wait-KakaoFrontBeforeKey): 창을 키 없이 올려 보고, 안 되면 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
+        Raise          = { param($hwnd, $title) Set-KakaoWindowFront -Hwnd ([long]$hwnd) -ExpectedTitle $title }
+        WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd)) }
         # 첫 결과를 여는 Enter 하나. 2026-11-15 에 실제로 확인했다: 클릭 없이 Enter 로 방 창이 열린다(200ms).
         # 키 하나도 가드를 거친다(대상 창·제목·맨 앞·사람 손 확인).
         PressEnter     = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Enter' -ExpectedTitle $title }
@@ -57,7 +60,9 @@ function Open-KakaoRoom {
         [string]$Name,
         [string]$Caller = 'human',
         [string]$Action = 'read',
-        [hashtable]$Provider
+        [hashtable]$Provider,
+        # 안쪽에서만 쓴다: 클릭을 기다린 뒤 처음부터 다시 읽는 두 번째 실행이다. 두 번째에도 맨 앞이 아니면 다시 기다리지 않고 멈춘다.
+        [switch]$AfterFrontWait
     )
     $ErrorActionPreference = 'Stop'
     # 허용 목록 확인이 먼저다. 통과하지 못하면 창 목록을 읽는 것을 포함해 아무 호출도 하지 않는다.
@@ -88,6 +93,15 @@ function Open-KakaoRoom {
     $screen = [string](& $Provider.MainScreen $main)
     if ($screen -cne 'chat-list' -and $screen -cne 'chat-search') { throw (New-KitError -Key 'room.unknownScreen' -ExitCode 2) }
     & $Provider.WaitIdle
+    # 첫 키 직전: 메인 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로(2026-12-05 E1 에서 4번 중 2번), 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
+    # 기다리는 동안 사람이 탭을 바꾸거나 창을 열었을 수 있으므로, 기다렸으면 허용·창 목록·메인 창·화면을 처음부터 다시 읽는다(두 번째 실행). 다시 읽기 전에는 키가 하나도 나가지 않는다.
+    if (Wait-KakaoFrontBeforeKey -Hwnd $main -Title $mainTitle -Provider $Provider -NoWait:$AfterFrontWait) {
+        return (Open-KakaoRoom -Name $Name -Caller $Caller -Action $Action -Provider $Provider -AfterFrontWait)
+    }
+    # 위의 첫 화면 읽기는 손 뗄 때까지 기다리고 창을 올리는 사이(최대 10초)에 낡을 수 있다(사람이 다른 탭을 누르면 채팅 목록이 아닌 화면에 Ctrl+F 가 나간다).
+    # 그래서 첫 키 직전에 한 번 더 읽고, 이 값으로 결정한다. 위의 첫 읽기는 아무것도 하기 전에 빨리 멈추기 위해 남겨 둔다.
+    $screen = [string](& $Provider.MainScreen $main)
+    if ($screen -cne 'chat-list' -and $screen -cne 'chat-search') { throw (New-KitError -Key 'room.unknownScreen' -ExitCode 2) }
     if ($screen -ceq 'chat-search') {
         # 이전 작업이 남긴 검색 화면: 검색창에 글자가 남아 있어 새 검색어가 덧붙으므로, 먼저 닫는다. 닫히지 않으면 더 입력하지 않는다.
         if (-not (Close-KakaoMainSearch -Main $main -Provider $Provider)) { throw (New-KitError -Key 'room.searchNotClosed' -ExitCode 2) }

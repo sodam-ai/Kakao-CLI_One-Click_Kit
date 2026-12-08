@@ -23,6 +23,10 @@ function New-FakeSendProvider {
         EmptyThrows = $false
         InputState  = 'unknown'
         InputThrows = $false
+        # 보내기 전에 읽어 두는 대화 목록(비교 기준)과, 읽기를 던지게 하는 자리(글자나 오류 객체).
+        Baseline       = @()
+        BaselineThrows = $null
+        VerifyBaseline = 'not called'
     }
     $s.Provider = @{
         Ready      = { [void]$s.Calls.Add('Ready'); $s.Ready }.GetNewClosure()
@@ -38,7 +42,9 @@ function New-FakeSendProvider {
         LockHeld   = { [void]$s.Calls.Add('LockHeld'); $s.LockHeld }.GetNewClosure()
         # 키가 나가기 전에 멈추면 KeysSent 를 켜지 않고 던진다. 키가 나간 뒤 멈추면 KeysSent 를 켜고 던진다.
         PasteEnter = { param($hwnd, $text, $title, $progress) [void]$s.Bodies.Add($text); [void]$s.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title)); if ($s.PreKeyThrows) { throw $s.PreKeyThrows }; $progress.KeysSent = $true; if ($s.PasteThrows) { throw 'paste interrupted' } }.GetNewClosure()
-        VerifySent = { param($room, $text, $attemptId, $sentAt) [void]$s.Calls.Add('Verify'); $s.VerifySentAt = $sentAt; if ($s.VerifyThrows) { throw 'verify broke' }; $s.Verify }.GetNewClosure()
+        # 키가 하나라도 나가기 전에 대화 목록을 읽어 두는 자리(보낸 뒤 목록과 비교하려는 기준). 던지면 키를 하나도 보내지 않고 멈춰야 한다.
+        ReadBaseline = { param($room) [void]$s.Calls.Add(('Baseline:{0}' -f $room)); if ($null -ne $s.BaselineThrows) { throw $s.BaselineThrows }; $s.Baseline }.GetNewClosure()
+        VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline) [void]$s.Calls.Add('Verify'); $s.VerifySentAt = $sentAt; $s.VerifyBaseline = $baseline; if ($s.VerifyThrows) { throw 'verify broke' }; $s.Verify }.GetNewClosure()
         CloseRoom  = { param($opened) [void]$s.Calls.Add(('Close:{0}' -f $opened.Hwnd)); if ($s.CloseThrows) { throw 'close failed' } }.GetNewClosure()
     }
     return $s
@@ -581,14 +587,201 @@ Describe 'Send: 보낸 글 확인(VerifySent)에 보낸 시각을 넘긴다 (읽
         }
     }
 
-    It 'the real provider confirms through the Verify judgement once an exporter gives exactly one match (self-only room)' {
+    It 'the real provider confirms only by comparing with the list read before the send: exactly one new message appended (self-only room)' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $real = Get-DefaultSendProvider
             $since = [datetime]'2026-11-15 13:05:40'
-            $script:SendExporter = { param($room, $s) @([pscustomobject]@{ Timestamp = [datetime]'2026-11-15 13:06:00'; Sender = '나'; Text = 'hi' }) }
-            try { $out = @(& $real.VerifySent '테스트방' 'hi' 'id1' $since) } finally { $script:SendExporter = $null }
-            ($out.Count -eq 1 -and $out[0] -is [bool] -and $out[0] -eq $true) | Should Be $true
+            $old = [pscustomobject]@{ Timestamp = [datetime]'2026-11-15 12:00:00'; Sender = '나'; Text = '옛 글' }
+            $new = [pscustomobject]@{ Timestamp = [datetime]'2026-11-15 13:06:00'; Sender = '나'; Text = 'hi' }
+            # 블록은 닫지 않는다(닫으면 $script: 가 다른 곳을 가리킨다). 값은 $script: 변수로 넘긴다.
+            $script:t1old = $old; $script:t1new = $new
+            try {
+                $script:SendExporter = { param($room, $s) @($script:t1old, $script:t1new) }
+                $okOut = @(& $real.VerifySent '테스트방' 'hi' 'id1' $since @($old))
+                # 보내기 전 목록이 없으면(넘기지 않음) 같은 내보내기로도 확인되지 않는다.
+                $noBaseOut = @(& $real.VerifySent '테스트방' 'hi' 'id1' $since)
+                # 아무것도 보내지 않았다: 보낸 뒤 목록이 보내기 전 목록과 같다.
+                $script:SendExporter = { param($room, $s) @($script:t1old) }
+                $nothingOut = @(& $real.VerifySent '테스트방' 'hi' 'id1' $since @($old))
+            }
+            finally { $script:SendExporter = $null }
+            ($okOut.Count -eq 1 -and $okOut[0] -is [bool] -and $okOut[0] -eq $true) | Should Be $true
+            ($noBaseOut.Count -eq 1 -and $noBaseOut[0] -is [bool] -and $noBaseOut[0] -eq $false) | Should Be $true
+            ($nothingOut.Count -eq 1 -and $nothingOut[0] -is [bool] -and $nothingOut[0] -eq $false) | Should Be $true
+        }
+    }
+
+    It 'the real provider reads the list before the send through the exporter, and throws when there is no exporter (so no keys are sent)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $real = Get-DefaultSendProvider
+            $real.ContainsKey('ReadBaseline') | Should Be $true
+            $e = Get-ThrownError { & $real.ReadBaseline '테스트방' }
+            ($null -ne $e) | Should Be $true
+            $m = [pscustomobject]@{ Timestamp = [datetime]'2026-11-15 12:00:00'; Sender = '나'; Text = '옛 글' }
+            $script:seen = @{}
+            $script:t1m = $m
+            try {
+                $script:SendExporter = { param($room, $s) $script:seen.Room = $room; @($script:t1m) }
+                $out = @(& $real.ReadBaseline '테스트방')
+            }
+            finally { $script:SendExporter = $null }
+            $out.Count | Should Be 1
+            [object]::ReferenceEquals($out[0], $m) | Should Be $true
+            $script:seen.Room | Should Be '테스트방'
+        }
+    }
+}
+
+Describe 'Send: 키를 보내기 전에 대화 목록을 읽어 두고 보낸 뒤 목록과 비교하게 넘긴다 (한 번의 내보내기만으로는 확인됨이 없다)' {
+    It 'reads the list after the person answered and before any key, and hands the very same list to the check' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $m1 = [pscustomobject]@{ Timestamp = [datetime]'2026-11-15 12:00:00'; Sender = '나'; Text = 'a' }
+            $m2 = [pscustomobject]@{ Timestamp = [datetime]'2026-11-15 12:01:00'; Sender = '나'; Text = 'b' }
+            $f.Baseline = @($m1, $m2)
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider)
+            $calls = @($f.Calls)
+            $at = { param($name) [array]::IndexOf($calls, $name) }
+            (& $at 'Confirm:테스트방') | Should BeGreaterThan -1
+            (& $at 'Baseline:테스트방') | Should BeGreaterThan (& $at 'Confirm:테스트방')
+            (& $at 'Focus:20:테스트방') | Should BeGreaterThan (& $at 'Baseline:테스트방')
+            (& $at 'PasteEnter:20:테스트방') | Should BeGreaterThan (& $at 'Focus:20:테스트방')
+            (& $at 'Verify') | Should BeGreaterThan (& $at 'PasteEnter:20:테스트방')
+            @($f.VerifyBaseline).Count | Should Be 2
+            [object]::ReferenceEquals($f.VerifyBaseline[0], $m1) | Should Be $true
+            [object]::ReferenceEquals($f.VerifyBaseline[1], $m2) | Should Be $true
+        }
+    }
+
+    It 'hands an empty list (a room with no messages yet) as a real empty list, not as nothing' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Baseline = @()
+            [void](Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider)
+            ($f.VerifyBaseline -is [array]) | Should Be $true
+            $f.VerifyBaseline.Count | Should Be 0
+        }
+    }
+
+    # 통합: 읽기·확인 연결(ReadBaseline, VerifySent)은 진짜를 쓰고 내보내기만 가짜로 바꿔, 보내기 전체 흐름에서 두 번 읽은 목록이 맞게 비교되는지 본다.
+    # 첫 호출은 보내기 전 목록, 둘째 호출은 보낸 뒤 목록을 준다. 가짜 카카오톡은 나머지 부품(방 열기·키·초안 확인)만 대신한다.
+    It 'end to end with the real read/check wiring: an identical old message in the same minute does not make a failed send "confirmed"; exactly one new message does' {
+        foreach ($case in @(@('failed send: nothing new appeared', 0, 'unknown'), @('real send: one new message appeared', 1, 'confirmed'), @('two new messages appeared', 2, 'unknown'))) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $provider = Get-DefaultSendProvider
+                foreach ($k in @($f.Provider.Keys)) { if ($k -ne 'ReadBaseline' -and $k -ne 'VerifySent') { $provider[$k] = $f.Provider[$k] } }
+                # 보낸 분(지역 시각)과 같은 분에 이미 같은 글이 있다: 옛 글 하나만으로는 확인됨이 되면 안 된다.
+                $minute = $f.Now.ToLocalTime(); $minute = $minute.AddSeconds(-$minute.Second).AddMilliseconds(-$minute.Millisecond)
+                $other = [pscustomobject]@{ Timestamp = $minute.AddMinutes(-5); Sender = '나'; Text = '다른 글' }
+                $old = [pscustomobject]@{ Timestamp = $minute; Sender = '나'; Text = 'hi' }
+                $new = [pscustomobject]@{ Timestamp = $minute; Sender = '나'; Text = 'hi' }
+                $script:t2before = @($other, $old)
+                $after = @($other, $old)
+                for ($i = 0; $i -lt $case[1]; $i++) { $after += $new }
+                $script:t2after = $after
+                $script:t2n = 0; $script:t2f = $f
+                try {
+                    $script:SendExporter = { param($room, $s) $script:t2n++; [void]$script:t2f.Calls.Add('Export'); if ($script:t2n -eq 1) { $script:t2before } else { $script:t2after } }
+                    $r = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $provider
+                }
+                finally { $script:SendExporter = $null }
+                $r.Status | Should Be $case[2]
+                $script:t2n | Should Be 2
+                $calls = @($f.Calls)
+                $first = [array]::IndexOf($calls, 'Export')
+                $first | Should BeGreaterThan -1
+                $first | Should BeLessThan ([array]::IndexOf($calls, 'Focus:20:테스트방'))
+                [array]::IndexOf($calls, 'PasteEnter:20:테스트방') | Should BeGreaterThan $first
+                [array]::LastIndexOf($calls, 'Export') | Should BeGreaterThan ([array]::IndexOf($calls, 'PasteEnter:20:테스트방'))
+            }
+        }
+    }
+
+    It 'reads the list for an AI caller too (before any key)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' -AiSend $true))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            [void](Send-KakaoMessage -Caller 'ai' -AttemptId 'ai-0001' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider)
+            $calls = @($f.Calls)
+            [array]::IndexOf($calls, 'Baseline:테스트방') | Should BeGreaterThan -1
+            [array]::IndexOf($calls, 'Focus:20:테스트방') | Should BeGreaterThan ([array]::IndexOf($calls, 'Baseline:테스트방'))
+        }
+    }
+
+    It 'stops with no key (exit 2) when the list cannot be read: the window is closed, and the same text is not blocked afterwards' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.BaselineThrows = 'export broke'
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.GetType().Name | Should Be 'KakaoKitException'
+            $e.ExitCode | Should Be 2
+            $e.Message | Should Match '읽어 두지 못'
+            @($f.Calls | Where-Object { $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' -or $_ -eq 'Verify' }).Count | Should Be 0
+            ($f.Calls -contains 'Close:20') | Should Be $true
+            # 키가 하나도 안 나갔으므로 같은 글이 막히지 않는다(간격 2초만 지나면 다시 된다).
+            $f.BaselineThrows = $null
+            $f.Now = $f.Now.AddSeconds(10)
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider).Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'stops with no key (exit 2) when the reader hands back something that is not a list of messages (nothing, text, a null or a plain value inside)' {
+        foreach ($bad in @($null, 'x', 5)) {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $f.Verify = $true
+                $f.Baseline = $bad
+                $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+                $e.GetType().Name | Should Be 'KakaoKitException'
+                $e.ExitCode | Should Be 2
+                @($f.Calls | Where-Object { $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' -or $_ -eq 'Verify' }).Count | Should Be 0
+            }
+        }
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Baseline = @([pscustomobject]@{ Timestamp = [datetime]'2026-11-15 12:00:00'; Sender = '나'; Text = 'a' }, $null)
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'stops with no key (exit 2) when the provider has no way to read the list at all (fail closed)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.Verify = $true
+            $f.Provider.Remove('ReadBaseline')
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            $e.Message | Should Match '읽어 두지 못'
+            @($f.Calls | Where-Object { $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' -or $_ -eq 'Verify' }).Count | Should Be 0
+        }
+    }
+
+    It 'lets a stop reason from the reader (a kit stop such as the person touching the keyboard) through unchanged' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            $f.BaselineThrows = (New-KitError -Key 'send.noInputFocus' -ExitCode 2)
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.ExitCode | Should Be 2
+            $e.Message | Should Match '키보드 포커스'
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
         }
     }
 }
@@ -1133,10 +1326,11 @@ Describe 'Send: 입력란을 읽어서 초안이 보이면 멈춘다 (UI 자동�
 # ③: 클릭 없는 입력란 포커스 확인(Confirm-InputFocus)과 Ready 조건. 가짜 부품만 쓰고 카카오톡은 건드리지 않는다.
 function New-FakeFocusProvider {
     $stopErr = New-KitError -Key 'guard.notForeground' -ExitCode 2
-    $s = @{ Calls = (New-Object System.Collections.ArrayList); Ms = 0; Front = $true; WaitThrows = $false; RaiseThrows = $false; FocusOnPoll = 1; HasFocusThrows = $false; FocusValue = $true; Polls = 0 }
+    $s = @{ Calls = (New-Object System.Collections.ArrayList); Ms = 0; Front = $true; WaitThrows = $false; RaiseThrows = $false; IdleThrows = $false; FocusOnPoll = 1; HasFocusThrows = $false; FocusValue = $true; Polls = 0 }
     $s.Provider = @{
         Raise          = { param($hwnd, $title) [void]$s.Calls.Add('Raise'); if ($s.RaiseThrows) { throw $stopErr }; $s.Front }.GetNewClosure()
         WaitForeground = { param($hwnd) [void]$s.Calls.Add('Wait'); if ($s.WaitThrows) { throw $stopErr } }.GetNewClosure()
+        WaitIdle       = { [void]$s.Calls.Add('Idle'); if ($s.IdleThrows) { throw $stopErr } }.GetNewClosure()
         HasFocus       = { param($hwnd)
             [void]$s.Calls.Add('HasFocus'); $s.Polls++
             if ($s.HasFocusThrows) { throw 'uia broke' }
@@ -1159,7 +1353,34 @@ Describe 'Send: Confirm-InputFocus (③-a, 클릭 없이 창을 올리고 입력
         $f = New-FakeFocusProvider
         $f.Front = $false
         (Confirm-InputFocus -Hwnd 100 -Title '방' -Provider $f.Provider) | Should Be $true
-        ($f.Calls -join ',') | Should Be 'Raise,Wait,HasFocus'
+        # 사람이 창을 눌러 준 직후에는 손을 뗄 때까지 기다려 사람 손 감지 기준을 다시 잡은 뒤 포커스를 읽는다(방 열기·내보내기와 같은 순서).
+        ($f.Calls -join ',') | Should Be 'Raise,Wait,Idle,HasFocus'
+    }
+
+    It 'does not wait for hands when the window was already in front (no click from a person to account for)' {
+        $f = New-FakeFocusProvider
+        [void](Confirm-InputFocus -Hwnd 100 -Title '방' -Provider $f.Provider)
+        @($f.Calls | Where-Object { $_ -eq 'Idle' }).Count | Should Be 0
+    }
+
+    It 'stops (exit 2) when hands do not come off the keyboard after the click, and never reads the box' {
+        $f = New-FakeFocusProvider
+        $f.Front = $false
+        $f.IdleThrows = $true
+        (Get-ThrownError { Confirm-InputFocus -Hwnd 100 -Title '방' -Provider $f.Provider }).ExitCode | Should Be 2
+        @($f.Calls | Where-Object { $_ -eq 'HasFocus' }).Count | Should Be 0
+    }
+
+    It 'stops (exit 2) rather than skip the hands-off wait when the provider has no WaitIdle' {
+        $f = New-FakeFocusProvider
+        $f.Front = $false
+        $f.Provider.Remove('WaitIdle')
+        (Get-ThrownError { Confirm-InputFocus -Hwnd 100 -Title '방' -Provider $f.Provider }).ExitCode | Should Be 2
+        @($f.Calls | Where-Object { $_ -eq 'HasFocus' }).Count | Should Be 0
+    }
+
+    It 'the real focus provider can wait for hands off (WaitIdle is wired in)' {
+        (Get-DefaultFocusProvider).ContainsKey('WaitIdle') | Should Be $true
     }
 
     It 'stops (exit 2) when the window never comes to the front, and never reads the box' {

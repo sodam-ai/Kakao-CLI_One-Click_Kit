@@ -60,10 +60,12 @@ function Save-KitConfig {
     $ErrorActionPreference = 'Stop'
     $paths = Get-KitPaths
     $tmp = $paths.ConfigFile + '.tmp'
+    $step = 'write-temp'
     try {
         if (-not (Test-Path -LiteralPath $paths.DataDir)) { New-Item -ItemType Directory -Path $paths.DataDir -Force | Out-Null }
         $json = ConvertTo-Json -InputObject $Config -Depth 5
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
+        $step = 'replace'
         # 한 번에 바꿔 넣는다. Move-Item -Force 는 먼저 지우고 옮겨서, 그 사이에 멈추면 설정이 사라진다.
         # 백업 경로는 [NullString]::Value 여야 한다($null 은 빈 글자로 바뀌어 오류가 난다. Send.ps1 의 Save-SendState 와 같다).
         Invoke-WithConfigLock {
@@ -72,6 +74,7 @@ function Save-KitConfig {
         }
     }
     catch {
+        if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'config' -Step $step -Exception $_.Exception } catch { } }
         # 원본이 남아 있을 때만 임시 파일을 지운다. 원본 없이 새 파일만 남은 경우라면 그것이 하나뿐인 설정이다.
         if ([System.IO.File]::Exists($paths.ConfigFile)) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
         if ($_.Exception -is [KakaoKitException]) { throw }
