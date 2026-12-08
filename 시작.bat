@@ -8,9 +8,8 @@ echo.
 rem call "%~dp0kakao.cmd" 처럼 경로를 call 에 넘기면 폴더 이름의 ^ 와 % 가 한 번 더 해석되어 조용히 실패한다.
 rem 그래서 이 폴더로 들어간 뒤 특수 글자가 없는 상대 경로(.\kakao.cmd)를 부른다.
 pushd "%~dp0" || goto :failed
-call .\kakao.cmd version
-rem 종료 코드가 음수일 수도 있어서(예: -196608) "if errorlevel 1" 로는 놓친다. 0 이 아니면 실패로 본다.
-if not "%errorlevel%"=="0" goto :failed_popd
+rem 0 이 아니면 실패로 본다. 종료 코드가 음수일 수도 있어(예: -196608) if errorlevel 1 은 놓치고, errorlevel 이라는 이름의 환경 변수가 있으면 그 값에 가려지므로 값을 읽지 않고 call 의 성공 여부로 판단한다.
+call .\kakao.cmd version || goto :failed_popd
 popd
 goto :done
 
