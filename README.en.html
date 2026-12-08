@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>This is an unofficial tool.</strong> It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read <a href="#legal">Chapter 17, Law, Copyright and License</a>.
 </li></ul>
 </blockquote>
-<p>Document date: 2026-11-29 · 607 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
+<p>Document date: 2026-12-08 · 616 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
 <ul>
 <li>✅ = works right now. ⏳ = does not work yet (planned).
 </li>
@@ -796,11 +796,26 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>Period</th><th>Main flow</th></tr></thead>
 <tbody>
+<tr><td>2026-12-08</td><td>The exit signal is no longer hidden by a same-named environment variable (kakao.cmd, 시작.bat)</td></tr>
 <tr><td>2026-11-26 to 29</td><td>Stronger sending safety (same text for 90 seconds, 25-second key limit), fixes for settings saving and the parser, pre-release checks, check of the assumption for before-and-after comparison (D4), full update of the guide</td></tr>
 <tr><td>2026-11-20 to 21</td><td>Consent, real check of the export part, approved test sending and checking (D3 to D3d)</td></tr>
 <tr><td>2026-11-15</td><td><code>help</code> and <code>open</code> connected, room opening changed to be structure-based, the sent-message judgement and the export part</td></tr>
 <tr><td>2026-10-27 to 11-14</td><td>Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading and searching, room-opening parts, license</td></tr>
 </tbody></table></div>
+<details>
+<summary><strong>Fixed: the exit signal could be hidden by a same-named environment variable (2026-12-08)</strong> — 607 → 616 tests</summary>
+<ul>
+<li>If the parent environment has an ordinary environment variable named <code>errorlevel</code>, cmd replaces <code>%errorlevel%</code> with that variable's value instead of the real exit code. So even when <code>kakao.cmd</code> ended with a failure (1), the caller could receive 0 (success). Reproduced directly. This PC's environment has no such variable, so no harm has happened so far.
+</li>
+<li><code>kakao.cmd</code> now removes that variable when it starts (inside <code>setlocal</code>, so the caller's variable comes back when it ends) and returns the real exit code. <code>시작.bat</code> no longer reads a variable; it judges by whether the <code>call</code> succeeded (<code>||</code>).
+</li>
+<li>A bare <code>exit /b</code> (no number) could not be used: it turned every code into 0 (reproduced).
+</li>
+<li>9 tests added (Bootstrap 27 → 36): exit codes 0, 1, 4 and a negative one, with the masking variable set to 0 or to 1. 7 of them failed before the change, and both fault injections (the variable not removed / only <code>시작.bat</code> in the old form) were caught.
+</li>
+<li>Limit: the problem only exists when an environment variable named <code>errorlevel</code> is present. The tests use a fake <code>src\kakao.ps1</code> instead of the kit code and really run only <code>kakao.cmd</code> and <code>시작.bat</code>, so they never touch KakaoTalk or the clipboard.
+</li></ul>
+</details>
 <details>
 <summary><strong>Pre-release checks, assumption check for before-and-after comparison (D4), full update of the guide (2026-11-29)</strong> — 607 tests</summary>
 <ul>
@@ -1556,7 +1571,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <div class="table-wrap"><table>
 <thead><tr><th>Test file</th><th>Count</th><th>What it checks</th></tr></thead>
 <tbody>
-<tr><td><code>Bootstrap.Tests.ps1</code></td><td>27</td><td>Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, <code>시작.bat</code> working with special characters in the folder name, <code>.gitignore</code> entries, behaviour of <code>version</code>, <code>help</code> and of an unknown command, the help list never drifting from the real commands, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not</td></tr>
+<tr><td><code>Bootstrap.Tests.ps1</code></td><td>36</td><td>Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, <code>시작.bat</code> working with special characters in the folder name, <code>.gitignore</code> entries, behaviour of <code>version</code>, <code>help</code> and of an unknown command, the help list never drifting from the real commands, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not, the exit code not being hidden by an <code>errorlevel</code> environment variable</td></tr>
 <tr><td><code>Config.Tests.ps1</code></td><td>37</td><td>Allowed list, permissions, only a person may change, consent, strange hand-edited settings, per-room <code>noDraft</code> (draft-free) mark</td></tr>
 <tr><td><code>Consent.Tests.ps1</code></td><td>13</td><td>Which commands need consent (letter case ignored), stopping before the command without consent (closed even when the settings are damaged), <code>kakao consent</code> (state only, records only the exact answer, does not ask again once given, refused without a keyboard), source safety check, the real <code>kakao.cmd</code> before and after consent</td></tr>
 <tr><td><code>Log.Tests.ps1</code></td><td>11</td><td>Records without message text, tidying the record file, error report</td></tr>
@@ -1576,7 +1591,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <tr><td><code>Foreground.Tests.ps1</code></td><td>9</td><td>Waiting for the front window (fake clock and fake window): goes on after 2 seconds with no guidance when already in front, the guidance appears only once while waiting, the 2 seconds restart after a brief departure, stops with no input after 120 seconds (exit code 2), succeeds when stable exactly at 120 seconds and fails when later (boundary), a failing check stops with the original error, a missing window handle or required member is refused, the source has no keys, clicks or focus changes, and the real provider only reads</td></tr>
 <tr><td><code>InfoCommands.Tests.ps1</code></td><td>26</td><td>The <code>rooms</code>, <code>read</code>, <code>search</code> and <code>status</code> command layer (temporary folder, synthetic data and fake install information only): <code>rooms list</code> (when empty; a value that is not a real true counts as no), changes to the allowed list refused without <code>--human</code> or with redirected input and changing nothing, <code>add</code> (AI permissions off, the note, a duplicate refused, errors in kind, name and argument count), <code>remove</code>, <code>set</code> (lower-case on/off only), sub-command errors, <code>read</code> (person and AI permission, <code>--since</code> with a fixed clock, 13 option errors, no export gives exit code 3, control characters removed, no text in the records), <code>search</code> (letter for letter, the AI permission range, word length and option errors, no word in the records), <code>status</code> (full and read-only mode, not installed, sending locked, arguments refused, no config file created), and running <code>kakao.cmd</code> in a new process</td></tr>
 <tr><td><code>Verify.Tests.ps1</code></td><td>11</td><td>The judgement for confirming a sent message (a pure function that does not touch KakaoTalk, the clipboard, keys or files): confirmed only when the same text appears at or after the send minute; an old message or a different text (length, letter case, symbols, emoji) is unknown; only line-ending style and trailing spaces are ignored; a room where the sender cannot be told apart is always unknown; the number of matches is returned (a duplicate send is suspected); messages with no known time and odd input never throw and give unknown, the room and send minute are handed to the exporter and only exactly one match gives true; zero, two or more, a non-self-only room, no exporter, no result, a throw or a bad time all give false</td></tr>
-<tr><td><strong>Total</strong></td><td><strong>607</strong></td><td></td></tr>
+<tr><td><strong>Total</strong></td><td><strong>616</strong></td><td></td></tr>
 </tbody></table></div>
 <h3>Building the guide html</h3>
 <p>The sources of the guide are <code>README.md</code> and <code>README.en.md</code>. The html is made with the tool below and must not be edited by hand.</p>
