@@ -9,7 +9,7 @@
 > - **What does not work yet:** **Sending messages is locked and nothing is ever sent.** There is no numbered menu, update or uninstall.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](#legal).
 
-Document date: 2026-12-07 · 731 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-08 · 740 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
 - In this document `kakao` is shorthand. You actually type `.\kakao.cmd`. The reason is in [Chapter 6](#run).
@@ -727,12 +727,23 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 | Period | Main flow |
 |---|---|
+| 2026-12-08 | The exit signal is no longer hidden by a same-named environment variable (kakao.cmd, 시작.bat) |
 | 2026-12-07 | The sent-message check now compares the list before sending with the list after (blocks a false "confirmed"), and a hands-off wait was added right after a person clicks the window (fake-part tests only) |
 | 2026-12-01 | Added the `kakao export` command (tests with fake parts only), a caution line on read results, and a notice about remaining files when a room is removed |
 | 2026-11-26 to 29 | Stronger sending safety (same text for 90 seconds, 25-second key limit), fixes for settings saving and the parser, pre-release checks, check of the assumption for before-and-after comparison (D4), full update of the guide |
 | 2026-11-20 to 21 | Consent, real check of the export part, approved test sending and checking (D3 to D3d) |
 | 2026-11-15 | `help` and `open` connected, room opening changed to be structure-based, the sent-message judgement and the export part |
 | 2026-10-27 to 11-14 | Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading and searching, room-opening parts, license |
+
+<details>
+<summary><strong>Fixed: the exit signal could be hidden by a same-named environment variable (2026-12-08)</strong> — 731 → 740 tests</summary>
+
+- If the parent environment has an ordinary environment variable named `errorlevel`, cmd replaces `%errorlevel%` with that variable's value instead of the real exit code. So even when `kakao.cmd` ended with a failure (1), the caller could receive 0 (success). Reproduced directly. This PC's environment has no such variable, so no harm has happened so far.
+- `kakao.cmd` now removes that variable when it starts (inside `setlocal`, so the caller's variable comes back when it ends) and returns the real exit code. `시작.bat` no longer reads a variable; it judges by whether the `call` succeeded (`||`).
+- A bare `exit /b` (no number) could not be used: it turned every code into 0 (reproduced).
+- 9 tests added (Bootstrap 27 → 36): exit codes 0, 1, 4 and a negative one, with the masking variable set to 0 or to 1. 7 of them failed before the change, and both fault injections (the variable not removed / only `시작.bat` in the old form) were caught.
+- Limit: the problem only exists when an environment variable named `errorlevel` is present. The tests use a fake `src\kakao.ps1` instead of the kit code and really run only `kakao.cmd` and `시작.bat`, so they never touch KakaoTalk or the clipboard.
+</details>
 
 <details>
 <summary><strong>Sending: hands-off wait added right after a person clicks the window (2026-12-07)</strong> — tests 726 → 731</summary>
@@ -1517,7 +1528,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 
 | Test file | Count | What it checks |
 |---|---|---|
-| `Bootstrap.Tests.ps1` | 27 | Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, `시작.bat` working with special characters in the folder name, `.gitignore` entries, behaviour of `version`, `help` and of an unknown command, the help list never drifting from the real commands, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not |
+| `Bootstrap.Tests.ps1` | 36 | Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, `시작.bat` working with special characters in the folder name, `.gitignore` entries, behaviour of `version`, `help` and of an unknown command, the help list never drifting from the real commands, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not, the exit code not being hidden by an `errorlevel` environment variable |
 | `Config.Tests.ps1` | 37 | Allowed list, permissions, only a person may change, consent, strange hand-edited settings, per-room `noDraft` (draft-free) mark |
 | `Consent.Tests.ps1` | 13 | Which commands need consent (letter case ignored), stopping before the command without consent (closed even when the settings are damaged), `kakao consent` (state only, records only the exact answer, does not ask again once given, refused without a keyboard), source safety check, the real `kakao.cmd` before and after consent |
 | `Log.Tests.ps1` | 11 | Records without message text, tidying the record file, error report |
@@ -1541,7 +1552,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 | `Foreground.Tests.ps1` | 16 | Waiting for the front window (fake clock and fake window): goes on after 2 seconds with no guidance when already in front, the guidance appears only once while waiting, the 2 seconds restart after a brief departure, stops with no input after 120 seconds (exit code 2), succeeds when stable exactly at 120 seconds and fails when later (boundary), a failing check stops with the original error, a missing window handle or required member is refused, the source has no keys, clicks or focus changes, the real provider only reads, and the check just before the first key (raise the window without a key; if that fails, wait for a click with no input, then wait for hands-off and reset the baseline; it waits only once) |
 | `InfoCommands.Tests.ps1` | 26 | The `rooms`, `read`, `search` and `status` command layer (temporary folder, synthetic data and fake install information only): `rooms list` (when empty; a value that is not a real true counts as no), changes to the allowed list refused without `--human` or with redirected input and changing nothing, `add` (AI permissions off, the note, a duplicate refused, errors in kind, name and argument count), `remove`, `set` (lower-case on/off only), sub-command errors, `read` (person and AI permission, `--since` with a fixed clock, 13 option errors, no export gives exit code 3, control characters removed, no text in the records), `search` (letter for letter, the AI permission range, word length and option errors, no word in the records), `status` (full and read-only mode, not installed, sending locked, arguments refused, no config file created), and running `kakao.cmd` in a new process |
 | `Verify.Tests.ps1` | 17 | The judgement for confirming a sent message (a pure function that does not touch KakaoTalk, the clipboard, keys or files): finding the same text at or after the send minute inside one list (an old message or a different text is unknown; only line-ending style and trailing spaces are ignored; a room where the sender cannot be told apart is always unknown; the number of matches is returned), and **comparing the list before sending with the list after**: true only when the earlier part is unchanged and one message with the sent text was appended at the end; always false without the earlier list; false when nothing was sent (an old identical text from the same minute, a fake header line inside an old message), when the earlier part changed (deleted, re-ordered, different text, sender or time), when there are zero or two or more new messages, when the new one is not the sent text, is too old or is not last; odd items never throw and give false |
-| **Total** | **731** | |
+| **Total** | **740** | |
 
 ### Building the guide html
 

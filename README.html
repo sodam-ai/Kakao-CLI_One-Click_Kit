@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-07 · 자동 시험 731개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-08 · 자동 시험 740개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <ul>
 <li>✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 </li>
@@ -800,6 +800,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>시기</th><th>큰 흐름</th></tr></thead>
 <tbody>
+<tr><td>2026-12-08</td><td>종료 신호가 같은 이름의 환경 변수에 가려지지 않도록 수정(kakao.cmd, 시작.bat)</td></tr>
 <tr><td>2026-12-07</td><td>보낸 글 확인을 "보내기 전·후 목록 비교"로 바꿈(거짓 <code>확인됨</code> 차단), 창을 눌러 준 직후 손 떼기 확인 추가(가짜 부품 시험만)</td></tr>
 <tr><td>2026-12-01</td><td><code>kakao export</code> 명령 추가(가짜 부품 시험만), 읽기 결과의 주의 문구, 방 제거 때 남은 파일 안내</td></tr>
 <tr><td>2026-11-26~29</td><td>보내기 안전 보강(같은 글 90초, 25초 키 제한), 설정 저장·파서 결함 수정, 배포 전 점검, 전후 비교 전제 확인(D4), 설명서 전면 갱신</td></tr>
@@ -807,6 +808,20 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td>2026-11-15</td><td><code>help</code>·<code>open</code> 연결, 방 열기를 구조 기반으로 변경, 보낸 글 확인 판정과 내보내기 부품</td></tr>
 <tr><td>2026-10-27~11-14</td><td>기초 부품(설정, 기록, 문지기, 클립보드, 파서), 보관·읽기·검색, 방 열기 부품, 라이선스</td></tr>
 </tbody></table></div>
+<details>
+<summary><strong>종료 신호가 같은 이름의 환경 변수에 가려지던 문제 수정 (2026-12-08)</strong> — 시험 731개 → 740개</summary>
+<ul>
+<li>부모 환경에 <code>errorlevel</code> 이라는 일반 환경 변수가 있으면 cmd 가 <code>%errorlevel%</code> 을 진짜 종료 코드가 아니라 그 변수의 값으로 바꿉니다. 그래서 <code>kakao.cmd</code> 가 실패(1)로 끝나도 호출한 쪽은 0(성공)을 받을 수 있었습니다(직접 재현). 이 PC 의 환경에는 그 변수가 없어서 지금까지 생긴 피해는 없습니다.
+</li>
+<li><code>kakao.cmd</code> 는 시작할 때 그 변수를 지우고(<code>setlocal</code> 안이라 호출한 쪽의 변수는 끝나면 그대로 돌아옵니다) 진짜 종료 코드를 돌려줍니다. <code>시작.bat</code> 은 변수 값을 읽지 않고 <code>call</code> 의 성공 여부(<code>||</code>)로 판단합니다.
+</li>
+<li>인자 없는 <code>exit /b</code> 는 쓸 수 없었습니다. 실제로 어떤 코드든 0 으로 바꿨습니다(재현).
+</li>
+<li>시험 9개 추가(Bootstrap 27 → 36): 종료 코드 0·1·4·음수, 가림 변수가 0 또는 1 인 경우. 구현 전에 7개가 실패하는 것을 확인했고, 고장 주입 2종(가림 변수를 안 지움 / <code>시작.bat</code> 만 옛 방식)에서 시험이 실패함을 확인했습니다.
+</li>
+<li>한계: <code>errorlevel</code> 이라는 이름의 환경 변수가 있을 때만 생기는 문제입니다. 시험은 키트 코드 대신 가짜 <code>src\kakao.ps1</code> 를 두고 <code>kakao.cmd</code>·<code>시작.bat</code> 만 실제로 실행하므로 카카오톡·클립보드와 무관합니다.
+</li></ul>
+</details>
 <details>
 <summary><strong>보내기: 사람이 창을 눌러 준 직후 손 떼기 확인 추가 (2026-12-07)</strong> — 시험 개수 726개 → 731개</summary>
 <ul>
@@ -1631,7 +1646,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <div class="table-wrap"><table>
 <thead><tr><th>시험 파일</th><th>개수</th><th>검사하는 것</th></tr></thead>
 <tbody>
-<tr><td><code>Bootstrap.Tests.ps1</code></td><td>27</td><td>한글 깨짐 방지 규칙(BOM·줄 끝), 관리자 권한 요청과 Program Files·HKLM 쓰기가 없음, 한글 문구와 데이터 폴더 위치, 오류 설정 고정 규칙, <code>시작.bat</code> 이 폴더 이름의 특수 글자에서도 동작함, <code>.gitignore</code> 항목, <code>version</code>·<code>help</code> 와 모르는 명령의 동작, <code>help</code> 목록이 실제 명령과 어긋나지 않음, 없는 드라이브의 데이터 폴더 계산, 특수문자 인자가 실행되는 경로와 안 되는 경로</td></tr>
+<tr><td><code>Bootstrap.Tests.ps1</code></td><td>36</td><td>한글 깨짐 방지 규칙(BOM·줄 끝), 관리자 권한 요청과 Program Files·HKLM 쓰기가 없음, 한글 문구와 데이터 폴더 위치, 오류 설정 고정 규칙, <code>시작.bat</code> 이 폴더 이름의 특수 글자에서도 동작함, <code>.gitignore</code> 항목, <code>version</code>·<code>help</code> 와 모르는 명령의 동작, <code>help</code> 목록이 실제 명령과 어긋나지 않음, 없는 드라이브의 데이터 폴더 계산, 특수문자 인자가 실행되는 경로와 안 되는 경로, 종료 코드가 <code>errorlevel</code> 환경 변수에 가려지지 않음</td></tr>
 <tr><td><code>Config.Tests.ps1</code></td><td>37</td><td>허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정, 방별 <code>noDraft</code>(초안 없음) 표시</td></tr>
 <tr><td><code>Consent.Tests.ps1</code></td><td>13</td><td>동의가 필요한 명령 판정(대소문자 무시), 동의 없으면 실행 전에 멈춤(설정이 깨져도 닫힘), <code>kakao consent</code>(상태만 보기·정확한 답만 기록·이미 동의면 다시 묻지 않음·키보드 없으면 거부), 소스 안전 점검, 실제 <code>kakao.cmd</code> 로 동의 전·후 동작</td></tr>
 <tr><td><code>Log.Tests.ps1</code></td><td>11</td><td>본문 없는 기록, 기록 파일 정리, 오류 보고서</td></tr>
@@ -1655,7 +1670,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <tr><td><code>Foreground.Tests.ps1</code></td><td>16</td><td>맨 앞 창 대기(가짜 시계·가짜 창): 이미 맨 앞이면 안내 없이 2초 뒤 진행, 기다릴 때 안내가 한 번만 나옴, 잠깐 벗어나면 2초를 다시 셈, 120초 안에 안 되면 입력 없이 멈춤(종료 코드 2), 정확히 120초에 안정되면 성공·그보다 늦으면 실패(경계), 확인이 실패하면 원래 오류로 멈춤, 창 번호나 필수 항목이 없으면 거절, 소스에 키·클릭·포커스 변경이 없음, 실제 제공자는 읽기만 함, 첫 키 직전 맨 앞 확인(창을 키 없이 올려 보고 안 되면 클릭을 입력 없이 기다린 뒤 손 뗄 때까지 기다려 기준을 다시 잡음, 한 번만 기다림)</td></tr>
 <tr><td><code>InfoCommands.Tests.ps1</code></td><td>26</td><td><code>rooms</code>·<code>read</code>·<code>search</code>·<code>status</code> 명령 계층(임시 폴더·합성 자료·가짜 설치 정보만 씀): <code>rooms list</code>(비었을 때, 참이 아닌 값은 아니오), 허용 목록 변경이 <code>--human</code> 없이·입력이 막힌 채로는 거절되고 아무것도 바꾸지 않음, <code>add</code>(AI 권한 꺼짐·안내·중복 거절·종류/이름/인자 수 오류), <code>remove</code>, <code>set</code>(on/off 소문자만), 하위 명령 오류, <code>read</code>(사람/AI 권한, <code>--since</code> 고정 시계, 옵션 오류 13가지, 내보내기 없음 종료 코드 3, 제어 문자 제거, 기록에 본문 없음), <code>search</code>(글자 그대로, AI 권한 범위, 낱말 길이·옵션 오류, 기록에 낱말 없음), <code>status</code>(전체/읽기 전용 모드·미설치·보내기 잠김·인자 거절·설정 파일을 만들지 않음), 새 프로세스로 <code>kakao.cmd</code> 실행</td></tr>
 <tr><td><code>Verify.Tests.ps1</code></td><td>17</td><td>보낸 글 확인의 판정(순수 함수, 카카오톡·클립보드·키·파일을 건드리지 않음): 목록 안에서 보낸 분 이후의 같은 글 찾기(예전 글·다른 글은 모름, 줄바꿈 방식과 줄 끝 공백만 무시, 보낸 사람을 구분할 수 없는 방은 항상 모름, 일치 개수), 그리고 <strong>보내기 전 목록과 보낸 뒤 목록 비교</strong>: 앞부분이 그대로이고 맨 끝에 보낸 글 1개가 덧붙었을 때만 참, 전 목록이 없으면 항상 거짓, 아무것도 안 보낸 경우(같은 분의 옛 같은 글·옛 글 속 가짜 머리글 줄)·앞부분이 바뀐 경우(삭제·순서·글·보낸 사람·시각)·새 글이 0개 또는 2개 이상·보낸 글이 아님·너무 오래됨·맨 끝이 아님은 모두 거짓, 이상한 항목은 던지지 않고 거짓</td></tr>
-<tr><td><strong>합계</strong></td><td><strong>731</strong></td><td></td></tr>
+<tr><td><strong>합계</strong></td><td><strong>740</strong></td><td></td></tr>
 </tbody></table></div>
 <h3>설명서 html 만들기</h3>
 <p>설명서의 원본은 <code>README.md</code> 와 <code>README.en.md</code> 입니다. html은 아래 도구로 만들며, 손으로 고치지 않습니다.</p>
