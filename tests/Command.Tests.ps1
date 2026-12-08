@@ -37,14 +37,30 @@ function New-CmdRoom([string]$Name, [bool]$AiSend = $true) {
 }
 function Get-InputCalls($s) { return @($s.Calls | Where-Object { $_ -like 'Open:*' -or $_ -eq 'Focus' -or $_ -eq 'PasteEnter' -or $_ -eq 'Close' }) }
 
-# 명령을 실행해 종료 코드와 화면 글자를 돌려준다.
-function Invoke-Send([string[]]$Argv, [hashtable]$Provider) {
+# 명령을 실행해 종료 코드와 화면 글자를 돌려준다(인자를 그대로 넘긴다).
+function Invoke-SendRaw([string[]]$Argv, [hashtable]$Provider) {
     $all = if ($null -eq $Provider) { @(Invoke-SendCommand -Argv $Argv 6>&1) } else { @(Invoke-SendCommand -Argv $Argv -Provider $Provider 6>&1) }
     $code = @($all | Where-Object { $_ -is [int] })
     $text = (@($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ }) -join "`n")
     @{ Exit = $code[$code.Count - 1]; Out = $text }
 }
 
+# --text 는 없어졌다(D-07). 글 내용이 필요한 시험은 이 도우미가 `--text 글` 을 임시 파일에 써서 `--file 경로` 로 바꿔 넘긴다.
+# 값이 없거나 --로 시작하는 `--text` 는 바꾸지 않고 그대로 넘긴다(그대로 거절되는지 보려는 시험용).
+function Invoke-Send([string[]]$Argv, [hashtable]$Provider) {
+    $made = New-Object System.Collections.ArrayList
+    $conv = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt $Argv.Count; $i++) {
+        if ($Argv[$i] -ceq '--text' -and ($i + 1) -lt $Argv.Count -and -not ([string]$Argv[$i + 1]).StartsWith('--')) {
+            $p = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-cmdtest-' + [guid]::NewGuid().ToString('N') + '.txt')
+            [System.IO.File]::WriteAllText($p, [string]$Argv[$i + 1], (New-Object System.Text.UTF8Encoding($false)))
+            [void]$made.Add($p); [void]$conv.Add('--file'); [void]$conv.Add($p); $i++
+        }
+        else { [void]$conv.Add($Argv[$i]) }
+    }
+    try { return (Invoke-SendRaw ([string[]]@($conv)) $Provider) }
+    finally { foreach ($p in $made) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
+}
 Describe 'SendCommand: 인자 검사 (입력 호출 0, 종료 코드 1)' {
     It 'prints the usage and exits 1 for no arguments, an unknown option, a missing value, a duplicate option and a missing room' {
         Use-TempHome {
@@ -52,7 +68,7 @@ Describe 'SendCommand: 인자 검사 (입력 호출 0, 종료 코드 1)' {
             foreach ($argv in @(
                     @(),
                     @('--room', '테스트방', '--text', 'hi', '--nope'),
-                    @('--room', '테스트방', '--text'),
+                    @('--room', '테스트방', '--file'),
                     @('--room', '테스트방', '--room', '테스트방', '--text', 'hi'),
                     @('--text', 'hi'),
                     @('테스트방', 'hi'))) {
@@ -65,13 +81,13 @@ Describe 'SendCommand: 인자 검사 (입력 호출 0, 종료 코드 1)' {
         }
     }
 
-    It 'rejects --text together with --file, neither of them, and an option value that starts with --' {
+    It 'rejects a repeated --file, a missing --file, and an option value that starts with --' {
         Use-TempHome {
             Set-CmdRooms @((New-CmdRoom '테스트방'))
             foreach ($argv in @(
                     @('--room', '테스트방', '--text', 'hi', '--file', 'x.txt'),
                     @('--room', '테스트방', '--yes'),
-                    @('--room', '테스트방', '--text', '--yes'))) {
+                    @('--room', '테스트방', '--file', '--yes'))) {
                 $f = New-FakeCmdProvider
                 (Invoke-Send $argv $f.Provider).Exit | Should Be 1
                 (Get-InputCalls $f).Count | Should Be 0
@@ -245,6 +261,56 @@ Describe 'SendCommand: 실행 잠금과 결과 표시' {
     }
 }
 
+# D-07/T2: cmd 는 명령줄 안의 %이름% 을 환경 변수 값으로 바꾼 뒤 프로그램에 넘긴다. kakao.cmd 를 거치든, cmd/.bat 이 powershell -File src\kakao.ps1 을 직접 부르든 마찬가지다(2026-12-08 재현).
+# 키트 안에서는 원래 글자를 되살릴 수 없으므로, 글이 명령줄을 타는 --text 를 없애고 글은 --file 로만 받는다.
+Describe 'SendCommand: --text 는 없다 (D-07: cmd 가 글 안의 %이름% 을 바꾼다)' {
+    It 'refuses --text in every form: exit 1, points to --file, no input at all, no lock left, no state file, the body never shown' {
+        Use-TempHome {
+            Set-CmdRooms @((New-CmdRoom '테스트방'))
+            foreach ($argv in @(
+                    @('--room', '테스트방', '--text', '비밀본문XYZ', '--dry-run'),
+                    @('--room', '테스트방', '--text', '비밀본문XYZ', '--attempt-id', 'm1', '--yes'),
+                    @('--room', '테스트방', '--text', '', '--dry-run'),
+                    @('--room', '테스트방', '--text'),
+                    @('--room', '테스트방', '--text', '--yes'),
+                    @('--room', '테스트방', '--file', 'x.txt', '--text', '비밀본문XYZ'),
+                    @('--text', '비밀본문XYZ'))) {
+                $f = New-FakeCmdProvider
+                $r = Invoke-SendRaw $argv $f.Provider
+                $r.Exit | Should Be 1
+                $r.Out | Should Match '--file'
+                $r.Out | Should Not Match '비밀본문XYZ'
+                $f.Calls.Count | Should Be 0
+                $null -eq $script:KitLockMutex | Should Be $true
+            }
+            Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
+        }
+    }
+
+    It 'the usage line no longer offers --text, and --file alone is enough (dry run: exit 0, preview)' {
+        (Get-Msg -Key 'send.argInvalid') | Should Not Match '--text'
+        Use-TempHome {
+            Set-CmdRooms @((New-CmdRoom '테스트방'))
+            $file = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-t2-' + [guid]::NewGuid().ToString('N') + '.txt')
+            [System.IO.File]::WriteAllText($file, 'hi', (New-Object System.Text.UTF8Encoding($false)))
+            try {
+                $f = New-FakeCmdProvider
+                $r = Invoke-SendRaw @('--room', '테스트방', '--file', $file, '--dry-run') $f.Provider
+                $r.Exit | Should Be 0
+                $r.Out | Should Match '미리보기'
+            }
+            finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    It 'the option list in the source has no --text left (so no caller can reintroduce the command-line path by accident)' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\SendCommand.ps1'), (New-Object System.Text.UTF8Encoding($false)))
+        $m = [regex]::Match($src, '\$valueOptions = @\(([^)]*)\)')
+        $m.Success | Should Be $true
+        $m.Groups[1].Value | Should Not Match '--text'
+    }
+}
+
 Describe 'SendCommand: kakao.cmd 로 실제 실행 (새 프로세스)' {
     function Invoke-RealCli([string]$CliArgs) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -273,13 +339,65 @@ Describe 'SendCommand: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    It 'kakao send with valid options stops at the locked sender: exit 3, nothing sent, no state file' {
+    It 'kakao send with valid options (--file) stops at the locked sender: exit 3, nothing sent, no state file' {
         Use-TempHome {
             Set-TestConsent
-            $r = Invoke-RealCli 'send --room 없는방 --text hello --dry-run'
-            $r.ExitCode | Should Be 3
-            $r.Out | Should Match '아직 열리지 않았습니다'
-            Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
+            $file = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-t2-' + [guid]::NewGuid().ToString('N') + '.txt')
+            [System.IO.File]::WriteAllText($file, 'hello', (New-Object System.Text.UTF8Encoding($false)))
+            try {
+                $r = Invoke-RealCli ('send --room 없는방 --file "' + $file + '" --dry-run')
+                $r.ExitCode | Should Be 3
+                $r.Out | Should Match '아직 열리지 않았습니다'
+                Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
+            }
+            finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    # D-07/T2 실물: cmd 가 %이름% 을 바꿔 버리므로 --text 는 아예 받지 않는다(입력 0, 종료 코드 1). 바뀐 값(비밀)이 화면에 나오면 안 된다.
+    It 'kakao send --text through kakao.cmd is refused (exit 1, use --file), nothing sent, no state file, and the %NAME% value never appears' {
+        Use-TempHome {
+            Set-TestConsent
+            $oldSecret = $env:KK_T2_SECRET
+            try {
+                $env:KK_T2_SECRET = 'SECRET-VALUE-Q7'
+                $r = Invoke-RealCli 'send --room 없는방 --text "%KK_T2_SECRET%" --dry-run'
+                $r.ExitCode | Should Be 1
+                $r.Out | Should Match '--file'
+                $r.Out | Should Not Match 'SECRET-VALUE-Q7'
+                Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
+            }
+            finally { $env:KK_T2_SECRET = $oldSecret }
+        }
+    }
+
+    # kakao.cmd 를 거치지 않고 cmd 가 powershell -File src\kakao.ps1 을 직접 불러도 같다(2026-12-08 재현: 이 경로도 cmd 가 먼저 %이름% 을 바꾼다).
+    It 'cmd calling powershell -File src\kakao.ps1 directly is refused the same way: exit 1, nothing sent, the %NAME% value never appears' {
+        Use-TempHome {
+            Set-TestConsent
+            $oldSecret = $env:KK_T2_SECRET
+            try {
+                $env:KK_T2_SECRET = 'SECRET-VALUE-Q7'
+                $psi = New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName = $env:ComSpec
+                $psi.Arguments = '/c ""powershell" -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $kitRoot 'src\kakao.ps1') + '" send --room 없는방 --text "%KK_T2_SECRET%" --dry-run"'
+                $psi.UseShellExecute = $false
+                $psi.RedirectStandardOutput = $true
+                $psi.RedirectStandardError = $true
+                $psi.RedirectStandardInput = $true
+                $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+                $psi.CreateNoWindow = $true
+                $proc = [System.Diagnostics.Process]::Start($psi)
+                $proc.StandardInput.Close()
+                $out = $proc.StandardOutput.ReadToEnd()
+                [void]$proc.StandardError.ReadToEnd()
+                $proc.WaitForExit()
+                $proc.ExitCode | Should Be 1
+                $out | Should Match '--file'
+                $out | Should Not Match 'SECRET-VALUE-Q7'
+                Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
+            }
+            finally { $env:KK_T2_SECRET = $oldSecret }
         }
     }
 

@@ -4,17 +4,20 @@
 
 $script:SendFileMaxBytes = 8192
 
-# 인자를 해석한다. 모르는 옵션, 같은 옵션 두 번, 값 없음, 값이 --로 시작, --text/--file 둘 다 또는 둘 다 없음, 방 없음은 모두 사용법 오류(종료 코드 1).
+# 인자를 해석한다. 모르는 옵션, 같은 옵션 두 번, 값 없음, 값이 --로 시작, --file 없음, 방 없음은 모두 사용법 오류(종료 코드 1).
+# --text 는 받지 않는다(D-07): 윈도우 cmd 는 명령줄 안의 %이름% 을 환경 변수 값으로 바꾼 뒤 넘기고(kakao.cmd 를 거치든 cmd/.bat 이 powershell 을 직접 부르든 같다),
+# 키트 안에서는 원래 글자를 되살릴 수 없다. 그래서 글은 명령줄을 타지 않는 --file 로만 받는다.
 function ConvertFrom-SendArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
-    $valueOptions = @('--room', '--text', '--file', '--attempt-id')
+    $valueOptions = @('--room', '--file', '--attempt-id')
     $flagOptions = @('--dry-run', '--yes', '--human')
-    $o = @{ Room = $null; Text = $null; File = $null; AttemptId = $null; DryRun = $false; Yes = $false; Human = $false }
+    $o = @{ Room = $null; File = $null; AttemptId = $null; DryRun = $false; Yes = $false; Human = $false }
     $seen = @()
     $i = 0
     while ($i -lt $Argv.Count) {
         $a = [string]$Argv[$i]
+        if ($a -ceq '--text') { throw (New-KitError -Key 'send.textRemoved' -ExitCode 1) }
         # 옵션 이름은 대소문자를 구분한다(-ccontains / -cin)
         if ($seen -ccontains $a) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
         if ($a -cin $flagOptions) {
@@ -29,16 +32,14 @@ function ConvertFrom-SendArgv {
             # 값이 --로 시작하면 옵션 이름을 빠뜨린 것으로 본다. 그런 글을 보내려면 --file 을 쓴다.
             if ($v.StartsWith('--', [System.StringComparison]::Ordinal)) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
             $seen += $a
-            switch ($a) { '--room' { $o.Room = $v } '--text' { $o.Text = $v } '--file' { $o.File = $v } '--attempt-id' { $o.AttemptId = $v } }
+            switch ($a) { '--room' { $o.Room = $v } '--file' { $o.File = $v } '--attempt-id' { $o.AttemptId = $v } }
             $i += 2
             continue
         }
         throw (New-KitError -Key 'send.argInvalid' -ExitCode 1)
     }
     if ([string]::IsNullOrEmpty($o.Room)) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
-    $hasText = $seen -ccontains '--text'
-    $hasFile = $seen -ccontains '--file'
-    if (($hasText -and $hasFile) -or (-not $hasText -and -not $hasFile)) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
+    if (-not ($seen -ccontains '--file')) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
     return $o
 }
 
@@ -77,7 +78,7 @@ function Invoke-SendCommand {
     $locked = $false
     try {
         $o = ConvertFrom-SendArgv -Argv $Argv
-        $text = if ($null -ne $o.File) { Read-SendTextFile -Path $o.File } else { [string]$o.Text }
+        $text = Read-SendTextFile -Path $o.File
         $caller = 'ai'
         if ($o.Human) {
             Assert-HumanPath -Human
