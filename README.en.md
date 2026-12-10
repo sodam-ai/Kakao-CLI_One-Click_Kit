@@ -9,7 +9,7 @@
 > - **What does not work yet:** **Sending messages is locked and nothing is ever sent.** There is no numbered menu, update or uninstall.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](#legal).
 
-Document date: 2026-12-10 · 745 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-11 · 745 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
 - In this document `kakao` is shorthand. You actually type `.\kakao.cmd`. The reason is in [Chapter 6](#run).
@@ -192,7 +192,7 @@ If you received the folder directly by USB or as a compressed file, install it w
 
 ### How to update
 
-There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub was updated on 2026-11-29. Changes made to `main` after that are not in it until it is updated again; the base commit written in the release description shows what it contains.
+There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub was updated on 2026-12-11. Changes made to `main` after that are not in it until it is updated again; the base commit written in the release description shows what it contains.
 
 ### How to uninstall
 
@@ -730,6 +730,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 | Period | Main flow |
 |---|---|
+| 2026-12-11 | Updated the `v1.0.0` pre-release: moved the tag to that day's `main` and rewrote the release description. In the guide only the release date sentences and the document date changed (product code unchanged, and the number of tests stays at 745) |
 | 2026-12-10 | Guide and guide test only (product code unchanged, and the number of tests stays at 745): added the official places to get KakaoTalk, Git and GitHub CLI, and links to the original terms, license and law (the guide test still checks that the html loads nothing from outside, and now allows web addresses only as links to listed official sites), added the hardware and cost rows, read the Kakao integrated service terms, the Kakao Account terms, Kakao's operating policy, KakaoTalk's operating policy and the installed KakaoTalk terms and reflected them in Chapter 17, compared `LICENSE` with the Apache original again, and added a test note for PCs whose user folder name is Korean (Chapter 18) |
 | 2026-12-09 | Guide only (code and test count unchanged): corrected that the wait for the front window is also wired into the room-opening flow (`open` and `export`), and added that, at a person's request, an AI ran `export` once during development with a temporary test script outside the repository (9 messages, success) and that the click-wait notice was checked only as far as its appearing (the kit's block on AI for untried versions is unchanged), and, because a person's hand-run export succeeded that evening (the first try stopped and the second try, after one click, succeeded; 9 messages), changed the number of person-run successes from 2 to 3 |
 | 2026-12-08 | The exit signal is no longer hidden by a same-named environment variable (kakao.cmd, 시작.bat), `--text` removed from sending (the text is taken only through `--file`), and the two real KakaoTalk successes of `export` were added to this guide |
@@ -1616,7 +1617,7 @@ There is **no** build step that compiles or bundles. The script files are run as
 - Branches: nothing is pushed straight to the default branch `main`; work goes from a working branch through a pull request (PR).
 - What is not uploaded: session records, checkpoints (`CHECKPOINT.md`), development-tool folders (`.remember`, `.sodam-re`, `.sodam-agent` and others) and secret values (`.env`, key files) are excluded by `.gitignore`.
 - Line-ending rules: `.gitattributes` fixes `.bat` and `.cmd` to CRLF and the other text files to LF. This is so that the tests give the same result whatever the git settings of the receiving PC are.
-- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. On 2026-11-16 and 2026-11-29 the tag `v1.0.0` was moved to the `main` of that time and the description was rewritten (the number shown by `kakao version` stays `1.0.0`). Because the tag was moved, a repository copied earlier needs `git fetch --tags --force` to match. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
+- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. On 2026-11-16, 2026-11-29 and 2026-12-11 the tag `v1.0.0` was moved to the `main` of that time and the description was rewritten (the number shown by `kakao version` stays `1.0.0`). Because the tag was moved, a repository copied earlier needs `git fetch --tags --force` to match. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
 
 ### Development rules (enforced by the automated tests)
 
