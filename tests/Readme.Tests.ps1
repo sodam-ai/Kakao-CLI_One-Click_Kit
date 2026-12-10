@@ -171,7 +171,8 @@ Describe 'README: 링크' {
     It 'every link to another file points to a file that exists' {
         foreach ($d in $docs.Values) {
             foreach ($t in (Get-DocShape $d.Md).Links) {
-                if (-not $t.StartsWith('#')) {
+                # 웹 주소(https://)는 파일이 아니다. 공식 사이트로만 가는지는 아래 'README: 안전' 의 html 시험이 검사한다.
+                if (-not $t.StartsWith('#') -and -not $t.StartsWith('https://')) {
                     $rel = ($t -split '#')[0]
                     Test-Path -LiteralPath (Join-Path $kitRoot $rel) | Should Be $true
                 }
@@ -278,9 +279,23 @@ Describe 'README: 라이선스' {
 }
 
 Describe 'README: 안전' {
-    It 'the html files load nothing from outside (no script, link, image, src or web address)' {
+    It 'the html files load nothing from outside, and web addresses appear only as links to the listed official sites' {
+        # 불러오는 것(스크립트·스타일 파일·그림·틀·글꼴)과 주소를 바꾸는 태그(base·form·자동 이동)는 하나도 없어야 한다.
+        # 링크(href)는 큰따옴표로 쓴 세 가지만 허용한다: 문서 안 이동(#…), 저장소 안 파일(영문·숫자로 시작하는 상대 경로),
+        # 아래 공식 사이트로 가는 https 링크(사칭·추적 주소가 섞이지 않게). 그래서 http 주소, //로 시작하는 주소,
+        # 문자 코드(&#…;)로 감춘 주소, 링크가 아닌 곳에 쓴 주소도 막힌다.
+        $official = @('www.kakaocorp.com', 'www.kakao.com', 'talksafety.kakao.com', 'git-scm.com', 'cli.github.com', 'www.apache.org', 'www.law.go.kr')
         foreach ($d in $docs.Values) {
-            (Read-Utf8 $d.Html) -match '<script|<link|<img|src=|https?://' | Should Be $false
+            $html = Read-Utf8 $d.Html
+            $html -match '<script|<link|<img|<iframe|<object|<embed|<source|<base|<form|http-equiv|src=|@import|url\(' | Should Be $false
+            [regex]::Matches($html, '(?i)https?://').Count | Should Be ([regex]::Matches($html, '<a href="https://[^"]*">')).Count
+            $hrefs = [regex]::Matches($html, 'href="([^"]*)"')
+            [regex]::Matches($html, '(?i)href\s*=').Count | Should Be $hrefs.Count
+            foreach ($m in $hrefs) {
+                $v = $m.Groups[1].Value
+                if ($v -match '^https://([^/]+)(/|$)') { $official -contains $Matches[1] | Should Be $true }
+                else { $v -match '^(#[^:&]*|[A-Za-z0-9][A-Za-z0-9._/-]*(#[^:&]*)?)$' | Should Be $true }
+            }
         }
     }
 
