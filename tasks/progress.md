@@ -1,5 +1,8 @@
 # SDD ledger — plan: docs/superpowers/plans/2026-10-27-kakao-kit-plan.md
 
+> **보존 기록 (2026-12-11 표시).** 이 원장은 2026-11-02 기록 뒤로 이어 쓰지 않았습니다(Git 기록 기준). 아래 줄의 "아직 없음"·"미구현"·"다음" 같은 말, 시험 개수, 명령 목록은 **모두 그 당시 기준이며 현재 상태가 아닙니다.** 그 뒤의 변경 내용은 Git 의 커밋·PR 기록에 있습니다.
+> **현재 상태의 정본은 코드·시험과 `README.md` 의 "현재 상태: 되는 것과 아직 안 되는 것" 장입니다.** 판단·검증 기록을 보존하려고 본문은 일부러 고치지 않았습니다.
+
 실행 방식: Native(직접 구현, 이 세션). 사용자 지시: "D:\AI_Dev_Work\2026y\26y_10m_27d_Kakao-CLI_One-Click_Kit 이 경로에 직접 구현" (2026-10-27).
 작업 1~6 당시에는 저장소가 아니어서 git/worktree/commit 이 없었다(정정 2026-10-28: 이후 git 저장소가 되어 작업 branch + PR 로 운영한다). 이 파일이 진행 기록(ledger)이다. 완료 줄은 `Task N: complete (...)` 형식.
 시험 실행: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1` (Pester 3.4.0 문법: `Should Be`, `Should Throw`).
