@@ -362,7 +362,7 @@ Describe 'Send: 검토에서 나온 빈틈 (호출자 구분·AI 시도 번호·
     It 'saves the record even when another program holds the record file for a moment, and leaves no temporary file behind' {
         Use-TempHome {
             Save-SendState -LastAttemptUtc ([datetime]::UtcNow) -Entries @([pscustomobject]@{ Id = 'a1'; Key = $null; At = $null })
-            Start-BriefFileHold -Path (Get-SendStatePath) -Milliseconds 200
+            Start-BriefFileHold -Path (Get-SendStatePath) -Milliseconds 300
             Save-SendState -LastAttemptUtc ([datetime]::UtcNow) -Entries @([pscustomobject]@{ Id = 'a1'; Key = $null; At = $null }, [pscustomobject]@{ Id = 'a2'; Key = $null; At = $null })
             (Test-Path -LiteralPath ((Get-SendStatePath) + '.tmp')) | Should Be $false
             $state = [System.IO.File]::ReadAllText((Get-SendStatePath), (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json

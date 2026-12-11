@@ -747,7 +747,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 - Why: the settings file and the send record are first written to a temp file and then put in place of the original in one step. That replace failed very rarely (about 1 in 4,800 saves on the development PC). Recording clues only when a save fails reproduced it: another program had the file open for a moment, which gives a "sharing violation" (error code 0x80070020). It is not the kit itself, because the kit opens the file for reading only inside its lock. Which program it was (probably a virus scanner) is not confirmed.
 - What changed: only on this error, the kit waits briefly and tries again (up to 4 times, 0.75 seconds in total). On any other error, or if it still fails, the save is refused as before and the original file stays as it was. Each retry leaves only the step, error type and code in the log (`kakao.log`), with no path or content.
-- Tests: 3 tests were added that hold the file for 0.2 seconds and check that the settings save and the send-record save succeed and that the retry is recorded. The new tests were first seen to fail before the fix (3 failures).
+- Tests: 3 tests were added that hold the file for 0.3 seconds and check that the settings save and the send-record save succeed and that the retry is recorded. The new tests were first seen to fail before the fix (3 failures).
 </details>
 <details>
 <summary><strong>Sending: `--text` removed, the text is taken only through `--file` (2026-12-08)</strong> — tests 740 → 745</summary>

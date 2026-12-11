@@ -402,7 +402,7 @@ Describe 'Config: 손으로 고친 설정 파일 (이상한 값은 항상 거부
             $file = (Get-KitPaths).ConfigFile
             $cfg = Get-KitConfig
             $cfg.lastRoom = '비밀방'
-            Start-BriefFileHold -Path $file -Milliseconds 200
+            Start-BriefFileHold -Path $file -Milliseconds 300
             Save-KitConfig -Config $cfg
             (Get-KitConfig).lastRoom | Should Be '비밀방'
             Test-Path -LiteralPath ($file + '.tmp') | Should Be $false

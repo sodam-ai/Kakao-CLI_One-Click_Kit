@@ -823,7 +823,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li>
 <li>What changed: only on this error, the kit waits briefly and tries again (up to 4 times, 0.75 seconds in total). On any other error, or if it still fails, the save is refused as before and the original file stays as it was. Each retry leaves only the step, error type and code in the log (<code>kakao.log</code>), with no path or content.
 </li>
-<li>Tests: 3 tests were added that hold the file for 0.2 seconds and check that the settings save and the send-record save succeed and that the retry is recorded. The new tests were first seen to fail before the fix (3 failures).
+<li>Tests: 3 tests were added that hold the file for 0.3 seconds and check that the settings save and the send-record save succeed and that the retry is recorded. The new tests were first seen to fail before the fix (3 failures).
 </li></ul>
 </details>
 <details>

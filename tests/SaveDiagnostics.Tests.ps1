@@ -49,7 +49,7 @@ Describe 'SaveDiagnostics: 저장 실패의 원인 기록' {
         Use-TempHome {
             $cfg = [pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = @() }
             Save-KitConfig -Config $cfg
-            Start-BriefFileHold -Path (Get-KitPaths).ConfigFile -Milliseconds 200
+            Start-BriefFileHold -Path (Get-KitPaths).ConfigFile -Milliseconds 300
             Save-KitConfig -Config $cfg
             $log = Get-DiagLog
             $log | Should Match 'failed area=config step=replace-retry type=IOException hresult=0x80070020'
