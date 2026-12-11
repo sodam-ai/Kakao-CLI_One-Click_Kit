@@ -1,5 +1,8 @@
 # Kakao Kit (Windows) Implementation Plan
 
+> **보존 기록 (2026-12-11 표시).** 이 파일은 2026-11-15 뒤로 갱신하지 않았습니다(Git 기록 기준). **이 계획서를 지금 그대로 실행하지 않습니다**(바로 아래 "For agentic workers" 안내 포함). 체크 상자(`- [ ]`), "동기화 안내"(2026-11-13·11-15)의 "아직 없다"·"연결 안 됨" 같은 서술은 **모두 그 당시 기준이며 현재 상태가 아닙니다.**
+> **현재 상태의 정본은 코드·시험과 `README.md` 의 "현재 상태: 되는 것과 아직 안 되는 것" 장입니다.** 계획의 기록을 보존하려고 본문은 일부러 고치지 않았습니다.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 비개발자도 `시작.bat` 더블클릭으로 카카오톡 PC의 보내기·읽기·내보내기·검색을 쓰고, AI는 `kakao` CLI로 같은 기능을 쓰는 Windows 키트를 만든다.
