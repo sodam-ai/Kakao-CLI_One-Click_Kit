@@ -25,6 +25,16 @@ function Set-TestConsent {
     [System.IO.File]::WriteAllText($p.ConfigFile, '{"version":1,"consentAcceptedAt":"2026-11-20T09:00:00","lastRoom":null,"rooms":[]}', (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# 다른 프로그램(보안 검사 등)이 저장 파일을 아주 잠깐 열고 있는 상황을 만든다(2026-12-11 W9 진단에서 본 실패).
+# 읽기만 함께 허용해서 열므로 그동안 바꿔 넣기는 "공유 위반"(0x80070020)으로 실패하고, 정한 시간이 지나면 다른 실행 흐름에서 저절로 닫힌다.
+function Start-BriefFileHold([string]$Path, [int]$Milliseconds) {
+    if (-not ('KitTestBriefHold' -as [type])) {
+        Add-Type -TypeDefinition 'public static class KitTestBriefHold { public static void CloseLater(System.IO.Stream s, int ms) { System.Threading.Tasks.Task.Delay(ms).ContinueWith(t => s.Dispose()); } }'
+    }
+    $hold = [System.IO.File]::Open($Path, 'Open', 'Read', 'Read')
+    [KitTestBriefHold]::CloseLater($hold, $Milliseconds)
+}
+
 # 본문이 던진 예외 객체를 돌려준다(던지지 않으면 $null).
 function Get-ThrownError([scriptblock]$Body) {
     try { & $Body } catch { return $_.Exception }

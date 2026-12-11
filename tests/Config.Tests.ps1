@@ -395,6 +395,20 @@ Describe 'Config: 손으로 고친 설정 파일 (이상한 값은 항상 거부
         }
     }
 
+    # 보안 검사 같은 다른 프로그램이 파일을 아주 잠깐 열고 있으면 바꿔 넣기가 "공유 위반"으로 실패한다(2026-12-11 W9 진단). 잠깐 기다렸다 다시 해서 저장돼야 한다.
+    It 'a save goes through when another program holds the config file for a moment, and leaves no temp file behind' {
+        Use-TempHome {
+            Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human
+            $file = (Get-KitPaths).ConfigFile
+            $cfg = Get-KitConfig
+            $cfg.lastRoom = '비밀방'
+            Start-BriefFileHold -Path $file -Milliseconds 300
+            Save-KitConfig -Config $cfg
+            (Get-KitConfig).lastRoom | Should Be '비밀방'
+            Test-Path -LiteralPath ($file + '.tmp') | Should Be $false
+        }
+    }
+
     It 'does not wait forever or call the config broken when another run holds the config lock' {
         Use-TempHome {
             Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human
