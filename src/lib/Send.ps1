@@ -2,7 +2,7 @@
 # 실제 제공자는 일부러 잠겨 있다: Ready 는 "VerifySent 구현"과 "사람 승인"이 모두 참일 때만 참이고 지금은 둘 다 거짓이라, 부르면 입력 0 으로 멈춘다(종료 코드 3).
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층, M11)이 잡아야 하고, 잡지 않았으면 여기서 거절한다
 # (간격·시도 기록의 읽기와 쓰기가 한 덩어리로 안전하려면 한 번에 하나의 실행만 있어야 한다).
-# 필요한 부품: Config(Test-RoomAllowed, Find-Room, Get-KitConfig), Status(Get-KitMode, Assert-SendAllowedByMode), Room, Clip, Guard, Log.
+# 필요한 부품: Config(Test-RoomAllowed, Find-Room, Get-KitConfig, Move-KitTempIntoPlace), Status(Get-KitMode, Assert-SendAllowedByMode), Room, Clip, Guard, Log.
 #
 # 결과(설계서 13.7): 키가 나가기 전에 멈추면 예외(종료 코드가 붙은 한글 설명 = "실패"). 키가 나간 뒤에는 예외가 아니라
 # 결과 객체를 돌려준다: 'confirmed'(보낸 글이 방에 나타난 것을 확인) 또는 'unknown'(입력은 보냈지만 확인 못 함). 'preview'는 -DryRun.
@@ -273,11 +273,9 @@ function Save-SendState {
         $json = ConvertTo-Json -InputObject $doc -Depth 4
         $tmp = $path + '.tmp'
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
-        # 백업 경로는 진짜 null 이어야 한다. PowerShell 5.1 은 .NET 문자열 인자에 $null 을 넘겨도 빈 글자("")로 바꿔 "경로 형식이 올바르지 않다"는 오류가 난다
-        # (직접 재현해 확인함). [NullString]::Value 를 쓰면 진짜 null 이 전달된다.
+        # 바꿔 넣기(원본이 없으면 옮기기)와 "다른 프로그램이 잠깐 잡은 경우"의 짧은 재시도는 Config.ps1 의 Move-KitTempIntoPlace 가 한다.
         $step = 'replace'
-        if (Test-Path -LiteralPath $path) { [System.IO.File]::Replace($tmp, $path, [NullString]::Value) }
-        else { [System.IO.File]::Move($tmp, $path) }
+        Move-KitTempIntoPlace -Temp $tmp -Target $path -Area 'send-state'
     }
     catch {
         if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'send-state' -Step $step -Exception $_.Exception } catch { } }

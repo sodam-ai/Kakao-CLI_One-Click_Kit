@@ -55,6 +55,35 @@ function Get-KitConfig {
     return $cfg
 }
 
+# 임시 파일을 원본 자리에 한 번에 넣는다(원본이 있으면 바꿔 넣고, 없으면 옮긴다). Save-KitConfig 와 Send.ps1 의 Save-SendState 가 같이 쓴다.
+# 보안 검사 같은 다른 프로그램이 파일을 아주 잠깐 열고 있으면 바꿔 넣기가 "공유 위반"(0x80070020)으로 실패한다
+# (2026-12-11 W9 진단: 저장 약 4,800번 중 1번). 그 오류일 때만 잠깐 기다렸다 다시 한다(최대 4번, 합계 0.75초).
+# 다른 오류이거나 끝내 안 되면 그 오류를 그대로 던진다(부르는 쪽이 지금처럼 거절한다). 다시 한 일은 기록에 남겨 얼마나 자주 나는지 볼 수 있게 한다.
+# 백업 경로는 [NullString]::Value 여야 한다($null 은 빈 글자로 바뀌어 오류가 난다).
+$script:KitReplaceRetryDelaysMs = @(50, 100, 200, 400)
+$script:KitSharingViolation = -2147024864   # 0x80070020
+
+function Move-KitTempIntoPlace {
+    param([Parameter(Mandatory)][string]$Temp, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Area)
+    $ErrorActionPreference = 'Stop'
+    $attempt = 0
+    while ($true) {
+        try {
+            if ([System.IO.File]::Exists($Target)) { [System.IO.File]::Replace($Temp, $Target, [NullString]::Value) }
+            else { [System.IO.File]::Move($Temp, $Target) }
+            return
+        }
+        catch {
+            $inner = $_.Exception
+            while ($null -ne $inner.InnerException) { $inner = $inner.InnerException }
+            if ($inner.HResult -ne $script:KitSharingViolation -or $attempt -ge $script:KitReplaceRetryDelaysMs.Count) { throw }
+            if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area $Area -Step 'replace-retry' -Exception $_.Exception } catch { } }
+            Start-Sleep -Milliseconds $script:KitReplaceRetryDelaysMs[$attempt]
+            $attempt++
+        }
+    }
+}
+
 function Save-KitConfig {
     param([Parameter(Mandatory)]$Config)
     $ErrorActionPreference = 'Stop'
@@ -67,11 +96,7 @@ function Save-KitConfig {
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
         $step = 'replace'
         # 한 번에 바꿔 넣는다. Move-Item -Force 는 먼저 지우고 옮겨서, 그 사이에 멈추면 설정이 사라진다.
-        # 백업 경로는 [NullString]::Value 여야 한다($null 은 빈 글자로 바뀌어 오류가 난다. Send.ps1 의 Save-SendState 와 같다).
-        Invoke-WithConfigLock {
-            if ([System.IO.File]::Exists($paths.ConfigFile)) { [System.IO.File]::Replace($tmp, $paths.ConfigFile, [NullString]::Value) }
-            else { [System.IO.File]::Move($tmp, $paths.ConfigFile) }
-        }
+        Invoke-WithConfigLock { Move-KitTempIntoPlace -Temp $tmp -Target $paths.ConfigFile -Area 'config' }
     }
     catch {
         if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'config' -Step $step -Exception $_.Exception } catch { } }
