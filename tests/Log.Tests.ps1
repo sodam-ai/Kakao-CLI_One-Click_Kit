@@ -120,3 +120,35 @@ Describe 'Log: 경고 모음' {
         @(Get-KitWarnings).Count | Should Be 0
     }
 }
+
+# 멈춘 이유는 정해진 코드로만 기록한다. 자유 글(본문·경로·방 이름)이 들어갈 길이 없어야 한다(2026-12-12 W7).
+Describe 'Log: 멈춘 이유 코드 (본문·경로 없음)' {
+    It 'gives the fixed code that the stop carries' {
+        $e = New-Object System.InvalidOperationException 'SECRET-BODY'
+        $e.Data['kitReason'] = 'save-dialog-missing'
+        Get-KitStopReason $e | Should Be 'reason=save-dialog-missing'
+    }
+
+    It 'falls back to the error type name (never the message) when the stop carries no code' {
+        $r = Get-KitStopReason (New-Object System.InvalidOperationException 'SECRET-BODY')
+        $r | Should Be 'reason=type-InvalidOperationException'
+        $r | Should Not Match 'SECRET-BODY'
+    }
+
+    It 'cannot carry free text: characters outside a short safe alphabet are replaced and the length is capped' {
+        $e = New-Object System.InvalidOperationException 'x'
+        $e.Data['kitReason'] = 'D:\예시폴더\대화 본문|줄바꿈' + "`n" + ('A' * 200)
+        $r = Get-KitStopReason $e
+        $r | Should Match '^reason=[A-Za-z0-9_.:?-]{1,60}$'
+        $r | Should Not Match '[가-힣\\| \r\n]'
+    }
+
+    It 'a stop made with New-KitError carries its dictionary key as the code' {
+        $e = New-KitError -Key 'error.humanNeedsConsole' -ExitCode 1
+        Get-KitStopReason $e | Should Be 'reason=error.humanNeedsConsole'
+    }
+
+    It 'an empty or missing exception still gives a one-word answer, never an error' {
+        Get-KitStopReason $null | Should Be 'reason=unknown'
+    }
+}

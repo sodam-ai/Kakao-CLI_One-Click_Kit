@@ -159,14 +159,14 @@ function Invoke-ExportCommand {
         return 0
     }
     catch [KakaoKitException] {
-        if ($logAllowed) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode) }
+        if ($logAllowed) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         Write-ExportWarnings
         Write-Host $_.Exception.Message
         return [int]$_.Exception.ExitCode
     }
     catch {
         # 알 수 없는 오류: 원문(대화 내용이 섞였을 수 있음)을 화면에 내지 않는다.
-        Write-KitLog -Level 'error' -Command 'export' -Room $logRoom -Result 'stopped exit=error'
+        Write-KitLog -Level 'error' -Command 'export' -Room $logRoom -Result ('stopped exit=error ' + (Get-KitStopReason $_.Exception))
         Write-ExportWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         return 3

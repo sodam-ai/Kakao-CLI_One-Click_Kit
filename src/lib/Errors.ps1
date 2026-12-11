@@ -22,5 +22,8 @@ function New-KitError {
         [object[]]$FormatArgs = @(),
         [int]$ExitCode = 1
     )
-    return New-Object KakaoKitException -ArgumentList @((Get-Msg -Key $Key -FormatArgs $FormatArgs), $ExitCode)
+    $e = New-Object KakaoKitException -ArgumentList @((Get-Msg -Key $Key -FormatArgs $FormatArgs), $ExitCode)
+    # 기록(kakao.log)에 남길 멈춘 이유 코드: 문구 사전의 키. 고정 글자라 본문·경로가 들어갈 수 없다. 더 자세한 코드를 줄 곳은 덮어쓴다.
+    $e.Data['kitReason'] = $Key
+    return $e
 }

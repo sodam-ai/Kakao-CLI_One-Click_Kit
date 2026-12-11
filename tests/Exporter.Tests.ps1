@@ -576,3 +576,44 @@ Describe 'Exporter: 안전 규칙을 소스에서 강제한다' {
         (Get-DefaultSendExporter) -is [scriptblock] | Should Be $true
     }
 }
+
+# 멈출 때마다 고정된 이유 코드를 단다. 12-09 밤에 첫 시도가 멈춘 이유를 끝내 알 수 없었던 일을 막는다(2026-12-12 W7).
+Describe 'Exporter: 멈추면 이유 코드를 함께 던진다' {
+    It '저장 창이 안 뜨면 save-dialog-missing' {
+        $f = New-FakeExporter; $f.DialogAppears = $false
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).Data['kitReason'] | Should Be 'save-dialog-missing'
+    }
+    It '주인 창이 다르면 save-dialog-owner' {
+        $f = New-FakeExporter; $f.Owner = 99
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).Data['kitReason'] | Should Be 'save-dialog-owner'
+    }
+    It '파일 이름 칸에 포커스가 없으면 filename-focus' {
+        $f = New-FakeExporter; $f.Focus = $false
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).Data['kitReason'] | Should Be 'filename-focus'
+    }
+    It '저장된 파일이 안 생기면 file-timeout' {
+        $f = New-FakeExporter; $f.FileAppears = $false
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).Data['kitReason'] | Should Be 'file-timeout'
+    }
+    It '다른 방의 파일이면 file-room-mismatch' {
+        $f = New-FakeExporter; $f.Parsed.Room = '다른방'
+        (Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }).Data['kitReason'] | Should Be 'file-room-mismatch'
+    }
+    It '예상 못 한 오류는 오류 종류 이름만 코드에 담고 원래 오류 글은 담지 않는다' {
+        $f = New-FakeExporter; $f.ReadThrows = $true
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.Data['kitReason'] | Should Match '^unexpected:[A-Za-z]+$'
+        $e.Data['kitReason'] | Should Not Match 'bad export'
+    }
+    It 'Stop-Export 를 부르는 곳마다 코드가 있고, 같은 코드를 두 곳이 쓰지 않는다 (코드 없이 멈추는 곳이 새로 생기면 여기서 잡힌다)' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Exporter.ps1'), [System.Text.Encoding]::UTF8)
+        $calls = @([regex]::Matches($src, '(?m)^(?!\s*function\s).*\bStop-Export\s+[^\r\n]*$'))
+        $calls.Count | Should BeGreaterThan 10
+        $withCode = @($calls | Where-Object { $_.Value -match '\s-Code\s' })
+        $withCode.Count | Should Be $calls.Count
+        $fixed = @($calls | ForEach-Object { if ($_.Value -match "-Code\s+'([^']+)'") { $Matches[1] } })
+        $fixed.Count | Should BeGreaterThan 10
+        @($fixed | Where-Object { $_ -cnotmatch '^[a-z][a-z0-9-]*$' }).Count | Should Be 0
+        @($fixed | Select-Object -Unique).Count | Should Be $fixed.Count
+    }
+}

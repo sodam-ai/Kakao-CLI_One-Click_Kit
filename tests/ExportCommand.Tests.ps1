@@ -517,3 +517,53 @@ foreach ($n in $names) {
         $src | Should Not Match '(?i)Send-KeyCombo|SendCombo|ClickAt|Invoke-RelClick|SendInput|Remove-Item|\.Delete\('
     }
 }
+
+# 멈춘 이유를 기록(kakao.log)에 코드로 남긴다. 본문·경로·방 안 글·원래 오류 글은 남기지 않는다(2026-12-12 W7).
+Describe 'ExportCommand: 멈춘 이유를 기록에 코드로 남긴다' {
+    function Get-XLog { return [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log')) }
+
+    It 'the save window never appears: the log line names the reason code after the exit code' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.DialogAppears = $false
+            [void](Invoke-X @('테스트방') $f.Provider)
+            Get-XLog | Should Match '\| warn \| export \| 테스트방 \| stopped exit=2 reason=save-dialog-missing\r?\n'
+        }
+    }
+
+    It 'the saved file belongs to another room: the code says so, and no text of the file reaches the log' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.FileText = $ExportText.Replace('테스트방 님과', '다른방 님과')
+            [void](Invoke-X @('테스트방') $f.Provider)
+            $log = Get-XLog
+            $log | Should Match 'stopped exit=2 reason=file-room-mismatch'
+            $log | Should Not Match '내보낸-본문-표식'
+            $log | Should Not Match '다른방'
+        }
+    }
+
+    It 'a room that is not allowed: the dictionary key is the code (no room name is added)' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $false))
+            [void](Invoke-X @('다른방') (New-FakeExportFlow).Provider)
+            $log = Get-XLog
+            $log | Should Match '\| warn \| export \| - \| stopped exit=1 reason=export\.notAllowed\r?\n'
+            $log | Should Not Match '다른방'
+        }
+    }
+
+    It 'an unexpected error: only the error type name is logged, never the raw error text' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.Boom = $true
+            [void](Invoke-X @('테스트방') $f.Provider)
+            $log = Get-XLog
+            $log | Should Match '\| error \| export \| .+ \| stopped exit=error reason=type-[A-Za-z]+\r?\n'
+            $log | Should Not Match 'SECRET-RAW-ERROR'
+        }
+    }
+}
