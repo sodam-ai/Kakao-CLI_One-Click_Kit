@@ -9,7 +9,7 @@
 > - **아직 안 되는 것:** **메시지 보내기는 잠겨 있어 아무것도 보내지 않습니다.** 번호 메뉴·업데이트·제거는 없습니다.
 > - **비공식 도구입니다.** 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 [17장 법률·저작권·라이선스](#legal)를 읽어 주세요.
 
-문서 기준일: 2026-12-11 · 자동 시험 748개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2026-12-12 · 자동 시험 748개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 - ✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 - 이 문서의 `kakao` 는 실제로는 `.\kakao.cmd` 라고 입력합니다. 이유는 [6장](#run)에 있습니다.
@@ -689,9 +689,10 @@ Open-KakaoRoom <방 이름>
 │  ├─ Test-All.ps1                  시험 실행기
 │  ├─ Write-Bom.ps1                 파일 인코딩 보정기
 │  ├─ Build-Readme.ps1              README의 html을 만드는 도구
-│  ├─ Probe-SaveDialog.ps1          저장 창의 주인 창을 읽기만 하는 확인 도구(사람이 직접 연 창을 봄)
-├─ docs                             설계서, 계획서, 사전 조사 기록
-├─ tasks                            작업 체크리스트와 진행 기록
+│  ├─ Precheck-Export.ps1           export 를 처음 직접 실행하기 전에 "지금 해도 되는지"를 읽기만 해서 알려 주는 점검 도구(사람이 직접 실행)
+│  └─ Probe-SaveDialog.ps1          저장 창의 주인 창을 읽기만 하는 확인 도구(사람이 직접 연 창을 봄)
+├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 시작.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
+├─ tasks                            작업 체크리스트와 진행 기록 (2026-12-11 부터 "보존 기록")
 ├─ CHECKPOINT.md                    개발을 이어받기 위한 메모 (개발 PC에만 있고 Git에 올리지 않음)
 └─ .remember, .sodam-re, .omc 등    다른 개발 도구가 만든 폴더 (키트와 무관, Git에 올리지 않음)
 ```
@@ -703,11 +704,16 @@ Open-KakaoRoom <방 이름>
 | 설명서(이 문서) | [README.md](README.md) | 한글 설명서. html 버전은 같은 폴더의 README.html 입니다. |
 | 영문 설명서 | [README.en.md](README.en.md) | English guide. 같은 내용의 html 은 README.en.html 입니다. |
 | 라이선스 | [LICENSE](LICENSE) | Apache License 2.0 전문 (권리자: SoDam AI Studio) |
-| 설계서 | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | 무엇을 왜 만드는지, 안전 규칙, 확정된 결정 |
-| 구현 계획서 | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | 13단계 작업 계획과 시험 기준 |
-| 사전 조사 기록 | [docs/spike-notes.md](docs/spike-notes.md) | 이 PC에서 직접 확인한 사실(한글 깨짐, 창 구조 등) |
-| 작업 체크리스트 | [tasks/todo.md](tasks/todo.md) | 단계별 체크 항목 |
-| 진행 기록 | [tasks/progress.md](tasks/progress.md) | 각 단계의 결과와 판단·결정 기록 |
+| 설계서 | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | 무엇을 왜 만드는지, 안전 규칙, 확정된 결정 (보존 기록) |
+| 구현 계획서 | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | 13단계 작업 계획과 시험 기준 (보존 기록) |
+| 사전 조사 기록 | [docs/spike-notes.md](docs/spike-notes.md) | 이 PC에서 직접 확인한 사실(한글 깨짐, 창 구조 등) (보존 기록) |
+| 작업 체크리스트 | [tasks/todo.md](tasks/todo.md) | 단계별 체크 항목 (보존 기록) |
+| 진행 기록 | [tasks/progress.md](tasks/progress.md) | 각 단계의 결과와 판단·결정 기록 (보존 기록) |
+| 확인 라운드 절차서 | [docs/human-rounds-s6a-m8.md](docs/human-rounds-s6a-m8.md) | 사람이 카카오톡 앞에서 함께 하는 확인 절차(입력란 측정·M8) (보존 기록) |
+| 보낸 글 확인 라운드 순서 | [docs/human-rounds-verify.md](docs/human-rounds-verify.md) | 보낸 글 확인(VerifySent) 라운드의 순서 (보존 기록) |
+| 시작.bat 규약 | [docs/launcher-interface.md](docs/launcher-interface.md) | 시작.bat 이 kakao.cmd 를 부를 때 알아야 할 규칙(읽기 전용 안내, 정본은 코드와 시험) |
+
+**"보존 기록"이란:** 2026-12-11 에 위 표의 문서 7개(설계서·구현 계획서·사전 조사 기록·작업 체크리스트·진행 기록·확인 라운드 문서 2개) 맨 위에 "보존 기록" 안내를 달았습니다. 마지막으로 고친 뒤로 갱신하지 않은 과거 기록이라, 안에 있는 "지금"·"아직"·"다음"이라는 말과 시험 개수, 명령 목록은 그 당시 기준입니다. **현재 상태는 이 설명서(2장·8장)와 코드·자동 시험이 기준입니다.**
 
 ### 사용자 데이터 위치
 
@@ -729,6 +735,7 @@ Open-KakaoRoom <방 이름>
 
 | 시기 | 큰 흐름 |
 |---|---|
+| 2026-12-12 | 설명서만 고침(코드와 시험 개수 748개 그대로): 13장에 빠져 있던 `tools\Precheck-Export.ps1`(export 를 처음 직접 실행하기 전의 읽기 전용 점검 도구)과 문서 3개를 추가하고, 12-11 에 "보존 기록"으로 표시한 문서 7개가 현재 지시가 아니라는 안내를 달았습니다. 공식 링크 9개가 열리는지, 정보통신망법 제50조의 현행 본문과 시행 예정본(2027-04-01 시행)이 17장 설명과 같은지, `LICENSE` 가 Apache 재단 원문과 저작권 줄 말고는 같은지 다시 확인했습니다 |
 | 2026-12-11 저녁 | 사전 출시본 `v1.0.0` 다시 갱신: 저장 보강이 들어간 `main` 으로 태그를 옮기고 릴리스 설명을 다시 씀. 설명서는 릴리스 날짜 문장만 고침(시험 748개 그대로) |
 | 2026-12-11 저녁 | 설정·보내기 기록 저장 보강: 보안 검사 같은 다른 프로그램이 파일을 아주 잠깐 잡아 바꿔 넣기가 실패하면 잠깐 기다렸다 최대 4번 다시 함(합계 0.75초, 다시 한 일은 기록에 남김). 시험 745개 → 748개 |
 | 2026-12-11 | 사전 출시본 `v1.0.0` 갱신: 태그를 이날의 `main` 으로 옮기고 릴리스 설명을 다시 씀. 설명서는 릴리스 날짜 문장과 기준일만 고침(제품 코드와 시험 개수 745개는 그대로) |
