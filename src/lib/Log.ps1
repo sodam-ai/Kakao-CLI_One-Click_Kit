@@ -65,6 +65,19 @@ function Write-KitSaveFailure {
     catch { }
 }
 
+# 멈춘 이유를 기록용 한 단어("reason=코드")로 만든다. 멈춤 예외가 정해 둔 고정 코드(Data['kitReason'])만 쓰고, 없으면 오류 종류 이름만 쓴다.
+# 오류 글(메시지)에는 대화 내용·경로·방 이름이 섞일 수 있어 어떤 경우에도 쓰지 않는다. 코드는 영문·숫자와 _ . : - 만 남기고 60자로 자른다.
+function Get-KitStopReason {
+    param([AllowNull()][System.Exception]$Exception)
+    if ($null -eq $Exception) { return 'reason=unknown' }
+    $code = $null
+    if ($Exception.Data.Contains('kitReason')) { $code = [string]$Exception.Data['kitReason'] }
+    if ([string]::IsNullOrEmpty($code)) { $code = 'type-' + $Exception.GetType().Name }
+    $code = $code -replace '[^A-Za-z0-9_.:-]', '?'
+    if ($code.Length -gt 60) { $code = $code.Substring(0, 60) }
+    return ('reason=' + $code)
+}
+
 # 환경 정보 + 최근 기록 50줄. 사용자가 복사해서 개발자에게 보여주는 용도라 대화 내용이 들어갈 길이 없다.
 function New-KitErrorReport {
     $kakao = Get-Msg -Key 'report.unknown'

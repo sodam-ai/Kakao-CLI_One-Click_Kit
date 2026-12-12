@@ -79,10 +79,13 @@ function Test-ExporterDialogOwner {
     return ([long]$Owner -eq $RoomHwnd)
 }
 
+# 확인되지 않아 멈춘다. -Reason 은 화면에 보이는 한글 설명, -Code 는 기록(kakao.log)에 남는 고정 영문 코드다(본문·경로를 넣지 않는다).
 function Stop-Export {
-    param([Parameter(Mandatory)][string]$Reason)
+    param([Parameter(Mandatory)][string]$Reason, [Parameter(Mandatory)][string]$Code)
     $ErrorActionPreference = 'Stop'
-    throw (New-KitError -Key 'export.stopped' -FormatArgs @($Reason) -ExitCode 2)
+    $e = New-KitError -Key 'export.stopped' -FormatArgs @($Reason) -ExitCode 2
+    $e.Data['kitReason'] = $Code
+    throw $e
 }
 
 # 방 창 하나에서 내보내기를 해 메시지 목록을 돌려준다. 어느 단계든 확인되지 않으면 던진다(종료 코드 2). 잠금은 부르는 쪽이 잡는다.
@@ -91,16 +94,16 @@ function Export-KakaoRoomMessages {
     # -ExpectedHwnd 는 부른 쪽이 직접 연 방 창의 번호다. 주면 그 창일 때만 진행한다(제목이 같은 다른 창으로 바뀐 경우를 막는다).
     param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd)
     $ErrorActionPreference = 'Stop'
-    if ([string]::IsNullOrEmpty($Room)) { Stop-Export '방 이름이 비어 있습니다' }
+    if ([string]::IsNullOrEmpty($Room)) { Stop-Export '방 이름이 비어 있습니다' -Code 'room-empty' }
     if (-not $Provider) { $Provider = Get-DefaultExporterProvider }
 
     $windows = @(& $Provider.Windows)
     $roomWins = @($windows | Where-Object { Test-SameRoomName $_.Title $Room })
-    if ($roomWins.Count -ne 1) { Stop-Export '열려 있는 방 창을 정확히 하나만 찾지 못했습니다' }
+    if ($roomWins.Count -ne 1) { Stop-Export '열려 있는 방 창을 정확히 하나만 찾지 못했습니다' -Code 'room-window-count' }
     $roomHwnd = [long]$roomWins[0].Hwnd
-    if ($PSBoundParameters.ContainsKey('ExpectedHwnd') -and $roomHwnd -ne $ExpectedHwnd) { Stop-Export '방 창이 처음에 연 창과 다릅니다' }
+    if ($PSBoundParameters.ContainsKey('ExpectedHwnd') -and $roomHwnd -ne $ExpectedHwnd) { Stop-Export '방 창이 처음에 연 창과 다릅니다' -Code 'room-window-changed' }
     $path =& $Provider.MakePath
-    if ($path -isnot [string] -or $path -cnotmatch '^[\x20-\x7E]+\.txt$') { Stop-Export '임시 저장 경로가 영문·숫자·기호만으로 된 .txt 경로가 아닙니다' }
+    if ($path -isnot [string] -or $path -cnotmatch '^[\x20-\x7E]+\.txt$') { Stop-Export '임시 저장 경로가 영문·숫자·기호만으로 된 .txt 경로가 아닙니다' -Code 'temp-path-invalid' }
     $before = @($windows | ForEach-Object { [long]$_.Hwnd })
     $dlgTitle = $script:ExporterDialogTitle
     $dlg = $null
@@ -113,7 +116,7 @@ function Export-KakaoRoomMessages {
     if (Wait-KakaoFrontBeforeKey -Hwnd $roomHwnd -Title $Room -Provider $Provider) {
         $windows = @(& $Provider.Windows)
         $roomAgain = @($windows | Where-Object { Test-SameRoomName $_.Title $Room })
-        if ($roomAgain.Count -ne 1 -or [long]$roomAgain[0].Hwnd -ne $roomHwnd) { Stop-Export '기다리는 동안 방 창이 바뀌었거나 사라졌습니다' }
+        if ($roomAgain.Count -ne 1 -or [long]$roomAgain[0].Hwnd -ne $roomHwnd) { Stop-Export '기다리는 동안 방 창이 바뀌었거나 사라졌습니다' -Code 'room-window-changed-wait' }
         $before = @($windows | ForEach-Object { [long]$_.Hwnd })
     }
     try {
@@ -126,17 +129,17 @@ function Export-KakaoRoomMessages {
             $dialogs = @($new | Where-Object { [string]$_.Title -ceq $dlgTitle -and [string]$_.Class -ceq $script:ExporterDialogClass -and [string]$_.ProcessName -ieq 'KakaoTalk' })
             if ($dialogs.Count -gt 0) { break }
         }
-        if ($dialogs.Count -ne 1) { Stop-Export '저장 창이 확인되지 않았습니다' }
+        if ($dialogs.Count -ne 1) { Stop-Export '저장 창이 확인되지 않았습니다' -Code 'save-dialog-missing' }
         # 이 저장 창이 Ctrl+S 를 누른 그 방 창에 딸린 창인지 확인한다(다른 방·메인 창에서 뜬 저장 창에 경로를 붙이는 사고를 막는다).
         # 읽을 수 없거나 숫자가 아니거나 0(주인 없음)이거나 다르면 키를 더 보내지 않는다.
         # 주인이 확인되지 않은 창은 $dlg 에 넣지 않는다: 정리 단계가 닫지 않고(다른 방의 창일 수 있음) 낯선 새 창으로 경고만 남긴다.
         $dlgCandidate = [long]$dialogs[0].Hwnd
-        if (-not (Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlgCandidate) -RoomHwnd $roomHwnd)) { Stop-Export '저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' }
+        if (-not (Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlgCandidate) -RoomHwnd $roomHwnd)) { Stop-Export '저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' -Code 'save-dialog-owner' }
         $dlg = $dlgCandidate
-        if ($new.Count -ne 1) { Stop-Export '저장 창 말고 다른 새 창이 함께 떴습니다' }
+        if ($new.Count -ne 1) { Stop-Export '저장 창 말고 다른 새 창이 함께 떴습니다' -Code 'extra-new-window' }
 
         $focus = & $Provider.FileNameFocus $dlg
-        if ($focus -isnot [bool] -or -not $focus) { Stop-Export '파일 이름 칸에 키보드 포커스가 확인되지 않았습니다' }
+        if ($focus -isnot [bool] -or -not $focus) { Stop-Export '파일 이름 칸에 키보드 포커스가 확인되지 않았습니다' -Code 'filename-focus' }
         # 붙여넣기와 Enter 는 키를 보내기 바로 앞(저장 창을 다시 올린 뒤)에 포커스와 주인 창을 한 번 더 본다.
         # 터미널이 포커스를 가져간 경우는 저장 창을 다시 올린 뒤에 봐야 하므로, 여기서 바로 보지 않고 키 보내기의 마지막 확인으로 넘긴다.
         # 변수 이름은 Send-KeyCombo 의 매개변수($Provider, $Hwnd 등)와 겹치면 안 된다(블록은 그 함수 안에서 실행된다).
@@ -146,17 +149,17 @@ function Export-KakaoRoomMessages {
         $exportRoomHandle = $roomHwnd
         $beforePaste = {
             $stillThere = & $exportFocusProbe $exportDialogHandle
-            if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export '붙여넣기 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' }
-            if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { $exportState.OwnerLost = $true; Stop-Export '붙여넣기 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' }
+            if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export '붙여넣기 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' -Code 'paste-focus' }
+            if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { $exportState.OwnerLost = $true; Stop-Export '붙여넣기 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' -Code 'paste-owner' }
         }
         & $Provider.PasteText $dlg $path $dlgTitle $beforePaste
         $shown = & $Provider.FileNameValue $dlg
-        if ($shown -isnot [string] -or -not [string]::Equals($shown, $path, [System.StringComparison]::Ordinal)) { Stop-Export '파일 이름 칸의 값이 붙여넣은 경로와 다릅니다' }
+        if ($shown -isnot [string] -or -not [string]::Equals($shown, $path, [System.StringComparison]::Ordinal)) { Stop-Export '파일 이름 칸의 값이 붙여넣은 경로와 다릅니다' -Code 'filename-mismatch' }
         # Enter 직전에 다시 본다: 값이 맞아도 포커스가 다른 곳(다른 단추 등)으로 옮겨 갔으면 Enter 가 그곳을 누른다. 주인 창도 다시 읽는다.
         $beforeEnter = {
             $stillThere = & $exportFocusProbe $exportDialogHandle
-            if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' }
-            if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { $exportState.OwnerLost = $true; Stop-Export 'Enter 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' }
+            if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' -Code 'enter-focus' }
+            if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { $exportState.OwnerLost = $true; Stop-Export 'Enter 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' -Code 'enter-owner' }
         }
         & $Provider.PressEnter $dlg $dlgTitle $beforeEnter
 
@@ -166,15 +169,15 @@ function Export-KakaoRoomMessages {
             if ($r -is [bool] -and $r) { $ready = $true; break }
             & $Provider.Sleep $script:ExporterFilePollSleepMs
         }
-        if (-not $ready) { Stop-Export '저장된 파일이 시간 안에 생기지 않았습니다' }
+        if (-not $ready) { Stop-Export '저장된 파일이 시간 안에 생기지 않았습니다' -Code 'file-timeout' }
         $parsed = & $Provider.ReadExport $path
-        if ($null -eq $parsed -or -not (Test-SameRoomName $parsed.Room $Room)) { Stop-Export '내보낸 파일의 방 이름이 요청한 방과 다릅니다' }
+        if ($null -eq $parsed -or -not (Test-SameRoomName $parsed.Room $Room)) { Stop-Export '내보낸 파일의 방 이름이 요청한 방과 다릅니다' -Code 'file-room-mismatch' }
         if ($null -ne $OnExportFile) { [void](& $OnExportFile $path) }
         return @($parsed.Messages)
     }
     catch {
         if ($_.Exception -is [KakaoKitException]) { throw }
-        Stop-Export ('예상하지 못한 오류(' + $_.Exception.GetType().Name + ')')
+        Stop-Export ('예상하지 못한 오류(' + $_.Exception.GetType().Name + ')') -Code ('unexpected:' + $_.Exception.GetType().Name)
     }
     finally {
         # 정리: 남은 저장 창은 그 창 자신의 제목으로만 닫는다(주인이 확인된 창만. 주인을 잃은 창은 다른 방의 것일 수 있어 닫지 않는다).
