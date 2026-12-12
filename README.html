@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-12 · 자동 시험 766개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-13 · 자동 시험 766개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <ul>
 <li>✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 </li>
@@ -270,7 +270,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li>설치 프로그램도, 회원가입도, 로그인도 없습니다.
 </li></ol>
 <h3>업데이트 방법</h3>
-<p>지금은 업데이트 명령이 없습니다(<code>update</code> 는 ⏳ 예정). 새 폴더를 받았다면 기존 폴더를 새 폴더로 바꿔 쓰면 됩니다. 저장소를 <code>gh repo clone</code> 으로 받았다면 그 폴더 안에서 <code>git pull</code> 을 실행해 최신으로 맞출 수도 있습니다. 설정·동의·기록은 프로그램 폴더가 아니라 <code>%LOCALAPPDATA%\KakaoKit</code> 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에 있는 <code>v1.0.0</code> 사전 출시본은 2026-12-11 저녁에 갱신했습니다(저장 보강이 들어간 시험 748개 기준). 그 뒤에 <code>main</code> 이 바뀐 내용은 다시 갱신하기 전까지 들어 있지 않으며, Releases 설명에 적힌 기준 커밋으로 확인할 수 있습니다.</p>
+<p>지금은 업데이트 명령이 없습니다(<code>update</code> 는 ⏳ 예정). 새 폴더를 받았다면 기존 폴더를 새 폴더로 바꿔 쓰면 됩니다. 저장소를 <code>gh repo clone</code> 으로 받았다면 그 폴더 안에서 <code>git pull</code> 을 실행해 최신으로 맞출 수도 있습니다. 설정·동의·기록은 프로그램 폴더가 아니라 <code>%LOCALAPPDATA%\KakaoKit</code> 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에 있는 <code>v1.0.0</code> 사전 출시본은 2026-12-13에 갱신했습니다(동의 안내 정정과 <code>export</code> 가 멈춘 이유 기록이 들어간 시험 766개 기준). 그 뒤에 <code>main</code> 이 바뀐 내용은 다시 갱신하기 전까지 들어 있지 않으며, Releases 설명에 적힌 기준 커밋으로 확인할 수 있습니다.</p>
 <h3>제거 방법</h3>
 <p><strong>1단계(프로그램 지우기):</strong> 키트 폴더를 삭제합니다. 레지스트리, 바탕화면 바로가기, 시작 메뉴, PATH, 작업 스케줄러에는 아무것도 등록하지 않습니다(코드 검색으로 확인).</p>
 <p><strong>2단계(내 데이터 지우기, 선택):</strong> 동의, 방 추가, 명령 실행을 한 적이 있으면 <code>%LOCALAPPDATA%\KakaoKit</code> 폴더에 설정과 기록이 <strong>남습니다.</strong> 폴더를 지워도 되는지 안의 내용을 먼저 확인한 뒤 직접 지우세요. 방 이름이 들어 있고, <code>exports</code> 와 <code>verify</code> 폴더에는 대화 내용이 담긴 파일이 있을 수 있습니다. 환경 변수 <code>KAKAO_KIT_HOME</code> 을 썼다면 그 폴더를 확인하세요. <code>uninstall</code> 명령은 ⏳ 예정입니다. 어떤 경우에도 카카오톡 앱과 카카오톡의 대화 데이터는 건드리지 않습니다.</p>
@@ -808,6 +808,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>시기</th><th>큰 흐름</th></tr></thead>
 <tbody>
+<tr><td>2026-12-13</td><td>사전 출시본 <code>v1.0.0</code> 다시 갱신: 동의 안내 정정과 <code>export</code> 가 멈춘 이유 기록을 합친 <code>main</code> 으로 태그를 옮기고 릴리스 설명을 다시 씀(시험 766개). 설명서는 릴리스 날짜 문장, 기준일, 이 줄만 고침</td></tr>
 <tr><td>2026-12-12</td><td>동의 안내 4번이 허용 키를 5개만 적던 것을 <code>Esc</code> 까지 6개로 고치고, "키보드로 직접 입력하는 창에서만 할 수 있습니다" 안내가 임시 화면인 <code>시작.bat</code> 을 가리키던 것을 명령 창을 직접 여는 안내로 바꿈. 설명서의 틀린 서술(동의 화면 사용 여부, 글자 깨짐 해결법) 정정. 이미 한 동의는 그대로 유효(가짜 부품 시험만). 시험 748개 → 750개</td></tr>
 <tr><td>2026-12-12</td><td>내보내기가 멈춘 이유를 기록(<code>kakao.log</code>)에 고정 코드로 남김(예: <code>reason=save-dialog-missing</code>). 대화 내용·경로·원래 오류 글은 남기지 않음. 2026-12-09 첫 시도가 멈춘 이유를 끝내 알 수 없었던 일을 막기 위함(가짜 부품 시험만). 시험 748개 → 764개</td></tr>
 <tr><td>2026-12-12</td><td>설명서만 고침(코드와 시험 개수 748개 그대로): 13장에 빠져 있던 <code>tools\Precheck-Export.ps1</code>(export 를 처음 직접 실행하기 전의 읽기 전용 점검 도구)과 문서 3개를 추가하고, 12-11 에 "보존 기록"으로 표시한 문서 7개가 현재 지시가 아니라는 안내를 달았습니다. 공식 링크 9개가 열리는지, 정보통신망법 제50조의 현행 본문과 시행 예정본(2027-04-01 시행)이 17장 설명과 같은지, <code>LICENSE</code> 가 Apache 재단 원문과 저작권 줄 말고는 같은지 다시 확인했습니다</td></tr>
@@ -1770,7 +1771,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Chec
 </li>
 <li>줄 끝 규칙: <code>.gitattributes</code> 가 <code>.bat</code>·<code>.cmd</code> 는 CRLF, 나머지 글자 파일은 LF 로 고정합니다. 받은 PC의 git 설정과 상관없이 시험이 같은 결과가 나오게 하기 위한 것입니다.
 </li>
-<li>릴리스(Release): 2026-11-15 에 비공개 저장소에 <strong>사전 출시(pre-release) <code>v1.0.0</code></strong> 을 1개 만들었습니다(사용자 요청). 이 PC 본인용 스냅샷이며 다른 사람에게 배포하는 것이 아닙니다. 2026-11-16, 2026-11-29, 2026-12-11(낮·저녁 두 번)에 태그 <code>v1.0.0</code> 을 그때의 <code>main</code> 으로 옮기고 설명을 다시 썼습니다(<code>kakao version</code> 의 번호는 <code>1.0.0</code> 그대로입니다). 태그를 옮겼으므로 전에 받아 둔 저장소에서는 <code>git fetch --tags --force</code> 로 맞춰야 합니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다.
+<li>릴리스(Release): 2026-11-15 에 비공개 저장소에 <strong>사전 출시(pre-release) <code>v1.0.0</code></strong> 을 1개 만들었습니다(사용자 요청). 이 PC 본인용 스냅샷이며 다른 사람에게 배포하는 것이 아닙니다. 2026-11-16, 2026-11-29, 2026-12-11(낮·저녁 두 번), 2026-12-13에 태그 <code>v1.0.0</code> 을 그때의 <code>main</code> 으로 옮기고 설명을 다시 썼습니다(<code>kakao version</code> 의 번호는 <code>1.0.0</code> 그대로입니다). 태그를 옮겼으므로 전에 받아 둔 저장소에서는 <code>git fetch --tags --force</code> 로 맞춰야 합니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다.
 </li></ul>
 <h3>개발 규칙 (자동 시험이 강제하는 것)</h3>
 <ul>
