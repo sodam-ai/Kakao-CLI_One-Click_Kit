@@ -768,9 +768,10 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 │  ├─ Test-All.ps1                  test runner
 │  ├─ Write-Bom.ps1                 file encoding fixer
 │  ├─ Build-Readme.ps1              tool that makes the html of the README
-│  ├─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
-├─ docs                             design document, plan, research notes
-├─ tasks                            task checklist and progress record
+│  ├─ Precheck-Export.ps1           read-only check, run by hand before the first export, that says whether it is safe to run now
+│  └─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
+├─ docs                             design document, plan, research notes, check-round procedures, start-file rules (mostly "preserved records" since 2026-12-11)
+├─ tasks                            task checklist and progress record ("preserved record" since 2026-12-11)
 ├─ CHECKPOINT.md                    notes for picking development up again (only on the development PC, not uploaded to Git)
 └─ .remember, .sodam-re, .omc etc.  folders made by other development tools (unrelated to the kit, not uploaded to Git)</code></pre>
 <h3>Where the documents are</h3>
@@ -780,12 +781,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td>Guide (Korean)</td><td><a href="README.html">README.md</a></td><td>The Korean guide. Its html version is README.html in the same folder.</td></tr>
 <tr><td>Guide (English, this document)</td><td><a href="README.en.html">README.en.md</a></td><td>The English guide. The html with the same content is README.en.html.</td></tr>
 <tr><td>License</td><td><a href="LICENSE">LICENSE</a></td><td>Full text of the Apache License 2.0 (owner: SoDam AI Studio)</td></tr>
-<tr><td>Design document</td><td><a href="docs/superpowers/specs/2026-10-27-kakao-kit-design.md">docs/superpowers/specs/2026-10-27-kakao-kit-design.md</a></td><td>What is built and why, safety rules, decisions made (written in Korean)</td></tr>
-<tr><td>Implementation plan</td><td><a href="docs/superpowers/plans/2026-10-27-kakao-kit-plan.md">docs/superpowers/plans/2026-10-27-kakao-kit-plan.md</a></td><td>The 13-step work plan and test criteria (written in Korean)</td></tr>
-<tr><td>Research notes</td><td><a href="docs/spike-notes.md">docs/spike-notes.md</a></td><td>Facts checked directly on this PC (Korean text corruption, window structure, etc.)</td></tr>
-<tr><td>Task checklist</td><td><a href="tasks/todo.md">tasks/todo.md</a></td><td>Check items for each step</td></tr>
-<tr><td>Progress record</td><td><a href="tasks/progress.md">tasks/progress.md</a></td><td>The result of each step and the record of judgments and decisions</td></tr>
+<tr><td>Design document</td><td><a href="docs/superpowers/specs/2026-10-27-kakao-kit-design.md">docs/superpowers/specs/2026-10-27-kakao-kit-design.md</a></td><td>What is built and why, safety rules, decisions made (written in Korean; preserved record)</td></tr>
+<tr><td>Implementation plan</td><td><a href="docs/superpowers/plans/2026-10-27-kakao-kit-plan.md">docs/superpowers/plans/2026-10-27-kakao-kit-plan.md</a></td><td>The 13-step work plan and test criteria (written in Korean; preserved record)</td></tr>
+<tr><td>Research notes</td><td><a href="docs/spike-notes.md">docs/spike-notes.md</a></td><td>Facts checked directly on this PC (Korean text corruption, window structure, etc.) (preserved record)</td></tr>
+<tr><td>Task checklist</td><td><a href="tasks/todo.md">tasks/todo.md</a></td><td>Check items for each step (preserved record)</td></tr>
+<tr><td>Progress record</td><td><a href="tasks/progress.md">tasks/progress.md</a></td><td>The result of each step and the record of judgments and decisions (preserved record)</td></tr>
+<tr><td>Check-round procedure</td><td><a href="docs/human-rounds-s6a-m8.md">docs/human-rounds-s6a-m8.md</a></td><td>The steps a person follows together with the assistant in front of KakaoTalk (input-box measurement, M8) (written in Korean; preserved record)</td></tr>
+<tr><td>Sent-post check rounds</td><td><a href="docs/human-rounds-verify.md">docs/human-rounds-verify.md</a></td><td>The order of the rounds that check the sent-post verification (VerifySent) (written in Korean; preserved record)</td></tr>
+<tr><td>Start-file rules</td><td><a href="docs/launcher-interface.md">docs/launcher-interface.md</a></td><td>What the start file (시작.bat) must know when it calls kakao.cmd (read-only note; the code and tests are the source of truth; written in Korean)</td></tr>
 </tbody></table></div>
+<p><strong>What "preserved record" means:</strong> on 2026-12-11 a "preserved record" notice was added at the top of the seven documents in the table above (design document, implementation plan, research notes, task checklist, progress record and the two check-round documents). They have not been updated since their last entry, so "now", "not yet", "next", the test counts and the command lists inside them describe that earlier time. <strong>The current state is defined by this guide (Chapters 2 and 8), the code and the automated tests.</strong></p>
 <h3>Where user data is</h3>
 <p>The settings and records the kit creates are stored separately in your <strong>user folder</strong>, not in the program folder. Type <code>%LOCALAPPDATA%\KakaoKit</code> into the File Explorer address bar to open it.</p>
 <div class="table-wrap"><table>
@@ -805,6 +810,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <thead><tr><th>Period</th><th>Main flow</th></tr></thead>
 <tbody>
 <tr><td>2026-12-12</td><td><code>export</code> now records why it stopped in the log (<code>kakao.log</code>) as a fixed code (for example <code>reason=save-dialog-missing</code>). No chat text, paths or original error text are recorded. This prevents a repeat of the first attempt on 2026-12-09, whose stop reason could never be found (fake-part tests only). Tests 748 → 764</td></tr>
+<tr><td>2026-12-12</td><td>Guide only (code unchanged, and the number of tests stays at 748): added to Chapter 13 the files that were missing (<code>tools\Precheck-Export.ps1</code>, a read-only check a person runs before the first export, and three documents), and added a note that the seven documents marked "preserved record" on 2026-12-11 are not current instructions. Re-checked that the 9 official links open, that the current text of Article 50 of the network law cited in Chapter 17 and the version taking effect on 2027-04-01 match Chapter 17, and that <code>LICENSE</code> equals the Apache Foundation text apart from the copyright line</td></tr>
 <tr><td>2026-12-11 (evening)</td><td>Updated the <code>v1.0.0</code> pre-release again: moved the tag to the <code>main</code> that has the sturdier saves and rewrote the release description. In the guide only the release date sentences changed (still 748 tests)</td></tr>
 <tr><td>2026-12-11 (evening)</td><td>Settings and send-record saves made sturdier: when another program such as a virus scanner holds the file for a moment and the replace fails, the kit waits briefly and tries again, up to 4 times (0.75 seconds in total; each retry is recorded). Tests 745 → 748</td></tr>
 <tr><td>2026-12-11</td><td>Updated the <code>v1.0.0</code> pre-release: moved the tag to that day's <code>main</code> and rewrote the release description. In the guide only the release date sentences and the document date changed (product code unchanged, and the number of tests stays at 745)</td></tr>

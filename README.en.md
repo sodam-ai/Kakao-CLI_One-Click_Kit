@@ -690,9 +690,10 @@ The kit does not send chat content over the internet. However, **if you hand a c
 │  ├─ Test-All.ps1                  test runner
 │  ├─ Write-Bom.ps1                 file encoding fixer
 │  ├─ Build-Readme.ps1              tool that makes the html of the README
-│  ├─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
-├─ docs                             design document, plan, research notes
-├─ tasks                            task checklist and progress record
+│  ├─ Precheck-Export.ps1           read-only check, run by hand before the first export, that says whether it is safe to run now
+│  └─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
+├─ docs                             design document, plan, research notes, check-round procedures, start-file rules (mostly "preserved records" since 2026-12-11)
+├─ tasks                            task checklist and progress record ("preserved record" since 2026-12-11)
 ├─ CHECKPOINT.md                    notes for picking development up again (only on the development PC, not uploaded to Git)
 └─ .remember, .sodam-re, .omc etc.  folders made by other development tools (unrelated to the kit, not uploaded to Git)
 ```
@@ -704,11 +705,16 @@ The kit does not send chat content over the internet. However, **if you hand a c
 | Guide (Korean) | [README.md](README.md) | The Korean guide. Its html version is README.html in the same folder. |
 | Guide (English, this document) | [README.en.md](README.en.md) | The English guide. The html with the same content is README.en.html. |
 | License | [LICENSE](LICENSE) | Full text of the Apache License 2.0 (owner: SoDam AI Studio) |
-| Design document | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | What is built and why, safety rules, decisions made (written in Korean) |
-| Implementation plan | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | The 13-step work plan and test criteria (written in Korean) |
-| Research notes | [docs/spike-notes.md](docs/spike-notes.md) | Facts checked directly on this PC (Korean text corruption, window structure, etc.) |
-| Task checklist | [tasks/todo.md](tasks/todo.md) | Check items for each step |
-| Progress record | [tasks/progress.md](tasks/progress.md) | The result of each step and the record of judgments and decisions |
+| Design document | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | What is built and why, safety rules, decisions made (written in Korean; preserved record) |
+| Implementation plan | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | The 13-step work plan and test criteria (written in Korean; preserved record) |
+| Research notes | [docs/spike-notes.md](docs/spike-notes.md) | Facts checked directly on this PC (Korean text corruption, window structure, etc.) (preserved record) |
+| Task checklist | [tasks/todo.md](tasks/todo.md) | Check items for each step (preserved record) |
+| Progress record | [tasks/progress.md](tasks/progress.md) | The result of each step and the record of judgments and decisions (preserved record) |
+| Check-round procedure | [docs/human-rounds-s6a-m8.md](docs/human-rounds-s6a-m8.md) | The steps a person follows together with the assistant in front of KakaoTalk (input-box measurement, M8) (written in Korean; preserved record) |
+| Sent-post check rounds | [docs/human-rounds-verify.md](docs/human-rounds-verify.md) | The order of the rounds that check the sent-post verification (VerifySent) (written in Korean; preserved record) |
+| Start-file rules | [docs/launcher-interface.md](docs/launcher-interface.md) | What the start file (시작.bat) must know when it calls kakao.cmd (read-only note; the code and tests are the source of truth; written in Korean) |
+
+**What "preserved record" means:** on 2026-12-11 a "preserved record" notice was added at the top of the seven documents in the table above (design document, implementation plan, research notes, task checklist, progress record and the two check-round documents). They have not been updated since their last entry, so "now", "not yet", "next", the test counts and the command lists inside them describe that earlier time. **The current state is defined by this guide (Chapters 2 and 8), the code and the automated tests.**
 
 ### Where user data is
 
@@ -731,6 +737,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 | Period | Main flow |
 |---|---|
 | 2026-12-12 | `export` now records why it stopped in the log (`kakao.log`) as a fixed code (for example `reason=save-dialog-missing`). No chat text, paths or original error text are recorded. This prevents a repeat of the first attempt on 2026-12-09, whose stop reason could never be found (fake-part tests only). Tests 748 → 764 |
+| 2026-12-12 | Guide only (code unchanged, and the number of tests stays at 748): added to Chapter 13 the files that were missing (`tools\Precheck-Export.ps1`, a read-only check a person runs before the first export, and three documents), and added a note that the seven documents marked "preserved record" on 2026-12-11 are not current instructions. Re-checked that the 9 official links open, that the current text of Article 50 of the network law cited in Chapter 17 and the version taking effect on 2027-04-01 match Chapter 17, and that `LICENSE` equals the Apache Foundation text apart from the copyright line |
 | 2026-12-11 (evening) | Updated the `v1.0.0` pre-release again: moved the tag to the `main` that has the sturdier saves and rewrote the release description. In the guide only the release date sentences changed (still 748 tests) |
 | 2026-12-11 (evening) | Settings and send-record saves made sturdier: when another program such as a virus scanner holds the file for a moment and the replace fails, the kit waits briefly and tries again, up to 4 times (0.75 seconds in total; each retry is recorded). Tests 745 → 748 |
 | 2026-12-11 | Updated the `v1.0.0` pre-release: moved the tag to that day's `main` and rewrote the release description. In the guide only the release date sentences and the document date changed (product code unchanged, and the number of tests stays at 745) |
