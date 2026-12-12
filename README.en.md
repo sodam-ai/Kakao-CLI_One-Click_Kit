@@ -9,7 +9,7 @@
 > - **What does not work yet:** **Sending messages is locked and nothing is ever sent.** There is no numbered menu, update or uninstall.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](#legal).
 
-Document date: 2026-12-12 · 766 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-13 · 766 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
 - In this document `kakao` is shorthand. You actually type `.\kakao.cmd`. The reason is in [Chapter 6](#run).
@@ -192,7 +192,7 @@ If you received the folder directly by USB or as a compressed file, install it w
 
 ### How to update
 
-There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub was updated on the evening of 2026-12-11 (with the sturdier saves, 748 tests). Changes made to `main` after that are not in it until it is updated again; the base commit written in the release description shows what it contains.
+There is no update command for now (`update` is ⏳ planned). If you receive a new folder, replace the old folder with the new one. If you got the repository with `gh repo clone`, you can also run `git pull` inside that folder to bring it up to date. Settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub was updated on 2026-12-13 (with the corrected consent notice and the `export` stop-reason record, 766 tests). Changes made to `main` after that are not in it until it is updated again; the base commit written in the release description shows what it contains.
 
 ### How to uninstall
 
@@ -736,6 +736,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 | Period | Main flow |
 |---|---|
+| 2026-12-13 | Updated the `v1.0.0` pre-release again: moved the tag to the `main` that combines the corrected consent notice and the `export` stop-reason record, and rewrote the release description (766 tests). In the guide only the release date sentences, the document date and this row changed |
 | 2026-12-12 | Notice line 4 of the consent screen, which listed only 5 allowed keys, now lists all 6 including `Esc`, and the message "This can be done only in a window where you type with the keyboard" no longer points to the temporary screen `시작.bat` but tells you to open a command window yourself. Wrong statements in the guide (whether the consent screen was ever used, how to fix garbled text) were corrected. A consent already given stays valid (fake-part tests only). Tests 748 → 750 |
 | 2026-12-12 | `export` now records why it stopped in the log (`kakao.log`) as a fixed code (for example `reason=save-dialog-missing`). No chat text, paths or original error text are recorded. This prevents a repeat of the first attempt on 2026-12-09, whose stop reason could never be found (fake-part tests only). Tests 748 → 764 |
 | 2026-12-12 | Guide only (code unchanged, and the number of tests stays at 748): added to Chapter 13 the files that were missing (`tools\Precheck-Export.ps1`, a read-only check a person runs before the first export, and three documents), and added a note that the seven documents marked "preserved record" on 2026-12-11 are not current instructions. Re-checked that the 9 official links open, that the current text of Article 50 of the network law cited in Chapter 17 and the version taking effect on 2027-04-01 match Chapter 17, and that `LICENSE` equals the Apache Foundation text apart from the copyright line |
@@ -1635,7 +1636,7 @@ There is **no** build step that compiles or bundles. The script files are run as
 - Branches: nothing is pushed straight to the default branch `main`; work goes from a working branch through a pull request (PR).
 - What is not uploaded: session records, checkpoints (`CHECKPOINT.md`), development-tool folders (`.remember`, `.sodam-re`, `.sodam-agent` and others) and secret values (`.env`, key files) are excluded by `.gitignore`.
 - Line-ending rules: `.gitattributes` fixes `.bat` and `.cmd` to CRLF and the other text files to LF. This is so that the tests give the same result whatever the git settings of the receiving PC are.
-- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. On 2026-11-16, 2026-11-29 and 2026-12-11 (twice: daytime and evening) the tag `v1.0.0` was moved to the `main` of that time and the description was rewritten (the number shown by `kakao version` stays `1.0.0`). Because the tag was moved, a repository copied earlier needs `git fetch --tags --force` to match. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
+- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. On 2026-11-16, 2026-11-29 and 2026-12-11 (twice: daytime and evening) and 2026-12-13 the tag `v1.0.0` was moved to the `main` of that time and the description was rewritten (the number shown by `kakao version` stays `1.0.0`). Because the tag was moved, a repository copied earlier needs `git fetch --tags --force` to match. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
 
 ### Development rules (enforced by the automated tests)
 
