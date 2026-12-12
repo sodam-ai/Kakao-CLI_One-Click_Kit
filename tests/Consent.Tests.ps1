@@ -208,3 +208,16 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         }
     }
 }
+
+# 동의 안내 4번이 실제 허용 키와 어긋나 있던 것(2026-12-12 T3: 안내는 5개, 코드는 6개)을 막는다. 허용 표(Guard.ps1)를 읽어 비교하므로 키가 늘거나 줄면 이 시험이 잡는다.
+Describe 'Consent: 안내 4번은 문지기가 허용하는 키를 빠짐없이 적는다' {
+    It 'names every key of the allowed table in Guard.ps1 and says that Esc is only for closing the search in the main window' {
+        $guard = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Guard.ps1'), (New-Object System.Text.UTF8Encoding($false)))
+        $block = [regex]::Match($guard, '(?s)\$script:AllowedKeyCodes\s*=\s*@\{(.*?)\r?\n\}').Groups[1].Value
+        $keys = @([regex]::Matches($block, "(?m)^\s*'([^']+)'\s*=") | ForEach-Object { $_.Groups[1].Value })
+        $keys.Count | Should Be 6
+        $notice = Get-Msg -Key 'consent.notice4'
+        foreach ($k in $keys) { $notice.Contains($k) | Should Be $true }
+        $notice | Should Match '메인 창'
+    }
+}
