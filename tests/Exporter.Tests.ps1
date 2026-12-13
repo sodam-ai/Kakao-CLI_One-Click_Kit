@@ -265,6 +265,34 @@ Describe 'Exporter: 저장 창의 주인 창이 Ctrl+S 를 누른 방 창일 때
         (Get-ExCalls $f 'Close:*').Count | Should Be 0
         (Get-KitWarnings).Count | Should Be 1
     }
+    It '처음 주인 확인 뒤 다시 읽기가 예외를 내면 닫기 요청을 보내지 않고 경고만 남긴다' {
+        $f = New-FakeExporter
+        $f.Reads = 0
+        $f.Provider.DialogOwner = { param($dlg) $f.Reads++; if ($f.Reads -ge 2) { throw 'owner read failed' }; return 2 }.GetNewClosure()
+        Clear-KitWarnings
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        (Get-KitWarnings).Count | Should Be 1
+    }
+    It '포커스 확인에서 먼저 멈춘 사이에 주인이 바뀌었으면 닫기 직전의 재확인으로 걸러 닫지 않는다' {
+        $f = New-FakeExporter; $f.OwnerAfter = 3; $f.ChangeAt = 2
+        $f.Reads = 0
+        $f.Provider.FileNameFocus = { param($dlg) [void]$f.Calls.Add('Focus'); $f.Reads++; return ($f.Reads -le 1) }.GetNewClosure()
+        Clear-KitWarnings
+        $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+        $e.ExitCode | Should Be 2
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        (Get-KitWarnings).Count | Should Be 1
+    }
+    It 'Enter 까지 성공한 뒤 남은 저장 창의 주인이 닫기 직전에 달라졌으면 닫지 않고 경고만 남긴다(결과는 그대로)' {
+        $f = New-FakeExporter; $f.DialogGoesAway = $false; $f.OwnerAfter = 3; $f.ChangeAt = 4
+        Clear-KitWarnings
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider).Count | Should Be 1
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        (Get-KitWarnings).Count | Should Be 1
+    }
     It '주인이 끝까지 맞는 저장 창을 닫았는데도 남아 있으면 조용히 넘기지 않고 경고를 남긴다(결과는 그대로)' {
         $f = New-FakeExporter; $f.DialogGoesAway = $false
         Clear-KitWarnings
