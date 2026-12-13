@@ -37,6 +37,7 @@ function New-FakeExportFlow {
         PasteText   = { param($hwnd, $text, $title) [void]$s.Calls.Add('Key:OpenPaste') }.GetNewClosure()
         OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenSearch'); $s.Screen = 'chat-search' }.GetNewClosure()
         MainScreen  = { param($hwnd) $s.Screen }.GetNewClosure()
+        InputUntouched = { $true }
         CloseSearch = { param($hwnd, $title) [void]$s.Calls.Add('Key:Esc'); $s.Screen = 'chat-list' }.GetNewClosure()
         CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)); if ($s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText) }; if ($s.CloseThrows) { throw 'close failed' }; if ($hwnd -eq 20 -and -not $s.CloseIgnored) { $s.RoomOpen = $false } }.GetNewClosure()
         Sleep       = { param($ms) }.GetNewClosure()
@@ -180,6 +181,25 @@ Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
             $r.Out | Should Match '이미 열려'
             (Get-XKeys $f).Count | Should Be 0
             @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'another window shows up after Enter before the room window: exit 2, nothing exported, nothing closed' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $other = New-XWin 30 '다른창'
+            $late = @{ Reads = 0 }
+            $f.Provider.Room.Windows = {
+                $list = @($f.MainWin)
+                if ($f.RoomOpen) { $late.Reads++; $list += $other; if ($late.Reads -gt 1) { $list += $f.RoomWin } }
+                $list
+            }.GetNewClosure()
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            @($f.Calls | Where-Object { $_ -ceq 'Key:CtrlS' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close*' }).Count | Should Be 0
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
         }
     }
 }
