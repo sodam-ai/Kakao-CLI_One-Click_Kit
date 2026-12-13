@@ -30,19 +30,6 @@ function Write-ExportWarnings {
     Clear-KitWarnings
 }
 
-# 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
-# 상대 경로, 드라이브 종류를 알 수 없는 경로는 거절한다(다른 사람의 대화가 PC 밖에 저장되지 않게, 저장 창에는 영문 경로만 확인했다).
-function Test-ExportDataDirLocal {
-    param(
-        [AllowEmptyString()][string]$Path,
-        [scriptblock]$DriveType = { param($root) (New-Object System.IO.DriveInfo($root)).DriveType }
-    )
-    if ($Path -cnotmatch '\A[A-Za-z]:[\\/][\x20-\x7E]*\z') { return $false }
-    try { $type = [System.IO.DriveType](& $DriveType $Path.Substring(0, 3)) }
-    catch { return $false }
-    return ($type -eq [System.IO.DriveType]::Fixed -or $type -eq [System.IO.DriveType]::Removable -or $type -eq [System.IO.DriveType]::Ram)
-}
-
 # 닫기 요청은 거절돼도 알려 주지 않으므로, 연 창이 실제로 사라졌는지 잠깐 지켜본다(읽기만). 남아 있으면 $false.
 function Test-ExportRoomWindowGone {
     param([long]$Hwnd, [hashtable]$RoomProvider)
@@ -77,9 +64,16 @@ function Invoke-ExportCommand {
     Clear-KitWarnings
     $locked = $false
     $logRoom = '-'
-    # 데이터 폴더를 거절하면 기록도 쓰지 않는다(기록 폴더가 그 폴더 아래에 있다).
-    $logAllowed = $true
+    # 데이터 폴더가 확인되기 전에는 기록을 쓰지 않는다(기록 폴더가 그 폴더 아래에 있다).
+    $logAllowed = $false
     try {
+        # 저장 위치부터 본다: 내보내기 부품은 영문 경로만 쓰고, 네트워크 폴더라면 인수·사람 확인·잠금보다 먼저,
+        # 설정을 읽거나 기록을 쓰기 전에 멈춘다. (방을 연 뒤에야 거절되면 읽음 표시만 남는다.)
+        if (-not (Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir))) {
+            throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3)
+        }
+        $logAllowed = $true
+
         $o = ConvertFrom-ExportArgv -Argv $Argv
         if ($null -ne $Provider) {
             foreach ($member in 'Room', 'Exporter', 'Mode', 'ConfirmUnverified') {
@@ -95,13 +89,6 @@ function Invoke-ExportCommand {
         # 작업 전체를 감싸는 실행 잠금: 한 번에 하나만. 못 잡으면 입력 0 으로 멈춘다.
         Enter-KitLock
         $locked = $true
-
-        # 저장 위치부터 본다: 내보내기 부품은 영문 경로만 쓰고, 네트워크 폴더라면 설정을 읽기도 전에 멈춘다.
-        # (방을 연 뒤에야 거절되면 읽음 표시만 남으므로 키를 보내기 전이어야 한다.)
-        if (-not (Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir))) {
-            $logAllowed = $false
-            throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3)
-        }
 
         # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
         if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 1) }
@@ -166,7 +153,7 @@ function Invoke-ExportCommand {
     }
     catch {
         # 알 수 없는 오류: 원문(대화 내용이 섞였을 수 있음)을 화면에 내지 않는다.
-        Write-KitLog -Level 'error' -Command 'export' -Room $logRoom -Result ('stopped exit=error ' + (Get-KitStopReason $_.Exception))
+        if ($logAllowed) { Write-KitLog -Level 'error' -Command 'export' -Room $logRoom -Result ('stopped exit=error ' + (Get-KitStopReason $_.Exception)) }
         Write-ExportWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         return 3
