@@ -68,6 +68,7 @@ function Get-DefaultExporterProvider {
         DeleteFile    = { param($p) [System.IO.File]::Delete($p) }
         CloseWindow   = { param($hwnd, $title) Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title }
         Sleep         = { param($ms) Start-Sleep -Milliseconds $ms }
+        LogStray      = { param($line) Write-KitLog -Level 'warn' -Command 'export' -Result $line }
     }
 }
 
@@ -77,6 +78,21 @@ function Test-ExporterDialogOwner {
     if ($Owner -isnot [long] -and $Owner -isnot [int]) { return $false }
     if ([long]$Owner -eq 0) { return $false }
     return ([long]$Owner -eq $RoomHwnd)
+}
+
+# 낯선 창 경고의 기록용 한 줄. 창 제목·방 이름은 절대 넣지 않는다: 개수, 저장 창이 남았는지(1/0), 앞의 두 창의 종류 이름(영문·숫자·기호만), 제목이 있는지(1/0), 크기.
+function Get-ExporterStrayLogLine {
+    param([object[]]$Strays = @(), [bool]$DialogLeft)
+    $line = 'stray-window count={0} dialog-left={1}' -f $Strays.Count, [int]$DialogLeft
+    foreach ($w in @($Strays | Select-Object -First 2)) {
+        $class = [regex]::Replace([string]$w.Class, '[^A-Za-z0-9_#.:-]', '?')
+        if ($class.Length -gt 24) { $class = $class.Substring(0, 24) }
+        $titled = [int](-not [string]::IsNullOrEmpty([string]$w.Title))
+        $width = [int]$w.Rect.Right - [int]$w.Rect.Left
+        $height = [int]$w.Rect.Bottom - [int]$w.Rect.Top
+        $line += ' [{0},t={1},{2}x{3}]' -f $class, $titled, $width, $height
+    }
+    return $line
 }
 
 # 확인되지 않아 멈춘다. -Reason 은 화면에 보이는 한글 설명, -Code 는 기록(kakao.log)에 남는 고정 영문 코드다(본문·경로를 넣지 않는다).
@@ -186,15 +202,22 @@ function Export-KakaoRoomMessages {
             $closable = ($null -ne $dlg -and -not $exportState.OwnerLost)
             $now = @(& $Provider.Windows)
             $warnStray = $false
+            $dialogLeft = $false
             if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
                 & $Provider.CloseWindow $dlg $dlgTitle
                 # 닫기 요청은 결과를 돌려주지 않으므로 잠깐 뒤에 다시 보고, 남아 있으면 알린다.
                 & $Provider.Sleep 300
-                if (@(@(& $Provider.Windows) | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true }
+                if (@(@(& $Provider.Windows) | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true; $dialogLeft = $true }
             }
             $strays = @($now | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
             if ($strays.Count -gt 0) { $warnStray = $true }
-            if ($warnStray) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow')) }
+            if ($warnStray) {
+                [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow'))
+                if ($Provider.ContainsKey('LogStray')) {
+                    try { [void](& $Provider.LogStray (Get-ExporterStrayLogLine -Strays $strays -DialogLeft $dialogLeft)) }
+                    catch { }
+                }
+            }
         }
         catch { }
         # 임시 파일에는 대화 내용이 들어 있다. 지우기가 실패하면 조용히 넘기지 않고 알린다(경고에는 본문과 전체 경로를 넣지 않는다).

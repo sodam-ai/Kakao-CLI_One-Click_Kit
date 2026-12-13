@@ -65,9 +65,17 @@ function New-FakeExporter {
         ReadExport = { param($p) [void]$s.Calls.Add('Read'); if ($s.ReadThrows) { throw 'bad export' }; $s.Parsed }.GetNewClosure()
         DeleteFile = { param($p) [void]$s.Calls.Add('Delete'); if ($s.DeleteThrows) { throw 'file in use' } }.GetNewClosure()
         CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)) }.GetNewClosure()
+        # 낯선 창 진단 한 줄. 가짜로 받아야 시험이 실제 kakao.log 에 쓰지 않는다.
+        LogStray = { param($line) [void]$s.Logged.Add([string]$line) }.GetNewClosure()
         Sleep = { param($ms) }.GetNewClosure()
     }
+    $s.Logged = New-Object System.Collections.ArrayList
     return $s
+}
+function New-ExSizedWin([long]$Hwnd, [string]$Title, [string]$Class, [int]$Width, [int]$Height) {
+    $w = New-ExWin $Hwnd $Title $Class
+    $w | Add-Member -NotePropertyName Rect -NotePropertyValue ([pscustomobject]@{ Left = 100; Top = 200; Right = 100 + $Width; Bottom = 200 + $Height })
+    return $w
 }
 function Get-ExCalls($s, [string]$Like) { return @($s.Calls | Where-Object { $_ -like $Like }) }
 # 키로 나가는 호출만(Ctrl+S, 붙여넣기, Enter).
@@ -472,6 +480,51 @@ Describe 'Exporter: 저장 뒤 확인과 정리' {
         $r = @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
         $r.Count | Should Be 1
         (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
+    }
+}
+
+# 낯선 창의 정체가 아직 미확인이라(2026-12-14 K-002), 경고 때 다음 조사에 쓸 값만 기록에 한 줄 남긴다. 창 제목·방 이름은 남기지 않는다.
+Describe 'Exporter: 낯선 창 경고의 진단 기록 한 줄' {
+    It '개수·창 종류·제목이 있는지·크기만 한 줄로 남긴다(창 제목은 넣지 않는다)' {
+        $f = New-FakeExporter; $f.ExtraAfterSave = @((New-ExSizedWin 10 '비밀방제목' 'EVA_Window_Dblclk' 390 100))
+        Clear-KitWarnings
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        $f.Logged.Count | Should Be 1
+        $f.Logged[0] | Should Be 'stray-window count=1 dialog-left=0 [EVA_Window_Dblclk,t=1,390x100]'
+    }
+    It '창 종류의 영문·숫자·기호 밖 글자는 ? 로 바꾸고, 창은 두 개까지만 적어 120자를 넘지 않는다' {
+        $long = 'A' * 60
+        $f = New-FakeExporter
+        $f.ExtraAfterSave = @((New-ExSizedWin 10 '' $long 1920 1080), (New-ExSizedWin 11 '' '비밀 방|종류' 1920 1080), (New-ExSizedWin 12 '' 'Third' 5 5))
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        $f.Logged[0] | Should Be ('stray-window count=3 dialog-left=0 [{0},t=0,1920x1080] [???????,t=0,1920x1080]' -f ('A' * 24))
+        $f.Logged[0].Length -le 120 | Should Be $true
+    }
+    It '저장 창이 닫기 요청 뒤에도 남아 있으면 dialog-left=1 로 구분한다' {
+        $f = New-FakeExporter; $f.DialogGoesAway = $false
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        $f.Logged.Count | Should Be 1
+        $f.Logged[0] | Should Be 'stray-window count=0 dialog-left=1'
+    }
+    It '경고가 없으면 기록하지 않는다' {
+        $f = New-FakeExporter
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
+        $f.Logged.Count | Should Be 0
+    }
+    It '기록 단계가 실패해도 경고와 결과는 그대로이고 임시 파일은 지운다' {
+        $f = New-FakeExporter; $f.ExtraAfterSave = @((New-ExWin 10 '' 'EVA_Window_Dblclk'))
+        $f.Provider.LogStray = { param($line) throw 'log broke' }
+        Clear-KitWarnings
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider).Count | Should Be 1
+        (Get-KitWarnings).Count | Should Be 1
+        (Get-ExCalls $f 'Delete').Count | Should Be 1
+    }
+    It '기본 제공자는 방 이름 칸을 비운 warn 줄로 kakao.log 에 적는다' {
+        Use-TempHome {
+            & (Get-DefaultExporterProvider).LogStray 'stray-window count=0 dialog-left=1'
+            $text = [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log'), [System.Text.Encoding]::UTF8)
+            $text | Should Match '\| warn \| export \| - \| stray-window count=0 dialog-left=1\r\n$'
+        }
     }
 }
 
