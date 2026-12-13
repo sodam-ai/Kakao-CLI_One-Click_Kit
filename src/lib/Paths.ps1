@@ -23,3 +23,16 @@ function Get-KitPaths {
         LockName     = 'Local\KakaoKit.InputLock'
     }
 }
+
+# 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
+# 상대 경로, 드라이브 종류를 알 수 없는 경로는 거절한다(다른 사람의 대화가 PC 밖에 저장되지 않게, 저장 창에는 영문 경로만 확인했다).
+function Test-ExportDataDirLocal {
+    param(
+        [AllowEmptyString()][string]$Path,
+        [scriptblock]$DriveType = { param($root) (New-Object System.IO.DriveInfo($root)).DriveType }
+    )
+    if ($Path -cnotmatch '\A[A-Za-z]:[\\/][\x20-\x7E]*\z') { return $false }
+    try { $type = [System.IO.DriveType](& $DriveType $Path.Substring(0, 3)) }
+    catch { return $false }
+    return ($type -eq [System.IO.DriveType]::Fixed -or $type -eq [System.IO.DriveType]::Removable -or $type -eq [System.IO.DriveType]::Ram)
+}

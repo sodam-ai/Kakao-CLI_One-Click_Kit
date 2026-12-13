@@ -13,6 +13,15 @@ function Invoke-KakaoCommand {
         Write-Host (Get-Msg -Key 'error.noCommand')
         return 1
     }
+    # 내보내기는 저장 위치부터 본다: 거절할 폴더라면 동의 확인(설정 읽기·기록 쓰기)보다 먼저 멈춘다. 확인하지 못해도 멈춘다.
+    if ($Argv[0] -eq 'export') {
+        $dataDirOk = $false
+        try { $dataDirOk = Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir) } catch { }
+        if (-not $dataDirOk) {
+            Write-Host (Get-Msg -Key 'export.pathNotAscii')
+            return 3
+        }
+    }
     # 사용 동의 게이트: 카카오톡을 건드리거나 대화를 읽는 명령은 동의가 없으면 여기서 멈춘다(동의 확인 자체는 읽기만 한다).
     if (Test-ConsentRequiredFor -Argv $Argv) {
         foreach ($name in 'Errors', 'Config', 'Log') {

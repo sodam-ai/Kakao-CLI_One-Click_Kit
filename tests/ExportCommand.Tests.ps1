@@ -567,3 +567,73 @@ Describe 'ExportCommand: 멈춘 이유를 기록에 코드로 남긴다' {
         }
     }
 }
+
+Describe 'ExportCommand: 거절할 데이터 폴더는 설정을 읽기 전에, 기록 없이 멈춘다' {
+    It 'with a rejected data folder, argument, human-check, lock and no-room failures never read the config or write the log (exit 3, no call)' {
+        Use-TempHome {
+            $keepHome = $env:KAKAO_KIT_HOME
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $script:xLogCalls = 0; $script:xConfigCalls = 0; $script:xLockCalls = 0
+            function Write-KitLog { $script:xLogCalls++ }
+            function Get-KitConfig { $script:xConfigCalls++ }
+            function Test-InputRedirected { return $true }
+            function Enter-KitLock { $script:xLockCalls++; throw 'lock failed' }
+            function Exit-KitLock { }
+            $env:KAKAO_KIT_HOME = '\\127.0.0.1\kk-no-such-share\kit'
+            try {
+                foreach ($argv in @(@(), @('테스트방', '--out'), @('테스트방', '--human'), @('테스트방'))) {
+                    $r = Invoke-X $argv $f.Provider
+                    $r.Exit | Should Be 3
+                    $r.Out | Should Match '내 PC 의 드라이브'
+                }
+                $script:xLogCalls | Should Be 0
+                $script:xConfigCalls | Should Be 0
+                $script:xLockCalls | Should Be 0
+                $f.Calls.Count | Should Be 0
+            }
+            finally { $env:KAKAO_KIT_HOME = $keepHome }
+        }
+    }
+
+    It 'through kakao.ps1, a rejected folder stops export before the consent check: the config is not read and no log folder is made' {
+        Use-TempHome {
+            $keepHome = $env:KAKAO_KIT_HOME
+            $bad = Join-Path $keepHome '한글폴더'
+            [void][System.IO.Directory]::CreateDirectory($bad)
+            # 깨진 설정 파일: 읽었다면 저장 위치 안내가 아니라 설정 오류 안내가 나온다.
+            [System.IO.File]::WriteAllText((Join-Path $bad 'config.json'), '{broken', (New-Object System.Text.UTF8Encoding($false)))
+            $env:KAKAO_KIT_HOME = $bad
+            try {
+                foreach ($tail in 'export', 'export 테스트방', 'EXPORT 테스트방 --human') {
+                    $psi = New-Object System.Diagnostics.ProcessStartInfo
+                    $psi.FileName = 'powershell.exe'
+                    $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $kitRoot 'src\kakao.ps1') + '" ' + $tail
+                    $psi.UseShellExecute = $false
+                    $psi.RedirectStandardOutput = $true
+                    $psi.RedirectStandardInput = $true
+                    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+                    $psi.CreateNoWindow = $true
+                    $proc = [System.Diagnostics.Process]::Start($psi)
+                    $proc.StandardInput.Close()
+                    $out = $proc.StandardOutput.ReadToEnd()
+                    $proc.WaitForExit()
+                    $proc.ExitCode | Should Be 3
+                    $out | Should Match '내 PC 의 드라이브'
+                }
+                @(Get-ChildItem -LiteralPath $bad -Force).Count | Should Be 1
+            }
+            finally { $env:KAKAO_KIT_HOME = $keepHome }
+        }
+    }
+
+    It 'with an accepted data folder an argument error is still logged as before' {
+        Use-TempHome {
+            $script:xLogCalls = 0
+            function Write-KitLog { $script:xLogCalls++ }
+            $f = New-FakeExportFlow
+            (Invoke-X @() $f.Provider).Exit | Should Be 1
+            $script:xLogCalls | Should Be 1
+        }
+    }
+}
