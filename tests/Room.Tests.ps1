@@ -22,6 +22,11 @@ function New-FakeRoomProvider {
         OnWait        = $null
         # 손 뗄 때까지 기다리는 동안 일어나는 일(예: 사람이 다른 탭을 누름)을 흉내 낸다.
         OnIdle        = $null
+        # 붙여넣는 동안·Enter 직후에 일어나는 일(예: 사람이 창을 직접 연다)을 흉내 낸다.
+        OnPaste       = $null
+        OnEnter       = $null
+        # 마지막 키 뒤로 사람이 키보드·마우스에 손대지 않았으면 참.
+        Untouched     = $true
     }
     $s.Provider = @{
         Raise          = { param($hwnd, $title) [void]$s.Calls.Add(('Raise:{0}:{1}' -f $hwnd, $title)); $s.Front }.GetNewClosure()
@@ -29,8 +34,9 @@ function New-FakeRoomProvider {
         Windows        = { [void]$s.Calls.Add('Windows'); if ($s.WindowsQueue.Count -gt 0) { $s.Last = @($s.WindowsQueue.Dequeue()) }; $s.Last }.GetNewClosure()
         WaitIdle       = { [void]$s.Calls.Add('WaitIdle'); if ($null -ne $s.OnIdle) { & $s.OnIdle } }.GetNewClosure()
         # 첫 결과를 여는 Enter 하나(2026-11-15 확인: 클릭 없이 Enter 로 열린다). 마우스 클릭 자리는 없다.
-        PressEnter     = { param($hwnd, $title) [void]$s.Calls.Add(('Enter:{0}:{1}' -f $hwnd, $title)); if ($s.EnterThrows) { throw 'enter broke' } }.GetNewClosure()
-        PasteText      = { param($hwnd, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}:{2}' -f $hwnd, $text, $title)) }.GetNewClosure()
+        PressEnter     = { param($hwnd, $title) [void]$s.Calls.Add(('Enter:{0}:{1}' -f $hwnd, $title)); if ($s.EnterThrows) { throw 'enter broke' }; if ($null -ne $s.OnEnter) { & $s.OnEnter } }.GetNewClosure()
+        PasteText      = { param($hwnd, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}:{2}' -f $hwnd, $text, $title)); if ($null -ne $s.OnPaste) { & $s.OnPaste } }.GetNewClosure()
+        InputUntouched = { [void]$s.Calls.Add('Untouched'); $s.Untouched }.GetNewClosure()
         OpenSearch     = { param($hwnd, $title) [void]$s.Calls.Add(('OpenSearch:{0}:{1}' -f $hwnd, $title)); if ($s.SearchOpens) { $s.Screen = 'chat-search' } }.GetNewClosure()
         # 메인 창 화면을 구조 이름으로 읽는다(읽기만): 'chat-list' / 'chat-search' / 'other' / 'unknown'.
         MainScreen     = { param($hwnd) [void]$s.Calls.Add('Screen'); $s.Screen }.GetNewClosure()
@@ -54,8 +60,8 @@ $MainWin = New-Win 10 '카카오톡'
 # 정상 흐름: 메인 창 하나 -> 검색·붙여넣기·검색 열림 확인 -> 새 방 창이 두 번째 확인 때 나타난다.
 function New-OpenScenario {
     $f = New-FakeRoomProvider
-    $f.WindowsQueue.Enqueue(@($MainWin))
-    $f.WindowsQueue.Enqueue(@($MainWin))
+    # 창 목록 읽기: 처음, 기다린 뒤, Enter 직전(여기까지 메인 창만), 그 뒤 확인 두 번째에 새 방 창.
+    foreach ($i in 1..4) { $f.WindowsQueue.Enqueue(@($MainWin)) }
     $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 20 '테스트방')))
     return $f
 }
@@ -439,7 +445,7 @@ Describe 'Room: 첫 키 직전 맨 앞 확인 (클릭 대기)' {
             $other = New-Win 55 '다른창'
             $f = New-FakeRoomProvider
             $f.WindowsQueue.Enqueue(@($MainWin))
-            $f.WindowsQueue.Enqueue(@($MainWin, $other))
+            foreach ($i in 1..3) { $f.WindowsQueue.Enqueue(@($MainWin, $other)) }
             $f.WindowsQueue.Enqueue(@($MainWin, $other, (New-Win 20 '테스트방')))
             $f.Front = $false
             $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
@@ -464,7 +470,7 @@ Describe 'Room: 연 뒤 확인' {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
             $other = New-Win 30 '다른 채팅'
-            $f.WindowsQueue.Enqueue(@($MainWin, $other))
+            foreach ($i in 1..3) { $f.WindowsQueue.Enqueue(@($MainWin, $other)) }
             $f.WindowsQueue.Enqueue(@($MainWin, $other, (New-Win 40 '엉뚱한방')))
             $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
             $e.ExitCode | Should Be 2
@@ -480,7 +486,7 @@ Describe 'Room: 연 뒤 확인' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
-            $f.WindowsQueue.Enqueue(@($MainWin))
+            foreach ($i in 1..3) { $f.WindowsQueue.Enqueue(@($MainWin)) }
             $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 41 '')))
             $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 41 ''), (New-Win 20 '테스트방')))
             $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
@@ -506,7 +512,7 @@ Describe 'Room: 연 뒤 확인' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
-            $f.WindowsQueue.Enqueue(@($MainWin))
+            foreach ($i in 1..3) { $f.WindowsQueue.Enqueue(@($MainWin)) }
             $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 20 '테스트방'), (New-Win 21 '테스트방')))
             $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
             $e.ExitCode | Should Be 2
@@ -551,6 +557,123 @@ Describe 'Room: 연 뒤 확인' {
             $null = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
             @(Get-KitWarnings).Count | Should Be 0
         }
+    }
+}
+
+Describe 'Room: 누가 연 창인지 알 수 없으면 닫지 않고 멈춘다' {
+    It 'treats a same-name window that appeared during the idle wait as opened by the person: no key, not opened by the kit (the raise succeeds at once)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $during = @($MainWin, (New-Win 77 '테스트방'))
+            $f.OnIdle = { $f.Last = $during }.GetNewClosure()
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $false
+            $r.Hwnd | Should Be 77
+            (Get-InputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'never closes another window the person opened during the idle wait, and still opens the room' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $during = @($MainWin, (New-Win 55 '다른창'))
+            $after = @($MainWin, (New-Win 55 '다른창'), (New-Win 20 '테스트방'))
+            $f.OnIdle = { $f.Last = $during }.GetNewClosure()
+            $f.OnEnter = { $f.Last = $after }.GetNewClosure()
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $true
+            $r.Hwnd | Should Be 20
+            @(Get-Calls $f 'Close:*').Count | Should Be 0
+        }
+    }
+
+    It 'does not press Enter (exit 2, closes nothing) when a titled window appeared between the first key and Enter, whatever its name' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($name in '테스트방', '다른창') {
+                $f = New-FakeRoomProvider
+                $f.WindowsQueue.Enqueue(@($MainWin))
+                $during = @($MainWin, (New-Win 77 $name))
+                $f.OnPaste = { $f.Last = $during }.GetNewClosure()
+                $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+                $e.ExitCode | Should Be 2
+                $e.Message | Should Be (Get-Msg -Key 'room.originUnclear' -FormatArgs @('테스트방'))
+                @(Get-Calls $f 'Enter:*').Count | Should Be 0
+                @(Get-Calls $f 'Close:*').Count | Should Be 0
+            }
+        }
+    }
+
+    It 'never claims or closes an untitled window that appeared before Enter and got the room name afterwards' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $untitled = @($MainWin, (New-Win 41 ''))
+            $titled = @($MainWin, (New-Win 41 '테스트방'))
+            $f.OnPaste = { $f.Last = $untitled }.GetNewClosure()
+            $f.OnEnter = { $f.Last = $titled }.GetNewClosure()
+            $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+            $e.ExitCode | Should Be 3
+            @(Get-Calls $f 'Close:*').Count | Should Be 0
+        }
+    }
+
+    It 'closes nothing and does not claim a window when the person touched the keyboard or mouse after Enter (room name or not)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($name in '테스트방', '다른창') {
+                $f = New-FakeRoomProvider
+                $f.WindowsQueue.Enqueue(@($MainWin))
+                $after = @($MainWin, (New-Win 20 $name))
+                $f.OnEnter = { $f.Last = $after; $f.Untouched = $false }.GetNewClosure()
+                $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+                $e.ExitCode | Should Be 2
+                $e.Message | Should Be (Get-Msg -Key 'room.originUnclear' -FormatArgs @('테스트방'))
+                @(Get-Calls $f 'Close:*').Count | Should Be 0
+            }
+        }
+    }
+
+    It 'accepts only a real $true as untouched (anything else closes nothing)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($answer in $null, 'True', 1) {
+                $f = New-FakeRoomProvider
+                $f.Untouched = $answer
+                $f.WindowsQueue.Enqueue(@($MainWin))
+                $after = @($MainWin, (New-Win 40 '엉뚱한방'))
+                $f.OnEnter = { $f.Last = $after }.GetNewClosure()
+                (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }).ExitCode | Should Be 2
+                @(Get-Calls $f 'Close:*').Count | Should Be 0
+            }
+        }
+    }
+
+    It 'closes neither window when two new windows with different titles appear (only one of them can be the one the kit opened)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($second in '테스트방', '또다른방') {
+                $f = New-FakeRoomProvider
+                $f.WindowsQueue.Enqueue(@($MainWin))
+                $after = @($MainWin, (New-Win 20 $second), (New-Win 40 '엉뚱한방'))
+                $f.OnEnter = { $f.Last = $after }.GetNewClosure()
+                $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+                $e.ExitCode | Should Be 2
+                @(Get-Calls $f 'Close:*').Count | Should Be 0
+            }
+        }
+    }
+
+    It 'the real provider answers "not untouched" when there is no input baseline' {
+        Reset-InputBaseline
+        $p = Get-DefaultRoomProvider
+        $p.ContainsKey('InputUntouched') | Should Be $true
+        (& $p.InputUntouched) | Should Be $false
     }
 }
 

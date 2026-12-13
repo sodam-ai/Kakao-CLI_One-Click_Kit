@@ -16,6 +16,7 @@ function New-FakeOpenProvider {
         PasteText   = { param($hwnd, $text, $title) [void]$s.Calls.Add(('Paste:{0}:{1}' -f $hwnd, $title)) }.GetNewClosure()
         OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add(('OpenSearch:{0}' -f $hwnd)); $s.Screen = 'chat-search' }.GetNewClosure()
         MainScreen  = { param($hwnd) [void]$s.Calls.Add('Screen'); $s.Screen }.GetNewClosure()
+        InputUntouched = { $true }
         CloseSearch = { param($hwnd, $title) [void]$s.Calls.Add(('Esc:{0}:{1}' -f $hwnd, $title)); $s.Screen = 'chat-list' }.GetNewClosure()
         CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)) }.GetNewClosure()
         Sleep       = { param($ms) }.GetNewClosure()
@@ -30,7 +31,9 @@ $MainWin = New-OWin 10 '카카오톡'
 # 정상 흐름: 메인 창 하나 -> 검색 -> 새 방 창이 나타남
 function New-OpenFlow {
     $f = New-FakeOpenProvider
-    $f.Queue.Enqueue(@($MainWin)); $f.Queue.Enqueue(@($MainWin)); $f.Queue.Enqueue(@($MainWin, (New-OWin 20 '테스트방')))
+    # 창 목록 읽기: 처음, 기다린 뒤, Enter 직전(여기까지 메인 창만), 그 뒤 확인 두 번째에 새 방 창.
+    foreach ($i in 1..4) { $f.Queue.Enqueue(@($MainWin)) }
+    $f.Queue.Enqueue(@($MainWin, (New-OWin 20 '테스트방')))
     return $f
 }
 function Invoke-Open([string[]]$Argv, [hashtable]$Provider) {
@@ -134,7 +137,8 @@ Describe 'OpenCommand: 열기 결과' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
             $f = New-FakeOpenProvider
-            $f.Queue.Enqueue(@($MainWin)); $f.Queue.Enqueue(@($MainWin)); $f.Queue.Enqueue(@($MainWin, (New-OWin 30 '테스트방 ')))
+            foreach ($i in 1..3) { $f.Queue.Enqueue(@($MainWin)) }
+            $f.Queue.Enqueue(@($MainWin, (New-OWin 30 '테스트방 ')))
             $r = Invoke-Open @('--room', '테스트방') $f.Provider
             $r.Exit | Should Be 2
             @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
