@@ -1911,3 +1911,33 @@ Describe 'Send: 같은 방에 같은 글을 90초 안에 다시 보내지 않는
         }
     }
 }
+
+# 권한 확인 전에 받은 방 이름은 허용한 방인지 모르는 글자다. 기록(로그)에 남기지 않는다(K-003 검토 4).
+Describe 'Send: 권한 확인 전에 멈추면 입력받은 방 이름을 기록하지 않는다' {
+    It 'logs "-" instead of the typed room name when the stop happens before the room permission check passes' {
+        foreach ($variant in 'caller', 'text', 'notReady', 'mode', 'notAllowed') {
+            Use-TempHome {
+                Set-TestRooms @((New-TestRoom '테스트방'))
+                $f = New-FakeSendProvider
+                $caller = 'human'; $text = '글'; $room = '확인전이름XYZ'
+                if ($variant -eq 'caller') { $caller = 'someone' }
+                if ($variant -eq 'text') { $text = '' }
+                if ($variant -eq 'notReady') { $f.Provider.Ready = { $false } }
+                if ($variant -eq 'mode') { $f.Provider.Mode = { 'blocked' } }
+                { Send-KakaoMessage -Caller $caller -Room $room -Text $text -Yes -Provider $f.Provider } | Should Throw
+                $lines = Get-SendLogLines
+                @($lines | Where-Object { $_ -match '\| warn \| send \| - \| stopped exit=' }).Count | Should Be 1
+                (($lines -join "`n") -match '확인전이름XYZ') | Should Be $false
+            }
+        }
+    }
+
+    It 'still logs the stored room name when the stop happens after the permission check' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeSendProvider
+            { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text '글' -Provider $f.Provider } | Should Throw
+            @(Get-SendLogLines | Where-Object { $_ -match '\| warn \| send \| 테스트방 \| stopped exit=' }).Count | Should Be 1
+        }
+    }
+}
