@@ -317,3 +317,21 @@ Describe 'README: 안전' {
         }
     }
 }
+
+# 실물로 확인한 범위와 가짜 자료로만 확인한 범위가 문서 안에서 어긋나지 않게 한다(K-003 검토 6).
+Describe 'Readme: 실물 시험 범위 설명' {
+    It 'separates what a person checked on the real app from what was only tested with synthetic data, in both languages' {
+        $ko = Read-Utf8 $docs.ko.Md
+        $en = Read-Utf8 $docs.en.Md
+        ($ko -match '실제 카카오톡 내보내기 파일로 보관해 본 적이 없') | Should Be $false
+        ($en -match 'never kept a real KakaoTalk export') | Should Be $false
+        $koRow = [regex]::Match($ko, '(?m)^\| `kakao export [^\r\n]*').Value
+        $enRow = [regex]::Match($en, '(?m)^\| `kakao export [^\r\n]*').Value
+        ($koRow -match '가짜 부품 시험만 거쳤습니다') | Should Be $false
+        ($enRow -match 'Tested with fake parts and succeeded') | Should Be $false
+        $koRow | Should Match '실제 카카오톡에서 일부러 확인하지는 않았습니다'
+        $enRow | Should Match 'not deliberately checked on the real KakaoTalk'
+        [regex]::Match($ko, '(?m)^> - \*\*지금 되는 것:[^\r\n]*').Value | Should Match '`read`·`search` 는 합성'
+        [regex]::Match($en, '(?m)^> - \*\*What works now:[^\r\n]*').Value | Should Match '`read` and `search` were tested only with synthetic'
+    }
+}
