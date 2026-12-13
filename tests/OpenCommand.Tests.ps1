@@ -133,7 +133,7 @@ Describe 'OpenCommand: 열기 결과' {
         }
     }
 
-    It 'a different window title after opening closes that window only and exits 2; the lock is released so the next run works' {
+    It 'a different window title after opening closes no window and exits 2; the lock is released so the next run works' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
             $f = New-FakeOpenProvider
@@ -141,7 +141,7 @@ Describe 'OpenCommand: 열기 결과' {
             $f.Queue.Enqueue(@($MainWin, (New-OWin 30 '테스트방 ')))
             $r = Invoke-Open @('--room', '테스트방') $f.Provider
             $r.Exit | Should Be 2
-            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
             $null -eq $script:KitLockMutex | Should Be $true
             $f2 = New-OpenFlow
             (Invoke-Open @('--room', '테스트방') $f2.Provider).Exit | Should Be 0

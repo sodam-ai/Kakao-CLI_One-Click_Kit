@@ -465,7 +465,7 @@ Describe 'Room: 첫 키 직전 맨 앞 확인 (클릭 대기)' {
 }
 
 Describe 'Room: 연 뒤 확인' {
-    It 'closes a new window whose title differs, closes the search, and then stops with exit 2 without touching windows that were already open' {
+    It 'closes no window when the one new window has a different title (the kit cannot confirm it opened it): search closed, exit 2' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
@@ -474,11 +474,25 @@ Describe 'Room: 연 뒤 확인' {
             $f.WindowsQueue.Enqueue(@($MainWin, $other, (New-Win 40 '엉뚱한방')))
             $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
             $e.ExitCode | Should Be 2
-            $closes = @(Get-Calls $f 'Close:*')
-            $closes.Count | Should Be 1
-            $closes[0] | Should Be 'Close:40:엉뚱한방'
+            $e.Message | Should Be (Get-Msg -Key 'room.originUnclear' -FormatArgs @('테스트방'))
+            @(Get-Calls $f 'Close:*').Count | Should Be 0
             (Get-Calls $f 'Esc:*').Count | Should Be 1
             $f.Screen | Should Be 'chat-list'
+        }
+    }
+
+    It 'closes nothing when another window shows up first and the room window only later (with or without an untitled window)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($extra in @($null), @((New-Win 41 ''))) {
+                $f = New-FakeRoomProvider
+                foreach ($i in 1..3) { $f.WindowsQueue.Enqueue(@($MainWin)) }
+                $f.WindowsQueue.Enqueue(@(@($MainWin, (New-Win 40 '다른창')) + @($extra | Where-Object { $null -ne $_ })))
+                $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 40 '다른창'), (New-Win 20 '테스트방')))
+                $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+                $e.ExitCode | Should Be 2
+                @(Get-Calls $f 'Close:*').Count | Should Be 0
+            }
         }
     }
 

@@ -149,18 +149,13 @@ function Open-KakaoRoom {
             if ($hit.Count -gt 0 -or $others.Count -gt 0) { break }
         }
         if (($hit.Count + $others.Count) -gt 0) {
-            # 새 창이 키트의 Enter 로 생겼다고 말할 수 있을 때만 이어 간다: Enter 뒤에 사람이 손대지 않았고(진짜 불리언 $true 하나), 제목이 다른 창이 섞였으면 새 창이 그것 하나뿐이어야 한다.
-            # 아니면 어느 창도 닫지 않고, 키트가 연 창으로 치지도 않는다.
+            # 새 창이 키트의 Enter 로 생겼다고 말할 수 있을 때만 이어 간다: Enter 뒤에 사람이 손대지 않았고(진짜 불리언 $true 하나), 제목이 다른 새 창이 하나도 없어야 한다.
+            # 제목이 다른 창은 사람이 열었거나 다른 방일 수 있어 키트가 열었다고 확인할 수 없다(방 창보다 먼저 나타날 수도 있다). 아니면 어느 창도 닫지 않고, 키트가 연 창으로 치지도 않는다.
             $answer = @(& $Provider.InputUntouched)
             $untouched = ($answer.Count -eq 1 -and $answer[0] -is [bool] -and $answer[0] -eq $true)
-            if (-not $untouched -or ($others.Count -gt 0 -and ($hit.Count + $others.Count) -gt 1)) {
+            if (-not $untouched -or $others.Count -gt 0) {
                 throw (New-KitError -Key 'room.originUnclear' -FormatArgs @($title) -ExitCode 2)
             }
-        }
-        if ($others.Count -gt 0) {
-            # 제목이 다른 새 창 하나는 키트의 Enter 가 만든 것이므로 그 창 자신의 제목으로 닫고 멈춘다. 원래 열려 있던 창은 건드리지 않는다.
-            & $Provider.CloseWindow ([long]$others[0].Hwnd) ([string]$others[0].Title)
-            throw (New-KitError -Key 'room.openedWrongTitle' -ExitCode 2)
         }
         if ($hit.Count -gt 1) { throw (New-KitError -Key 'room.ambiguousWindows' -FormatArgs @($title) -ExitCode 2) }
         if ($hit.Count -eq 0) { throw (New-KitError -Key 'room.openTimeout' -FormatArgs @($title) -ExitCode 3) }

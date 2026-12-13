@@ -183,6 +183,25 @@ Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
             @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
         }
     }
+
+    It 'another window shows up after Enter before the room window: exit 2, nothing exported, nothing closed' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $other = New-XWin 30 '다른창'
+            $late = @{ Reads = 0 }
+            $f.Provider.Room.Windows = {
+                $list = @($f.MainWin)
+                if ($f.RoomOpen) { $late.Reads++; $list += $other; if ($late.Reads -gt 1) { $list += $f.RoomWin } }
+                $list
+            }.GetNewClosure()
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            @($f.Calls | Where-Object { $_ -ceq 'Key:CtrlS' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close*' }).Count | Should Be 0
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
+        }
+    }
 }
 
 Describe 'ExportCommand: 내보내서 보관하고 읽기까지' {
