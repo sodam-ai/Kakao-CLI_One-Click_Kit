@@ -101,6 +101,36 @@ Describe 'Log: 오류 보고서' {
         }
     }
 
+    It 'hides the room name column of every line, keeps "-" and leaves the log file as it was' {
+        Use-TempHome {
+            Write-KitLog -Level warn -Command 'send' -Room '상대이름XYZ' -Result 'stopped exit=3'
+            Write-KitLog -Level info -Command 'export' -Room 'a|비밀모임QRS' -Result 'stored count=9'
+            Write-KitLog -Level info -Command 'search' -Result 'count=2'
+            $file = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+            $before = [System.IO.File]::ReadAllText($file)
+            $rep = New-KitErrorReport
+            $rep | Should Not Match '상대이름XYZ'
+            $rep | Should Not Match '비밀모임QRS'
+            $rep | Should Match '\| warn \| send \| \(방 이름 가림\) \| stopped exit=3'
+            $rep | Should Match '\| info \| export \| \(방 이름 가림\) \| stored count=9'
+            $rep | Should Match '\| info \| search \| - \| count=2'
+            [System.IO.File]::ReadAllText($file) | Should Be $before
+        }
+    }
+
+    It 'does not copy a line that is not in the five-column shape (it could carry a name)' {
+        Use-TempHome {
+            Write-KitLog -Level info -Command 'send' -Result 'ok'
+            $file = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+            $utf8 = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::AppendAllText($file, "모양다른줄XYZ`r`nt | warn | send | 상대이름XYZ`r`nt | warn | send | 상대 | 이름QRS | x`r`n", $utf8)
+            $rep = New-KitErrorReport
+            $rep | Should Not Match 'XYZ'
+            $rep | Should Not Match '이름QRS'
+            $rep | Should Match '\| info \| send \| - \| ok'
+        }
+    }
+
     It 'works before anything was logged' {
         Use-TempHome {
             $rep = New-KitErrorReport

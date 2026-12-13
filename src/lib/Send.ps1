@@ -304,6 +304,8 @@ function Send-KakaoMessage {
     $ErrorActionPreference = 'Stop'
     if (-not $Provider) { $Provider = Get-DefaultSendProvider }
 
+    # 기록에 남길 방 이름. 방 권한 확인을 지나기 전의 입력 글자는 어느 방인지 모르는 글자이므로 남기지 않는다.
+    $logRoom = '-'
     try {
         # --- 입력 전의 검사(여기서 멈추면 입력 0) ---
         if ($Caller -cne 'human' -and $Caller -cne 'ai') { throw (New-KitError -Key 'send.callerRequired' -ExitCode 1) }
@@ -322,6 +324,7 @@ function Send-KakaoMessage {
         if ($Caller -ceq 'ai' -and -not (Test-RoomNoDraft -Name $Room)) { throw (New-KitError -Key 'send.draftUnknown' -ExitCode 1) }
         # 부르는 쪽이 넘긴 글자가 아니라 설정에 저장된 방 이름을 쓴다.
         $title = [string](Find-Room -Config (Get-KitConfig) -Name $Room).name
+        $logRoom = $title
 
         if ($DryRun) {
             return [pscustomobject]@{ Status = 'preview'; Sent = $false; Reason = 'dryRun'; AttemptId = $null; Room = $title; Message = $null }
@@ -449,7 +452,7 @@ function Send-KakaoMessage {
     catch {
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($_.Exception -is [KakaoKitException]) { $_.Exception.ExitCode } else { 'error' }
-        Write-KitLog -Level 'warn' -Command 'send' -Room ([string]$Room) -Result ('stopped exit=' + $code)
+        Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code)
         throw
     }
 }

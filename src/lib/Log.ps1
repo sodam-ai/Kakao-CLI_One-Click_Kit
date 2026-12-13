@@ -78,7 +78,17 @@ function Get-KitStopReason {
     return ('reason=' + $code)
 }
 
-# 환경 정보 + 최근 기록 50줄. 사용자가 복사해서 개발자에게 보여주는 용도라 대화 내용이 들어갈 길이 없다.
+# 오류 보고서에 옮길 때 방 이름 칸을 가린다(1:1 방이면 상대 이름이다. 옛 버전이 남긴, 권한 확인 전 이름도 여기서 걸린다).
+# 다섯 칸 모양이 아닌 줄은 어디에 이름이 있는지 알 수 없으므로 옮기지 않는다. 기록 파일은 바꾸지 않는다.
+function Hide-KitLogRoom {
+    param([AllowEmptyString()][string]$Line)
+    $m = [regex]::Match($Line, '\A(?<head>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| (?:info|warn|error) \| [^|]* \| )(?<room>[^|]*)(?<tail> \| [^|]*)\z')
+    if (-not $m.Success) { return (Get-Msg -Key 'report.lineDropped') }
+    if ($m.Groups['room'].Value -ceq '-') { return $Line }
+    return $m.Groups['head'].Value + (Get-Msg -Key 'report.roomHidden') + $m.Groups['tail'].Value
+}
+
+# 환경 정보 + 최근 기록 50줄. 사용자가 복사해서 개발자에게 보여주는 용도라 대화 내용과 방 이름이 들어갈 길이 없다.
 function New-KitErrorReport {
     $kakao = Get-Msg -Key 'report.unknown'
     if (Get-Command Get-KakaoInstallInfo -ErrorAction SilentlyContinue) {
@@ -92,7 +102,7 @@ function New-KitErrorReport {
     if (Test-KitElevated) { $yesNo = Get-Msg -Key 'report.yes' }
     $logFile = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
     $tail = @()
-    if (Test-Path -LiteralPath $logFile) { $tail = @([System.IO.File]::ReadAllLines($logFile) | Select-Object -Last 50) }
+    if (Test-Path -LiteralPath $logFile) { $tail = @([System.IO.File]::ReadAllLines($logFile) | Select-Object -Last 50 | ForEach-Object { Hide-KitLogRoom -Line $_ }) }
     $lines = @(
         (Get-Msg -Key 'report.title'),
         (Get-Msg -Key 'report.kit' -FormatArgs @(Get-KitVersion)),
