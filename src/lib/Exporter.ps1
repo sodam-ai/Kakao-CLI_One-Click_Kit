@@ -185,6 +185,11 @@ function Export-KakaoRoomMessages {
         try {
             $closable = ($null -ne $dlg -and -not $exportState.OwnerLost)
             $now = @(& $Provider.Windows)
+            # 닫기 직전에 주인 창을 한 번 더 읽는다. 앞 단계가 어디서 멈췄든, 지금 이 방 창의 것으로 확인되지 않으면(읽기 실패 포함) 닫지 않고 아래에서 경고만 남긴다.
+            if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
+                try { $closable = [bool](Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlg) -RoomHwnd $roomHwnd) }
+                catch { $closable = $false }
+            }
             $warnStray = $false
             if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
                 & $Provider.CloseWindow $dlg $dlgTitle
