@@ -2,6 +2,25 @@
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 
+function Test-InfoJsonRequest {
+    param([string[]]$Argv)
+    return ($Argv[0] -eq 'version' -or $Argv[0] -ceq 'status') -and ($Argv -ccontains '--json')
+}
+
+# 호출자에게는 종료 코드만 돌려준다. 오류 원문이나 설정 객체는 직렬화하지 않는다.
+function Write-InfoJson {
+    param([int]$Code, $Data, [string]$Notice)
+    $result = [ordered]@{
+        ok = ($Code -eq 0)
+        exitCode = $Code
+        data = $Data
+        error = if ($Code -ne 0) { $Notice } else { $null }
+        warnings = @()
+    }
+    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $result -Depth 3 -Compress))
+    return $Code
+}
+
 function Invoke-KakaoCommand {
     param([string[]]$Argv = @())
 
@@ -26,8 +45,19 @@ function Invoke-KakaoCommand {
         $gate = Invoke-ConsentGate
         if ($null -ne $gate) { return [int]$gate }
     }
+    # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.
+    $json = Test-InfoJsonRequest -Argv $Argv
+    if ($json -and ($Argv.Count -ne 2 -or -not '--json'.Equals($Argv[1]))) {
+        $usage = Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao version --json / kakao status --json')
+        return (Write-InfoJson -Code 1 -Notice $usage)
+    }
     switch ($Argv[0]) {
         'version' {
+            if ($json) { return (Write-InfoJson -Code 0 -Data @{ kitVersion = Get-KitVersion }) }
+            if ($Argv.Count -gt 1) {
+                Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao version [--json]'))
+                return 1
+            }
             Write-Host (Get-Msg -Key 'version.banner' -FormatArgs @(Get-KitVersion))
             return 0
         }
@@ -80,7 +110,10 @@ function Invoke-KakaoCommand {
                 'rooms' { return (Invoke-RoomsCommand -Argv $rest) }
                 'read' { return (Invoke-ReadCommand -Argv $rest) }
                 'search' { return (Invoke-SearchCommand -Argv $rest) }
-                'status' { return (Invoke-StatusCommand -Argv $rest) }
+                'status' {
+                    if ($json) { return (Write-InfoJson -Code 0 -Data (Get-StatusJsonData)) }
+                    return (Invoke-StatusCommand -Argv $rest)
+                }
             }
         }
         default {
@@ -111,7 +144,8 @@ catch {
         if ($args[0] -eq 'send') { $notice = Get-Msg -Key 'error.unexpected' }
         else { $notice = Get-Msg -Key 'error.unexpectedInfo' }
     } catch { }
-    Write-Host $notice
+    if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice) }
+    else { Write-Host $notice }
     try {
         # 내보내기 경로가 거절되거나 확인되지 않으면 초기 로드 오류도 그곳에 쓰지 않는다.
         if ($args[0] -ne 'export' -or (Test-ExportDataDirLocal -Path (Get-KitPaths).DataDir)) {

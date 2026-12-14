@@ -50,6 +50,22 @@ function Assert-CliStopped($Result) {
 }
 
 Describe 'CLI 직접 실행의 최상위 오류 처리' {
+    It '문구 사전이 없어도 JSON 요청은 원문 없는 오류 객체 하나와 종료 3으로 끝난다' {
+        foreach ($cmd in 'version', 'status') {
+            Use-TempHome {
+                $r = Invoke-CliFixture "$cmd --json" @{'Messages.ko' = $null}
+                $r.Code | Should Be 3
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '^\{[^\r\n]+\}$'
+                $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
+                $obj = $r.Out | ConvertFrom-Json
+                $obj.ok | Should Be $false
+                $obj.exitCode | Should Be $r.Code
+                $obj.error | Should Match '[가-힣]'
+            }
+        }
+    }
+
     It '문구 사전이 없어도 한글로 안내하고 경로와 예외를 숨긴다' {
         Use-TempHome {
             Assert-CliStopped (Invoke-CliFixture 'version' @{'Messages.ko' = $null})
