@@ -213,6 +213,31 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         }
     }
 
+    It '방 추가 확인을 입력하는 동안 동의가 사라지면 저장 직전에 다시 차단한다' {
+        Use-TempHome {
+            . (Join-Path $kitLibDir 'InfoCommands.ps1')
+            . (Join-Path $kitLibDir 'Menu.ps1')
+            function Test-InputRedirected { return $false }
+            function Test-MenuOutputRedirected { return $false }
+            Set-TestConsent
+            $answers = New-Object System.Collections.Queue
+            foreach ($item in '가상','open','변경') { $answers.Enqueue($item) }
+            function Read-Host {
+                if ($answers.Count -eq 1) {
+                    $cfg = Get-KitConfig
+                    $cfg.consentAcceptedAt = $null
+                    Save-KitConfig $cfg
+                }
+                $answers.Dequeue()
+            }
+            $out = @(Invoke-MenuAction 'rooms.2' 6>&1)
+            $out[-1] | Should Be 1
+            ($out -join '') | Should Match '먼저 사용 동의가 필요합니다'
+            @(Get-ConfigRooms (Get-KitConfig)).Count | Should Be 0
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
     It '동의 후에도 menu는 추가 인자나 키보드 없는 실행을 거절하고 설정을 보존한다' {
         Use-TempHome {
             Set-TestConsent

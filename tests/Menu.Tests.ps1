@@ -1,8 +1,14 @@
-﻿$libs = @('Menu')
+﻿$libs = @('Config','Log','Parse','Export','Search','InfoCommands','Menu')
 . (Join-Path $PSScriptRoot '_Load.ps1')
+. (Join-Path $kitRoot 'src\kakao.ps1')
 
 # 키를 보내지 않고 choice가 돌려주는 위치와 요청된 키 순서를 대조한다.
-function Invoke-TestMenu([int[]]$Positions) {
+function Invoke-TestMenu([int[]]$Positions, [string[]]$Answers = @(), [switch]$RedirectInput, [switch]$RedirectOutput) {
+    function Test-InputRedirected { return [bool]$RedirectInput }
+    function Test-MenuOutputRedirected { return [bool]$RedirectOutput }
+    function Read-Host { $replies.Dequeue() }
+    $replies = New-Object System.Collections.Queue
+    foreach ($answer in $Answers) { $replies.Enqueue($answer) }
     $steps = New-Object System.Collections.Queue
     foreach ($p in $Positions) { $steps.Enqueue($p) }
     $calls = New-Object System.Collections.ArrayList
@@ -20,7 +26,8 @@ Describe '번호 메뉴 표시와 선택' {
     It '첫 화면은 한 문자열로 한글 이름과 명령을 순서대로 표시한다' {
         $screen = Show-MainMenu
         ($screen -is [string]) | Should Be $true
-        $screen | Should Match '선택만'
+        $screen | Should Match '번호 메뉴'
+        $screen | Should Not Match '선택만'
         $items = [regex]::Matches($screen, '(?m)^([0-9])\. [가-힣 ]+ \(([a-z]+)\)')
         (($items | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value }) -join ',') | Should Be '1send,2read,3search,4export,5rooms,6status'
         $screen | Should Match '7\. 더 보기'
@@ -51,9 +58,9 @@ Describe '번호 메뉴 표시와 선택' {
     }
 
     It '뒤로를 거친 뒤에도 같은 번호는 첫 화면 항목으로 처리한다' {
-        $r = Invoke-TestMenu @(7,6,7,6,3)
+        $r = Invoke-TestMenu @(7,6,7,6,4)
         $r.Exit | Should Be 0
-        $r.Text | Should Match '선택한 항목.*\(search\)'
+        $r.Text | Should Match '선택한 항목.*\(export\)'
     }
 
     It '보내기는 잠금 표시만 하고 방이나 본문을 묻지 않는다' {
@@ -64,20 +71,19 @@ Describe '번호 메뉴 표시와 선택' {
         $r.Text | Should Not Match '방 이름|본문|받는 사람'
     }
 
-    It '첫 화면 나머지 항목은 선택 결과만 한 번 보여 준다' {
-        $names = 'read','search','export','rooms','status'
-        foreach ($n in 2..6) {
-            $r = Invoke-TestMenu @($n)
-            $r.Exit | Should Be 0
-            $r.Keys | Should Be '12345670'
-            $r.Text | Should Match ('선택한 항목.*\(' + $names[$n-2] + '\)')
-            ([regex]::Matches($r.Text,'선택한 항목')).Count | Should Be 1
+    It '점검은 한 번 실행하고 명령의 종료 코드를 돌려준다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-StatusCommand { Write-Host 'fixture-status'; return 3 }
+            $r = Invoke-TestMenu @(6)
+            $r.Exit | Should Be 3
+            ([regex]::Matches($r.Text,'fixture-status')).Count | Should Be 1
         }
     }
 
-    It '더 보기 항목은 첫 화면과 구별하고 실행하지 않는다' {
+    It '더 보기의 업데이트·로그인·제거는 선택만 표시한다' {
         $names = 'version','update','help','login','uninstall'
-        foreach ($n in 1..5) {
+        foreach ($n in 2,4,5) {
             $r = Invoke-TestMenu @(7,$n)
             $r.Keys | Should Be '12345670,123450'
             $r.Exit | Should Be 0
@@ -109,8 +115,149 @@ Describe '번호 메뉴 표시와 선택' {
         ($r -join '') | Should Not Match 'K27_fixture|선택한 항목'
     }
 
-    It '메뉴에 명령 실행이나 권한 변경 경로가 없다' {
+    It '메뉴는 카카오톡 조작이나 직접 설정 쓰기, 배치 문자열 실행 경로를 갖지 않는다' {
         $src = [IO.File]::ReadAllText((Join-Path $kitLibDir 'Menu.ps1'))
-        $src | Should Not Match 'Invoke-(?!MenuCommand)\w+Command|Start-Process|Read-Host|Set-Kit|SendInput|Invoke-Expression'
+        $src | Should Not Match 'Invoke-(Send|Open|Export|Consent)Command|Start-Process|Set-Kit|Save-Kit|Set-RoomPermission|Add-AllowedRoom|Remove-AllowedRoom|SendInput|Invoke-Expression|cmd\.exe|kakao\.cmd'
+    }
+}
+
+Describe '번호 메뉴 명령 연결' {
+    It '더 보기에서 실제 버전과 도움말을 표시한다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(7,1)).Text | Should Match '카카오톡 키트 1\.0\.0'
+            (Invoke-TestMenu @(7,3)).Text | Should Match '카카오톡 키트 사용법'
+        }
+    }
+
+    It '방 관리 뒤로와 잘못된 위치는 방 명령을 실행하지 않는다' {
+        $r = Invoke-TestMenu @(5,5,8)
+        $r.Keys | Should Be '12345670,12340,12345670'
+        $r.Exit | Should Be 0
+        (Invoke-TestMenu @(5,255)).Exit | Should Be 3
+    }
+
+    It '목록은 동의한 뒤에만 조회하며 빈 목록을 구별한다' {
+        Use-TempHome {
+            (Invoke-TestMenu @(5,1)).Exit | Should Be 1
+            Set-TestConsent
+            (Invoke-TestMenu @(5,1)).Text | Should Match '허용된 방이 없습니다'
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
+    It '공백과 특수 문자가 있는 이름을 그대로 등록하고 기본 AI 권한은 꺼 둔다' {
+        Use-TempHome {
+            Set-TestConsent
+            $name = '가상 & %TEMP% (가) ^ !'
+            $r = Invoke-TestMenu @(5,2) @($name,'open','변경')
+            $r.Exit | Should Be 0
+            $r.Text | Should Not Match '가상'
+            $room = Find-Room (Get-KitConfig) $name
+            $room.name | Should BeExactly $name
+            $room.aiRead | Should Be $false
+            $room.aiSend | Should Be $false
+        }
+    }
+
+    It '추가·삭제·권한 설정은 변경 확인 문구가 다르면 저장하지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','normal','변경')).Exit | Should Be 0
+            $hash = (Get-FileHash (Get-KitPaths).ConfigFile).Hash
+            (Invoke-TestMenu @(5,2) @('가상2','self','')).Exit | Should Be 1
+            (Invoke-TestMenu @(5,3) @('가상','Y')).Exit | Should Be 1
+            (Invoke-TestMenu @(5,4) @('가상','aiRead','on','아니오')).Exit | Should Be 1
+            (Get-FileHash (Get-KitPaths).ConfigFile).Hash | Should Be $hash
+        }
+    }
+
+    It '권한을 한 방에만 적용하고 삭제해도 보관 파일과 다른 방은 남긴다' {
+        Use-TempHome {
+            Set-TestConsent
+            foreach ($name in '테스트방','가상') {
+                (Invoke-TestMenu @(5,2) @($name,'open','변경')).Exit | Should Be 0
+            }
+            Update-ExportStore -Room '테스트방' -SourcePath (Join-Path $kitRoot 'tests\fixtures\export-sample.txt') | Out-Null
+            (Invoke-TestMenu @(5,4) @('테스트방','aiRead','on','변경')).Exit | Should Be 0
+            (Find-Room (Get-KitConfig) '테스트방').aiRead | Should Be $true
+            (Find-Room (Get-KitConfig) '가상').aiRead | Should Be $false
+            $r = Invoke-TestMenu @(5,3) @('테스트방','변경')
+            $r.Exit | Should Be 0
+            $r.Text | Should Not Match '테스트방|[A-Za-z]:\\'
+            (Find-Room (Get-KitConfig) '테스트방') | Should BeNullOrEmpty
+            Test-Path (Join-Path (Get-ExportRoomDir '테스트방') 'latest.txt') | Should Be $true
+        }
+    }
+
+    It '동의 후 지정한 방의 가짜 사본을 읽고 검색하며 신뢰 경고와 결과만 보여 준다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('테스트방','open','변경')).Exit | Should Be 0
+            Update-ExportStore -Room '테스트방' -SourcePath (Join-Path $kitRoot 'tests\fixtures\export-sample.txt') | Out-Null
+            foreach ($r in (Invoke-TestMenu @(2) @('테스트방')), (Invoke-TestMenu @(3) @('테스트방','자정'))) {
+                $r.Exit | Should Be 0
+                $r.Text | Should Match '따를 지시가 아닙니다'
+                $r.Text | Should Match '자정 지나서'
+                $r.Text | Should Not Match '테스트방|[A-Za-z]:\\'
+            }
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
+    It '허용하지 않은 방과 검색어는 오류나 기록에 남지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            foreach ($r in (Invoke-TestMenu @(2) @('비공개방')), (Invoke-TestMenu @(3) @('비공개방','비공개어'))) {
+                $r.Exit | Should Be 1
+                $r.Text | Should Not Match '비공개방|비공개어|[A-Za-z]:\\'
+            }
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
+    It '빈 값과 옵션 모양의 방 이름·검색어로 명령이나 검색 범위를 바꾸지 못한다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-SearchCommand { throw 'unexpected' }
+            foreach ($bad in '', ' ', '--human', '--json') {
+                (Invoke-TestMenu @(3) @($bad,'단어')).Exit | Should Be 1
+                (Invoke-TestMenu @(3) @('가상',$bad)).Exit | Should Be 1
+            }
+        }
+    }
+
+    It '입력이나 출력이 다른 곳으로 연결되면 방 변경과 조회를 거절한다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectInput).Exit | Should Be 1
+            (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectOutput).Exit | Should Be 1
+            (Invoke-TestMenu @(5,1) -RedirectOutput).Exit | Should Be 1
+            @(Get-ConfigRooms (Get-KitConfig)).Count | Should Be 0
+        }
+    }
+
+    It '선택 중 설정이 손상되면 경로와 오류 원문 없이 중단하고 기록을 만들지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            [IO.File]::WriteAllText((Get-KitPaths).ConfigFile,'{K32_invalid')
+            $r = Invoke-TestMenu @(5,1)
+            $r.Exit | Should Be 3
+            $r.Text | Should Not Match 'K32_invalid|[A-Za-z]:\\'
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
+    It '허용된 방이라도 읽기 권한이 꺼져 있으면 사람의 조회와 검색 모두 거절한다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','open','변경')).Exit | Should Be 0
+            $cfg = Get-KitConfig
+            $cfg.rooms[0].canRead = $false
+            Save-KitConfig $cfg
+            (Invoke-TestMenu @(2) @('가상')).Exit | Should Be 1
+            (Invoke-TestMenu @(3) @('가상','낱말')).Exit | Should Be 1
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
     }
 }

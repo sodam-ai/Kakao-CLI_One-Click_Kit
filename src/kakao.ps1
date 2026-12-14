@@ -104,7 +104,9 @@ function Invoke-KakaoCommand {
                 Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
                 return 1
             }
-            . (Join-Path $PSScriptRoot 'lib\Menu.ps1')
+            foreach ($name in 'Parse', 'Export', 'Search', 'Status', 'Send', 'InfoCommands', 'Menu') {
+                . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+            }
             return (Invoke-MenuCommand)
         }
         'consent' {

@@ -1,5 +1,5 @@
-﻿# 표시와 선택에 같은 키 순서를 쓴다. 숫자 0은 두 화면 모두 마지막 키다.
-$script:MenuKeys = @{ main = '12345670'; more = '123450' }
+﻿# 표시와 선택에 같은 키 순서를 쓴다. 숫자 0은 모든 화면에서 마지막 키다.
+$script:MenuKeys = @{ main = '12345670'; more = '123450'; rooms = '12340' }
 
 function Format-MenuScreen([string]$Page) {
     $lines = @(
@@ -15,6 +15,82 @@ function Format-MenuScreen([string]$Page) {
 function Show-MainMenu { return (Format-MenuScreen 'main') }
 function Show-MoreMenu { return (Format-MenuScreen 'more') }
 
+function Test-MenuOutputRedirected { return [Console]::IsOutputRedirected }
+
+function Read-MenuValue([string]$Field) {
+    $ErrorActionPreference = 'Stop'
+    $value = Read-Host (Get-Msg -Key "menu.$Field")
+    if ([string]::IsNullOrWhiteSpace($value) -or $value.StartsWith('--') -or $value -match '[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]') {
+        throw (New-KitError -Key 'menu.invalid')
+    }
+    return $value
+}
+
+function Invoke-MenuAction([string]$Action) {
+    $ErrorActionPreference = 'Stop'
+    try {
+        Assert-HumanPath -Human
+        if (Test-MenuOutputRedirected) {
+            Write-Host (Get-Msg -Key 'menu.console')
+            return 1
+        }
+        Assert-KitReady
+        switch ($Action) {
+            'more.1'  { return (Invoke-KakaoCommand -Argv @('version')) }
+            'more.3'  { return (Invoke-KakaoCommand -Argv @('help')) }
+            'main.6'  { return (Invoke-StatusCommand -ForMenu) }
+            'rooms.1' { return (Invoke-RoomsCommand -Argv @('list') -ForMenu) }
+        }
+
+        # choice의 출력은 숨겨 두므로 방을 입력하기 전에 선택한 작업을 다시 표시한다.
+        Write-Host (Get-Msg -Key "menu.$Action")
+        $room = Read-MenuValue 'room'
+        Assert-RoomNameValid -Name $room
+        switch ($Action) {
+            'main.2' { return (Invoke-ReadCommand -Argv @($room,'--human') -ForMenu) }
+            'main.3' {
+                $word = Read-MenuValue 'word'
+                return (Invoke-SearchCommand -Argv @($word,'--room',$room,'--human') -ForMenu)
+            }
+            'rooms.2' {
+                $type = Read-MenuValue 'type'
+                if ($type -cnotin 'open','self','normal') { throw (New-KitError -Key 'menu.invalid') }
+                $changes = @('add',$room,'--type',$type,'--human')
+            }
+            'rooms.3' { $changes = @('remove',$room,'--human') }
+            'rooms.4' {
+                $permission = Read-MenuValue 'permission'
+                $state = Read-MenuValue 'state'
+                if ($permission -cnotin 'aiRead','aiSend','canSend','noDraft' -or $state -cnotin 'on','off') {
+                    throw (New-KitError -Key 'menu.invalid')
+                }
+                $changes = @('set',$room,$permission,$state,'--human')
+            }
+            default { throw (New-KitError -Key 'menu.invalid') }
+        }
+        if ((Read-Host (Get-Msg -Key 'menu.confirm')) -cne '변경') {
+            Write-Host (Get-Msg -Key 'menu.cancelled')
+            return 1
+        }
+        return (Invoke-RoomsCommand -Argv $changes -ForMenu)
+    }
+    catch [KakaoKitException] {
+        $code = [int]$_.Exception.ExitCode
+        $key = switch ($_.Exception.Data['kitReason']) {
+            'error.consentRequired' { 'error.consentRequired' }
+            'error.humanNeedsConsole' { 'error.humanNeedsConsole' }
+            'export.noExport' { 'menu.noExport' }
+            default { if ($code -eq 1) { 'menu.invalid' } else { 'menu.error' } }
+        }
+        Write-Host (Get-Msg -Key $key)
+        return $code
+    }
+    catch {
+        Write-Host (Get-Msg -Key 'menu.error')
+        return 3
+    }
+}
+
 function Invoke-MenuCommand {
     param([scriptblock]$ReadChoice = {
         param($Keys)
@@ -25,7 +101,8 @@ function Invoke-MenuCommand {
     $page = 'main'
     while ($true) {
         if ($page -eq 'main') { Write-Host (Show-MainMenu) }
-        else { Write-Host (Show-MoreMenu) }
+        elseif ($page -eq 'more') { Write-Host (Show-MoreMenu) }
+        else { Write-Host (Format-MenuScreen 'rooms') }
         $keys = $script:MenuKeys[$page]
         # choice는 숫자 자체가 아니라 1부터 센 위치를 반환한다. 취소(0)·오류(255)는 인덱싱 전에 거른다.
         try { $position = & $ReadChoice $keys } catch { $position = $null }
@@ -39,9 +116,13 @@ function Invoke-MenuCommand {
             $page = 'main'
             continue
         }
-        if ($key -eq '7') {
-            $page = 'more'
+        if ($page -eq 'main' -and $key -in '5','7') {
+            $page = if ($key -eq '5') { 'rooms' } else { 'more' }
             continue
+        }
+        $action = "$page.$key"
+        if ($action -in 'main.2','main.3','main.6','more.1','more.3','rooms.1','rooms.2','rooms.3','rooms.4') {
+            return (Invoke-MenuAction $action)
         }
         $label = Get-Msg -Key "menu.$page.$key"
         Write-Host (Get-Msg -Key 'menu.selected' -FormatArgs @($label))
