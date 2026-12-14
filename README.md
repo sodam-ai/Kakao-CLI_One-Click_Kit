@@ -675,6 +675,7 @@ Open-KakaoRoom <방 이름>
 (키트 폴더)
 ├─ README.md / README.html          한글 설명서 (이 문서)
 ├─ README.en.md / README.en.html    영문 설명서 (English)
+├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
 ├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
 ├─ 시작.bat                          설치 확인용 임시 화면 (버전만 표시, 명령 실행 불가)
@@ -703,6 +704,7 @@ Open-KakaoRoom <방 이름>
 |---|---|---|
 | 설명서(이 문서) | [README.md](README.md) | 한글 설명서. html 버전은 같은 폴더의 README.html 입니다. |
 | 영문 설명서 | [README.en.md](README.en.md) | English guide. 같은 내용의 html 은 README.en.html 입니다. |
+| AI 작업 규칙 | [AGENTS.md](AGENTS.md) | AI가 키트를 수정하기 전에 읽는 안전 수칙과 시험·커밋 절차입니다. |
 | 라이선스 | [LICENSE](LICENSE) | Apache License 2.0 전문 (권리자: SoDam AI Studio) |
 | 설계서 | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | 무엇을 왜 만드는지, 안전 규칙, 확정된 결정 (보존 기록) |
 | 구현 계획서 | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | 13단계 작업 계획과 시험 기준 (보존 기록) |

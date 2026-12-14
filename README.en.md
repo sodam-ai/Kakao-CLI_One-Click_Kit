@@ -676,6 +676,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 (kit folder)
 ├─ README.md / README.html          Korean guide
 ├─ README.en.md / README.en.html    English guide (this document)
+├─ AGENTS.md                        Safety, testing and commit rules for AI agents
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
 ├─ 시작.bat                          temporary setup-check screen (version only; accepts no user commands)
@@ -704,6 +705,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 |---|---|---|
 | Guide (Korean) | [README.md](README.md) | The Korean guide. Its html version is README.html in the same folder. |
 | Guide (English, this document) | [README.en.md](README.en.md) | The English guide. The html with the same content is README.en.html. |
+| AI agent instructions | [AGENTS.md](AGENTS.md) | Safety rules and testing and commit procedures for AI agents to read before editing the kit (in Korean). |
 | License | [LICENSE](LICENSE) | Full text of the Apache License 2.0 (owner: SoDam AI Studio) |
 | Design document | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | What is built and why, safety rules, decisions made (written in Korean; preserved record) |
 | Implementation plan | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | The 13-step work plan and test criteria (written in Korean; preserved record) |
