@@ -1,0 +1,132 @@
+﻿$libs = @()
+. (Join-Path $PSScriptRoot '_Load.ps1')
+
+# 라우터와 기본 부품만 격리 폴더에 복사한다. 명령 부품은 시험용으로만 채워 실제 입력을 막는다.
+function Invoke-CliFixture {
+    param([string]$Words, [hashtable]$Parts = @{}, [switch]$DotSource, [switch]$UnsafeExport)
+    $dir = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
+    $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
+    Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
+    foreach ($name in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
+                      'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand') {
+        $target = Join-Path $lib.FullName ($name + '.ps1')
+        if ($Parts.ContainsKey($name)) {
+            if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
+        }
+        elseif ($name -in 'Messages.ko', 'Paths', 'Consent', 'Log') {
+            Copy-Item -LiteralPath (Join-Path $kitLibDir ($name + '.ps1')) -Destination $target
+        }
+        else { [IO.File]::WriteAllText($target, '', [Text.Encoding]::UTF8) }
+    }
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'powershell.exe'
+    $psi.WorkingDirectory = $dir
+    $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\kakao.ps1 ' + $Words
+    if ($DotSource) {
+        $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ". .\kakao.ps1; Get-KitVersion"'
+    }
+    if ($UnsafeExport) { $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = Join-Path $env:KAKAO_KIT_HOME '한글' }
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $proc = [Diagnostics.Process]::Start($psi)
+    try {
+        $stdout = $proc.StandardOutput.ReadToEndAsync()
+        $stderr = $proc.StandardError.ReadToEnd()
+        $proc.WaitForExit()
+        return @{ Code = $proc.ExitCode; Out = $stdout.Result.Trim(); Err = $stderr }
+    }
+    finally { $proc.Dispose() }
+}
+
+function Assert-CliStopped($Result) {
+    $Result.Err | Should BeNullOrEmpty
+    $Result.Out | Should Match '^예상하지 못한 오류로 멈췄습니다\.'
+    $Result.Out | Should Not Match 'fixture|\.ps1|K23_|[A-Za-z]:\\'
+    $Result.Code | Should Be 3
+}
+
+Describe 'CLI 직접 실행의 최상위 오류 처리' {
+    It '문구 사전이 없어도 한글로 안내하고 경로와 예외를 숨긴다' {
+        Use-TempHome {
+            Assert-CliStopped (Invoke-CliFixture 'version' @{'Messages.ko' = $null})
+        }
+    }
+
+    It '경로 부품이 없어 기록할 수 없어도 종료 3을 유지한다' {
+        Use-TempHome {
+            Assert-CliStopped (Invoke-CliFixture 'help' @{Paths = $null})
+        }
+    }
+
+    It '명령별 부품이 없으면 파일 이름과 호출 위치를 숨긴다' {
+        Use-TempHome {
+            Assert-CliStopped (Invoke-CliFixture 'consent' @{Config = $null})
+        }
+    }
+
+    It '예외 원문과 인자를 숨기고 기록에는 오류 종류만 한 번 남긴다' {
+        Use-TempHome {
+            $stub = 'function Test-ConsentRequiredFor($Argv) { throw [InvalidOperationException]::new("K23_BODY " + $Argv[1] + $PSScriptRoot) }'
+            Assert-CliStopped (Invoke-CliFixture 'read K23_ROOM' @{Consent = $stub})
+            $lines = @(Get-Content -LiteralPath (Join-Path (Get-KitPaths).LogsDir 'kakao.log') -Encoding UTF8)
+            $lines.Count | Should Be 1
+            $lines[0] | Should Match '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \| error \| cli \| - \| type=InvalidOperationException$'
+        }
+    }
+
+    It '기록 부품이 예외를 던져도 처음 오류와 기록 오류가 모두 노출되지 않는다' {
+        Use-TempHome {
+            $r = Invoke-CliFixture 'send' @{Consent = "throw 'K23_FIRST'"; Log = "throw 'K23_LOG'"}
+            Assert-CliStopped $r
+            $r.Out | Should Be (Get-Msg -Key 'error.unexpected')
+        }
+    }
+
+    It '내보내기의 데이터 경로가 부적합하면 초기 로드 실패도 기록을 만들지 않는다' {
+        Use-TempHome {
+            Assert-CliStopped (Invoke-CliFixture 'EXPORT' @{Consent = "throw 'K23_FIRST'"} -UnsafeExport)
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It '점으로 불러올 때 라우터를 실행하거나 호출자를 종료하지 않는다' {
+        Use-TempHome {
+            $r = Invoke-CliFixture -DotSource
+            $r.Code | Should Be 0
+            $r.Out | Should Be (Get-KitVersion)
+            $r.Err | Should BeNullOrEmpty
+        }
+    }
+
+    It '정상 버전 조회와 도움말 사용법 오류는 각각 0과 1이며 기록이 없다' {
+        Use-TempHome {
+            (Invoke-CliFixture 'version').Code | Should Be 0
+            (Invoke-CliFixture 'help extra').Code | Should Be 1
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It '가짜 보내기의 전송 상태 불명 안내와 종료 2를 보존하고 재호출하지 않는다' {
+        Use-TempHome {
+            $r = Invoke-CliFixture 'send' @{Config = 'function Assert-KitReady {}'
+                SendCommand = 'function Invoke-SendCommand { Write-Host "전송 상태 불명"; return 2 }'}
+            $r.Code | Should Be 2
+            $r.Out | Should Be '전송 상태 불명'
+            $r.Err | Should BeNullOrEmpty
+        }
+    }
+
+    It '명령이 반환한 환경 오류 3과 버전 잠금 4는 그대로 전달한다' {
+        Use-TempHome {
+            foreach ($code in 3, 4) {
+                $r = Invoke-CliFixture 'consent' @{Config = ('function Invoke-ConsentCommand { Write-Host "처리됨"; return ' + $code + ' }')}
+                $r.Code | Should Be $code
+                $r.Out | Should Be '처리됨'
+            }
+        }
+    }
+}
