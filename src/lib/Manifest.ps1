@@ -12,7 +12,9 @@ function Read-KitManifest {
     $ErrorActionPreference = 'Stop'
     if (-not (Test-Path -LiteralPath $Path)) { return [pscustomobject]@{ CreatedDataDir = $false; Items = @() } }
     $doc = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-    if ($doc.version -ne 1 -or $doc.createdDataDir -isnot [bool] -or $doc.items -isnot [array]) { throw 'manifest shape' }
+    # 비교(-ne 1)만으로는 "1"·true 도 통과하므로 형까지 본다. 객체를 감싼 목록도 다른 모양이다.
+    if ($null -eq $doc -or $doc.GetType().FullName -ne 'System.Management.Automation.PSCustomObject' -or
+        $doc.version -isnot [int] -or $doc.version -ne 1 -or $doc.createdDataDir -isnot [bool] -or $doc.items -isnot [array]) { throw 'manifest shape' }
     foreach ($item in $doc.items) {
         if ($item -isnot [string] -or $item -cnotmatch $script:KitManifestItemPattern) { throw 'manifest item' }
     }
@@ -42,18 +44,24 @@ function Add-KitManifestItem {
 
             $doc = [ordered]@{ version = 1; createdDataDir = ($old.CreatedDataDir -or $CreatedDataDir); items = [string[]]$items }
             $tmp = $path + '.tmp'
-            [System.IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject $doc), (New-Object System.Text.UTF8Encoding($false)))
-            # 한 번에 바꿔 넣는다. 다른 프로그램이 잠깐 잡은 경우에만 조금 기다려 다시 한다.
-            for ($try = 0; ; $try++) {
-                try {
-                    if ([System.IO.File]::Exists($path)) { [System.IO.File]::Replace($tmp, $path, [System.Management.Automation.Language.NullString]::Value) }
-                    else { [System.IO.File]::Move($tmp, $path) }
-                    break
+            try {
+                [System.IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject $doc), (New-Object System.Text.UTF8Encoding($false)))
+                # 한 번에 바꿔 넣는다. 다른 프로그램이 잠깐 잡은 경우에만 조금 기다려 다시 한다.
+                for ($try = 0; ; $try++) {
+                    try {
+                        if ([System.IO.File]::Exists($path)) { [System.IO.File]::Replace($tmp, $path, [System.Management.Automation.Language.NullString]::Value) }
+                        else { [System.IO.File]::Move($tmp, $path) }
+                        break
+                    }
+                    catch {
+                        if ($try -ge $script:KitManifestRetryDelaysMs.Count) { throw }
+                        Start-Sleep -Milliseconds $script:KitManifestRetryDelaysMs[$try]
+                    }
                 }
-                catch {
-                    if ($try -ge $script:KitManifestRetryDelaysMs.Count) { throw }
-                    Start-Sleep -Milliseconds $script:KitManifestRetryDelaysMs[$try]
-                }
+            }
+            finally {
+                # 바꿔 넣지 못한 임시 파일은 남기지 않는다(성공했으면 이미 없다). 지우기 실패가 원래 오류를 가리지 않게 한다.
+                if ([System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
             }
         }
         finally {

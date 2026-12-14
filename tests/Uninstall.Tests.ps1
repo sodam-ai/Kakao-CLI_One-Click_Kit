@@ -1,0 +1,296 @@
+﻿# 제거 미리보기(kakao uninstall). 아무것도 지우지 않는다. 모두 임시 폴더(KAKAO_KIT_HOME)와 합성 자료로만 시험한다.
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$libs = @('Manifest', 'Log', 'Uninstall')
+. (Join-Path $here '_Load.ps1')
+
+$router = Join-Path $kitRoot 'src\kakao.ps1'
+
+# 새 프로세스로 명령을 돌린다(KAKAO_KIT_HOME 은 Use-TempHome 이 정한 값을 물려받는다).
+function Invoke-UninstallCli {
+    param([string]$Words = '', [string]$Script = $router)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'powershell.exe'
+    $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $Script + '" uninstall ' + $Words
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $proc = [Diagnostics.Process]::Start($psi)
+    try {
+        $stdout = $proc.StandardOutput.ReadToEndAsync()
+        $stderr = $proc.StandardError.ReadToEnd()
+        $proc.WaitForExit()
+        return @{ Code = $proc.ExitCode; Out = $stdout.Result.Trim(); Err = $stderr }
+    }
+    finally { $proc.Dispose() }
+}
+
+function New-TestFile([string]$Relative, [string]$Text = 'x') {
+    $path = [System.IO.Path]::Combine((Get-KitPaths).DataDir, $Relative)
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+    [System.IO.File]::WriteAllText($path, $Text)
+}
+function Save-TestManifest([string[]]$Items, [bool]$CreatedDataDir = $true) {
+    $doc = [ordered]@{ version = 1; createdDataDir = $CreatedDataDir; items = [string[]]$Items }
+    New-TestFile 'manifest.json' (ConvertTo-Json -InputObject $doc)
+}
+# 데이터 폴더의 모든 폴더 이름, 파일 내용 해시와 고친 시각. 미리보기 전후가 같아야 한다.
+function Get-TestSnapshot {
+    $root = (Get-KitPaths).DataDir
+    $rows = @(Get-ChildItem -LiteralPath $root -Recurse -Force | Sort-Object FullName | ForEach-Object {
+            if ($_.PSIsContainer) { 'D ' + $_.FullName }
+            else { 'F ' + $_.FullName + ' ' + (Get-FileHash -LiteralPath $_.FullName).Hash + ' ' + $_.LastWriteTimeUtc.Ticks }
+        })
+    return ($rows -join "`n")
+}
+function Get-TestItem($Preview, [string]$Name) { return @($Preview.items | Where-Object { $_.item -ceq $Name })[0] }
+
+$hex = '0123456789ab'
+$otherHex = 'ba9876543210'
+$room = '시험방'
+
+# 다섯 분류의 키트 파일과, 키트 이름이 아닌 파일·목록에 없는 방 폴더를 함께 만든다.
+function New-TestData {
+    foreach ($name in 'config.json', 'config.json.tmp', 'logs\kakao.log', 'logs\kakao.log.3', 'state\send-state.json', 'state\send-state.json.tmp',
+        'verify\v0123456789ab.txt', "exports\$room-$hex\latest.txt", "exports\$room-$hex\latest.txt.tmp", "exports\$room-$hex\snapshot-20261215-101010.txt",
+        "exports\$room-$hex\snapshot-20261215-101011.txt.tmp") { New-TestFile $name }
+    foreach ($name in 'memo.txt', 'logs\kakao.log.4', 'logs\note.log', 'state\other.json', 'verify\mine.txt', "exports\$room-$hex\memo.txt",
+        "exports\$room-$otherHex\latest.txt", "exports\$room-$hex\sub\latest.txt", 'Config.json.bak') { New-TestFile $name }
+}
+$targetCount = 11
+$keptCount = 9
+
+Describe 'Uninstall: 미리보기가 세는 것' {
+    It 'says there is no data folder and does not make one' {
+        Use-TempHome {
+            $p = Get-KitUninstallPreview
+            $p.dataDirExists | Should Be $false
+            $p.manifest | Should Be 'missing'
+            @($p.items).Count | Should Be 0
+            $p.keptFiles | Should Be 0
+            $r = Invoke-UninstallCli
+            $r.Code | Should Be 0
+            $r.Out.Contains((Get-Msg -Key 'uninstall.noFolder')) | Should Be $true
+            Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+        }
+    }
+
+    It 'keeps every file when there is no manifest' {
+        Use-TempHome {
+            New-TestFile 'config.json'
+            New-TestFile 'logs\kakao.log'
+            $p = Get-KitUninstallPreview
+            $p.manifest | Should Be 'missing'
+            @($p.items).Count | Should Be 0
+            $p.keptFiles | Should Be 2
+            (Invoke-UninstallCli).Out.Contains((Get-Msg -Key 'uninstall.manifestMissing')) | Should Be $true
+        }
+    }
+
+    It 'keeps every file when the manifest is damaged or not the kit shape' {
+        Use-TempHome {
+            New-TestFile 'config.json'
+            foreach ($bad in 'not json', '{"version":"1","createdDataDir":true,"items":["config"]}', '{"version":1,"createdDataDir":true,"items":["C:\\x"]}') {
+                New-TestFile 'manifest.json' $bad
+                $p = Get-KitUninstallPreview
+                $p.manifest | Should Be 'damaged'
+                @($p.items).Count | Should Be 0
+                $p.keptFiles | Should Be 1
+            }
+            $r = Invoke-UninstallCli
+            $r.Code | Should Be 0
+            $r.Out.Contains((Get-Msg -Key 'uninstall.manifestDamaged')) | Should Be $true
+        }
+    }
+
+    It 'counts every recorded category by the kit file names only' {
+        Use-TempHome {
+            New-TestData
+            Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
+            $p = Get-KitUninstallPreview
+            $p.manifest | Should Be 'ok'
+            $p.dataDirCreatedByKit | Should Be $true
+            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'config=2,logs=2,send-state=2,verify=1,exports=4'
+            (Get-TestItem $p 'exports').folders | Should Be 1
+            $p.keptFiles | Should Be $keptCount
+        }
+    }
+
+    It 'shows only what the manifest lists, even when kit files of other categories exist' {
+        Use-TempHome {
+            New-TestData
+            Save-TestManifest @('logs') $false
+            $p = Get-KitUninstallPreview
+            $p.dataDirCreatedByKit | Should Be $false
+            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'logs=2'
+            $p.keptFiles | Should Be ($targetCount + $keptCount - 2)
+        }
+    }
+
+    It 'keeps both export folders when two of them end with the same hash' {
+        Use-TempHome {
+            New-TestFile "exports\$room-$hex\latest.txt"
+            New-TestFile "exports\copy_$room-$hex\latest.txt"
+            Save-TestManifest @("export:$hex")
+            $p = Get-KitUninstallPreview
+            (Get-TestItem $p 'exports').files | Should Be 0
+            (Get-TestItem $p 'exports').folders | Should Be 0
+            $p.keptFiles | Should Be 2
+        }
+    }
+}
+
+Describe 'Uninstall: 명령' {
+    It 'changes nothing: the same files, contents and times before and after, and no log' {
+        Use-TempHome {
+            New-TestData
+            Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
+            $before = Get-TestSnapshot
+            (Invoke-UninstallCli).Code | Should Be 0
+            (Invoke-UninstallCli '--json').Code | Should Be 0
+            (Get-TestSnapshot) | Should BeExactly $before
+        }
+    }
+
+    It 'prints counts with relative places only: no full path, room name or folder name' {
+        Use-TempHome {
+            New-TestData
+            Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
+            $r = Invoke-UninstallCli
+            $r.Code | Should Be 0
+            foreach ($key in 'uninstall.title', 'uninstall.manifestOk', 'uninstall.targets', 'uninstall.notYet') { $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true }
+            $r.Out.Contains((Get-Msg -Key 'uninstall.item.exports' -FormatArgs @(1, 4))) | Should Be $true
+            $r.Out.Contains((Get-Msg -Key 'uninstall.kept' -FormatArgs @($keptCount))) | Should Be $true
+            $r.Out | Should Not Match ([regex]::Escape((Get-KitPaths).DataDir))
+            $r.Out | Should Not Match "$room|$hex|[A-Za-z]:\\"
+            $r.Err | Should BeNullOrEmpty
+        }
+    }
+
+    It 'with --json writes one object whose exit code matches and has no path or room name' {
+        Use-TempHome {
+            New-TestData
+            Save-TestManifest @('config', "export:$hex")
+            $r = Invoke-UninstallCli '--json'
+            $r.Code | Should Be 0
+            @($r.Out -split '\r?\n').Count | Should Be 1
+            $doc = $r.Out | ConvertFrom-Json
+            $doc.ok | Should Be $true
+            $doc.exitCode | Should Be 0
+            $doc.error | Should BeNullOrEmpty
+            $doc.data.preview | Should Be $true
+            $doc.data.manifest | Should Be 'ok'
+            (@($doc.data.items | ForEach-Object { $_.item + '@' + $_.path }) -join ',') | Should Be 'config@config.json,exports@exports'
+            $r.Out | Should Not Match "$room|$hex|[A-Za-z]:\\"
+        }
+    }
+
+    It 'needs no consent and does not read a damaged config file' {
+        Use-TempHome {
+            New-TestFile 'config.json' '{ broken'
+            Save-TestManifest @('config')
+            foreach ($words in '', '--json') {
+                $r = Invoke-UninstallCli $words
+                $r.Code | Should Be 0
+                $r.Out | Should Not Match '[A-Za-z]:\\'
+            }
+            Test-Path -LiteralPath (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
+    It 'rejects any other word or option and makes nothing' {
+        Use-TempHome {
+            foreach ($words in 'now', '--human', '--JSON', '--json extra', '--json --json', 'extra --json') {
+                $r = Invoke-UninstallCli $words
+                $r.Code | Should Be 1
+                $r.Out.Contains('kakao uninstall [--json]') | Should Be $true
+            }
+            Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+        }
+    }
+
+    It 'a missing part stops with a fixed message and writes no log' {
+        Use-TempHome {
+            $copy = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
+            Copy-Item -LiteralPath (Join-Path $kitRoot 'src') -Destination $copy -Recurse
+            Remove-Item -LiteralPath (Join-Path $copy 'lib\Uninstall.ps1')
+            foreach ($words in '', '--json') {
+                $r = Invoke-UninstallCli $words (Join-Path $copy 'kakao.ps1')
+                $r.Code | Should Be 3
+                $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
+                if ($words) { ($r.Out | ConvertFrom-Json).exitCode | Should Be 3 }
+                else { $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.' }
+            }
+            Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+        }
+    }
+}
+
+Describe 'Uninstall: 다루지 않는 폴더' {
+    It 'accepts only a local folder that is not a protected place and holds none' {
+        $fixed = { param($root) [System.IO.DriveType]::Fixed }
+        $network = { param($root) [System.IO.DriveType]::Network }
+        $base = 'Q:\no-such-base'
+        $rules = @{ Protected = @("$base\Local\Kakao", "$base\kit"); Exact = @("$base\Users\me", "$base\Local"); DriveType = $fixed }
+        foreach ($ok in "$base\Local\KakaoKit", "$base\Users\me\kit-data", "$base\한글 사용자\KakaoKit") {
+            Test-KitUninstallFolder -Path $ok @rules | Should Be $true
+        }
+        foreach ($bad in 'Q:\', 'Q:', 'relative\home', '\\server\share\kit', '\\?\Q:\x', "$base\Local", "$base\Users\me\", "$base\Users",
+            "$base\local\kakao", "$base\Local\Kakao\inside", "$base\kit", "$base\kit\sub", "$base\Local\KakaoKit\..\Kakao") {
+            Test-KitUninstallFolder -Path $bad @rules | Should Be $false
+        }
+        $rules.DriveType = $network
+        Test-KitUninstallFolder -Path "$base\Local\KakaoKit" @rules | Should Be $false
+    }
+
+    It 'protects the program folder, the KakaoTalk folders and the user folders by default' {
+        $rules = Get-KitUninstallFolderRules
+        foreach ($p in $kitRoot, (Join-Path $env:LOCALAPPDATA 'Kakao'), (Join-Path $env:APPDATA 'Kakao'), (Join-Path ([Environment]::GetFolderPath('MyDocuments')) '카카오톡 받은 파일'), $env:SystemRoot) {
+            (@($rules.Protected) -contains $p) | Should Be $true
+        }
+        foreach ($p in $env:USERPROFILE, $env:LOCALAPPDATA, [Environment]::GetFolderPath('MyDocuments'), [Environment]::GetFolderPath('Desktop')) {
+            (@($rules.Exact) -contains $p) | Should Be $true
+        }
+    }
+
+    It 'refuses a junction in or below the data folder and a file in its place' {
+        Use-TempHome {
+            $root = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $outside = (New-Item -ItemType Directory -Path (Join-Path $root 'outside')).FullName
+            [System.IO.File]::WriteAllText((Join-Path $outside 'keep.txt'), 'x')
+            New-TestFile 'config.json'
+            $link = Join-Path (Get-KitPaths).DataDir 'exports'
+            New-Item -ItemType Junction -Path $link -Value $outside | Out-Null
+            $top = Join-Path $root 'linked-home'
+            New-Item -ItemType Junction -Path $top -Value $outside | Out-Null
+            try {
+                (Get-ThrownError { Get-KitUninstallPreview }).ExitCode | Should Be 3
+                $env:KAKAO_KIT_HOME = Join-Path $top 'data'
+                (Get-ThrownError { Get-KitUninstallPreview }).ExitCode | Should Be 3
+                $env:KAKAO_KIT_HOME = Join-Path $outside 'keep.txt'
+                (Get-ThrownError { Get-KitUninstallPreview }).ExitCode | Should Be 3
+                Test-Path -LiteralPath (Join-Path $outside 'keep.txt') | Should Be $true
+            }
+            finally {
+                # 링크 자체만 없앤다(재귀 삭제는 링크 너머를 지울 수 있다).
+                [System.IO.Directory]::Delete($link)
+                [System.IO.Directory]::Delete($top)
+                $env:KAKAO_KIT_HOME = Join-Path $root 'home'
+            }
+        }
+    }
+
+    It 'the command stops with exit 3 and a fixed message for the program folder, JSON too' {
+        Use-TempHome {
+            $env:KAKAO_KIT_HOME = $kitRoot
+            $r = Invoke-UninstallCli
+            $r.Code | Should Be 3
+            $r.Out | Should Be (Get-Msg -Key 'uninstall.unsafeFolder')
+            $j = Invoke-UninstallCli '--json'
+            $j.Code | Should Be 3
+            $doc = $j.Out | ConvertFrom-Json
+            $doc.ok | Should Be $false
+            $doc.error | Should Be (Get-Msg -Key 'uninstall.unsafeFolder')
+            $j.Out | Should Not Match '[A-Za-z]:\\'
+        }
+    }
+}

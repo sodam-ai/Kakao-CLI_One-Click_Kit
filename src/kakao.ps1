@@ -5,7 +5,7 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
-    return $Argv[0] -eq 'version' -or $Argv[0] -cin 'status', 'read', 'search' -or
+    return $Argv[0] -in 'version', 'uninstall' -or $Argv[0] -cin 'status', 'read', 'search' -or
         ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list')
 }
 
@@ -67,9 +67,9 @@ function Invoke-KakaoCommand {
     }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.
     if ($json) {
-        $simple = $Argv[0] -in 'version', 'status'
+        $simple = $Argv[0] -in 'version', 'status', 'uninstall'
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2)) {
-            $usage = if ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-InfoJson -Code 1 -Notice (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage)))
         }
         $Argv = $Argv[0..($Argv.Count - 2)]
@@ -90,7 +90,7 @@ function Invoke-KakaoCommand {
                 Write-Host (Get-Msg -Key 'help.extraArgs')
                 return 1
             }
-            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.help', 'help.soon') {
+            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.uninstall', 'help.help', 'help.soon') {
                 Write-Host (Get-Msg -Key $key)
             }
             return 0
@@ -153,6 +153,17 @@ function Invoke-KakaoCommand {
                 }
             }
         }
+        'uninstall' {
+            # 제거 미리보기: 읽기만 한다. 아무것도 지우거나 만들거나 기록하지 않아 동의를 묻지 않고, 설정 파일도 읽지 않는다.
+            if ($Argv.Count -ne 1) {
+                Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao uninstall [--json]'))
+                return 1
+            }
+            foreach ($name in 'Errors', 'Manifest', 'Uninstall') {
+                . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+            }
+            return (Invoke-UninstallCommand -Json:$json)
+        }
         default {
             Write-Host (Get-Msg -Key 'error.unknownCommand' -FormatArgs @($Argv[0]))
             return 1
@@ -175,6 +186,12 @@ catch {
     # 도움말과 메뉴는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
     if ($args[0] -in 'help', 'menu') {
         Write-Host $notice
+        exit 3
+    }
+    # 제거 미리보기도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
+    if ($args[0] -eq 'uninstall') {
+        if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice) }
+        else { Write-Host $notice }
         exit 3
     }
     try {

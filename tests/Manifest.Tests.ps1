@@ -145,6 +145,39 @@ Describe 'Manifest: 기록 파일 다루기' {
         }
     }
 
+    It 'treats a version that is not the number 1, or a list around the object, as damaged' {
+        Use-TempHome {
+            New-TestDataDir
+            $rest = ',"createdDataDir":false,"items":[]}'
+            foreach ($bad in ('{"version":"1"' + $rest), ('{"version":true' + $rest), ('{"version":1.0' + $rest), ('[{"version":1' + $rest + ']'), '') {
+                Clear-KitWarnings
+                [System.IO.File]::WriteAllText((Get-KitPaths).ManifestFile, $bad)
+                Add-KitManifestItem -Item 'config'
+                [System.IO.File]::ReadAllText((Get-KitPaths).ManifestFile) | Should Be $bad
+                (@(Get-KitWarnings) -ccontains (Get-Msg -Key 'warn.manifestFailed')) | Should Be $true
+            }
+            Clear-KitWarnings
+        }
+    }
+
+    It 'leaves no temporary file when the new list cannot be put in place' {
+        Use-TempHome {
+            New-TestDataDir
+            Add-KitManifestItem -Item 'config'
+            $path = (Get-KitPaths).ManifestFile
+            $before = [System.IO.File]::ReadAllText($path)
+            Clear-KitWarnings
+            # 읽기만 함께 허용해 열어 두면 읽기는 되고 바꿔 넣기는 끝까지 실패한다.
+            $hold = [System.IO.File]::Open($path, 'Open', 'Read', 'Read')
+            try { Add-KitManifestItem -Item 'logs' }
+            finally { $hold.Dispose() }
+            [System.IO.File]::ReadAllText($path) | Should Be $before
+            Test-Path -LiteralPath ($path + '.tmp') | Should Be $false
+            (@(Get-KitWarnings) -ccontains (Get-Msg -Key 'warn.manifestFailed')) | Should Be $true
+            Clear-KitWarnings
+        }
+    }
+
     It 'keeps every item when several processes record at the same time' {
         Use-TempHome {
             New-TestDataDir
