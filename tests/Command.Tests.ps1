@@ -151,6 +151,149 @@ Describe 'SendCommand: 글 파일 (--file)' {
     }
 }
 
+Describe 'SendCommand: 표준입력 본문' {
+    function Invoke-PipedFixture([byte[]]$Bytes, [string[]]$Words, [switch]$Console) {
+        $f = New-FakeCmdProvider
+        $probe = @{ Reads = 0; Locked = $null }
+        function Test-InputRedirected { return (-not $Console) }
+        function Open-SendInputStream {
+            $probe.Reads++
+            $probe.Locked = ($null -ne $script:KitLockMutex)
+            return [IO.MemoryStream]::new($Bytes)
+        }
+        $r = Invoke-SendRaw $Words $f.Provider
+        $r.Probe = $probe
+        $r.Fake = $f
+        return $r
+    }
+
+    It '단독 하이픈은 옵션 순서와 무관하며 일반 파일 이름과 구별한다' {
+        (ConvertFrom-SendArgv @('-', '--room','K36_room','--dry-run')).Stdin | Should Be $true
+        (ConvertFrom-SendArgv @('--room','K36_room','--file','.\-')).Stdin | Should Be $false
+    }
+    It '파일과 표준입력의 충돌·중복·누락과 --file - 는 읽기 전에 거절한다' {
+        Use-TempHome {
+            foreach ($words in @(@('-','--file','x'),@('--file','x','-'),@('-','-'),@('--stdin','--stdin'),@('-','--stdin'),@('--stdin','--file','x'),@('--file','-'),@('--yes'),@('--text','K36_body','-'))) {
+                $r = Invoke-PipedFixture @(65) (@('--room','K36_room') + $words)
+                $r.Exit | Should Be 1
+                $r.Probe.Reads | Should Be 0
+                $r.Out | Should Not Match 'K36_'
+            }
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+    It '사람 전용 옵션과 파이프를 함께 받지 않는다' {
+        foreach ($source in '-', '--stdin') {
+            $r = Invoke-PipedFixture @(65) @('--room','K36_room',$source,'--human')
+            $r.Exit | Should Be 1
+            $r.Probe.Reads | Should Be 0
+        }
+    }
+    It '대화형 터미널은 키보드에서 본문을 기다리지 않는다' {
+        $r = Invoke-PipedFixture @(65) @('--room','K36_room','-') -Console
+        $r.Exit | Should Be 1
+        $r.Probe.Reads | Should Be 0
+        $r.Out | Should Match '표준입력'
+    }
+    It '한글·특수문자·여러 줄·이모지를 바꾸지 않고 잠금 전에 한 번 읽는다' {
+        Use-TempHome {
+            Set-CmdRooms @((New-CmdRoom 'K36_room'))
+            $body = "K36_body 한글 %NAME% & | `r`n😀`n"
+            $r = Invoke-PipedFixture ([Text.Encoding]::UTF8.GetBytes($body + "`r`n")) @('--room','K36_room','-','--yes','--attempt-id','k36')
+            $r.Exit | Should Be 0
+            $r.Probe.Reads | Should Be 1
+            $r.Probe.Locked | Should Be $false
+            $r.Fake.Bodies.Count | Should Be 1
+            $r.Fake.Bodies[0] | Should BeExactly $body
+            $r.Out | Should Not Match 'K36_body|K36_room|[A-Za-z]:\\'
+            [IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log')) | Should Not Match 'K36_body|K36_room'
+            ($null -eq $script:KitLockMutex) | Should Be $true
+        }
+    }
+    It '선택적 BOM과 맨 끝의 CR·LF·CRLF 한 번만 제거한다' {
+        foreach ($tail in "`r","`n","`r`n") {
+            $bytes = [byte[]](@(239,187,191) + [Text.Encoding]::UTF8.GetBytes(" x `n" + $tail))
+            Read-SendStdin -Stream ([IO.MemoryStream]::new($bytes)) | Should BeExactly " x `n"
+        }
+    }
+    It '잘린 UTF-8이나 잘못된 바이트는 잠금·기록 전에 거절한다' {
+        Use-TempHome {
+            foreach ($bytes in @(@(65,255),@(240,159,152))) {
+                $r = Invoke-PipedFixture $bytes @('--room','K36_room','-')
+                $r.Exit | Should Be 1
+                $r.Out | Should Match 'UTF-8'
+                $r.Fake.Calls.Count | Should Be 0
+            }
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+    It '빈 본문·공백·제어 문자는 기존 본문 검사를 거친다' {
+        Use-TempHome {
+            foreach ($body in ''," `n","x`0") {
+                $r = Invoke-PipedFixture ([Text.Encoding]::UTF8.GetBytes($body)) @('--room','K36_room','-')
+                $r.Exit | Should Be 1
+                $r.Out | Should Match '보낼 글이 올바르지'
+                $r.Fake.Calls.Count | Should Be 0
+            }
+            Test-Path (Join-Path (Get-KitPaths).LogsDir 'kakao.log') | Should Be $true
+        }
+    }
+    It '8192바이트는 끝까지 디코딩한다' {
+        $stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes('a' * 8192))
+        (Read-SendStdin -Stream $stream).Length | Should Be 8192
+    }
+    It '8192바이트를 넘으면 8193번째 바이트에서 읽기를 멈춘다' {
+        $stream = [IO.MemoryStream]::new([byte[]]::new(9000))
+        $ex = Get-ThrownError { Read-SendStdin -Stream $stream }
+        $ex.ExitCode | Should Be 1
+        $stream.Position | Should Be 8193
+    }
+    It '이모지는 UTF-16 두 단위로 계산해 1000까지 허용한다' {
+        Use-TempHome {
+            Set-CmdRooms @((New-CmdRoom 'K36_room'))
+            $body = '😀' * 500
+            $words = @('--room','K36_room','-','--dry-run')
+            $r = Invoke-PipedFixture ([Text.Encoding]::UTF8.GetBytes($body)) $words
+            $r.Exit | Should Be 0
+            $r.Out | Should Not Match 'K36_room|😀'
+            (Invoke-PipedFixture ([Text.Encoding]::UTF8.GetBytes($body + 'a')) $words).Exit | Should Be 1
+        }
+    }
+    It '허용되지 않은 방의 이름을 거절 안내에 넣지 않는다' {
+        Use-TempHome {
+            Set-CmdRooms @()
+            $r = Invoke-PipedFixture @(65) @('--room','K36_room','-','--dry-run')
+            $r.Exit | Should Be 1
+            $r.Out | Should Match '허용 목록에 없는 방.*비공개'
+            $r.Out | Should Not Match 'K36_room'
+            $r.Fake.Calls.Count | Should Be 0
+        }
+    }
+    It 'AI 확인과 시도 번호가 빠지면 입력하지 않는다' {
+        Use-TempHome {
+            Set-CmdRooms @((New-CmdRoom 'K36_room'))
+            foreach ($extra in @(@('--yes'),@('--attempt-id','t'))) {
+                $r = Invoke-PipedFixture @(65) (@('--room','K36_room','-') + $extra)
+                $r.Exit | Should Be 1
+                $r.Probe.Reads | Should Be 1
+                $r.Fake.Calls.Count | Should Be 0
+            }
+        }
+    }
+    It '다른 실행이 잠금을 잡았으면 본문을 읽은 뒤 종료 2로 멈춘다' {
+        Use-TempHome {
+            Enter-KitLock
+            try {
+                $r = Invoke-PipedFixture @(65) @('--room','K36_room','-','--dry-run')
+                $r.Exit | Should Be 2
+                $r.Probe.Reads | Should Be 1
+                $r.Fake.Calls.Count | Should Be 0
+                ($null -ne $script:KitLockMutex) | Should Be $true
+            } finally { Exit-KitLock }
+        }
+    }
+}
+
 Describe 'SendCommand: 호출자 구분 (사람/AI)' {
     It 'treats a call without --human as ai: sending needs --attempt-id and the room must allow ai sending' {
         Use-TempHome {

@@ -49,6 +49,78 @@ function Assert-CliStopped($Result) {
     $Result.Code | Should Be 3
 }
 
+Describe 'CLI 표준입력과 보내기 잠금' {
+    # 별도 프로세스에 합성 바이트만 보낸다. 실제 제공자는 미리보기 전에 잠겨 있다.
+    function Invoke-StdinCli([byte[]]$Bytes, [switch]$KeepOpen, [switch]$Direct) {
+        $psi = New-Object Diagnostics.ProcessStartInfo
+        $psi.FileName = $env:ComSpec
+        $psi.WorkingDirectory = $kitRoot
+        $psi.Arguments = '/d /c .\kakao.cmd send --room K36_room --stdin --dry-run'
+        if ($Direct) {
+            $psi.FileName = 'powershell.exe'
+            $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& .\src\kakao.ps1 send --room K36_room ''-'' --dry-run; exit $LASTEXITCODE"'
+        }
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardInput = $psi.RedirectStandardOutput = $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+        $proc = [Diagnostics.Process]::Start($psi)
+        try {
+            $stdout = $proc.StandardOutput.ReadToEndAsync()
+            $stderr = $proc.StandardError.ReadToEndAsync()
+            $proc.StandardInput.BaseStream.Write($Bytes,0,$Bytes.Length)
+            if (-not $KeepOpen) { $proc.StandardInput.Close() }
+            $finished = $proc.WaitForExit(12000)
+            if (-not $finished) { $proc.StandardInput.Close() }
+            $finished | Should Be $true
+            $stderr.Result | Should BeNullOrEmpty
+            $stdout.Result | Should Not Match 'K36_|[A-Za-z]:\\|config\.json'
+            $log = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+            if (Test-Path $log) { [IO.File]::ReadAllText($log) | Should Not Match 'K36_|[A-Za-z]:\\' }
+            Test-Path (Join-Path (Get-KitPaths).DataDir 'state') | Should Be $false
+            return @{ Out = $stdout.Result; Exit = $proc.ExitCode; Log = $log }
+        }
+        finally { $proc.Dispose() }
+    }
+    It '동의 전에는 열려 있는 입력을 읽지 않고 기존 동의 기록만 남긴다' {
+        Use-TempHome {
+            $r = Invoke-StdinCli @(255) -KeepOpen
+            $r.Exit | Should Be 1
+            $r.Out | Should Match '먼저 사용 동의'
+            [IO.File]::ReadAllText($r.Log) | Should Match 'consent .+stopped exit=1'
+        }
+    }
+    It '손상된 설정은 경로 없이 종료 3과 기존 동의 오류 기록을 남긴다' {
+        Use-TempHome {
+            Set-TestConsent
+            [IO.File]::WriteAllText((Get-KitPaths).ConfigFile,'{K36_bad')
+            $r = Invoke-StdinCli @(65) -KeepOpen
+            $r.Exit | Should Be 3
+            [IO.File]::ReadAllText($r.Log) | Should Match 'consent .+stopped exit=3'
+        }
+    }
+    It '동의 후 정상 UTF-8 파이프도 보내기 잠금에서 미리보기 전에 멈춘다' {
+        Use-TempHome {
+            Set-TestConsent
+            foreach ($direct in $false,$true) {
+                $r = Invoke-StdinCli ([Text.Encoding]::UTF8.GetBytes("K36_body 한글 😀`n")) -Direct:$direct
+                $r.Exit | Should Be 3
+                $r.Out | Should Match '아직 열리지 않았습니다'
+                [IO.File]::ReadAllText($r.Log) | Should Match 'send .+stopped exit=3'
+            }
+        }
+    }
+    It '본문 일부가 온 뒤 입력이 닫히지 않으면 시간 제한으로 끝나고 기록을 만들지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            $r = Invoke-StdinCli @(65) -KeepOpen
+            $r.Exit | Should Be 1
+            $r.Out | Should Match '시간'
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+}
+
 Describe 'CLI 직접 실행의 최상위 오류 처리' {
     It '문구 사전이 없어도 JSON 요청은 원문 없는 오류 객체 하나와 종료 3으로 끝난다' {
         foreach ($cmd in 'version', 'status', 'rooms list', 'read K30_A', 'search K30_B') {

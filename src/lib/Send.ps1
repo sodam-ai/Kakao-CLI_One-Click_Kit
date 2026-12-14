@@ -299,7 +299,8 @@ function Send-KakaoMessage {
         [switch]$Yes,
         [switch]$AllowUnverified,
         [string]$AttemptId,
-        [hashtable]$Provider
+        [hashtable]$Provider,
+        [switch]$HideRoom
     )
     $ErrorActionPreference = 'Stop'
     if (-not $Provider) { $Provider = Get-DefaultSendProvider }
@@ -324,10 +325,10 @@ function Send-KakaoMessage {
         if ($Caller -ceq 'ai' -and -not (Test-RoomNoDraft -Name $Room)) { throw (New-KitError -Key 'send.draftUnknown' -ExitCode 1) }
         # 부르는 쪽이 넘긴 글자가 아니라 설정에 저장된 방 이름을 쓴다.
         $title = [string](Find-Room -Config (Get-KitConfig) -Name $Room).name
-        $logRoom = $title
+        if (-not $HideRoom) { $logRoom = $title }
 
         if ($DryRun) {
-            return [pscustomobject]@{ Status = 'preview'; Sent = $false; Reason = 'dryRun'; AttemptId = $null; Room = $title; Message = $null }
+            return [pscustomobject]@{ Status = 'preview'; Sent = $false; Reason = 'dryRun'; AttemptId = $null; Room = $logRoom; Message = $null }
         }
         if (-not $Yes) { throw (New-KitError -Key 'send.confirmRequired' -ExitCode 1) }
         if ($Caller -ceq 'ai' -and -not $hasId) { throw (New-KitError -Key 'send.attemptInvalid' -ExitCode 1) }
@@ -361,7 +362,7 @@ function Send-KakaoMessage {
         if ($Provider.ContainsKey('KakaoVersion')) {
             try { $readVersion = [string](& $Provider.KakaoVersion); if (-not [string]::IsNullOrWhiteSpace($readVersion)) { $kakaoVersion = $readVersion } } catch { }
         }
-        Write-KitLog -Level 'info' -Command 'send' -Room $title -Result ('start id={0} kakao={1}' -f $id, $kakaoVersion)
+        Write-KitLog -Level 'info' -Command 'send' -Room $logRoom -Result ('start id={0} kakao={1}' -f $id, $kakaoVersion)
 
         # --- 방 열기와 입력 ---
         $opened = & $Provider.OpenRoom $title $Caller
@@ -432,16 +433,16 @@ function Send-KakaoMessage {
                 if ($afterUtc -lt $recordTime) { $afterUtc = $recordTime }
                 Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $afterUtc })
             }
-            catch { Write-KitLog -Level 'warn' -Command 'send' -Room $title -Result ('repeatTimeNotUpdated id={0}' -f $id) }
-            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $title) }
+            catch { Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('repeatTimeNotUpdated id={0}' -f $id) }
+            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
             try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt $baseline) } catch { $verified = @() }
             if ($verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) {
-                return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $title)
+                return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $logRoom)
             }
-            return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $title)
+            return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $logRoom)
         }
         finally {
             if ($opened.OpenedByKit) {
