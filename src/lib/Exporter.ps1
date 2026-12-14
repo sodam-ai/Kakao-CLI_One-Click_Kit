@@ -13,6 +13,8 @@
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
 # 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse, Foreground(Wait-KakaoFrontBeforeKey).
 
+. (Join-Path $PSScriptRoot 'Manifest.ps1')   # 새로 만든 것의 목록
+
 $script:ExporterDialogTitle = '다른 이름으로 저장'
 $script:ExporterDialogClass = '#32770'
 $script:ExporterDialogPollCount = 30      # 저장 창이 뜨기를 기다리는 횟수
@@ -39,8 +41,12 @@ function Get-DefaultExporterProvider {
     return @{
         Windows       = { Get-KakaoWindows }
         MakePath      = {
-            $dir = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+            $data = (Get-KitPaths).DataDir
+            $dir = [System.IO.Path]::Combine($data, 'verify')
+            $newDataDir = -not [System.IO.Directory]::Exists($data)
+            $newVerify = -not [System.IO.Directory]::Exists($dir)
             [void][System.IO.Directory]::CreateDirectory($dir)
+            if ($newVerify) { Add-KitManifestItem -Item 'verify' -CreatedDataDir $newDataDir }
             [System.IO.Path]::Combine($dir, ('v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')) }
         WaitIdle      = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
         # 첫 키 직전의 맨 앞 확인(Wait-KakaoFrontBeforeKey): 창을 키 없이 올려 보고, 안 되면 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
