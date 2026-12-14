@@ -239,8 +239,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
                 $rStatus = Invoke-RealConsentCli 'status'
                 $rStatus.ExitCode | Should Be 3
                 $rStatus.Err | Should BeNullOrEmpty
-                $lines = @($rStatus.Out -split "?
-" | Where-Object { $_.Trim().Length -gt 0 })
+                $lines = @($rStatus.Out -split '\r?\n' | Where-Object { $_.Trim().Length -gt 0 })
                 $lines[-1].Trim() | Should BeExactly $notice
                 ($rStatus.Out -match '키트 버전:') | Should Be $true
                 ($rStatus.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
