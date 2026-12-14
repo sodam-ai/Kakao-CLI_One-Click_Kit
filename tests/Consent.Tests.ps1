@@ -22,14 +22,14 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
     It 'asks for consent before the commands that touch KakaoTalk or conversations, in any letter case' {
         foreach ($argv in @(
                 @('open', '--room', '방'), @('OPEN', '--room', '방'), @('send', '--room', '방'), @('Send'),
-                @('read', '방'), @('search', '낱말'),
+                @('read', '방'), @('search', '낱말'), @('read', '방', '--json'), @('search', '낱말', '--json'),
                 @('rooms', 'add', '방'), @('rooms', 'remove', '방'), @('rooms', 'set', '방', 'aiRead', 'on'), @('ROOMS', 'ADD', '방'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $true
         }
     }
 
     It 'does not ask for consent for version, help, status, consent itself, rooms list, a bare rooms and unknown commands' {
-        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('rooms'), @('rooms', 'list'), @('rooms', 'LIST'), @('nope'))) {
+        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('rooms'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('nope'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $false
         }
     }

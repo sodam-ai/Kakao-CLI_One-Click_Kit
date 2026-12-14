@@ -71,26 +71,45 @@ function Write-InfoWarnings {
 
 # 명령 본문을 실행하고 종료 코드를 돌려준다. 키트 예외는 그 한글 문구와 종료 코드로, 알 수 없는 오류는 원문 없이 한 문장으로 보인다.
 function Invoke-InfoGuarded {
-    param([string]$Name, [scriptblock]$Body)
+    param([string]$Name, [scriptblock]$Body, [switch]$Json)
     $ErrorActionPreference = 'Stop'
     Clear-KitWarnings
     try {
         $out = @(& $Body)
+        if ($Json) { return (Write-InfoJson -Code 0 -Data $out[0] -Warnings @(Get-KitWarnings)) }
         Write-InfoWarnings
         return [int]$out[$out.Count - 1]
     }
     catch [KakaoKitException] {
+        if ($Json) { return (Write-InfoJsonError -Name $Name -Exception $_.Exception) }
         Write-InfoWarnings
         Write-Host $_.Exception.Message
         Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $_.Exception.ExitCode)
         return [int]$_.Exception.ExitCode
     }
     catch {
+        if ($Json) { throw }
         Write-InfoWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         Write-KitLog -Level 'error' -Command $Name -Result 'stopped exit=error'
         return 3
     }
+}
+
+function Get-MessageJsonData {
+    param([object[]]$Messages, [string]$Command)
+    if ($Messages.Count -gt 0) { Add-KitWarning -Warning (Get-Msg -Key 'read.untrustedNotice') }
+    $items = @(foreach ($m in $Messages) {
+        $item = [ordered]@{
+            timestamp = if ($null -ne $m.Timestamp) { ([datetime]$m.Timestamp).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) } else { $null }
+            sender = ConvertTo-SafeDisplay $m.Sender
+            text = ConvertTo-SafeDisplay $m.Text
+        }
+        if ($Command -eq 'search') { $item.room = ConvertTo-SafeDisplay $m.Room }
+        $item
+    })
+    Write-KitLog -Level 'info' -Command $Command -Result ('count=' + $items.Count)
+    return @{ messages = $items }
 }
 
 function Format-MessageLine {
@@ -100,17 +119,30 @@ function Format-MessageLine {
 }
 
 function Invoke-RoomsCommand {
-    param([string[]]$Argv = @())
+    param([string[]]$Argv = @(), [switch]$Json)
     $ErrorActionPreference = 'Stop'
-    return (Invoke-InfoGuarded -Name 'rooms' -Body {
+    return (Invoke-InfoGuarded -Name 'rooms' -Json:$Json -Body {
             $usage = $script:UsageRooms
-            if ($Argv.Count -eq 0) { Stop-InfoUsage -Usage $usage }
+            if ($Argv.Count -eq 0 -or ($Json -and $Argv[0] -cne 'list')) { Stop-InfoUsage -Usage $usage }
             $rest = @($Argv | Select-Object -Skip 1)
             switch -CaseSensitive ([string]$Argv[0]) {
                 'list' {
                     $o = ConvertFrom-InfoArgv -Argv $rest -Usage $usage
                     if ($o.Positional.Count -ne 0) { Stop-InfoUsage -Usage $usage }
                     $rooms = @(Get-ConfigRooms -Config (Get-KitConfig))
+                    if ($Json) {
+                        $items = @(foreach ($r in $rooms) {
+                            [ordered]@{
+                                name = ConvertTo-SafeDisplay $r.name
+                                type = ConvertTo-SafeDisplay $r.type
+                                canRead = Test-RoomFlag $r.canRead
+                                aiRead = Test-RoomFlag $r.aiRead
+                                canSend = Test-RoomFlag $r.canSend
+                                aiSend = Test-RoomFlag $r.aiSend
+                            }
+                        })
+                        return @{ rooms = $items }
+                    }
                     if ($rooms.Count -eq 0) { Write-Host (Get-Msg -Key 'rooms.empty'); return 0 }
                     Write-Host (Get-Msg -Key 'rooms.listHeader')
                     $yes = Get-Msg -Key 'report.yes'
@@ -157,9 +189,9 @@ function Invoke-RoomsCommand {
 }
 
 function Invoke-ReadCommand {
-    param([string[]]$Argv = @(), [datetime]$Now = (Get-Date))
+    param([string[]]$Argv = @(), [datetime]$Now = (Get-Date), [switch]$Json)
     $ErrorActionPreference = 'Stop'
-    return (Invoke-InfoGuarded -Name 'read' -Body {
+    return (Invoke-InfoGuarded -Name 'read' -Json:$Json -Body {
             $usage = $script:UsageRead
             $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--since', '--last') -FlagOptions @('--human') -Usage $usage
             if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
@@ -176,6 +208,7 @@ function Invoke-ReadCommand {
             }
             $params.Caller = Resolve-InfoCaller -Human ([bool]($o.Flags -ccontains '--human'))
             $messages = @(Read-KakaoRoom @params)
+            if ($Json) { return (Get-MessageJsonData -Messages $messages -Command 'read') }
             if ($messages.Count -eq 0) { Write-Host (Get-Msg -Key 'read.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             foreach ($m in $messages) { Write-Host (Format-MessageLine $m) }
@@ -185,9 +218,9 @@ function Invoke-ReadCommand {
 }
 
 function Invoke-SearchCommand {
-    param([string[]]$Argv = @())
+    param([string[]]$Argv = @(), [switch]$Json)
     $ErrorActionPreference = 'Stop'
-    return (Invoke-InfoGuarded -Name 'search' -Body {
+    return (Invoke-InfoGuarded -Name 'search' -Json:$Json -Body {
             $usage = $script:UsageSearch
             $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room') -FlagOptions @('--human') -Usage $usage
             if ($o.Positional.Count -ne 1 -or ([string]$o.Positional[0]).Length -gt $script:SearchKeywordMax) { Stop-InfoUsage -Usage $usage }
@@ -195,6 +228,7 @@ function Invoke-SearchCommand {
             if ($o.Values.ContainsKey('--room')) { $params.Room = $o.Values['--room'] }
             $params.Caller = Resolve-InfoCaller -Human ([bool]($o.Flags -ccontains '--human'))
             $found = @(Search-KakaoExports @params)
+            if ($Json) { return (Get-MessageJsonData -Messages $found -Command 'search') }
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             foreach ($f in $found) { Write-Host ('[' + (ConvertTo-SafeDisplay $f.Room) + '] ' + (Format-MessageLine $f)) }
