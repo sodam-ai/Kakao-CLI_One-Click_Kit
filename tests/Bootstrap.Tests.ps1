@@ -159,14 +159,16 @@ Describe 'Bootstrap: 안전 규칙 (throw 하는 함수는 항상 중단한다)'
 }
 
 # 시작.bat 을 폴더 이름이 다른 복사본에서 실제로 실행해 본다. 입력은 닫아 둔다(마지막의 "아무 키나" 대기가 바로 끝나게).
-function Invoke-StartBatInFolder([string]$FolderName, [switch]$WithoutSrc) {
+function Invoke-StartBatInFolder([string]$FolderName, [switch]$WithoutSrc, [switch]$LauncherOnly) {
     $base = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-startbat-' + [guid]::NewGuid().ToString('N'))
     $dir = Join-Path $base $FolderName
     try {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
-        Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
-        if (-not $WithoutSrc) { Copy-Item -LiteralPath (Join-Path $root 'src') -Destination $dir -Recurse }
+        if (-not $LauncherOnly) {
+            Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
+            if (-not $WithoutSrc) { Copy-Item -LiteralPath (Join-Path $root 'src') -Destination $dir -Recurse }
+        }
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $env:ComSpec
         $psi.Arguments = '/c ""' + (Join-Path $dir '시작.bat') + '""'
@@ -182,7 +184,7 @@ function Invoke-StartBatInFolder([string]$FolderName, [switch]$WithoutSrc) {
         $done = $proc.WaitForExit(30000)
         if (-not $done) { $proc.Kill() }
         $out = $proc.StandardOutput.ReadToEnd()
-        return @{ TimedOut = (-not $done); Out = $out }
+        return @{ TimedOut = (-not $done); ExitCode = $proc.ExitCode; Out = $out; Err = $proc.StandardError.ReadToEnd() }
     }
     finally { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue }
 }
@@ -197,6 +199,7 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
         $r.Out | Should Match '카카오톡 키트 1\.0\.0'
         $r.Out | Should Match '먼저 사용 동의가 필요합니다'
         $r.Out | Should Not Match '실행하지 못했습니다'
+        $r.ExitCode | Should Be 1
     }
 
     It 'shows the version banner in a plain folder (control: proves the test itself works)' { Assert-StartBatShowsBanner 'plain' }
@@ -211,6 +214,16 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
         $r.TimedOut | Should Be $false
         $r.Out | Should Match '실행하지 못했습니다'
         $r.Out | Should Not Match '먼저 사용 동의가 필요합니다'
+        ($r.Out + $r.Err).Contains('kakaokit-startbat-') | Should Be $false
+        $r.ExitCode | Should Not Be 0
+    }
+
+    It '시작 파일만 있으면 설치 안내와 마지막 대기를 유지하고 종료 코드 3을 반환한다' {
+        $r = Invoke-StartBatInFolder 'launcher' -LauncherOnly
+        $r.TimedOut | Should Be $false
+        $r.Out | Should Match '실행하지 못했습니다'
+        $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+        $r.ExitCode | Should Be 3
     }
 }
 
@@ -284,13 +297,13 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
     # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(시작.bat, 앞으로의 메뉴)가 속는다.
     # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 시작.bat 만 진짜로 실행한다.
     # 변수는 자식 프로세스에만 넣는다(시험 프로세스의 환경은 건드리지 않는다).
-    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel) {
+    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0') {
         $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
         try {
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
             Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
-            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
+            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
             $psi.Arguments = '/c ""' + (Join-Path $dir $Wrapper) + '""'
@@ -301,6 +314,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
             $psi.CreateNoWindow = $true
             $psi.EnvironmentVariables['KK_STUB_CODE'] = $Code
+            $psi.EnvironmentVariables['KK_MENU_CODE'] = $MenuCode
             if ($ShadowErrorlevel) { $psi.EnvironmentVariables['errorlevel'] = $ShadowErrorlevel }
             $proc = [System.Diagnostics.Process]::Start($psi)
             $proc.StandardInput.Close()
@@ -337,8 +351,27 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
     It '시작 파일은 버전 확인에 성공할 때만 menu를 한 번 호출한다' {
         $ok = Invoke-WrapperWithStub '시작.bat' '0' '1'
         ($ok.Out -split '\r?\n' -like 'stub=*') -join ',' | Should Be 'stub=version,stub=menu'
+        $ok.ExitCode | Should Be 0
         $bad = Invoke-WrapperWithStub '시작.bat' '1' '0'
         ($bad.Out -split '\r?\n' -like 'stub=*') -join ',' | Should Be 'stub=version'
+        $bad.ExitCode | Should Be 1
+    }
+
+    It '버전 확인이 음수로 실패하면 메뉴를 열지 않고 그 값을 유지한다' {
+        $r = Invoke-WrapperWithStub '시작.bat' '-196608' '0'
+        $r.Out | Should Not Match 'stub=menu'
+        $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+        $r.ExitCode | Should Be -196608
+    }
+
+    It '메뉴의 오류 코드는 일시정지와 부모의 errorlevel 변수에 가려지지 않는다' {
+        foreach ($code in 1,3,4,-196608) {
+            $r = Invoke-WrapperWithStub '시작.bat' '0' '0' $code
+            $r.Out | Should Match 'stub=menu'
+            $r.Out | Should Not Match '실행하지 못했습니다'
+            $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+            $r.ExitCode | Should Be $code
+        }
     }
 
     It 'control: 시작.bat says in Korean that it could not run when the kit fails and no errorlevel variable exists' {

@@ -3,10 +3,13 @@
 . (Join-Path $kitRoot 'src\kakao.ps1')
 
 # 키를 보내지 않고 choice가 돌려주는 위치와 요청된 키 순서를 대조한다.
-function Invoke-TestMenu([int[]]$Positions, [string[]]$Answers = @(), [switch]$RedirectInput, [switch]$RedirectOutput) {
+function Invoke-TestMenu([int[]]$Positions, [string[]]$Answers = @(), [switch]$RedirectInput, [switch]$RedirectOutput, [switch]$Eof) {
     function Test-InputRedirected { return [bool]$RedirectInput }
     function Test-MenuOutputRedirected { return [bool]$RedirectOutput }
-    function Read-Host { $replies.Dequeue() }
+    function Read-Host {
+        if ($Eof -and $replies.Count -eq 0) { return $null }
+        $replies.Dequeue()
+    }
     $replies = New-Object System.Collections.Queue
     foreach ($answer in $Answers) { $replies.Enqueue($answer) }
     $steps = New-Object System.Collections.Queue
@@ -110,9 +113,28 @@ Describe '번호 메뉴 표시와 선택' {
     }
 
     It '입력 부품 예외는 원문 없이 중단한다' {
+        function Test-MenuOutputRedirected { return $false }
         $r = @(Invoke-MenuCommand -ReadChoice { throw 'K27_fixture' } 6>&1)
         $r[-1] | Should Be 3
         ($r -join '') | Should Not Match 'K27_fixture|선택한 항목'
+    }
+
+    It '선택 입력의 EOF·빈 문자열·잘못된 번호는 항목을 실행하지 않고 종료한다' {
+        function Test-MenuOutputRedirected { return $false }
+        foreach ($choice in @({ return $null }, { return '' }, { return 9 })) {
+            $r = @(Invoke-MenuCommand -ReadChoice $choice 6>&1)
+            $r[-1] | Should Be 3
+            ($r -join '') | Should Match '선택을 취소했거나'
+            ($r -join '') | Should Not Match '선택한 항목'
+        }
+    }
+
+    It '출력이 전환되면 첫 화면을 쓰거나 키를 기다리기 전에 거절한다' {
+        $r = Invoke-TestMenu @(8) -RedirectOutput
+        $r.Keys | Should BeNullOrEmpty
+        $r.Exit | Should Be 1
+        $r.Text | Should Match '터미널에서 직접 실행'
+        $r.Text | Should Not Match '번호 메뉴|숫자 하나|선택한 항목'
     }
 
     It '메뉴는 카카오톡 조작이나 직접 설정 쓰기, 배치 문자열 실행 경로를 갖지 않는다' {
@@ -224,6 +246,19 @@ Describe '번호 메뉴 명령 연결' {
                 (Invoke-TestMenu @(3) @($bad,'단어')).Exit | Should Be 1
                 (Invoke-TestMenu @(3) @('가상',$bad)).Exit | Should Be 1
             }
+        }
+    }
+
+    It '방 이름·검색어·변경 확인에서 EOF가 오면 설정과 기록을 바꾸지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            $hash = (Get-FileHash (Get-KitPaths).ConfigFile).Hash
+            foreach ($r in (Invoke-TestMenu @(2) -Eof), (Invoke-TestMenu @(3) @('가상') -Eof), (Invoke-TestMenu @(5,2) @('가상','open') -Eof)) {
+                $r.Exit | Should Be 1
+                $r.Text | Should Not Match '가상|[A-Za-z]:\\|허용 목록을 변경했습니다'
+            }
+            (Get-FileHash (Get-KitPaths).ConfigFile).Hash | Should Be $hash
+            Test-Path (Get-KitPaths).LogsDir | Should Be $false
         }
     }
 

@@ -1,4 +1,7 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
+set "errorlevel="
+set "kitExit=3"
 chcp 65001 >nul
 title 카카오톡 키트
 echo.
@@ -6,10 +9,15 @@ echo   카카오톡 키트 (Kakao Kit)
 echo.
 rem call "%~dp0kakao.cmd" 처럼 경로를 call 에 넘기면 폴더 이름의 ^ 와 % 가 한 번 더 해석되어 조용히 실패한다.
 rem 그래서 이 폴더로 들어간 뒤 특수 글자가 없는 상대 경로(.\kakao.cmd)를 부른다.
-pushd "%~dp0" || goto :failed
-rem 0 이 아니면 실패로 본다. 종료 코드가 음수일 수도 있어(예: -196608) if errorlevel 1 은 놓치고, errorlevel 이라는 이름의 환경 변수가 있으면 그 값에 가려지므로 값을 읽지 않고 call 의 성공 여부로 판단한다.
-call .\kakao.cmd version || goto :failed_popd
+pushd "%~dp0" 2>nul || goto :failed
+if not exist ".\kakao.cmd" goto :failed_popd
+rem 음수도 실패다. popd와 pause 전에 실제 종료 코드를 보관한다.
+rem 설치 파일이 빠지면 PowerShell 오류에 전체 경로가 나오므로 아래의 고정 안내만 쓴다.
+call .\kakao.cmd version 2>nul
+set "kitExit=%errorlevel%"
+if not "%kitExit%"=="0" goto :failed_popd
 call .\kakao.cmd menu
+set "kitExit=%errorlevel%"
 popd
 goto :done
 
@@ -23,3 +31,4 @@ echo   실행하지 못했습니다. 압축을 완전히 풀었는지, 폴더 �
 echo.
 echo   아무 키나 누르면 닫힙니다.
 pause >nul
+exit /b %kitExit%
