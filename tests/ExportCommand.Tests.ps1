@@ -391,7 +391,23 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
         }
         Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) [System.IO.DriveType]::Network } | Should Be $false
         Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) throw 'cannot tell' } | Should Be $false
-        Test-ExportDataDirLocal -Path (Join-Path ([System.IO.Path]::GetTempPath()) 'kit') | Should Be $true
+        $oldTemp = $env:TEMP
+        $oldTmp = $env:TMP
+        $oldHome = $env:KAKAO_KIT_HOME
+        try {
+            $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path $TestDrive -Name '한글임시').FullName
+            $homePath = Use-TempHome {
+                (New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -ErrorAction Stop).FullName
+            }
+            $homePath | Should Not Match '[^\x20-\x7E]'
+            Test-ExportDataDirLocal -Path $homePath | Should Be $true
+            Test-Path -LiteralPath (Split-Path -Parent $homePath) | Should Be $false
+            $env:KAKAO_KIT_HOME | Should Be $oldHome
+        }
+        finally {
+            $env:TEMP = $oldTemp
+            $env:TMP = $oldTmp
+        }
     }
 
     It 'a network data folder stops the command before anything else: exit 3, no call' {
