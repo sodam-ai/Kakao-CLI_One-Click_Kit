@@ -30,11 +30,7 @@ function Invoke-ConsentGate {
             return 1
         }
         if ($Json) { return (Write-InfoJsonError -Name 'consent' -Exception $_.Exception) }
-        # 동의 확인은 옵션 검사보다 앞서므로 옵션 철자와 관계없이 설정 경로를 숨긴다.
-        if ($_.Exception.Data['kitReason'] -eq 'error.configCorrupt') {
-            Write-Host (Get-Msg -Key 'error.configCorrupt' -FormatArgs @('비공개'))
-        }
-        else { Write-Host $_.Exception.Message }
+        Write-Host $_.Exception.Message
         Write-KitLog -Level 'warn' -Command 'consent' -Result ('stopped exit=' + $_.Exception.ExitCode)
         return [int]$_.Exception.ExitCode
     }

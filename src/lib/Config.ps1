@@ -42,7 +42,8 @@ function Get-KitConfig {
         }
     }
     catch [KakaoKitException] { throw }
-    catch { throw (New-KitError -Key 'error.configCorrupt' -FormatArgs @($file) -ExitCode 3) }
+    # 설정 손상 안내는 어느 명령에서 나오든 파일 경로 대신 비공개만 담는다.
+    catch { throw (New-KitError -Key 'error.configCorrupt' -FormatArgs @('비공개') -ExitCode 3) }
     if ($null -eq $text) {
         return [pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = @() }
     }
@@ -51,7 +52,7 @@ function Get-KitConfig {
         # -is [pscustomobject] 는 숫자·글자에도 참이라 쓸 수 없다. 정확한 타입 이름으로 "JSON 객체"인지 확인한다.
         if ($null -eq $cfg -or $cfg.GetType().FullName -ne 'System.Management.Automation.PSCustomObject') { throw 'not an object' }
     }
-    catch { throw (New-KitError -Key 'error.configCorrupt' -FormatArgs @($file) -ExitCode 3) }
+    catch { throw (New-KitError -Key 'error.configCorrupt' -FormatArgs @('비공개') -ExitCode 3) }
     return $cfg
 }
 
