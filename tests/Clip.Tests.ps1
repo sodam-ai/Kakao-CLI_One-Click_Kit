@@ -157,4 +157,10 @@ Describe 'Clip: STA 확인' {
         }
         finally { $rs.Dispose() }
     }
+
+    It 'tells the person to run via kakao.cmd and does not point to 시작.bat (a temporary screen that cannot take commands)' {
+        $m = Get-Msg -Key 'clip.notSta'
+        $m | Should Match 'kakao\.cmd'
+        $m | Should Not Match '시작\.bat'
+    }
 }
