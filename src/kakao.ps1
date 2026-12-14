@@ -4,21 +4,40 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 
 function Test-InfoJsonRequest {
     param([string[]]$Argv)
-    return ($Argv[0] -eq 'version' -or $Argv[0] -ceq 'status') -and ($Argv -ccontains '--json')
+    if ($Argv -cnotcontains '--json') { return $false }
+    return $Argv[0] -eq 'version' -or $Argv[0] -cin 'status', 'read', 'search' -or
+        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list')
 }
 
 # 호출자에게는 종료 코드만 돌려준다. 오류 원문이나 설정 객체는 직렬화하지 않는다.
 function Write-InfoJson {
-    param([int]$Code, $Data, [string]$Notice)
+    param([int]$Code, $Data, [string]$Notice, [string[]]$Warnings = @())
     $result = [ordered]@{
         ok = ($Code -eq 0)
         exitCode = $Code
         data = $Data
         error = if ($Code -ne 0) { $Notice } else { $null }
-        warnings = @()
+        warnings = $Warnings
     }
-    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $result -Depth 3 -Compress))
+    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $result -Depth 5 -Compress))
     return $Code
+}
+
+# 예외 문구에는 경로와 방 이름이 들어갈 수 있어 고정 문구만 다시 만든다.
+function Write-InfoJsonError {
+    param([string]$Name, $Exception)
+    $code = [int]$Exception.ExitCode
+    Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $code)
+    $reason = [string]$Exception.Data['kitReason']
+    $notice = switch ($reason) {
+        'cmd.argInvalid' { Get-Msg -Key $reason -FormatArgs @('kakao help') }
+        { $_ -in 'error.humanNeedsConsole', 'error.consentRequired', 'search.keywordEmpty' } { Get-Msg -Key $reason }
+        { $_ -in 'export.notAllowed', 'export.noExport', 'error.configCorrupt', 'parse.fileNotFound', 'parse.notExport' } {
+            Get-Msg -Key $reason -FormatArgs @('비공개')
+        }
+        default { Get-Msg -Key 'error.unexpectedInfo' }
+    }
+    return (Write-InfoJson -Code $code -Notice $notice -Warnings @(Get-KitWarnings))
 }
 
 function Invoke-KakaoCommand {
@@ -38,18 +57,22 @@ function Invoke-KakaoCommand {
         }
     }
     # 사용 동의 게이트: 카카오톡을 건드리거나 대화를 읽는 명령은 동의가 없으면 여기서 멈춘다(동의 확인 자체는 읽기만 한다).
+    $json = Test-InfoJsonRequest -Argv $Argv
     if (Test-ConsentRequiredFor -Argv $Argv) {
         foreach ($name in 'Errors', 'Config', 'Log') {
             . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
         }
-        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu')
+        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu') -Json:$json
         if ($null -ne $gate) { return [int]$gate }
     }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.
-    $json = Test-InfoJsonRequest -Argv $Argv
-    if ($json -and ($Argv.Count -ne 2 -or -not '--json'.Equals($Argv[1]))) {
-        $usage = Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao version --json / kakao status --json')
-        return (Write-InfoJson -Code 1 -Notice $usage)
+    if ($json) {
+        $simple = $Argv[0] -in 'version', 'status'
+        if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2)) {
+            $usage = if ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+            return (Write-InfoJson -Code 1 -Notice (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage)))
+        }
+        $Argv = $Argv[0..($Argv.Count - 2)]
     }
     switch ($Argv[0]) {
         'version' {
@@ -119,9 +142,9 @@ function Invoke-KakaoCommand {
             }
             $rest = @($Argv | Select-Object -Skip 1)
             switch -CaseSensitive ($Argv[0]) {
-                'rooms' { return (Invoke-RoomsCommand -Argv $rest) }
-                'read' { return (Invoke-ReadCommand -Argv $rest) }
-                'search' { return (Invoke-SearchCommand -Argv $rest) }
+                'rooms' { return (Invoke-RoomsCommand -Argv $rest -Json:$json) }
+                'read' { return (Invoke-ReadCommand -Argv $rest -Json:$json) }
+                'search' { return (Invoke-SearchCommand -Argv $rest -Json:$json) }
                 'status' {
                     if ($json) { return (Write-InfoJson -Code 0 -Data (Get-StatusJsonData)) }
                     return (Invoke-StatusCommand -Argv $rest)

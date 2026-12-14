@@ -406,26 +406,29 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         finally { $bytes.Dispose(); $proc.Dispose() }
     }
 
-    function Read-InfoJson([string]$Words, [int]$Code = 0) {
+    function Read-InfoJson([string]$Words, [int]$Code = 0, [int]$WarningCount = 0) {
         $r = Invoke-RealInfoCli $Words
-        $r.Err | Should BeNullOrEmpty
-        $r.ExitCode | Should Be $Code
-        $r.Out | Should Match '\A\{[^\r\n]+\}\r?\n?\z'
         $obj = $r.Out | ConvertFrom-Json
-        ($obj.PSObject.Properties.Name -join ',') | Should BeExactly 'ok,exitCode,data,error,warnings'
-        ($obj.ok -is [bool]) | Should Be $true
-        $obj.ok | Should Be ($Code -eq 0)
-        ($obj.exitCode -is [int] -or $obj.exitCode -is [long]) | Should Be $true
-        $obj.exitCode | Should Be $r.ExitCode
-        ($obj.warnings -is [array]) | Should Be $true
-        if ($Code -eq 0) {
-            ($null -eq $obj.error) | Should Be $true
-            $obj.warnings.Count | Should Be 0
-        }
-        else {
-            ($null -eq $obj.data) | Should Be $true
-            $obj.error | Should Match '[가-힣]'
-            $r.Out | Should Not Match 'K26_|[A-Za-z]:\\|config\.json|\.ps1'
+        # Pester 3의 Should가 내는 참값이 결과에 섞이면 경고 한 건이 문자열로 풀린다.
+        $null = & {
+            $r.Err | Should BeNullOrEmpty
+            $r.ExitCode | Should Be $Code
+            $r.Out | Should Match '\A\{[^\r\n]+\}\r?\n?\z'
+            ($obj.PSObject.Properties.Name -join ',') | Should BeExactly 'ok,exitCode,data,error,warnings'
+            ($obj.ok -is [bool]) | Should Be $true
+            $obj.ok | Should Be ($Code -eq 0)
+            ($obj.exitCode -is [int] -or $obj.exitCode -is [long]) | Should Be $true
+            $obj.exitCode | Should Be $r.ExitCode
+            ($obj.warnings -is [array]) | Should Be $true
+            $obj.warnings.Count | Should Be $WarningCount
+            if ($Code -eq 0) {
+                ($null -eq $obj.error) | Should Be $true
+            }
+            else {
+                ($null -eq $obj.data) | Should Be $true
+                $obj.error | Should Match '[가-힣]'
+                $r.Out | Should Not Match 'K26_|K30_|테스트방|[A-Za-z]:\\|config\.json|latest\.txt|\.ps1'
+            }
         }
         return $obj
     }
@@ -496,9 +499,154 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
 
     It 'read 뒤의 --json은 동의 검사보다 먼저 처리하지 않는다' {
         Use-TempHome {
-            $r = Invoke-RealInfoCli 'read K26_A --json'
+            $r = Invoke-RealInfoCli 'read K26_A'
             $r.ExitCode | Should Be 1
             $r.Out.Trim() | Should Be (Get-Msg -Key 'error.consentRequired')
+            foreach ($cmd in 'read K26_A --json', 'search --json K30_BAD') {
+                (Read-InfoJson $cmd 1).error | Should Be (Get-Msg -Key 'error.consentRequired')
+            }
+        }
+    }
+
+    function Set-JsonSample {
+        Save-KitConfig -Config ([pscustomobject]@{
+            version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = 'K30_PRIVATE'
+            rooms = @((New-InfoRoom '테스트방' $true), (New-InfoRoom 'K30_DENIED'))
+        })
+        Store-Sample
+    }
+
+    It 'rooms list --json은 동의 없이 빈 배열을 반환하고 설정 파일을 만들지 않는다' {
+        Use-TempHome {
+            $d = (Read-InfoJson 'rooms list --json').data
+            ($d.rooms -is [array]) | Should Be $true
+            $d.rooms.Count | Should Be 0
+            Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
+        }
+    }
+
+    It '목록에는 표시용 여섯 필드만 담고 문자열 true는 권한으로 인정하지 않는다' {
+        Use-TempHome {
+            $room = New-InfoRoom '가상방'
+            $room.aiRead = 'true'
+            Set-InfoRooms @($room)
+            $d = (Read-InfoJson 'rooms list --json').data
+            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'rooms'
+            ($d.rooms -is [array]) | Should Be $true
+            ($d.rooms[0].PSObject.Properties.Name -join ',') | Should BeExactly 'name,type,canRead,aiRead,canSend,aiSend'
+            $d.rooms[0].name | Should Be '가상방'
+            ($d.rooms[0].aiRead -is [bool] -and -not $d.rooms[0].aiRead) | Should Be $true
+        }
+    }
+
+    It 'read --last 결과에 여러 줄과 따옴표가 보존되고 경고는 한 번만 나온다' {
+        Use-TempHome {
+            Set-JsonSample
+            $o = Read-InfoJson 'read 테스트방 --last 2 --json' 0 1
+            $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
+            $o.data.messages.Count | Should Be 2
+            ($o.data.messages[0].PSObject.Properties.Name -join ',') | Should BeExactly 'timestamp,sender,text'
+            $o.data.messages[0].text | Should Match '정오 직후\r?\n여러 줄'
+            $o.data.messages[1].timestamp | Should Be '2026-10-22 23:59'
+            $o.data.messages[1].sender | Should Be '나'
+            $o.data.messages[1].text | Should Match '😀 와 "따옴표"'
+            Get-LogText | Should Not Match '테스트방|정오|따옴표|K30_'
+        }
+    }
+
+    It '전체 검색은 AI 읽기 권한이 있는 방만 포함하고 한 건도 배열로 유지한다' {
+        Use-TempHome {
+            Set-JsonSample
+            $dir = Get-ExportRoomDir -Room 'K30_DENIED'
+            [void][IO.Directory]::CreateDirectory($dir)
+            Copy-Item -LiteralPath $sample -Destination (Join-Path $dir 'latest.txt')
+            $o = Read-InfoJson 'search 정오 --json' 0 1
+            $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
+            ($o.data.messages -is [array]) | Should Be $true
+            $o.data.messages.Count | Should Be 1
+            $o.data.messages[0].room | Should Be '테스트방'
+            $o.data.messages[0].text | Should Match '정오'
+            Get-LogText | Should Not Match '정오|여러 줄|K30_'
+        }
+    }
+
+    It '검색 결과가 없으면 경고 없이 빈 배열을 반환한다' {
+        Use-TempHome {
+            Set-JsonSample
+            $d = (Read-InfoJson 'search K30_EMPTY --room 테스트방 --json').data
+            ($d.messages -is [array]) | Should Be $true
+            $d.messages.Count | Should Be 0
+            Get-LogText | Should Not Match 'K30_EMPTY'
+        }
+    }
+
+    It '허용하지 않은 방은 읽기와 지정 검색 모두 중단하며 이름과 낱말을 숨긴다' {
+        Use-TempHome {
+            Set-JsonSample
+            [void](Read-InfoJson 'read K30_DENIED --json' 1)
+            [void](Read-InfoJson 'search K30_TERM --room K30_DENIED --json' 1)
+            Get-LogText | Should Not Match 'K30_'
+        }
+    }
+
+    It '입력을 돌려 넣은 --human은 JSON에서도 거절한다' {
+        Use-TempHome {
+            Set-JsonSample
+            (Read-InfoJson 'read K30_DENIED --human --json' 1).error | Should Be (Get-Msg -Key 'error.humanNeedsConsole')
+        }
+    }
+
+    It '설정 손상은 동의 검사와 방 목록 모두에서 경로를 숨긴다' {
+        Use-TempHome {
+            Set-InfoRooms @()
+            [IO.File]::WriteAllText((Get-KitPaths).ConfigFile, '{K30_BAD')
+            foreach ($cmd in 'read K30_A', 'search K30_B', 'rooms list') { [void](Read-InfoJson "$cmd --json" 3) }
+            Get-LogText | Should Not Match 'K30_|config\.json|[A-Za-z]:\\'
+        }
+    }
+
+    It '내보내기 파일 손상 시 경로와 원문을 숨기고 종료 3으로 끝난다' {
+        Use-TempHome {
+            Set-JsonSample
+            [IO.File]::WriteAllText((Join-Path (Get-ExportRoomDir -Room '테스트방') 'latest.txt'), 'K30_BODY')
+            [void](Read-InfoJson 'read 테스트방 --json' 3)
+            Get-LogText | Should Not Match 'K30_|latest\.txt|[A-Za-z]:\\'
+        }
+    }
+
+    It '기록 실패 안내와 대화 경고는 한 객체의 warnings에 함께 담는다' {
+        Use-TempHome {
+            Set-JsonSample
+            [IO.File]::WriteAllText((Get-KitPaths).LogsDir, 'K30_BLOCK')
+            $o = Read-InfoJson 'read 테스트방 --json' 0 2
+            ($o.warnings -contains (Get-Msg -Key 'warn.logFailed')) | Should Be $true
+            ($o.warnings -contains (Get-Msg -Key 'read.untrustedNotice')) | Should Be $true
+        }
+    }
+
+    It '중복·중간 위치·값 누락을 거절하고 방 변경에는 JSON 옵션을 적용하지 않는다' {
+        Use-TempHome {
+            Set-JsonSample
+            foreach ($cmd in 'read 테스트방 --json --json', 'search --json K30_BAD', 'rooms list --json K30_BAD', 'read 테스트방 --last --json') {
+                [void](Read-InfoJson $cmd 1)
+            }
+            $r = Invoke-RealInfoCli 'rooms remove 테스트방 --human --json'
+            $r.ExitCode | Should Be 1
+            $r.Out | Should Match '사용법'
+            (Get-InfoRooms).Count | Should Be 2
+        }
+    }
+
+    It '일반 읽기와 검색은 기존 주의 문장과 대화 표시 형식을 유지한다' {
+        Use-TempHome {
+            Set-JsonSample
+            foreach ($cmd in 'read 테스트방 --last 1', 'search 이모지') {
+                $r = Invoke-RealInfoCli $cmd
+                $r.ExitCode | Should Be 0
+                $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'read.untrustedNotice')))
+                $r.Out | Should Match '\[2026-10-22 23:59\] 나: 이모지'
+                $r.Out | Should Not Match 'exitCode'
+            }
         }
     }
 

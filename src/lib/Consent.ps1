@@ -16,7 +16,7 @@ function Test-ConsentRequiredFor {
 # 동의가 있으면 아무것도 내지 않고 끝난다. 없으면 한글 안내를 보이고 종료 코드(정수)를 돌려준다.
 # 설정 파일이 깨졌거나 손으로 고친 값이면 동의로 치지 않는다(막는 쪽으로 닫힘).
 function Invoke-ConsentGate {
-    param([switch]$ForMenu)
+    param([switch]$ForMenu, [switch]$Json)
     $ErrorActionPreference = 'Stop'
     try {
         Assert-KitReady
@@ -29,12 +29,13 @@ function Invoke-ConsentGate {
             Write-Host (Get-Msg -Key 'error.consentRequired')
             return 1
         }
+        if ($Json) { return (Write-InfoJsonError -Name 'consent' -Exception $_.Exception) }
         Write-Host $_.Exception.Message
         Write-KitLog -Level 'warn' -Command 'consent' -Result ('stopped exit=' + $_.Exception.ExitCode)
         return [int]$_.Exception.ExitCode
     }
     catch {
-        if ($ForMenu) { throw }
+        if ($ForMenu -or $Json) { throw }
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         return 3
     }

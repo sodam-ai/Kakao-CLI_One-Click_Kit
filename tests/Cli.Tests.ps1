@@ -51,7 +51,7 @@ function Assert-CliStopped($Result) {
 
 Describe 'CLI 직접 실행의 최상위 오류 처리' {
     It '문구 사전이 없어도 JSON 요청은 원문 없는 오류 객체 하나와 종료 3으로 끝난다' {
-        foreach ($cmd in 'version', 'status') {
+        foreach ($cmd in 'version', 'status', 'rooms list', 'read K30_A', 'search K30_B') {
             Use-TempHome {
                 $r = Invoke-CliFixture "$cmd --json" @{'Messages.ko' = $null}
                 $r.Code | Should Be 3
