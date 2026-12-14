@@ -168,9 +168,9 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         $proc = [System.Diagnostics.Process]::Start($psi)
         $proc.StandardInput.Close()
         $out = $proc.StandardOutput.ReadToEnd()
-        [void]$proc.StandardError.ReadToEnd()
+        $stderr = $proc.StandardError.ReadToEnd()
         $proc.WaitForExit()
-        @{ ExitCode = $proc.ExitCode; Out = $out }
+        @{ ExitCode = $proc.ExitCode; Out = $out; Err = $stderr }
     }
 
     It '동의 전에는 대소문자와 관계없이 메뉴를 열지 않는다' {
@@ -180,6 +180,36 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             $r.Out | Should Match '사용 동의가 필요합니다'
             $r.Out | Should Not Match '더 보기'
             Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It '메뉴 동의 확인 중 설정이 깨져도 경로를 내보내거나 기록을 만들지 않는다' {
+        Use-TempHome {
+            $paths = Get-KitPaths
+            New-Item -ItemType Directory -Path $paths.DataDir | Out-Null
+            [IO.File]::WriteAllText($paths.ConfigFile, '{')
+            $r = Invoke-RealConsentCli 'MENU'
+            $r.ExitCode | Should Be 3
+            $r.Err | Should BeNullOrEmpty
+            $r.Out.Trim() | Should Be '예상하지 못한 오류로 멈췄습니다.'
+            [IO.File]::ReadAllText($paths.ConfigFile) | Should Be '{'
+            Test-Path -LiteralPath $paths.LogsDir | Should Be $false
+        }
+    }
+
+    It '동의가 없는 메뉴는 1MB를 넘는 로그와 보관본 세 개를 그대로 둔다' {
+        Use-TempHome {
+            $dir = New-Item -ItemType Directory -Path (Get-KitPaths).LogsDir -Force
+            $log = Join-Path $dir.FullName 'kakao.log'
+            [IO.File]::WriteAllBytes($log, (New-Object byte[] 1048577))
+            foreach ($n in 1, 2, 3) { [IO.File]::WriteAllText("$log.$n", "sample-$n") }
+            $files = @($log, "$log.1", "$log.2", "$log.3")
+            $before = (Get-FileHash -LiteralPath $files).Hash
+            $r = Invoke-RealConsentCli 'menu'
+            $r.ExitCode | Should Be 1
+            $r.Out | Should Match '사용 동의가 필요합니다'
+            ((Get-FileHash -LiteralPath $files).Hash -join ',') | Should Be ($before -join ',')
         }
     }
 

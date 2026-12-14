@@ -524,10 +524,12 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $s.ExitCode | Should Be 0
             $s.Out | Should Match '키트 버전: 1\.0\.0'
             $s.Out | Should Match '실제 보내기는 아직 잠겨'
-            foreach ($c in 'read', 'search', 'rooms', 'status extra') {
+            foreach ($c in 'read', 'search', 'rooms', 'version extra', 'status extra') {
                 $x = Invoke-RealInfoCli $c
                 $x.ExitCode | Should Be 1
                 $x.Out | Should Match '사용법'
+                if ($c -eq 'version extra') { $x.Out | Should Match 'kakao version \[--json\]' }
+                if ($c -eq 'status extra') { $x.Out | Should Match 'kakao status \[--json\]' }
             }
             (Invoke-RealInfoCli 'rooms add 새방 --type open --human').ExitCode | Should Be 1
         }

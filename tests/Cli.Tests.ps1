@@ -72,13 +72,15 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
-    It 'help는 경로 또는 동의 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
+    It 'help와 menu는 경로 또는 동의 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
         foreach ($missing in 'Paths', 'Consent') {
-            Use-TempHome {
-                $r = Invoke-CliFixture 'help' @{$missing = $null}
-                Assert-CliStopped $r
-                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
-                $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+            foreach ($cmd in 'help', 'MeNu') {
+                Use-TempHome {
+                    $r = Invoke-CliFixture $cmd @{$missing = $null}
+                    Assert-CliStopped $r
+                    Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+                    $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+                }
             }
         }
     }
