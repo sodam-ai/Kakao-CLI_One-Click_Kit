@@ -4,6 +4,8 @@
 # 내보낸 파일에는 다른 사람의 대화가 들어 있다: 이 키트의 데이터 폴더 밖으로 내보내지 않고, 로그에 본문을 쓰지 않는다.
 # 필요한 부품: Config(Assert-RoomNameValid, Test-SameRoomName, Test-RoomAllowed), Parse(ConvertFrom-KakaoExport), Errors, Messages.ko, Paths.
 
+. (Join-Path $PSScriptRoot 'Manifest.ps1')   # 새로 만든 것의 목록
+
 $script:ExportKeepCount = 3
 $script:ExportKeepDays = 30
 $script:ReSnapshotName = New-Object System.Text.RegularExpressions.Regex('^snapshot-(?<t>\d{8}-\d{6})\.txt$')
@@ -96,8 +98,12 @@ function Update-ExportStore {
     $snapshot = [System.IO.Path]::Combine($dir, 'snapshot-' + $stamp + '.txt')
     $latest = [System.IO.Path]::Combine($dir, 'latest.txt')
     try {
+        $newDataDir = -not (Test-Path -LiteralPath (Get-KitPaths).DataDir)
+        $newRoom = -not (Test-Path -LiteralPath $dir)
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         Copy-ExportFileAtomic -From $SourcePath -To $snapshot
+        # 방 이름은 적지 않고 폴더 이름 끝의 해시 12자리만 적는다.
+        if ($newRoom) { Add-KitManifestItem -Item ('export:' + $dir.Substring($dir.Length - 12)) -CreatedDataDir $newDataDir }
         Copy-ExportFileAtomic -From $snapshot -To $latest
         $removed = Remove-ExpiredExportSnapshots -Dir $dir -Keep $snapshot -Now $Now
     }

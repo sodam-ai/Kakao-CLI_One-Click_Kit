@@ -1,5 +1,7 @@
 ﻿# 기록(로그)과 오류 보고서. 대화 본문은 절대 기록하지 않는다: Write-KitLog 에는 본문을 받는 매개변수가 아예 없다.
 
+. (Join-Path $PSScriptRoot 'Manifest.ps1')   # 새로 만든 것의 목록
+
 $script:KitWarnings = @()
 
 # 상태 화면(status)에 보여줄 경고 모음. 같은 경고는 한 번만 담는다.
@@ -42,13 +44,17 @@ function Write-KitLog {
     $ErrorActionPreference = 'Stop'
     if ($Level -cnotin 'info', 'warn', 'error') { throw ('Unknown log level: ' + $Level) }
     try {
-        $dir = (Get-KitPaths).LogsDir
-        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $paths = Get-KitPaths
+        $dir = $paths.LogsDir
+        $newDataDir = -not (Test-Path -LiteralPath $paths.DataDir)
+        $newLogs = -not (Test-Path -LiteralPath $dir)
+        if ($newLogs) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
         $file = Join-Path $dir 'kakao.log'
         Invoke-KitLogRotation -Path $file
         $time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
         $line = '{0} | {1} | {2} | {3} | {4}' -f $time, $Level, (ConvertTo-LogField $Command), (ConvertTo-LogField $Room), (ConvertTo-LogField $Result)
         [System.IO.File]::AppendAllText($file, $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+        if ($newLogs) { Add-KitManifestItem -Item 'logs' -CreatedDataDir $newDataDir }
     }
     catch { Add-KitWarning -Warning (Get-Msg -Key 'warn.logFailed') }
 }

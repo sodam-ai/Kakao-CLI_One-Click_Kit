@@ -15,6 +15,8 @@
 #       사람이 보내면 방을 연 뒤 y/N 으로 묻고, AI 가 보내면 사람이 미리 noDraft 로 표시한 방에만 보낸다.
 #   (3) 시험 완료(2026-11-14~15, 5342, 같은 방·배율 100%): 한 줄·여러 줄·이모지가 붙여넣기로 그대로 들어가고, 0.8초 대기 뒤 클립보드가 원래대로 돌아온다.
 
+. (Join-Path $PSScriptRoot 'Manifest.ps1')   # 새로 만든 것의 목록
+
 $script:SendMaxLength = 1000
 $script:SendMinIntervalSeconds = 2
 $script:SendAttemptKeep = 100
@@ -263,6 +265,8 @@ function Save-SendState {
     $step = 'write-temp'
     try {
         $dir = Split-Path -Parent $path
+        $newDataDir = -not (Test-Path -LiteralPath (Get-KitPaths).DataDir)
+        $newState = -not [System.IO.File]::Exists($path)
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
         $keep = @($Entries | Select-Object -Last $script:SendAttemptKeep)
         $attempts = @($keep | ForEach-Object {
@@ -276,6 +280,7 @@ function Save-SendState {
         # 바꿔 넣기(원본이 없으면 옮기기)와 "다른 프로그램이 잠깐 잡은 경우"의 짧은 재시도는 Config.ps1 의 Move-KitTempIntoPlace 가 한다.
         $step = 'replace'
         Move-KitTempIntoPlace -Temp $tmp -Target $path -Area 'send-state'
+        if ($newState) { Add-KitManifestItem -Item 'send-state' -CreatedDataDir $newDataDir }
     }
     catch {
         if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'send-state' -Step $step -Exception $_.Exception } catch { } }

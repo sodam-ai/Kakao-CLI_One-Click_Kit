@@ -7,13 +7,13 @@ function Invoke-CliFixture {
     $dir = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
     $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
     Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
-    foreach ($name in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
+    foreach ($name in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
                       'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand') {
         $target = Join-Path $lib.FullName ($name + '.ps1')
         if ($Parts.ContainsKey($name)) {
             if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
         }
-        elseif ($name -in 'Messages.ko', 'Paths', 'Consent', 'Log') {
+        elseif ($name -in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Manifest') {
             Copy-Item -LiteralPath (Join-Path $kitLibDir ($name + '.ps1')) -Destination $target
         }
         else { [IO.File]::WriteAllText($target, '', [Text.Encoding]::UTF8) }

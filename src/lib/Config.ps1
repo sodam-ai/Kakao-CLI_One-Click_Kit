@@ -1,6 +1,8 @@
 ﻿# 설정 파일(config.json): 허용 목록, 방별 권한, 사용 동의.
 # 허용 목록 변경·동의는 사람만 할 수 있다: -Human 스위치 + 키보드 입력이 막혀 있지 않을 것.
 
+. (Join-Path $PSScriptRoot 'Manifest.ps1')   # 새로 만든 것의 목록
+
 # 시험이 가짜로 바꿀 수 있게 얇은 함수로 분리했다.
 function Test-InputRedirected { return [Console]::IsInputRedirected }
 
@@ -92,12 +94,15 @@ function Save-KitConfig {
     $tmp = $paths.ConfigFile + '.tmp'
     $step = 'write-temp'
     try {
-        if (-not (Test-Path -LiteralPath $paths.DataDir)) { New-Item -ItemType Directory -Path $paths.DataDir -Force | Out-Null }
+        $newDataDir = -not (Test-Path -LiteralPath $paths.DataDir)
+        $newConfig = -not [System.IO.File]::Exists($paths.ConfigFile)
+        if ($newDataDir) { New-Item -ItemType Directory -Path $paths.DataDir -Force | Out-Null }
         $json = ConvertTo-Json -InputObject $Config -Depth 5
         [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
         $step = 'replace'
         # 한 번에 바꿔 넣는다. Move-Item -Force 는 먼저 지우고 옮겨서, 그 사이에 멈추면 설정이 사라진다.
         Invoke-WithConfigLock { Move-KitTempIntoPlace -Temp $tmp -Target $paths.ConfigFile -Area 'config' }
+        if ($newConfig) { Add-KitManifestItem -Item 'config' -CreatedDataDir $newDataDir }
     }
     catch {
         if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'config' -Step $step -Exception $_.Exception } catch { } }
