@@ -67,10 +67,22 @@ function Invoke-KakaoCommand {
                 Write-Host (Get-Msg -Key 'help.extraArgs')
                 return 1
             }
-            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.help', 'help.soon') {
+            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.help', 'help.soon') {
                 Write-Host (Get-Msg -Key $key)
             }
             return 0
+        }
+        'menu' {
+            if ($Argv.Count -ne 1) {
+                Write-Host (Get-Msg -Key 'menu.usage')
+                return 1
+            }
+            if (Test-InputRedirected) {
+                Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
+                return 1
+            }
+            . (Join-Path $PSScriptRoot 'lib\Menu.ps1')
+            return (Invoke-MenuCommand)
         }
         'consent' {
             # 사용 동의 확인·받기. 카카오톡을 조작하지 않고, 설정 파일의 동의 날짜만 읽거나(사람이 키보드로 직접 동의할 때) 쓴다.

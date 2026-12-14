@@ -173,6 +173,34 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         @{ ExitCode = $proc.ExitCode; Out = $out }
     }
 
+    It '동의 전에는 대소문자와 관계없이 메뉴를 열지 않는다' {
+        Use-TempHome {
+            $r = Invoke-RealConsentCli 'MeNu'
+            $r.ExitCode | Should Be 1
+            $r.Out | Should Match '사용 동의가 필요합니다'
+            $r.Out | Should Not Match '더 보기'
+            Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
+        }
+    }
+
+    It '동의 후에도 menu는 추가 인자나 키보드 없는 실행을 거절하고 설정을 보존한다' {
+        Use-TempHome {
+            Set-TestConsent
+            $file = (Get-KitPaths).ConfigFile
+            $before = (Get-FileHash -LiteralPath $file).Hash
+            foreach ($arg in '--human','--json','1') {
+                $r = Invoke-RealConsentCli ('menu ' + $arg)
+                $r.ExitCode | Should Be 1
+                $r.Out | Should Match '사용법: kakao menu'
+            }
+            $r = Invoke-RealConsentCli 'menu'
+            $r.ExitCode | Should Be 1
+            $r.Out | Should Match '키보드'
+            $r.Out | Should Not Match '선택한 항목'
+            (Get-FileHash -LiteralPath $file).Hash | Should Be $before
+        }
+    }
+
     It 'before consent: open, export, send, read, search and rooms add stop with exit 1 and the consent message; version, help, status, rooms list and consent still work' {
         Use-TempHome {
             foreach ($c in 'open --room x', 'export x','send --room x --text hi --dry-run', 'read x', 'search x', 'rooms add x --type open --human') {

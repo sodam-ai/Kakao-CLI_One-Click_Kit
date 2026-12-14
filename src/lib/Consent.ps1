@@ -8,7 +8,7 @@ function Test-ConsentRequiredFor {
     param([string[]]$Argv = @())
     if ($Argv.Count -eq 0) { return $false }
     $cmd = [string]$Argv[0]
-    if ($cmd -in 'open', 'export', 'send', 'read', 'search') { return $true }
+    if ($cmd -in 'open', 'export', 'send', 'read', 'search', 'menu') { return $true }
     if ($cmd -eq 'rooms' -and $Argv.Count -ge 2 -and ([string]$Argv[1]) -in 'add', 'remove', 'set') { return $true }
     return $false
 }
