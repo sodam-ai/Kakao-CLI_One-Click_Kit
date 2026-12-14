@@ -170,6 +170,7 @@ function Invoke-StartBatInFolder([string]$FolderName, [switch]$WithoutSrc) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $env:ComSpec
         $psi.Arguments = '/c ""' + (Join-Path $dir '시작.bat') + '""'
+        $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = Join-Path $base 'empty-home'
         $psi.UseShellExecute = $false
         $psi.RedirectStandardInput = $true
         $psi.RedirectStandardOutput = $true
@@ -194,6 +195,8 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
         $r = Invoke-StartBatInFolder $Folder
         $r.TimedOut | Should Be $false
         $r.Out | Should Match '카카오톡 키트 1\.0\.0'
+        $r.Out | Should Match '먼저 사용 동의가 필요합니다'
+        $r.Out | Should Not Match '실행하지 못했습니다'
     }
 
     It 'shows the version banner in a plain folder (control: proves the test itself works)' { Assert-StartBatShowsBanner 'plain' }
@@ -207,6 +210,7 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
         $r = Invoke-StartBatInFolder 'nosrc' -WithoutSrc
         $r.TimedOut | Should Be $false
         $r.Out | Should Match '실행하지 못했습니다'
+        $r.Out | Should Not Match '먼저 사용 동의가 필요합니다'
     }
 }
 
@@ -286,7 +290,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
             Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
-            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
+            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
             $psi.Arguments = '/c ""' + (Join-Path $dir $Wrapper) + '""'
@@ -330,6 +334,13 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         $r = Invoke-WrapperWithStub 'kakao.cmd' '0' '1'
         $r.ExitCode | Should Be 0
     }
+    It '시작 파일은 버전 확인에 성공할 때만 menu를 한 번 호출한다' {
+        $ok = Invoke-WrapperWithStub '시작.bat' '0' '1'
+        ($ok.Out -split '\r?\n' -like 'stub=*') -join ',' | Should Be 'stub=version,stub=menu'
+        $bad = Invoke-WrapperWithStub '시작.bat' '1' '0'
+        ($bad.Out -split '\r?\n' -like 'stub=*') -join ',' | Should Be 'stub=version'
+    }
+
     It 'control: 시작.bat says in Korean that it could not run when the kit fails and no errorlevel variable exists' {
         $r = Invoke-WrapperWithStub '시작.bat' '1' ''
         $r.TimedOut | Should Be $false

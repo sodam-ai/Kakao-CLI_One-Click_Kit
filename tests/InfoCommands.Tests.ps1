@@ -22,6 +22,19 @@ function Get-LogText { $f = Join-Path (Get-KitPaths).LogsDir 'kakao.log'; if (Te
 function Store-Sample([string]$Room = '테스트방') { Update-ExportStore -Room $Room -SourcePath $sample -Now ([datetime]'2026-10-27T04:10:00') | Out-Null }
 
 Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
+    It '조회 세 명령의 도움말과 오입력 안내는 JSON 위치를 표시한다' {
+        foreach ($entry in @(
+            @('rooms', $script:UsageRooms, 'rooms list'),
+            @('read', $script:UsageRead, 'read'),
+            @('search', $script:UsageSearch, 'search')
+        )) {
+            foreach ($text in $entry[1], (Get-Msg -Key ('help.' + $entry[0]))) {
+                $text | Should Match ($entry[2] + '.* \[--json\]')
+                $text | Should Not Match '(add|remove|set) .*\[--json\]'
+            }
+        }
+    }
+
     It 'list on an empty config says there are no rooms (exit 0)' {
         Use-TempHome {
             $r = Run-Info { Invoke-RoomsCommand -Argv @('list') }
