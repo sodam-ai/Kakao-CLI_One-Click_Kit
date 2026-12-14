@@ -37,6 +37,7 @@ function New-FakeExportFlow {
         PasteText   = { param($hwnd, $text, $title) [void]$s.Calls.Add('Key:OpenPaste') }.GetNewClosure()
         OpenSearch  = { param($hwnd, $title) [void]$s.Calls.Add('Key:OpenSearch'); $s.Screen = 'chat-search' }.GetNewClosure()
         MainScreen  = { param($hwnd) $s.Screen }.GetNewClosure()
+        InputUntouched = { $true }
         CloseSearch = { param($hwnd, $title) [void]$s.Calls.Add('Key:Esc'); $s.Screen = 'chat-list' }.GetNewClosure()
         CloseWindow = { param($hwnd, $title) [void]$s.Calls.Add(('Close:{0}:{1}' -f $hwnd, $title)); if ($s.LateFile) { [System.IO.File]::WriteAllText($s.Path, $s.FileText) }; if ($s.CloseThrows) { throw 'close failed' }; if ($hwnd -eq 20 -and -not $s.CloseIgnored) { $s.RoomOpen = $false } }.GetNewClosure()
         Sleep       = { param($ms) }.GetNewClosure()
@@ -180,6 +181,25 @@ Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
             $r.Out | Should Match '이미 열려'
             (Get-XKeys $f).Count | Should Be 0
             @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'another window shows up after Enter before the room window: exit 2, nothing exported, nothing closed' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $other = New-XWin 30 '다른창'
+            $late = @{ Reads = 0 }
+            $f.Provider.Room.Windows = {
+                $list = @($f.MainWin)
+                if ($f.RoomOpen) { $late.Reads++; $list += $other; if ($late.Reads -gt 1) { $list += $f.RoomWin } }
+                $list
+            }.GetNewClosure()
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            @($f.Calls | Where-Object { $_ -ceq 'Key:CtrlS' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close*' }).Count | Should Be 0
+            Test-Path -LiteralPath (Get-XStored) | Should Be $false
         }
     }
 }
@@ -564,6 +584,76 @@ Describe 'ExportCommand: 멈춘 이유를 기록에 코드로 남긴다' {
             $log = Get-XLog
             $log | Should Match '\| error \| export \| .+ \| stopped exit=error reason=type-[A-Za-z]+\r?\n'
             $log | Should Not Match 'SECRET-RAW-ERROR'
+        }
+    }
+}
+
+Describe 'ExportCommand: 거절할 데이터 폴더는 설정을 읽기 전에, 기록 없이 멈춘다' {
+    It 'with a rejected data folder, argument, human-check, lock and no-room failures never read the config or write the log (exit 3, no call)' {
+        Use-TempHome {
+            $keepHome = $env:KAKAO_KIT_HOME
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $script:xLogCalls = 0; $script:xConfigCalls = 0; $script:xLockCalls = 0
+            function Write-KitLog { $script:xLogCalls++ }
+            function Get-KitConfig { $script:xConfigCalls++ }
+            function Test-InputRedirected { return $true }
+            function Enter-KitLock { $script:xLockCalls++; throw 'lock failed' }
+            function Exit-KitLock { }
+            $env:KAKAO_KIT_HOME = '\\127.0.0.1\kk-no-such-share\kit'
+            try {
+                foreach ($argv in @(@(), @('테스트방', '--out'), @('테스트방', '--human'), @('테스트방'))) {
+                    $r = Invoke-X $argv $f.Provider
+                    $r.Exit | Should Be 3
+                    $r.Out | Should Match '내 PC 의 드라이브'
+                }
+                $script:xLogCalls | Should Be 0
+                $script:xConfigCalls | Should Be 0
+                $script:xLockCalls | Should Be 0
+                $f.Calls.Count | Should Be 0
+            }
+            finally { $env:KAKAO_KIT_HOME = $keepHome }
+        }
+    }
+
+    It 'through kakao.ps1, a rejected folder stops export before the consent check: the config is not read and no log folder is made' {
+        Use-TempHome {
+            $keepHome = $env:KAKAO_KIT_HOME
+            $bad = Join-Path $keepHome '한글폴더'
+            [void][System.IO.Directory]::CreateDirectory($bad)
+            # 깨진 설정 파일: 읽었다면 저장 위치 안내가 아니라 설정 오류 안내가 나온다.
+            [System.IO.File]::WriteAllText((Join-Path $bad 'config.json'), '{broken', (New-Object System.Text.UTF8Encoding($false)))
+            $env:KAKAO_KIT_HOME = $bad
+            try {
+                foreach ($tail in 'export', 'export 테스트방', 'EXPORT 테스트방 --human') {
+                    $psi = New-Object System.Diagnostics.ProcessStartInfo
+                    $psi.FileName = 'powershell.exe'
+                    $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $kitRoot 'src\kakao.ps1') + '" ' + $tail
+                    $psi.UseShellExecute = $false
+                    $psi.RedirectStandardOutput = $true
+                    $psi.RedirectStandardInput = $true
+                    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+                    $psi.CreateNoWindow = $true
+                    $proc = [System.Diagnostics.Process]::Start($psi)
+                    $proc.StandardInput.Close()
+                    $out = $proc.StandardOutput.ReadToEnd()
+                    $proc.WaitForExit()
+                    $proc.ExitCode | Should Be 3
+                    $out | Should Match '내 PC 의 드라이브'
+                }
+                @(Get-ChildItem -LiteralPath $bad -Force).Count | Should Be 1
+            }
+            finally { $env:KAKAO_KIT_HOME = $keepHome }
+        }
+    }
+
+    It 'with an accepted data folder an argument error is still logged as before' {
+        Use-TempHome {
+            $script:xLogCalls = 0
+            function Write-KitLog { $script:xLogCalls++ }
+            $f = New-FakeExportFlow
+            (Invoke-X @() $f.Provider).Exit | Should Be 1
+            $script:xLogCalls | Should Be 1
         }
     }
 }

@@ -20,6 +20,8 @@ $script:RoomPollSleepMs = 200       # 40 x 200ms = 최대 8초
 function Get-DefaultRoomProvider {
     return @{
         Windows        = { Get-KakaoWindows }
+        # 마지막으로 보낸 키(Enter) 뒤로 사람이 키보드·마우스에 손대지 않았는지 본다. 손댔거나 알 수 없으면 거짓: 그 뒤에 생긴 창은 누가 연 것인지 알 수 없다.
+        InputUntouched = { try { Assert-NoUserInterference -Provider (Get-DefaultInputProvider); $true } catch { $false } }
         WaitIdle       = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
         # 첫 키 직전의 맨 앞 확인(Wait-KakaoFrontBeforeKey): 창을 키 없이 올려 보고, 안 되면 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
         Raise          = { param($hwnd, $title) Set-KakaoWindowFront -Hwnd ([long]$hwnd) -ExpectedTitle $title }
@@ -54,6 +56,24 @@ function Close-KakaoMainSearch {
     return ([string](& $Provider.MainScreen $Main) -ceq 'chat-list')
 }
 
+# 창 목록을 읽어 방 창이 이미 있는지, 메인 창이 하나인지 본다(읽기만). 같은 이름의 창이 둘 이상이거나, 방 창이 없는데 메인 창이 하나가 아니면 던진다.
+# 돌려주는 값: Existing(이미 열린 방 창, 키트가 연 것이 아님. 없으면 $null), Main(메인 창 번호), Hwnds(지금 있는 창 번호 전부).
+function Read-KitRoomWindows {
+    param([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][hashtable]$Provider)
+    $ErrorActionPreference = 'Stop'
+    $windows = @(& $Provider.Windows)
+    $same = @($windows | Where-Object { Test-SameRoomName $_.Title $Title })
+    if ($same.Count -gt 1) { throw (New-KitError -Key 'room.ambiguousWindows' -FormatArgs @($Title) -ExitCode 2) }
+    if ($same.Count -eq 1) {
+        # 이미 열려 있는 창은 재사용한다. 키트가 연 것이 아니므로 닫지 않는다.
+        $existing = [pscustomobject]@{ Hwnd = [long]$same[0].Hwnd; Title = $Title; OpenedByKit = $false }
+        return [pscustomobject]@{ Existing = $existing; Main = [long]0; Hwnds = @() }
+    }
+    $mains = @($windows | Where-Object { Test-SameRoomName $_.Title $script:RoomMainTitle })
+    if ($mains.Count -ne 1) { throw (New-KitError -Key 'room.mainNotFound' -ExitCode 3) }
+    return [pscustomobject]@{ Existing = $null; Main = [long]$mains[0].Hwnd; Hwnds = @($windows | ForEach-Object { [long]$_.Hwnd }) }
+}
+
 # 방을 연다. 돌려주는 값: Hwnd, Title(설정에 저장된 방 이름), OpenedByKit(키트가 연 창이면 참).
 function Open-KakaoRoom {
     param(
@@ -75,17 +95,9 @@ function Open-KakaoRoom {
     $title = [string]$room.name
     if (-not $Provider) { $Provider = Get-DefaultRoomProvider }
 
-    $windows = @(& $Provider.Windows)
-    $same = @($windows | Where-Object { Test-SameRoomName $_.Title $title })
-    if ($same.Count -gt 1) { throw (New-KitError -Key 'room.ambiguousWindows' -FormatArgs @($title) -ExitCode 2) }
-    if ($same.Count -eq 1) {
-        # 이미 열려 있는 창은 재사용한다. 키트가 연 것이 아니므로 닫지 않는다.
-        return [pscustomobject]@{ Hwnd = [long]$same[0].Hwnd; Title = $title; OpenedByKit = $false }
-    }
-    $mains = @($windows | Where-Object { Test-SameRoomName $_.Title $script:RoomMainTitle })
-    if ($mains.Count -ne 1) { throw (New-KitError -Key 'room.mainNotFound' -ExitCode 3) }
-    $main = [long]$mains[0].Hwnd
-    $beforeHwnds = @($windows | ForEach-Object { [long]$_.Hwnd })
+    $state = Read-KitRoomWindows -Title $title -Provider $Provider
+    if ($null -ne $state.Existing) { return $state.Existing }
+    $main = $state.Main
     $mainTitle = $script:RoomMainTitle
 
     # 첫 입력 전에 메인 창이 채팅 목록(또는 이전 작업이 남긴 검색) 화면인지 구조로 읽는다. 그 밖의 화면에서는 아무것도 입력하지 않는다.
@@ -98,6 +110,11 @@ function Open-KakaoRoom {
     if (Wait-KakaoFrontBeforeKey -Hwnd $main -Title $mainTitle -Provider $Provider -NoWait:$AfterFrontWait) {
         return (Open-KakaoRoom -Name $Name -Caller $Caller -Action $Action -Provider $Provider -AfterFrontWait)
     }
+    # 손 뗄 때까지 기다리고 창을 올리는 사이에 사람이 창을 열었을 수 있다. 첫 키 전에 창 목록을 다시 읽어, 그 사이에 생긴 창은 키트가 연 창으로 치지 않는다(방 창이면 그대로 돌려주고 닫지 않는다).
+    $state = Read-KitRoomWindows -Title $title -Provider $Provider
+    if ($null -ne $state.Existing) { return $state.Existing }
+    if ($state.Main -ne $main) { throw (New-KitError -Key 'room.mainNotFound' -ExitCode 3) }
+    $beforeHwnds = @($state.Hwnds)
     # 위의 첫 화면 읽기는 손 뗄 때까지 기다리고 창을 올리는 사이(최대 10초)에 낡을 수 있다(사람이 다른 탭을 누르면 채팅 목록이 아닌 화면에 Ctrl+F 가 나간다).
     # 그래서 첫 키 직전에 한 번 더 읽고, 이 값으로 결정한다. 위의 첫 읽기는 아무것도 하기 전에 빨리 멈추기 위해 남겨 둔다.
     $screen = [string](& $Provider.MainScreen $main)
@@ -114,6 +131,12 @@ function Open-KakaoRoom {
         & $Provider.Sleep $script:RoomResultRenderMs
         # Enter 직전의 관문: 검색이 열린 것이 구조로 읽히지 않으면 Enter 를 보내지 않는다.
         if ([string](& $Provider.MainScreen $main) -cne 'chat-search') { throw (New-KitError -Key 'room.searchNotOpened' -ExitCode 2) }
+        # Enter 직전에 창 목록을 한 번 더 대조한다. 키를 보내는 사이에 방 이름의 창이나 제목 있는 새 창이 생겼으면 누가 연 것인지 알 수 없으므로 Enter 를 보내지 않고, 닫지도 않는다.
+        $now = @(& $Provider.Windows)
+        $appeared = @($now | Where-Object { (Test-SameRoomName $_.Title $title) -or ($beforeHwnds -notcontains [long]$_.Hwnd -and -not [string]::IsNullOrEmpty([string]$_.Title)) })
+        if ($appeared.Count -gt 0) { throw (New-KitError -Key 'room.originUnclear' -FormatArgs @($title) -ExitCode 2) }
+        # Enter 전에 생긴 제목 없는 창은 Enter 가 만든 것이 아니므로, 뒤의 확인에서 새 창으로 세지 않는다.
+        $beforeHwnds = @($beforeHwnds) + @($now | ForEach-Object { [long]$_.Hwnd })
         & $Provider.PressEnter $main $mainTitle
 
         # 방 창은 1~3초 늦게 생긴다. 새로 생긴 창만 본다. 제목이 아직 없는 새 창은 만드는 중일 수 있으므로 기다리고 닫지 않는다.
@@ -125,10 +148,14 @@ function Open-KakaoRoom {
             $others = @($new | Where-Object { -not [string]::IsNullOrEmpty([string]$_.Title) -and -not (Test-SameRoomName $_.Title $title) })
             if ($hit.Count -gt 0 -or $others.Count -gt 0) { break }
         }
-        if ($others.Count -gt 0) {
-            # 제목이 다른 새 창은 키트가 만든 것이므로 그 창 자신의 제목으로 닫고 멈춘다. 원래 열려 있던 창은 건드리지 않는다.
-            foreach ($window in (@($others) + @($hit))) { & $Provider.CloseWindow ([long]$window.Hwnd) ([string]$window.Title) }
-            throw (New-KitError -Key 'room.openedWrongTitle' -ExitCode 2)
+        if (($hit.Count + $others.Count) -gt 0) {
+            # 새 창이 키트의 Enter 로 생겼다고 말할 수 있을 때만 이어 간다: Enter 뒤에 사람이 손대지 않았고(진짜 불리언 $true 하나), 제목이 다른 새 창이 하나도 없어야 한다.
+            # 제목이 다른 창은 사람이 열었거나 다른 방일 수 있어 키트가 열었다고 확인할 수 없다(방 창보다 먼저 나타날 수도 있다). 아니면 어느 창도 닫지 않고, 키트가 연 창으로 치지도 않는다.
+            $answer = @(& $Provider.InputUntouched)
+            $untouched = ($answer.Count -eq 1 -and $answer[0] -is [bool] -and $answer[0] -eq $true)
+            if (-not $untouched -or $others.Count -gt 0) {
+                throw (New-KitError -Key 'room.originUnclear' -FormatArgs @($title) -ExitCode 2)
+            }
         }
         if ($hit.Count -gt 1) { throw (New-KitError -Key 'room.ambiguousWindows' -FormatArgs @($title) -ExitCode 2) }
         if ($hit.Count -eq 0) { throw (New-KitError -Key 'room.openTimeout' -FormatArgs @($title) -ExitCode 3) }
