@@ -111,7 +111,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ul>
 <a id="about"></a>
 <h2>1. What is this project?</h2>
-<p><strong>In one line:</strong> a set of tools that lets you operate the Windows KakaoTalk PC app with a single command line, or by double-clicking <code>시작.bat</code>.</p>
+<p><strong>In one line:</strong> a set of tools for operating the Windows KakaoTalk PC app from the command line (<code>kakao.cmd</code>). Right now every command runs through <code>kakao.cmd</code>, while <code>시작.bat</code> is only a temporary screen that shows the version to check the setup (the numbered menu is ⏳ planned).</p>
 <h3>Why is it needed?</h3>
 <p>KakaoTalk has no official command feature (API) that programs can use. So this kit works <strong>only by pressing, on your behalf,</strong> the keys a person would press on the keyboard (paste <code>Ctrl+V</code>, send <code>Enter</code>, save a chat <code>Ctrl+S</code>). It is being built with two kinds of users in mind.</p>
 <ol>
@@ -326,9 +326,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Optional, with caution:</strong> <code>.\kakao.cmd open --room "&lt;room name&gt;" --human</code> <strong>really sends keys</strong> to KakaoTalk: it opens the room, checks it and closes it. Leave KakaoTalk on the chat tab and take your hands off the keyboard and mouse after running it. Opening a room may show a "read" mark. It has been checked on the real app only a few times, so do it only with a room that contains only you. Skipping it does not affect the setup above.</p>
 <a id="run"></a>
 <h2>6. How to run</h2>
-<h3>Method 1. Double-click (the easiest)</h3>
-<p>Double-click <code>시작.bat</code>. A temporary screen appears for now. The numbered menu is ⏳ planned.</p>
-<h3>Method 2. Command Prompt (cmd)</h3>
+<h3>Method 1. Command Prompt (cmd)</h3>
 <ol>
 <li>Open the kit folder in File Explorer.
 </li>
@@ -336,8 +334,10 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li>
 <li>In the black window type <code>.\kakao.cmd version</code> and press Enter.
 </li></ol>
-<h3>Method 3. PowerShell or Windows Terminal</h3>
+<h3>Method 2. PowerShell or Windows Terminal</h3>
 <p>In the same folder type <code>.\kakao.cmd version</code>. In PowerShell the leading <code>.\</code> is required.</p>
+<h3>Note: double-clicking <code>시작.bat</code> (setup check only · version only)</h3>
+<p>Double-clicking <code>시작.bat</code> only shows a temporary screen and the kit version (<code>kakao.cmd version</code>), then closes when you press any key. It does not accept commands, so use <code>.\kakao.cmd</code> above to run commands. The numbered menu is ⏳ planned.</p>
 <h3>Why <code>.\kakao.cmd</code> and not <code>kakao</code>?</h3>
 <p>Windows has a security setting (the environment variable <code>NoDefaultCurrentDirectoryInExePath</code>) that stops it from finding programs in the current folder by name alone. On this PC its value is 1, so typing only <code>kakao version</code> gave a "not recognized" error. PowerShell always requires <code>.\</code> regardless of the setting. So it is safe to use <strong><code>.\kakao.cmd</code>, which works in every environment.</strong></p>
 <h3>Running from another folder</h3>
@@ -378,7 +378,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <ul>
 <li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.0.0</code> (exit code 0).
 </li>
-<li>See the temporary guide screen: double-click <code>시작.bat</code>.
+<li>See the temporary setup-check screen (shows the version only; accepts no commands): double-click <code>시작.bat</code>.
 </li>
 <li>Typing only <code>.\kakao.cmd</code> with no command prints <code>명령이 없습니다. 지금 쓸 수 있는 명령: version (버전 보기), status (점검), rooms (허용 방 관리), open (방 열기 확인), export (대화 저장), read (대화 읽기), search (대화 찾기), send (보내기, 지금은 잠겨 있음), consent (사용 동의), help (도움말). 자세한 설명은 kakao help</code> ("There is no command. Commands you can use now: version (show the version), status (check), rooms (manage allowed rooms), open (check opening a room), read (read a chat), search (search a chat), send (send; locked for now), consent (give consent to use), help. For details: kakao help.") (exit code 1).
 </li>
@@ -554,7 +554,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ul>
 <a id="workflow"></a>
 <h2>10. Workflows</h2>
-<h3>A. When <code>시작.bat</code> is run (✅ works now)</h3>
+<h3>A. When <code>시작.bat</code> is opened (setup check · version only, ✅ works now)</h3>
 <pre><code class="language-text">Double-click 시작.bat
   -&gt; switch the window character table to UTF-8 (chcp 65001)
   -&gt; print the temporary guide text
@@ -756,7 +756,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ README.en.md / README.en.html    English guide (this document)
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
-├─ 시작.bat                          start file for double-clicking (a temporary screen for now)
+├─ 시작.bat                          temporary setup-check screen (version only; runs no commands)
 ├─ kakao.cmd                        command-line entry point
 ├─ src
 │  ├─ kakao.ps1                     command router
@@ -809,7 +809,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>Period</th><th>Main flow</th></tr></thead>
 <tbody>
-<tr><td>2026-12-14</td><td>Wording and guide cleanup: removed the temporary screen <code>시작.bat</code> as a way to run commands from the clipboard STA notice (<code>clip.notSta</code>) and the guide's <code>send</code> run-lock note so both point to <code>kakao.cmd</code>, stated that untitled windows are left out of the new-window count when opening a room, and refined item (5) of the 12-14 safety changes below to say it tries to log a diagnostic line (fake-part tests only). Tests 793 → 794</td></tr>
+<tr><td>2026-12-14</td><td>Wording and guide cleanup: removed the temporary screen <code>시작.bat</code> as a way to run commands from the clipboard STA notice (<code>clip.notSta</code>) and the guide's <code>send</code> run-lock note so both point to <code>kakao.cmd</code>, separated <code>시작.bat</code> in Chapters 1 and 6 as a setup-check screen that shows the version only, stated that untitled windows are left out of the new-window count and that even a single new window with a different title stops room opening, and refined item (5) of the 12-14 safety changes below to say it tries to log a diagnostic line (fake-part tests only). Tests 793 → 794</td></tr>
 <tr><td>2026-12-14</td><td>Updated the <code>v1.0.0</code> pre-release again: moved the tag to the <code>main</code> that has the changes in the row below and rewrote the release description (793 tests). In the guide the release date sentences, the document date and these two rows changed</td></tr>
 <tr><td>2026-12-14</td><td>Safety changes: (1) if, while opening a room, the kit detects after Enter a new window with a non-empty title different from the target room, it closes no window and stops with exit code 2 (untitled windows are left out of this check) (2) a leftover save window has its owner window checked again right before it is closed (3) <code>export</code> with a data folder it would refuse now stops before reading settings or writing the log (4) a send that stops before the room permission check does not record the room name, and the error report hides the room name column (5) when the unfamiliar-window warning appears after an export, the kit tries to log one diagnostic line (no window title, no room name) (6) corrected the guide's description of what was tested on the real app. None of this was checked on the real KakaoTalk (fake-part tests only). Tests 766 → 793</td></tr>
 <tr><td>2026-12-13</td><td>Updated the <code>v1.0.0</code> pre-release again: moved the tag to the <code>main</code> that combines the corrected consent notice and the <code>export</code> stop-reason record, and rewrote the release description (766 tests). In the guide only the release date sentences, the document date and this row changed</td></tr>
@@ -1470,7 +1470,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td>“카카오톡 창 크기가 기준과 다릅니다(지금 가로x세로, 모니터 배율 N%, 기준 가로x세로). 창 크기를 바꾸지 말고 원래 크기로 두거나, 창을 쓰던 모니터로 옮겨 주세요.” (the explanation after the message above)</td><td>An explanation of the text-reading part (<code>Ocr.ps1</code>) that is no longer used. Since 2026-11-15 opening a room does not depend on window size, so <code>kakao open</code> does not show it.</td><td>Nothing to do for <code>kakao open</code>.</td></tr>
 <tr><td>“카카오톡 창의 검색 결과 부분이 다른 창에 가려져 있습니다. 가리는 창을 치워 주세요.” (the explanation after the message above)</td><td>As above, an explanation of the text-reading part that is no longer used.</td><td>Nothing to do for <code>kakao open</code>.</td></tr>
 <tr><td><code>방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: &lt;방 이름&gt;)</code></td><td>The room window did not appear within 8 seconds after the Enter.</td><td>Check by yourself whether the room window appeared late. The room may already have been opened.</td></tr>
-<tr><td><code>방을 여는 중에 키트가 연 것인지 알 수 없는 카카오톡 창이 나타나 멈췄습니다. 어떤 창도 닫지 않았습니다. 열린 창을 확인해 직접 닫은 뒤 다시 하세요. (방: &lt;방 이름&gt;)</code></td><td>While it was opening the room, a person opened a window or touched the keyboard or mouse, or more than one new window with a title appeared (untitled windows are left out of this count), so it cannot tell which window the kit opened. It closes nothing and exports nothing (exit code 2).</td><td>Close the open room windows yourself, then run it again and keep your hands off until it finishes.</td></tr>
+<tr><td><code>방을 여는 중에 키트가 연 것인지 알 수 없는 카카오톡 창이 나타나 멈췄습니다. 어떤 창도 닫지 않았습니다. 열린 창을 확인해 직접 닫은 뒤 다시 하세요. (방: &lt;방 이름&gt;)</code></td><td>While it was opening the room, a person opened a window or touched the keyboard or mouse, or even a single new window with a non-empty title different from the target room appeared (untitled windows are left out of this count), so it cannot tell which window the kit opened. It closes nothing and exports nothing (exit code 2).</td><td>Close the open room windows yourself, then run it again and keep your hands off until it finishes.</td></tr>
 </tbody></table></div>
 <h3>Other messages</h3>
 <p>The messages below are shown only when the feature runs. Messages of features that are not connected or are locked are not shown. Where it says "program error", it is not your fault: an internal check of the kit blocked it, so tell the developer. The kit always prints them in Korean; the meaning is given here.</p>

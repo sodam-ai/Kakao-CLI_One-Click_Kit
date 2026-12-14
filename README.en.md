@@ -52,7 +52,7 @@ Document date: 2026-12-14 · 794 automated tests · License: Apache License 2.0 
 <a id="about"></a>
 ## 1. What is this project?
 
-**In one line:** a set of tools that lets you operate the Windows KakaoTalk PC app with a single command line, or by double-clicking `시작.bat`.
+**In one line:** a set of tools for operating the Windows KakaoTalk PC app from the command line (`kakao.cmd`). Right now every command runs through `kakao.cmd`, while `시작.bat` is only a temporary screen that shows the version to check the setup (the numbered menu is ⏳ planned).
 
 ### Why is it needed?
 
@@ -255,19 +255,19 @@ Type the lines below one at a time in the black window you opened above. In plac
 <a id="run"></a>
 ## 6. How to run
 
-### Method 1. Double-click (the easiest)
-
-Double-click `시작.bat`. A temporary screen appears for now. The numbered menu is ⏳ planned.
-
-### Method 2. Command Prompt (cmd)
+### Method 1. Command Prompt (cmd)
 
 1. Open the kit folder in File Explorer.
 2. Click the address bar at the top, type `cmd` and press Enter.
 3. In the black window type `.\kakao.cmd version` and press Enter.
 
-### Method 3. PowerShell or Windows Terminal
+### Method 2. PowerShell or Windows Terminal
 
 In the same folder type `.\kakao.cmd version`. In PowerShell the leading `.\` is required.
+
+### Note: double-clicking `시작.bat` (setup check only · version only)
+
+Double-clicking `시작.bat` only shows a temporary screen and the kit version (`kakao.cmd version`), then closes when you press any key. It does not accept commands, so use `.\kakao.cmd` above to run commands. The numbered menu is ⏳ planned.
 
 ### Why `.\kakao.cmd` and not `kakao`?
 
@@ -314,7 +314,7 @@ How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE
 ### What you can do now
 
 - Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.0.0` (exit code 0).
-- See the temporary guide screen: double-click `시작.bat`.
+- See the temporary setup-check screen (shows the version only; accepts no commands): double-click `시작.bat`.
 - Typing only `.\kakao.cmd` with no command prints `명령이 없습니다. 지금 쓸 수 있는 명령: version (버전 보기), status (점검), rooms (허용 방 관리), open (방 열기 확인), export (대화 저장), read (대화 읽기), search (대화 찾기), send (보내기, 지금은 잠겨 있음), consent (사용 동의), help (도움말). 자세한 설명은 kakao help` ("There is no command. Commands you can use now: version (show the version), status (check), rooms (manage allowed rooms), open (check opening a room), read (read a chat), search (search a chat), send (send; locked for now), consent (give consent to use), help. For details: kakao help.") (exit code 1).
 - Typing an unknown command prints `알 수 없는 명령입니다: <what you typed>  (지금 쓸 수 있는 명령: version, status, rooms, open, export, read, search, send, consent, help. 자세한 설명은 kakao help)` ("Unknown command: ... (commands you can use now: version, status, rooms, open, read, search, send, consent, help. For details: kakao help)") (exit code 1).
 - Typing `.\kakao.cmd help` prints the text below (exit code 0). It only shows text and does not touch KakaoTalk, the settings file or the records. A command that does not exist yet appears only on the last "in preparation" line, and a test checks that this list never drifts from the commands in the code.
@@ -459,7 +459,7 @@ Opening a room can show a "read" mark to the other person and cannot be undone, 
 <a id="workflow"></a>
 ## 10. Workflows
 
-### A. When `시작.bat` is run (✅ works now)
+### A. When `시작.bat` is opened (setup check · version only, ✅ works now)
 
 ```text
 Double-click 시작.bat
@@ -678,7 +678,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 ├─ README.en.md / README.en.html    English guide (this document)
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
-├─ 시작.bat                          start file for double-clicking (a temporary screen for now)
+├─ 시작.bat                          temporary setup-check screen (version only; runs no commands)
 ├─ kakao.cmd                        command-line entry point
 ├─ src
 │  ├─ kakao.ps1                     command router
@@ -736,7 +736,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 | Period | Main flow |
 |---|---|
-| 2026-12-14 | Wording and guide cleanup: removed the temporary screen `시작.bat` as a way to run commands from the clipboard STA notice (`clip.notSta`) and the guide's `send` run-lock note so both point to `kakao.cmd`, stated that untitled windows are left out of the new-window count when opening a room, and refined item (5) of the 12-14 safety changes below to say it tries to log a diagnostic line (fake-part tests only). Tests 793 → 794 |
+| 2026-12-14 | Wording and guide cleanup: removed the temporary screen `시작.bat` as a way to run commands from the clipboard STA notice (`clip.notSta`) and the guide's `send` run-lock note so both point to `kakao.cmd`, separated `시작.bat` in Chapters 1 and 6 as a setup-check screen that shows the version only, stated that untitled windows are left out of the new-window count and that even a single new window with a different title stops room opening, and refined item (5) of the 12-14 safety changes below to say it tries to log a diagnostic line (fake-part tests only). Tests 793 → 794 |
 | 2026-12-14 | Updated the `v1.0.0` pre-release again: moved the tag to the `main` that has the changes in the row below and rewrote the release description (793 tests). In the guide the release date sentences, the document date and these two rows changed |
 | 2026-12-14 | Safety changes: (1) if, while opening a room, the kit detects after Enter a new window with a non-empty title different from the target room, it closes no window and stops with exit code 2 (untitled windows are left out of this check) (2) a leftover save window has its owner window checked again right before it is closed (3) `export` with a data folder it would refuse now stops before reading settings or writing the log (4) a send that stops before the room permission check does not record the room name, and the error report hides the room name column (5) when the unfamiliar-window warning appears after an export, the kit tries to log one diagnostic line (no window title, no room name) (6) corrected the guide's description of what was tested on the real app. None of this was checked on the real KakaoTalk (fake-part tests only). Tests 766 → 793 |
 | 2026-12-13 | Updated the `v1.0.0` pre-release again: moved the tag to the `main` that combines the corrected consent notice and the `export` stop-reason record, and rewrote the release description (766 tests). In the guide only the release date sentences, the document date and this row changed |
@@ -1298,7 +1298,7 @@ The messages below can appear when `kakao open` stops (the exception is the mess
 | “카카오톡 창 크기가 기준과 다릅니다(지금 가로x세로, 모니터 배율 N%, 기준 가로x세로). 창 크기를 바꾸지 말고 원래 크기로 두거나, 창을 쓰던 모니터로 옮겨 주세요.” (the explanation after the message above) | An explanation of the text-reading part (`Ocr.ps1`) that is no longer used. Since 2026-11-15 opening a room does not depend on window size, so `kakao open` does not show it. | Nothing to do for `kakao open`. |
 | “카카오톡 창의 검색 결과 부분이 다른 창에 가려져 있습니다. 가리는 창을 치워 주세요.” (the explanation after the message above) | As above, an explanation of the text-reading part that is no longer used. | Nothing to do for `kakao open`. |
 | `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>)` | The room window did not appear within 8 seconds after the Enter. | Check by yourself whether the room window appeared late. The room may already have been opened. |
-| `방을 여는 중에 키트가 연 것인지 알 수 없는 카카오톡 창이 나타나 멈췄습니다. 어떤 창도 닫지 않았습니다. 열린 창을 확인해 직접 닫은 뒤 다시 하세요. (방: <방 이름>)` | While it was opening the room, a person opened a window or touched the keyboard or mouse, or more than one new window with a title appeared (untitled windows are left out of this count), so it cannot tell which window the kit opened. It closes nothing and exports nothing (exit code 2). | Close the open room windows yourself, then run it again and keep your hands off until it finishes. |
+| `방을 여는 중에 키트가 연 것인지 알 수 없는 카카오톡 창이 나타나 멈췄습니다. 어떤 창도 닫지 않았습니다. 열린 창을 확인해 직접 닫은 뒤 다시 하세요. (방: <방 이름>)` | While it was opening the room, a person opened a window or touched the keyboard or mouse, or even a single new window with a non-empty title different from the target room appeared (untitled windows are left out of this count), so it cannot tell which window the kit opened. It closes nothing and exports nothing (exit code 2). | Close the open room windows yourself, then run it again and keep your hands off until it finishes. |
 
 ### Other messages
 
