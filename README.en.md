@@ -1575,7 +1575,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 3. It can take a few minutes. Wait until it finishes.
 4. If the number of failures on the last line is 0, it passed. If not, the lines starting with `[-]` are the failed tests; keep those lines and do not push or distribute.
 
-**PCs whose user folder name is Korean:** the tests check the Windows temporary folder, the kit's `tests` folder and Public Documents, in that order. They create a test data folder in the first writable location on a local drive whose path uses only English letters, digits and symbols, then remove it after the test. If none works, enter `mkdir C:\kktmp`, `set TEMP=C:\kktmp` and `set TMP=C:\kktmp` in that order in the same window and run the tests again. The data folder restrictions for the actual `export` command still apply (Chapter 15).
+**PCs whose user folder name is Korean:** The tests check the folders specified by `TMP` and `TEMP`, then the kit's `tests` folder, then Public Documents. They create a test folder in the first writable location on a local drive whose path uses only English letters, digits and symbols. After each test, they remove the folder or show a warning with its name if removal fails. If no location works, enter `mkdir C:\kktmp`, `set TEMP=C:\kktmp` and `set TMP=C:\kktmp` in that order in the same window and run the tests again. These settings apply only to that window. The data folder restrictions for the actual `export` command still apply (Chapter 15).
 
 ### Test counts (an automated test checks that this table equals the real counts)
 

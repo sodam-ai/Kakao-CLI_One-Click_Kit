@@ -6,11 +6,10 @@ foreach ($libName in (@('Messages.ko', 'Paths', 'Errors') + @($libs))) {
     if (Test-Path -LiteralPath $libPath) { . $libPath }
 }
 
-# export가 허용하는 로컬 영문 경로를 쓴다. 키트 경로도 한글이면 공용 문서 아래에 시험용 가짜 데이터만 만든다.
-function New-TestHomeParent {
+# export가 허용하는 로컬 영문 경로 중 처음으로 폴더를 만들 수 있는 곳을 쓴다.
+function New-TestHomeParent([string[]]$Roots) {
     $name = 'kakaokit-test-' + [guid]::NewGuid().ToString('N')
-    $roots = @([System.IO.Path]::GetTempPath(), $PSScriptRoot, [Environment]::GetFolderPath('CommonDocuments'))
-    foreach ($root in $roots) {
+    foreach ($root in $Roots) {
         if (-not (Test-ExportDataDirLocal -Path $root)) { continue }
         try {
             $path = [System.IO.Path]::Combine($root, $name)
@@ -22,9 +21,13 @@ function New-TestHomeParent {
 }
 
 # 임시 데이터 폴더(KAKAO_KIT_HOME)에서 본문을 실행하고 반드시 정리한다.
-function Use-TempHome([scriptblock]$Body) {
+function Use-TempHome {
+    param(
+        [scriptblock]$Body,
+        [string[]]$Roots = @($env:TMP, $env:TEMP, $PSScriptRoot, [Environment]::GetFolderPath('CommonDocuments'))
+    )
     $old = $env:KAKAO_KIT_HOME
-    $dir = New-TestHomeParent
+    $dir = New-TestHomeParent -Roots $Roots
     try {
         # Config 시험은 데이터 폴더 자리에 파일을 만들어 저장 오류를 재현한다.
         $env:KAKAO_KIT_HOME = [System.IO.Path]::Combine($dir, 'home')
@@ -32,6 +35,11 @@ function Use-TempHome([scriptblock]$Body) {
     }
     finally {
         $env:KAKAO_KIT_HOME = $old
+        $ErrorActionPreference = 'Stop'
+        trap {
+            Write-Warning ('시험 폴더를 지우지 못했습니다. ' + [System.IO.Path]::GetFileName($dir))
+            break
+        }
         if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
     }
 }

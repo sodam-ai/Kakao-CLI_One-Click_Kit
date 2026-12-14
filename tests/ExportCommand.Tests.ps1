@@ -391,22 +391,22 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
         }
         Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) [System.IO.DriveType]::Network } | Should Be $false
         Test-ExportDataDirLocal -Path 'Z:\kit' -DriveType { param($root) throw 'cannot tell' } | Should Be $false
-        $oldTemp = $env:TEMP
-        $oldTmp = $env:TMP
-        $oldHome = $env:KAKAO_KIT_HOME
-        try {
-            $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path $TestDrive -Name '한글임시').FullName
-            $homePath = Use-TempHome {
+        # 실제 TEMP·TMP를 바꾸지 않고, 공용 문서에 쓸 수 없는 경우는 파일로 재현한다.
+        Use-TempHome {
+            $oldHome = $env:KAKAO_KIT_HOME
+            $ascii = Split-Path -Parent $oldHome
+            $korean = Join-Path $ascii '한글키트\tests'
+            $blocked = (New-Item -ItemType File -Path $ascii -Name 'PublicDocs').FullName
+            $homePath = Use-TempHome -Roots @($korean, $blocked, $ascii) -Body {
                 (New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -ErrorAction Stop).FullName
             }
             $homePath | Should Not Match '[^\x20-\x7E]'
             Test-ExportDataDirLocal -Path $homePath | Should Be $true
-            Test-Path -LiteralPath (Split-Path -Parent $homePath) | Should Be $false
+            $parent = Split-Path -Parent $homePath
+            (Split-Path -Parent $parent) | Should Be $ascii
+            Test-Path -LiteralPath $parent | Should Be $false
+            { Use-TempHome -Roots @($korean, $blocked) -Body {} } | Should Throw 'TEMP'
             $env:KAKAO_KIT_HOME | Should Be $oldHome
-        }
-        finally {
-            $env:TEMP = $oldTemp
-            $env:TMP = $oldTmp
         }
     }
 

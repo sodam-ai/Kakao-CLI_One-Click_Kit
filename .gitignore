@@ -28,6 +28,7 @@ captures/
 secrets.*
 
 # 기록·임시·백업 파일
+/tests/kakaokit-test-*/
 *.log
 *.tmp
 *.bak
