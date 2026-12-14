@@ -173,6 +173,39 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         @{ ExitCode = $proc.ExitCode; Out = $out; Err = $stderr }
     }
 
+    It '설정 손상과 옵션 오타가 겹쳐도 동의 확인에서 경로 없이 종료 3을 돌려준다' {
+        Use-TempHome {
+            $paths = Get-KitPaths
+            New-Item -ItemType Directory -Path $paths.DataDir | Out-Null
+            [IO.File]::WriteAllText($paths.ConfigFile, '{')
+            $notice = Get-Msg -Key 'error.configCorrupt' -FormatArgs @('비공개')
+            # 실패할 때에도 실제 설정 경로 대신 합성 시험 인자만 표시한다.
+            $failed = foreach ($c in 'send --room x --STDIN', 'Send --room x --StDin', 'read x --JSON',
+                    'search x --Json', 'open --ROOM x', 'export x --HUMAN', 'rooms add x --TYPE open',
+                    'rooms remove x --HUMAN', 'rooms set x aiRead on --HuMaN') {
+                $r = Invoke-RealConsentCli $c
+                if ($r.ExitCode -ne 3 -or $r.Err -or $r.Out.Trim() -cne $notice) { $c }
+            }
+            ($failed -join ', ') | Should BeNullOrEmpty
+            [IO.File]::ReadAllText($paths.ConfigFile) | Should Be '{'
+            $log = [IO.File]::ReadAllText((Join-Path $paths.LogsDir 'kakao.log'))
+            $log | Should Match 'consent .+stopped exit=3'
+            ($log -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+        }
+    }
+
+    It '정상 동의 뒤에도 대소문자를 잘못 쓴 표준입력과 JSON 옵션은 사용법 오류다' {
+        Use-TempHome {
+            Set-TestConsent
+            foreach ($c in 'send --room x --STDIN', 'send --room x --StDin', 'read x --JSON', 'search x --Json') {
+                $r = Invoke-RealConsentCli $c
+                $r.ExitCode | Should Be 1
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '사용법: kakao'
+            }
+        }
+    }
+
     It '동의 전에는 대소문자와 관계없이 메뉴를 열지 않는다' {
         Use-TempHome {
             $r = Invoke-RealConsentCli 'MeNu'
