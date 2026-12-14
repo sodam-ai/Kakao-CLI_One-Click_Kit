@@ -756,7 +756,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ README.en.md / README.en.html    English guide (this document)
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
-├─ 시작.bat                          temporary setup-check screen (version only; runs no commands)
+├─ 시작.bat                          temporary setup-check screen (version only; accepts no user commands)
 ├─ kakao.cmd                        command-line entry point
 ├─ src
 │  ├─ kakao.ps1                     command router
@@ -1712,7 +1712,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 </li>
 <li>If the number of failures on the last line is 0, it passed. If not, the lines starting with <code>[-]</code> are the failed tests; keep those lines and do not push or distribute.
 </li></ol>
-<p><strong>PCs whose user folder name is Korean:</strong> the tests make a test data folder under the Windows temporary folder, and <code>export</code> accepts a data folder only when its path is made of English letters, digits and symbols (the data folder message in Chapter 15). So when the temporary folder path contains Korean, 20 of the 30 tests in <code>ExportCommand.Tests.ps1</code> fail (reproduced on this PC on 2026-12-10 by switching the temporary folder to a folder with a Korean name; the 12 other test files that use the temporary folder all passed). In that case, in the same black window, first type <code>mkdir C:\kktmp</code>, <code>set TEMP=C:\kktmp</code> and <code>set TMP=C:\kktmp</code> one after another, then run the tests. It was checked the same day that all 30 pass with an English-named temporary folder.</p>
+<p><strong>PCs whose user folder name is Korean:</strong> The tests check the folders specified by <code>TMP</code> and <code>TEMP</code>, then the kit's <code>tests</code> folder, then Public Documents. They create a test folder in the first writable location on a local drive whose path uses only English letters, digits and symbols. After each test, they remove the folder or show a warning with its name if removal fails. If no location works, enter <code>mkdir C:\kktmp</code>, <code>set TEMP=C:\kktmp</code> and <code>set TMP=C:\kktmp</code> in that order in the same window and run the tests again. These settings apply only to that window. The data folder restrictions for the actual <code>export</code> command still apply (Chapter 15).</p>
 <h3>Test counts (an automated test checks that this table equals the real counts)</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Test file</th><th>Count</th><th>What it checks</th></tr></thead>

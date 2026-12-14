@@ -678,7 +678,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 ├─ README.en.md / README.en.html    English guide (this document)
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
-├─ 시작.bat                          temporary setup-check screen (version only; runs no commands)
+├─ 시작.bat                          temporary setup-check screen (version only; accepts no user commands)
 ├─ kakao.cmd                        command-line entry point
 ├─ src
 │  ├─ kakao.ps1                     command router
@@ -1575,7 +1575,7 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 3. It can take a few minutes. Wait until it finishes.
 4. If the number of failures on the last line is 0, it passed. If not, the lines starting with `[-]` are the failed tests; keep those lines and do not push or distribute.
 
-**PCs whose user folder name is Korean:** the tests make a test data folder under the Windows temporary folder, and `export` accepts a data folder only when its path is made of English letters, digits and symbols (the data folder message in Chapter 15). So when the temporary folder path contains Korean, 20 of the 30 tests in `ExportCommand.Tests.ps1` fail (reproduced on this PC on 2026-12-10 by switching the temporary folder to a folder with a Korean name; the 12 other test files that use the temporary folder all passed). In that case, in the same black window, first type `mkdir C:\kktmp`, `set TEMP=C:\kktmp` and `set TMP=C:\kktmp` one after another, then run the tests. It was checked the same day that all 30 pass with an English-named temporary folder.
+**PCs whose user folder name is Korean:** The tests check the folders specified by `TMP` and `TEMP`, then the kit's `tests` folder, then Public Documents. They create a test folder in the first writable location on a local drive whose path uses only English letters, digits and symbols. After each test, they remove the folder or show a warning with its name if removal fails. If no location works, enter `mkdir C:\kktmp`, `set TEMP=C:\kktmp` and `set TMP=C:\kktmp` in that order in the same window and run the tests again. These settings apply only to that window. The data folder restrictions for the actual `export` command still apply (Chapter 15).
 
 ### Test counts (an automated test checks that this table equals the real counts)
 
