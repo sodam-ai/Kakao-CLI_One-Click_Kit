@@ -42,7 +42,7 @@ function Invoke-KakaoCommand {
         foreach ($name in 'Errors', 'Config', 'Log') {
             . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
         }
-        $gate = Invoke-ConsentGate
+        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu')
         if ($null -ne $gate) { return [int]$gate }
     }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.
@@ -67,10 +67,22 @@ function Invoke-KakaoCommand {
                 Write-Host (Get-Msg -Key 'help.extraArgs')
                 return 1
             }
-            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.help', 'help.soon') {
+            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.help', 'help.soon') {
                 Write-Host (Get-Msg -Key $key)
             }
             return 0
+        }
+        'menu' {
+            if ($Argv.Count -ne 1) {
+                Write-Host (Get-Msg -Key 'menu.usage')
+                return 1
+            }
+            if (Test-InputRedirected) {
+                Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
+                return 1
+            }
+            . (Join-Path $PSScriptRoot 'lib\Menu.ps1')
+            return (Invoke-MenuCommand)
         }
         'consent' {
             # 사용 동의 확인·받기. 카카오톡을 조작하지 않고, 설정 파일의 동의 날짜만 읽거나(사람이 키보드로 직접 동의할 때) 쓴다.
@@ -135,8 +147,8 @@ catch {
     $errorType = $_.Exception.GetType().Name
     # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
     $notice = '예상하지 못한 오류로 멈췄습니다.'
-    # 도움말은 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
-    if ($args[0] -eq 'help') {
+    # 도움말과 메뉴는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
+    if ($args[0] -in 'help', 'menu') {
         Write-Host $notice
         exit 3
     }

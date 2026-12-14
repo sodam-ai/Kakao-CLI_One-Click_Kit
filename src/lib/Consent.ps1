@@ -8,7 +8,7 @@ function Test-ConsentRequiredFor {
     param([string[]]$Argv = @())
     if ($Argv.Count -eq 0) { return $false }
     $cmd = [string]$Argv[0]
-    if ($cmd -in 'open', 'export', 'send', 'read', 'search') { return $true }
+    if ($cmd -in 'open', 'export', 'send', 'read', 'search', 'menu') { return $true }
     if ($cmd -eq 'rooms' -and $Argv.Count -ge 2 -and ([string]$Argv[1]) -in 'add', 'remove', 'set') { return $true }
     return $false
 }
@@ -16,17 +16,25 @@ function Test-ConsentRequiredFor {
 # 동의가 있으면 아무것도 내지 않고 끝난다. 없으면 한글 안내를 보이고 종료 코드(정수)를 돌려준다.
 # 설정 파일이 깨졌거나 손으로 고친 값이면 동의로 치지 않는다(막는 쪽으로 닫힘).
 function Invoke-ConsentGate {
+    param([switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
     try {
         Assert-KitReady
         return
     }
     catch [KakaoKitException] {
+        # 메뉴는 동의 안내만 직접 표시한다. 설정 경로가 담길 수 있는 오류는 최상위에서 처리한다.
+        if ($ForMenu) {
+            if ($_.Exception.Data['kitReason'] -ne 'error.consentRequired') { throw }
+            Write-Host (Get-Msg -Key 'error.consentRequired')
+            return 1
+        }
         Write-Host $_.Exception.Message
         Write-KitLog -Level 'warn' -Command 'consent' -Result ('stopped exit=' + $_.Exception.ExitCode)
         return [int]$_.Exception.ExitCode
     }
     catch {
+        if ($ForMenu) { throw }
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         return 3
     }

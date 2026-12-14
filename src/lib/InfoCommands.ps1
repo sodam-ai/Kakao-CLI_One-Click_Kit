@@ -5,7 +5,7 @@
 $script:UsageRooms = 'kakao rooms list | add <방> --type open|self|normal [--self-only] --human | remove <방> --human | set <방> <aiRead|aiSend|canSend|noDraft> <on|off> --human'
 $script:UsageRead = 'kakao read <방> [--since 7d|12h] [--last N] [--human]'
 $script:UsageSearch = 'kakao search <낱말> [--room <방>] [--human]'
-$script:UsageStatus = 'kakao status'
+$script:UsageStatus = 'kakao status [--json]'
 $script:SearchKeywordMax = 200
 
 function Stop-InfoUsage {
