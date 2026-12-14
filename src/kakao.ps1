@@ -62,7 +62,8 @@ function Invoke-KakaoCommand {
         foreach ($name in 'Errors', 'Config', 'Log') {
             . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
         }
-        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu') -Json:$json
+        $privateInput = $Argv[0] -eq 'send' -and ($Argv -ccontains '-' -or $Argv -ccontains '--stdin')
+        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu') -Json:$json -PrivateInput:$privateInput
         if ($null -ne $gate) { return [int]$gate }
     }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.

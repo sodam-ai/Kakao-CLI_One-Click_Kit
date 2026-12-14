@@ -1,18 +1,18 @@
-﻿# kakao send 명령 계층: 인자 해석, 글 파일 읽기, 호출자(사람/AI) 판정, 실행 잠금, 결과 표시.
+﻿# kakao send 명령 계층: 인자 해석, 본문 읽기, 호출자(사람/AI) 판정, 실행 잠금, 결과 표시.
 # 실제 보내기는 Send.ps1 이 한다. 여기서는 입력을 만들지 않고, 실제 제공자가 잠겨 있는 동안(Ready = $false)에는 어떤 호출도 입력 0 으로 멈춘다.
 # 규칙: 호출자는 --human 이 있고 키보드 입력이 막혀 있지 않을 때만 사람이다. 그 밖에는 모두 AI 로 본다(기본이 더 엄격한 쪽).
 
 $script:SendFileMaxBytes = 8192
 
-# 인자를 해석한다. 모르는 옵션, 같은 옵션 두 번, 값 없음, 값이 --로 시작, --file 없음, 방 없음은 모두 사용법 오류(종료 코드 1).
+# Windows PowerShell 5.1 -File은 단독 -를 스크립트 실행 전에 거절하므로 --stdin도 받는다.
 # --text 는 받지 않는다(D-07): 윈도우 cmd 는 명령줄 안의 %이름% 을 환경 변수 값으로 바꾼 뒤 넘기고(kakao.cmd 를 거치든 cmd/.bat 이 powershell 을 직접 부르든 같다),
-# 키트 안에서는 원래 글자를 되살릴 수 없다. 그래서 글은 명령줄을 타지 않는 --file 로만 받는다.
+# 키트 안에서는 원래 글자를 되살릴 수 없다. 본문은 명령줄을 거치지 않는다.
 function ConvertFrom-SendArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
     $valueOptions = @('--room', '--file', '--attempt-id')
     $flagOptions = @('--dry-run', '--yes', '--human')
-    $o = @{ Room = $null; File = $null; AttemptId = $null; DryRun = $false; Yes = $false; Human = $false }
+    $o = @{ Room = $null; File = $null; Stdin = $false; AttemptId = $null; DryRun = $false; Yes = $false; Human = $false }
     $seen = @()
     $i = 0
     while ($i -lt $Argv.Count) {
@@ -20,6 +20,12 @@ function ConvertFrom-SendArgv {
         if ($a -ceq '--text') { throw (New-KitError -Key 'send.textRemoved' -ExitCode 1) }
         # 옵션 이름은 대소문자를 구분한다(-ccontains / -cin)
         if ($seen -ccontains $a) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
+        if ($a.Equals('-') -or $a.Equals('--stdin')) {
+            if ($o.Stdin) { throw (New-KitError -Key 'send.argInvalid') }
+            $o.Stdin = $true
+            $i++
+            continue
+        }
         if ($a -cin $flagOptions) {
             $seen += $a
             switch ($a) { '--dry-run' { $o.DryRun = $true } '--yes' { $o.Yes = $true } '--human' { $o.Human = $true } }
@@ -39,8 +45,40 @@ function ConvertFrom-SendArgv {
         throw (New-KitError -Key 'send.argInvalid' -ExitCode 1)
     }
     if ([string]::IsNullOrEmpty($o.Room)) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
-    if (-not ($seen -ccontains '--file')) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
+    if ($o.Stdin -eq ($seen -ccontains '--file') -or $o.File -eq '-' -or ($o.Stdin -and $o.Human)) {
+        throw (New-KitError -Key 'send.argInvalid' -ExitCode 1)
+    }
     return $o
+}
+
+function ConvertFrom-SendBytes([byte[]]$Bytes, [int]$Count) {
+    $skip = 0
+    if ($Count -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) { $skip = 3 }
+    $strict = [Text.UTF8Encoding]::new($false, $true)
+    $text = $strict.GetString($Bytes, $skip, $Count - $skip)
+    return [regex]::Replace($text, '(\r\n|\n|\r)\z', '')
+}
+
+function Open-SendInputStream { return [Console]::OpenStandardInput() }
+
+# 부분 읽기가 이어져도 제한 시간은 처음부터 센다. 초과 여부는 한 바이트만 더 읽어 판단한다.
+function Read-SendStdin([IO.Stream]$Stream) {
+    $ErrorActionPreference = 'Stop'
+    try {
+        $bytes = [byte[]]::new($script:SendFileMaxBytes + 1)
+        $count = 0
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($count -lt $bytes.Length) {
+            $left = 3000 - $timer.ElapsedMilliseconds
+            if ($left -le 0) { throw 'timeout' }
+            $read = $Stream.ReadAsync($bytes, $count, ($bytes.Length - $count))
+            if (-not $read.Wait([int]$left)) { throw 'timeout' }
+            if ($read.Result -eq 0) { return (ConvertFrom-SendBytes $bytes $count) }
+            $count += $read.Result
+        }
+        throw 'too big'
+    }
+    catch { throw (New-KitError -Key 'send.stdinInvalid' -ExitCode 1) }
 }
 
 # 글 파일을 읽는다: 8KB 이하, 엄격한 UTF-8(BOM 은 있어도 없어도 됨). 끝의 줄바꿈 한 번만 뗀다. 실패 이유는 하나의 안내로 묶는다.
@@ -53,11 +91,7 @@ function Read-SendTextFile {
         if ((New-Object System.IO.FileInfo -ArgumentList $full).Length -gt $script:SendFileMaxBytes) { throw 'too big' }
         $bytes = [System.IO.File]::ReadAllBytes($full)
         if ($bytes.Length -gt $script:SendFileMaxBytes) { throw 'too big' }
-        $skip = 0
-        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $skip = 3 }
-        $strict = New-Object System.Text.UTF8Encoding($false, $true)
-        $text = $strict.GetString($bytes, $skip, $bytes.Length - $skip)
-        return [regex]::Replace($text, '(\r\n|\n|\r)\z', '')
+        return (ConvertFrom-SendBytes $bytes $bytes.Length)
     }
     catch { throw (New-KitError -Key 'send.fileInvalid' -ExitCode 1) }
 }
@@ -76,9 +110,16 @@ function Invoke-SendCommand {
     $ErrorActionPreference = 'Stop'
     Clear-KitWarnings
     $locked = $false
+    $o = $null
     try {
         $o = ConvertFrom-SendArgv -Argv $Argv
-        $text = Read-SendTextFile -Path $o.File
+        if ($o.Stdin) {
+            if (-not (Test-InputRedirected)) { throw (New-KitError -Key 'send.stdinInvalid') }
+            $stream = Open-SendInputStream
+            try { $text = Read-SendStdin -Stream $stream }
+            finally { $stream.Dispose() }
+        }
+        else { $text = Read-SendTextFile -Path $o.File }
         $caller = 'ai'
         if ($o.Human) {
             Assert-HumanPath -Human
@@ -92,6 +133,7 @@ function Invoke-SendCommand {
         $params = @{ Room = $o.Room; Text = $text; Caller = $caller; DryRun = [bool]$o.DryRun; Yes = [bool]$o.Yes }
         if ($null -ne $o.AttemptId) { $params.AttemptId = $o.AttemptId }
         if ($null -ne $Provider) { $params.Provider = $Provider }
+        if ($o.Stdin) { $params.HideRoom = $true }
         $res = Send-KakaoMessage @params
         Write-SendWarnings
         switch ($res.Status) {
@@ -102,7 +144,13 @@ function Invoke-SendCommand {
     }
     catch [KakaoKitException] {
         Write-SendWarnings
-        Write-Host $_.Exception.Message
+        if ($o.Stdin) {
+            $reason = [string]$_.Exception.Data['kitReason']
+            if ($reason -and $script:KitMessages.ContainsKey($reason)) { Write-Host (Get-Msg -Key $reason -FormatArgs @('비공개')) }
+            elseif (-not $locked -and $_.Exception.ExitCode -eq 2) { Write-Host (Get-Msg -Key 'guard.locked') }
+            else { Write-Host (Get-Msg -Key 'error.unexpected') }
+        }
+        else { Write-Host $_.Exception.Message }
         return [int]$_.Exception.ExitCode
     }
     catch {

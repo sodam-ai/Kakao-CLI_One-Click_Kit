@@ -3,9 +3,9 @@
 . (Join-Path $kitRoot 'src\kakao.ps1')
 
 # 키를 보내지 않고 choice가 돌려주는 위치와 요청된 키 순서를 대조한다.
-function Invoke-TestMenu([int[]]$Positions, [string[]]$Answers = @(), [switch]$RedirectInput, [switch]$RedirectOutput, [switch]$Eof) {
+function Invoke-TestMenu([int[]]$Positions, [string[]]$Answers = @(), [switch]$RedirectInput, [switch]$RedirectOutput, [switch]$Eof, [switch]$RedirectAfterChoice) {
     function Test-InputRedirected { return [bool]$RedirectInput }
-    function Test-MenuOutputRedirected { return [bool]$RedirectOutput }
+    function Test-MenuOutputRedirected { return $RedirectOutput -or ($RedirectAfterChoice -and $calls.Count -gt 0) }
     function Read-Host {
         if ($Eof -and $replies.Count -eq 0) { return $null }
         $replies.Dequeue()
@@ -266,8 +266,11 @@ Describe '번호 메뉴 명령 연결' {
         Use-TempHome {
             Set-TestConsent
             (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectInput).Exit | Should Be 1
-            (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectOutput).Exit | Should Be 1
-            (Invoke-TestMenu @(5,1) -RedirectOutput).Exit | Should Be 1
+            foreach ($r in (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectAfterChoice), (Invoke-TestMenu @(5,1) -RedirectAfterChoice)) {
+                $r.Keys | Should Be '12345670,12340'
+                $r.Exit | Should Be 1
+                $r.Text | Should Match '출력을 다른 곳으로 보내지 말고'
+            }
             @(Get-ConfigRooms (Get-KitConfig)).Count | Should Be 0
         }
     }
