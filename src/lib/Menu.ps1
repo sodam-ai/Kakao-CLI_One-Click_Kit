@@ -98,6 +98,11 @@ function Invoke-MenuCommand {
         & $choice /c $Keys /n > $null 2> $null
         return $LASTEXITCODE
     })
+    # 화면이 보이지 않으면 choice가 키를 기다리기 전에 멈춘다. 작업 직전에도 다시 확인한다.
+    if (Test-MenuOutputRedirected) {
+        Write-Host (Get-Msg -Key 'menu.console')
+        return 1
+    }
     $page = 'main'
     while ($true) {
         if ($page -eq 'main') { Write-Host (Show-MainMenu) }
