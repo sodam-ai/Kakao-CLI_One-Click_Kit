@@ -204,6 +204,25 @@ function Invoke-SearchCommand {
         })
 }
 
+# 설치 정보는 한 번만 읽고 같은 버전으로 모드를 판정한다. 경로와 방 이름은 내보내지 않는다.
+function Get-StatusJsonData {
+    param([hashtable]$InstallProvider = (Get-KakaoInstallProvider))
+    $ErrorActionPreference = 'Stop'
+    $info = Get-KakaoInstallInfo -Provider $InstallProvider
+    $known = $info.Source -ne 'error'
+    $version = if ($info.Version -cmatch '\A[0-9]+(?:\.[0-9]+)+\z') { $info.Version }
+    $send = Get-DefaultSendProvider
+    return [ordered]@{
+        kitVersion = Get-KitVersion
+        kakaoVersion = $version
+        installed = if ($known) { $info.Installed } else { $null }
+        running = if ($known) { $info.Running } else { $null }
+        mode = if (Test-KakaoVersionVerified -Version $version) { 'full' } else { 'readonly' }
+        roomCount = @(Get-ConfigRooms -Config (Get-KitConfig)).Count
+        sendLocked = -not [bool](& $send.Ready)
+    }
+}
+
 # 환경 점검(최소판): 읽기만 한다. 로그인 확인·모니터/DPI·최근 오류는 10단계에서 덧붙인다.
 function Invoke-StatusCommand {
     param([string[]]$Argv = @(), [hashtable]$InstallProvider, [string[]]$VerifiedList, [hashtable]$SendProvider)

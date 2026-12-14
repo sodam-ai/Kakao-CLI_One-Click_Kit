@@ -306,6 +306,37 @@ Describe 'status: 읽기만 하는 점검' {
     }
     function New-FakeSend([bool]$Ready) { @{ Ready = { $Ready }.GetNewClosure() } }
 
+    It '실행 중인 검증 버전도 로그인 정보나 실행 파일 경로를 반환하지 않는다' {
+        Use-TempHome {
+            $d = Get-StatusJsonData -InstallProvider (New-FakeInstall '26.9.0.5337' $true)
+            $d.running | Should Be $true
+            $d.installed | Should Be $true
+            $d.kakaoVersion | Should Be '26.9.0.5337'
+            $d.mode | Should Be 'full'
+            ($d | ConvertTo-Json) | Should Not Match 'login|로그인|fake|exePath'
+        }
+    }
+
+    It '버전이 불일치하면 버전을 비우고 읽기 전용 모드로 표시한다' {
+        Use-TempHome {
+            $p = New-FakeInstall '26.9.0.5337' $true
+            $p.RegistryVersion = { '1.0.0.0' }
+            $d = Get-StatusJsonData -InstallProvider $p
+            $d.running | Should Be $true
+            $d.kakaoVersion | Should BeNullOrEmpty
+            $d.mode | Should Be 'readonly'
+        }
+    }
+
+    It '설치 조회가 실패하면 설치와 실행을 미확인으로 둔다' {
+        Use-TempHome {
+            $d = Get-StatusJsonData -InstallProvider @{ RegistryVersion = { throw 'K26_BAD' } }
+            ($null -eq $d.installed) | Should Be $true
+            ($null -eq $d.running) | Should Be $true
+            $d.mode | Should Be 'readonly'
+        }
+    }
+
     It 'shows the kit version, the kakao version, full mode for a verified version and the room counts' {
         Use-TempHome {
             Set-InfoRooms @((New-InfoRoom 'a방' $true), (New-InfoRoom 'b방' $false))
@@ -361,14 +392,126 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
         $psi.RedirectStandardInput = $true
-        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
         $psi.CreateNoWindow = $true
         $proc = [System.Diagnostics.Process]::Start($psi)
-        $proc.StandardInput.Close()
-        $out = $proc.StandardOutput.ReadToEnd()
-        [void]$proc.StandardError.ReadToEnd()
-        $proc.WaitForExit()
-        @{ ExitCode = $proc.ExitCode; Out = $out }
+        $bytes = New-Object IO.MemoryStream
+        try {
+            $proc.StandardInput.Close()
+            $stderr = $proc.StandardError.ReadToEndAsync()
+            $proc.StandardOutput.BaseStream.CopyTo($bytes)
+            $proc.WaitForExit()
+            $out = [Text.UTF8Encoding]::new($false, $true).GetString($bytes.ToArray())
+            @{ ExitCode = $proc.ExitCode; Out = $out; Err = $stderr.Result }
+        }
+        finally { $bytes.Dispose(); $proc.Dispose() }
+    }
+
+    function Read-InfoJson([string]$Words, [int]$Code = 0) {
+        $r = Invoke-RealInfoCli $Words
+        $r.Err | Should BeNullOrEmpty
+        $r.ExitCode | Should Be $Code
+        $r.Out | Should Match '\A\{[^\r\n]+\}\r?\n?\z'
+        $obj = $r.Out | ConvertFrom-Json
+        ($obj.PSObject.Properties.Name -join ',') | Should BeExactly 'ok,exitCode,data,error,warnings'
+        ($obj.ok -is [bool]) | Should Be $true
+        $obj.ok | Should Be ($Code -eq 0)
+        ($obj.exitCode -is [int] -or $obj.exitCode -is [long]) | Should Be $true
+        $obj.exitCode | Should Be $r.ExitCode
+        ($obj.warnings -is [array]) | Should Be $true
+        if ($Code -eq 0) {
+            ($null -eq $obj.error) | Should Be $true
+            $obj.warnings.Count | Should Be 0
+        }
+        else {
+            ($null -eq $obj.data) | Should Be $true
+            $obj.error | Should Match '[가-힣]'
+            $r.Out | Should Not Match 'K26_|[A-Za-z]:\\|config\.json|\.ps1'
+        }
+        return $obj
+    }
+
+    It 'version --json은 동의 없이 키트 버전만 반환하고 데이터 폴더를 만들지 않는다' {
+        Use-TempHome {
+            $d = (Read-InfoJson 'version --json').data
+            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion'
+            $d.kitVersion | Should Be (Get-KitVersion)
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'status --json은 동의 전에도 허용된 필드와 실제 보내기 잠금만 반환한다' {
+        Use-TempHome {
+            $d = (Read-InfoJson 'status --json').data
+            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion,kakaoVersion,installed,running,mode,roomCount,sendLocked'
+            $d.kitVersion | Should Be (Get-KitVersion)
+            $d.roomCount | Should Be 0
+            ($d.sendLocked -is [bool] -and $d.sendLocked) | Should Be $true
+            $d.mode | Should Match '^(full|readonly)$'
+            Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
+        }
+    }
+
+    It '허용된 방은 개수만 반환하고 이름과 권한은 노출하지 않는다' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom 'K26_A' $true), (New-InfoRoom 'K26_B'))
+            $o = Read-InfoJson 'status --json'
+            $o.data.roomCount | Should Be 2
+            ($o | ConvertTo-Json) | Should Not Match 'K26_|aiRead|aiSend|consent'
+        }
+    }
+
+    It '깨진 설정은 경로와 부분 출력 없이 한글 오류 객체와 종료 3으로 처리한다' {
+        Use-TempHome {
+            Set-InfoRooms @()
+            [IO.File]::WriteAllText((Get-KitPaths).ConfigFile, '{K26_BAD')
+            [void](Read-InfoJson 'status --json' 3)
+            (Read-InfoJson 'version --json').data.kitVersion | Should Be (Get-KitVersion)
+        }
+    }
+
+    It '두 명령 모두 중복 --json을 오류 객체와 종료 1로 거절한다' {
+        Use-TempHome {
+            foreach ($cmd in 'version', 'status') { [void](Read-InfoJson "$cmd --json --json" 1) }
+        }
+    }
+
+    It '추가 인자가 --json 앞이나 뒤에 있으면 조회 전에 거절한다' {
+        Use-TempHome {
+            foreach ($cmd in 'version', 'status') {
+                [void](Read-InfoJson "$cmd --json K26_BAD" 1)
+                [void](Read-InfoJson "$cmd K26_BAD --json" 1)
+            }
+        }
+    }
+
+    It '명령 앞의 --json 및 잘못된 대소문자와 알 수 없는 옵션을 거절한다' {
+        Use-TempHome {
+            foreach ($cmd in 'version', 'status') {
+                foreach ($words in "--json $cmd", "$cmd --JSON", "$cmd --json=x") {
+                    (Invoke-RealInfoCli $words).ExitCode | Should Be 1
+                }
+            }
+        }
+    }
+
+    It 'read 뒤의 --json은 동의 검사보다 먼저 처리하지 않는다' {
+        Use-TempHome {
+            $r = Invoke-RealInfoCli 'read K26_A --json'
+            $r.ExitCode | Should Be 1
+            $r.Out.Trim() | Should Be (Get-Msg -Key 'error.consentRequired')
+        }
+    }
+
+    It '옵션 없는 버전과 상태는 일반 안내로 유지한다' {
+        Use-TempHome {
+            $v = Invoke-RealInfoCli 'version'
+            $v.ExitCode | Should Be 0
+            $v.Out.Trim() | Should Be (Get-Msg -Key 'version.banner' -FormatArgs @(Get-KitVersion))
+            $s = Invoke-RealInfoCli 'status'
+            $s.ExitCode | Should Be 0
+            $s.Out | Should Match ([regex]::Escape((Get-Msg -Key 'report.kit' -FormatArgs @(Get-KitVersion))))
+            $s.Out | Should Not Match 'exitCode'
+        }
     }
 
     It 'rooms list, status, and the usage errors of read, search and rooms run for real' {
