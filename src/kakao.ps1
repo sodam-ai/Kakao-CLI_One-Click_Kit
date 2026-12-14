@@ -102,6 +102,11 @@ catch {
     $errorType = $_.Exception.GetType().Name
     # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
     $notice = '예상하지 못한 오류로 멈췄습니다.'
+    # 도움말은 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
+    if ($args[0] -eq 'help') {
+        Write-Host $notice
+        exit 3
+    }
     try {
         if ($args[0] -eq 'send') { $notice = Get-Msg -Key 'error.unexpected' }
         else { $notice = Get-Msg -Key 'error.unexpectedInfo' }

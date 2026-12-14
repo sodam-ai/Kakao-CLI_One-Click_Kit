@@ -30,6 +30,7 @@ $env:KAKAO_KIT_HOME = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 ```
 
 - 전체 시험은 클립보드를 사용한다. 사용자가 시험을 허락한 경우에만 위 창에서 한 담당자가 단독으로 `powershell.exe -NoProfile -Sta -File .\tools\Test-All.ps1`을 실행한다.
+- `-Name Clip`만 실행해도 실제 클립보드가 바뀐다. 전체 시험과 마찬가지로 사용자가 시험을 허락한 경우에만 한 담당자가 단독으로 실행한다.
 - 실패하면 원인을 먼저 확인한다. 통과·실패·건너뜀 수와 실행하지 못한 범위를 구분해 보고한다.
 
 ## 커밋과 검토

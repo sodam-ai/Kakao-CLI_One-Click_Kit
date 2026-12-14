@@ -56,9 +56,14 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
-    It '경로 부품이 없어 기록할 수 없어도 종료 3을 유지한다' {
-        Use-TempHome {
-            Assert-CliStopped (Invoke-CliFixture 'help' @{Paths = $null})
+    It 'help는 경로 또는 동의 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
+        foreach ($missing in 'Paths', 'Consent') {
+            Use-TempHome {
+                $r = Invoke-CliFixture 'help' @{$missing = $null}
+                Assert-CliStopped $r
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+                $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+            }
         }
     }
 
@@ -102,11 +107,24 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
-    It '정상 버전 조회와 도움말 사용법 오류는 각각 0과 1이며 기록이 없다' {
+    It '정상 버전 조회와 도움말 사용법 오류는 0과 1이고 Help 로드 실패도 기존 기록을 바꾸지 않는다' {
         Use-TempHome {
             (Invoke-CliFixture 'version').Code | Should Be 0
             (Invoke-CliFixture 'help extra').Code | Should Be 1
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+        Use-TempHome {
+            # 1MB를 넘겨 기록을 한 줄이라도 쓰면 가장 오래된 파일까지 바뀌는 조건을 만든다.
+            $dir = New-Item -ItemType Directory -Path (Get-KitPaths).LogsDir -Force
+            $log = Join-Path $dir.FullName 'kakao.log'
+            [IO.File]::WriteAllBytes($log, (New-Object byte[] 1048577))
+            foreach ($n in 1, 2, 3) { [IO.File]::WriteAllText("$log.$n", "sample-$n") }
+            $files = @($log, "$log.1", "$log.2", "$log.3")
+            $before = (Get-FileHash -LiteralPath $files).Hash
+            $r = Invoke-CliFixture 'HeLp' @{Consent = $null}
+            Assert-CliStopped $r
+            ((Get-FileHash -LiteralPath $files).Hash -join ',') | Should Be ($before -join ',')
+            $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
         }
     }
 
