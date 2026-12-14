@@ -128,6 +128,21 @@ Describe 'Consent: kakao consent (동의 확인과 받기)' {
             (Get-KitConfig).consentAcceptedAt | Should Be '2026-11-20T09:00:00'
         }
     }
+
+    It '설정이 손상된 상태의 consent --human도 경로 대신 비공개만 표시하고 묻지 않는다' {
+        Use-TempHome {
+            $p = Get-KitPaths
+            New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
+            [IO.File]::WriteAllText($p.ConfigFile, '{', (New-Object System.Text.UTF8Encoding($false)))
+            $a = New-AnswerProvider '동의합니다'
+            $r = Invoke-Consent @('--human') $a.Provider
+            $r.Exit | Should Be 3
+            $r.Out | Should BeExactly (Get-Msg -Key 'error.configCorrupt' -FormatArgs @('비공개'))
+            ($r.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+            $a.Asked | Should Be 0
+            [IO.File]::ReadAllText($p.ConfigFile) | Should Be '{'
+        }
+    }
 }
 
 Describe 'Consent: 사람만 동의할 수 있다 (입력이 막힌 곳에서는 거부)' {
@@ -191,6 +206,70 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             $log = [IO.File]::ReadAllText((Join-Path $paths.LogsDir 'kakao.log'))
             $log | Should Match 'consent .+stopped exit=3'
             ($log -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+        }
+    }
+
+    It '설정이 손상돼도 바르게 쓴 status·rooms list·consent는 경로 대신 비공개만 표시한다' {
+        $notice = Get-Msg -Key 'error.configCorrupt' -FormatArgs @('비공개')
+        foreach ($shape in 'broken', 'array', 'dir') {
+            Use-TempHome {
+                $paths = Get-KitPaths
+                New-Item -ItemType Directory -Path $paths.DataDir -Force | Out-Null
+                if ($shape -eq 'dir') { New-Item -ItemType Directory -Path $paths.ConfigFile -Force | Out-Null }
+                else {
+                    $raw = if ($shape -eq 'broken') { '{' } else { '[1]' }
+                    [IO.File]::WriteAllText($paths.ConfigFile, $raw, (New-Object System.Text.UTF8Encoding($false)))
+                }
+
+                foreach ($c in 'consent', 'CONSENT') {
+                    $r = Invoke-RealConsentCli $c
+                    $r.ExitCode | Should Be 3
+                    $r.Err | Should BeNullOrEmpty
+                    $r.Out.Trim() | Should BeExactly $notice
+                    ($r.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+                }
+                Test-Path -LiteralPath $paths.LogsDir | Should Be $false
+
+                $rList = Invoke-RealConsentCli 'rooms list'
+                $rList.ExitCode | Should Be 3
+                $rList.Err | Should BeNullOrEmpty
+                $rList.Out.Trim() | Should BeExactly $notice
+                ($rList.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+
+                $rStatus = Invoke-RealConsentCli 'status'
+                $rStatus.ExitCode | Should Be 3
+                $rStatus.Err | Should BeNullOrEmpty
+                $lines = @($rStatus.Out -split "?
+" | Where-Object { $_.Trim().Length -gt 0 })
+                $lines[-1].Trim() | Should BeExactly $notice
+                ($rStatus.Out -match '키트 버전:') | Should Be $true
+                ($rStatus.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+
+                $rListJson = Invoke-RealConsentCli 'rooms list --json'
+                $rListJson.ExitCode | Should Be 3
+                $rListJson.Err | Should BeNullOrEmpty
+                $listObj = $rListJson.Out.Trim() | ConvertFrom-Json
+                $listObj.ok | Should Be $false
+                $listObj.exitCode | Should Be 3
+                $listObj.error | Should BeExactly $notice
+                ($rListJson.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+
+                $rStatusJson = Invoke-RealConsentCli 'status --json'
+                $rStatusJson.ExitCode | Should Be 3
+                $rStatusJson.Err | Should BeNullOrEmpty
+                $statusObj = $rStatusJson.Out.Trim() | ConvertFrom-Json
+                $statusObj.ok | Should Be $false
+                $statusObj.exitCode | Should Be 3
+                ($rStatusJson.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+
+                if ($shape -eq 'dir') { Test-Path -LiteralPath $paths.ConfigFile -PathType Container | Should Be $true }
+                else { [IO.File]::ReadAllText($paths.ConfigFile) | Should Be $raw }
+
+                $log = [IO.File]::ReadAllText((Join-Path $paths.LogsDir 'kakao.log'))
+                $log | Should Match 'rooms .+stopped exit=3'
+                $log | Should Match 'status .+stopped exit=3'
+                ($log -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+            }
         }
     }
 

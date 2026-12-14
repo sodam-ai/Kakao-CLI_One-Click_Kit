@@ -37,6 +37,27 @@ Describe 'Config: 기본값과 저장' {
             [System.IO.File]::ReadAllText($p.ConfigFile) | Should Be '{ not json'
         }
     }
+
+    It '손상된 설정 오류는 읽기·해석 실패 모두 파일 경로 대신 비공개만 담는다' {
+        Use-TempHome {
+            $p = Get-KitPaths
+            New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
+            $notice = Get-Msg -Key 'error.configCorrupt' -FormatArgs @('비공개')
+            foreach ($bad in '{', '[1]') {
+                [IO.File]::WriteAllText($p.ConfigFile, $bad, (New-Object System.Text.UTF8Encoding($false)))
+                $e = Get-ThrownError { Get-KitConfig }
+                $e.ExitCode | Should Be 3
+                $e.Message | Should BeExactly $notice
+                ($e.Message -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+            }
+            Remove-Item -LiteralPath $p.ConfigFile -Force
+            New-Item -ItemType Directory -Path $p.ConfigFile -Force | Out-Null
+            $eDir = Get-ThrownError { Get-KitConfig }
+            $eDir.ExitCode | Should Be 3
+            $eDir.Message | Should BeExactly $notice
+            ($eDir.Message -match 'config\.json|[A-Za-z]:\\') | Should Be $false
+        }
+    }
 }
 
 Describe 'Config: 방 등록' {
