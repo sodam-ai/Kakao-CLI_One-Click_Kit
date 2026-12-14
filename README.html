@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-14 · 자동 시험 794개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-14 · 자동 시험 804개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <ul>
 <li>✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 </li>
@@ -810,6 +810,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>시기</th><th>큰 흐름</th></tr></thead>
 <tbody>
+<tr><td>2026-12-14</td><td>명령줄에서 부품을 불러오거나 명령을 실행하다가 처리되지 않은 오류가 나면 한글로 안내하고 종료 코드 3으로 멈춥니다. <code>help</code>는 기록을 건드리지 않고, 그 밖의 명령은 오류 종류만 기록하려고 합니다. 전송 여부가 불분명할 때는 기존대로 종료 코드 2를 돌려줍니다. 시험 794개 → 804개</td></tr>
 <tr><td>2026-12-14</td><td>문구·설명서 정리: 클립보드 STA 안내(<code>clip.notSta</code>)와 설명서의 <code>send</code> 실행 잠금 설명에서 임시 화면인 <code>시작.bat</code> 실행 안내를 빼고 <code>kakao.cmd</code> 로 통일하고 1장·6장 등에서 <code>시작.bat</code> 을 설치 확인·버전 표시 전용으로 구분, 방 열기 새 창 설명에 제목 없는 창 제외·다른 제목 새 창 단일 감지 중단 명시, 아래 12-14 안전 보강 ⑤를 진단 기록 시도로 다듬음(가짜 부품 시험만). 시험 793개 → 794개</td></tr>
 <tr><td>2026-12-14</td><td>사전 출시본 <code>v1.0.0</code> 다시 갱신: 바로 아래 줄의 보강이 들어간 <code>main</code> 으로 태그를 옮기고 릴리스 설명을 다시 씀(시험 793개). 설명서는 릴리스 날짜 문장, 기준일, 이 두 줄을 고침</td></tr>
 <tr><td>2026-12-14</td><td>안전 보강: ① 방을 여는 중 Enter 뒤에 목표 방과 제목이 다른 새 창을 감지하면 아무 창도 닫지 않고 종료 코드 2로 멈춤(제목 없는 창은 이 판단에서 제외) ② 남은 저장 창은 닫기 직전에 주인 창을 다시 확인 ③ <code>export</code> 는 거절할 데이터 폴더면 설정 읽기·기록보다 먼저 멈춤 ④ 방 권한 확인 전에 멈춘 보내기는 방 이름을 기록하지 않고, 오류 보고서는 방 이름 칸을 가림 ⑤ 내보내기 뒤 낯선 창 경고가 뜨면 진단 기록 한 줄을 남기려고 시도함(창 제목·방 이름 없음) ⑥ 설명서의 실제 시험 범위 설명을 바로잡음. 실제 카카오톡으로는 확인하지 않았습니다(가짜 부품 시험만). 시험 766개 → 793개</td></tr>
@@ -1417,7 +1418,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td><code>예상하지 못한 오류로 멈췄습니다. 방에서 보내졌는지 직접 확인해 주세요. 확인하기 전에는 다시 보내지 마세요.</code></td><td>예상하지 못한 오류입니다. 오류 원문은 본문이 섞일 수 있어 화면에 내지 않습니다.</td><td>방에서 직접 확인하고, 계속되면 오류 보고서(기록)를 확인하세요.</td></tr>
 <tr><td><code>카카오톡 창이 맨 앞에 있지 않습니다. 카카오톡 창을 한 번 클릭해 주세요. 최대 &lt;초&gt;초 기다립니다. 그동안 키트는 아무것도 입력하지 않습니다.</code></td><td>키트가 먼저 창을 앞으로 올려 보고, 맨 앞이 되지 않으면 입력 전에 사람이 창을 한 번 클릭해 주기를 기다립니다(2초 연속 맨 앞이면 진행, 120초 안에 안 되면 입력 없이 멈춤). 이 대기 부품은 보내기의 입력란 포커스 확인 단계에는 끼웠고(보내기는 지금 잠겨 있습니다. 클릭한 뒤에는 손을 뗄 때까지 한 번 더 기다려 사람 손 감지 기준을 다시 잡습니다), 방 열기(<code>open</code>·<code>export</code>) 흐름에도 끼웠고, <code>export</code> 는 <code>Ctrl+S</code> 직전에도 한 번 더 확인합니다. 이 안내 문구가 실제 카카오톡 실행 중에 나오는 것은 2026-12-09 에 개발 중 1회성 시험 실행으로 한 번 확인했습니다(사람이 클릭해서 이어지는 것은 아직 확인하지 못했습니다).</td><td>카카오톡 창을 한 번 클릭한 뒤 손을 떼세요. 120초가 지나면 <code>대상 창이 맨 앞에 있지 않습니다. 입력하지 않았습니다.</code> 로 멈춥니다.</td></tr>
 <tr><td><code>명령 사용법이 올바르지 않습니다. 사용법: &lt;사용법&gt;</code></td><td><code>rooms</code>·<code>read</code>·<code>search</code>·<code>status</code> 의 옵션이 잘못되었습니다(모르는 옵션, 같은 옵션 두 번, 값 없음, 값이 <code>--</code>로 시작, 필요한 인자 수가 다름, 대소문자 다름). 뒤에 그 명령의 사용법이 나옵니다.</td><td>보이는 사용법대로 다시 입력하세요.</td></tr>
-<tr><td><code>예상하지 못한 오류로 멈췄습니다. 기록(로그)의 마지막 줄을 확인해 주세요.</code></td><td><code>rooms</code>·<code>read</code>·<code>search</code>·<code>status</code> 가 예상하지 못한 오류로 멈췄습니다. 오류 원문은 대화 내용이 섞일 수 있어 화면에 내지 않습니다.</td><td>기록의 마지막 줄을 확인하세요. 계속되면 오류 보고서를 보내세요.</td></tr>
+<tr><td><code>예상하지 못한 오류로 멈췄습니다. 기록(로그)의 마지막 줄을 확인해 주세요.</code></td><td>명령 실행이나 부품 불러오기 중에 예상하지 못한 오류가 났습니다. <code>help</code> 실행 중이거나 문구 사전을 쓸 수 없으면 첫 문장만 나옵니다.</td><td><code>help</code>는 기록을 남기지 않습니다. 다른 명령은 기록이 있으면 마지막 줄을 확인하세요. 명령줄에서 잡은 오류는 최근 <code>cli</code> 줄의 <code>type=</code> 뒤에 오류 종류만 표시합니다. 오류 원문·경로·방 이름·본문은 넣지 않습니다.</td></tr>
 <tr><td><code>허용된 방이 없습니다. 사람이 방을 허용 목록에 넣어야 합니다(rooms add).</code></td><td>허용 목록이 비어 있습니다.</td><td>사람이 <code>rooms add &lt;방&gt; --type open --human</code> 으로 방을 넣으세요.</td></tr>
 <tr><td><code>방 이름 | 종류 | 사람 읽기 | AI 읽기 | 사람 보내기 | AI 보내기</code></td><td><code>rooms list</code> 표의 머리 줄입니다. 아래 줄마다 방 이름, 종류, 그리고 각 권한이 <code>예</code>/<code>아니오</code> 로 나옵니다. 값이 진짜 참이 아니면 <code>아니오</code> 로 봅니다.</td><td>설명이 필요 없는 정상 출력입니다.</td></tr>
 <tr><td><code>허용 목록에 넣었습니다: &lt;방 이름&gt;</code></td><td><code>rooms add</code> 가 성공했습니다.</td><td>이어서 나오는 안내를 읽으세요.</td></tr>
@@ -1719,6 +1720,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <thead><tr><th>시험 파일</th><th>개수</th><th>검사하는 것</th></tr></thead>
 <tbody>
 <tr><td><code>Bootstrap.Tests.ps1</code></td><td>36</td><td>한글 깨짐 방지 규칙(BOM·줄 끝), 관리자 권한 요청과 Program Files·HKLM 쓰기가 없음, 한글 문구와 데이터 폴더 위치, 오류 설정 고정 규칙, <code>시작.bat</code> 이 폴더 이름의 특수 글자에서도 동작함, <code>.gitignore</code> 항목, <code>version</code>·<code>help</code> 와 모르는 명령의 동작, <code>help</code> 목록이 실제 명령과 어긋나지 않음, 없는 드라이브의 데이터 폴더 계산, 특수문자 인자가 실행되는 경로와 안 되는 경로, 종료 코드가 <code>errorlevel</code> 환경 변수에 가려지지 않음</td></tr>
+<tr><td><code>Cli.Tests.ps1</code></td><td>10</td><td>격리한 명령줄에서 부품 누락, 오류 원문 숨김, 오류 종류만 기록, 기록 실패, <code>help</code> 오류 때 새 기록 생성과 기존 기록 변경 방지, 내보내기 경로 거절, 실행 없이 불러오기, 가짜 보내기의 전송 상태 불명을 포함한 종료 코드 0~4 보존</td></tr>
 <tr><td><code>Config.Tests.ps1</code></td><td>39</td><td>허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정, 방별 <code>noDraft</code>(초안 없음) 표시, 다른 프로그램이 파일을 잠깐 잡아도 다시 해서 저장, 사람 작업 거부 안내가 <code>시작.bat</code> 을 가리키지 않음</td></tr>
 <tr><td><code>Consent.Tests.ps1</code></td><td>14</td><td>동의가 필요한 명령 판정(대소문자 무시), 동의 없으면 실행 전에 멈춤(설정이 깨져도 닫힘), <code>kakao consent</code>(상태만 보기·정확한 답만 기록·이미 동의면 다시 묻지 않음·키보드 없으면 거부), 소스 안전 점검, 실제 <code>kakao.cmd</code> 로 동의 전·후 동작, 안내 4번이 허용 키 표를 빠짐없이 적음</td></tr>
 <tr><td><code>Log.Tests.ps1</code></td><td>18</td><td>본문 없는 기록, 멈춘 이유 코드(고정 코드만, 글·경로 없음), 기록 파일 정리, 오류 보고서(방 이름 가림, 모양 다른 줄 제외)</td></tr>
@@ -1742,7 +1744,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <tr><td><code>Foreground.Tests.ps1</code></td><td>16</td><td>맨 앞 창 대기(가짜 시계·가짜 창): 이미 맨 앞이면 안내 없이 2초 뒤 진행, 기다릴 때 안내가 한 번만 나옴, 잠깐 벗어나면 2초를 다시 셈, 120초 안에 안 되면 입력 없이 멈춤(종료 코드 2), 정확히 120초에 안정되면 성공·그보다 늦으면 실패(경계), 확인이 실패하면 원래 오류로 멈춤, 창 번호나 필수 항목이 없으면 거절, 소스에 키·클릭·포커스 변경이 없음, 실제 제공자는 읽기만 함, 첫 키 직전 맨 앞 확인(창을 키 없이 올려 보고 안 되면 클릭을 입력 없이 기다린 뒤 손 뗄 때까지 기다려 기준을 다시 잡음, 한 번만 기다림)</td></tr>
 <tr><td><code>InfoCommands.Tests.ps1</code></td><td>26</td><td><code>rooms</code>·<code>read</code>·<code>search</code>·<code>status</code> 명령 계층(임시 폴더·합성 자료·가짜 설치 정보만 씀): <code>rooms list</code>(비었을 때, 참이 아닌 값은 아니오), 허용 목록 변경이 <code>--human</code> 없이·입력이 막힌 채로는 거절되고 아무것도 바꾸지 않음, <code>add</code>(AI 권한 꺼짐·안내·중복 거절·종류/이름/인자 수 오류), <code>remove</code>, <code>set</code>(on/off 소문자만), 하위 명령 오류, <code>read</code>(사람/AI 권한, <code>--since</code> 고정 시계, 옵션 오류 13가지, 내보내기 없음 종료 코드 3, 제어 문자 제거, 기록에 본문 없음), <code>search</code>(글자 그대로, AI 권한 범위, 낱말 길이·옵션 오류, 기록에 낱말 없음), <code>status</code>(전체/읽기 전용 모드·미설치·보내기 잠김·인자 거절·설정 파일을 만들지 않음), 새 프로세스로 <code>kakao.cmd</code> 실행</td></tr>
 <tr><td><code>Verify.Tests.ps1</code></td><td>17</td><td>보낸 글 확인의 판정(순수 함수, 카카오톡·클립보드·키·파일을 건드리지 않음): 목록 안에서 보낸 분 이후의 같은 글 찾기(예전 글·다른 글은 모름, 줄바꿈 방식과 줄 끝 공백만 무시, 보낸 사람을 구분할 수 없는 방은 항상 모름, 일치 개수), 그리고 <strong>보내기 전 목록과 보낸 뒤 목록 비교</strong>: 앞부분이 그대로이고 맨 끝에 보낸 글 1개가 덧붙었을 때만 참, 전 목록이 없으면 항상 거짓, 아무것도 안 보낸 경우(같은 분의 옛 같은 글·옛 글 속 가짜 머리글 줄)·앞부분이 바뀐 경우(삭제·순서·글·보낸 사람·시각)·새 글이 0개 또는 2개 이상·보낸 글이 아님·너무 오래됨·맨 끝이 아님은 모두 거짓, 이상한 항목은 던지지 않고 거짓</td></tr>
-<tr><td><strong>합계</strong></td><td><strong>794</strong></td><td></td></tr>
+<tr><td><strong>합계</strong></td><td><strong>804</strong></td><td></td></tr>
 </tbody></table></div>
 <h3>설명서 html 만들기</h3>
 <p>설명서의 원본은 <code>README.md</code> 와 <code>README.en.md</code> 입니다. html은 아래 도구로 만들며, 손으로 고치지 않습니다.</p>

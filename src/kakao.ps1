@@ -2,10 +2,6 @@
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 
-foreach ($name in 'Messages.ko.ps1', 'Paths.ps1', 'Consent.ps1') {
-    . (Join-Path $PSScriptRoot ('lib\' + $name))
-}
-
 function Invoke-KakaoCommand {
     param([string[]]$Argv = @())
 
@@ -94,7 +90,34 @@ function Invoke-KakaoCommand {
     }
 }
 
-# 다른 스크립트가 점(.)으로 불러올 때(시험)는 실행하지 않는다.
-if ($MyInvocation.InvocationName -ne '.') {
-    exit ([int](Invoke-KakaoCommand -Argv $args))
+# 점(.)으로 불러온 쪽은 오류를 직접 처리한다. 직접 실행할 때만 부품 로드와 명령 실행을 함께 보호한다.
+try {
+    foreach ($name in 'Paths.ps1', 'Messages.ko.ps1', 'Consent.ps1') {
+        . (Join-Path $PSScriptRoot ('lib\' + $name))
+    }
+    if ($MyInvocation.InvocationName -ne '.') { exit ([int](Invoke-KakaoCommand -Argv $args)) }
+}
+catch {
+    if ($MyInvocation.InvocationName -eq '.') { throw }
+    $errorType = $_.Exception.GetType().Name
+    # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
+    $notice = '예상하지 못한 오류로 멈췄습니다.'
+    # 도움말은 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
+    if ($args[0] -eq 'help') {
+        Write-Host $notice
+        exit 3
+    }
+    try {
+        if ($args[0] -eq 'send') { $notice = Get-Msg -Key 'error.unexpected' }
+        else { $notice = Get-Msg -Key 'error.unexpectedInfo' }
+    } catch { }
+    Write-Host $notice
+    try {
+        # 내보내기 경로가 거절되거나 확인되지 않으면 초기 로드 오류도 그곳에 쓰지 않는다.
+        if ($args[0] -ne 'export' -or (Test-ExportDataDirLocal -Path (Get-KitPaths).DataDir)) {
+            . (Join-Path $PSScriptRoot 'lib\Log.ps1')
+            Write-KitLog -Level 'error' -Command 'cli' -Result ('type=' + $errorType)
+        }
+    } catch { }
+    exit 3
 }
