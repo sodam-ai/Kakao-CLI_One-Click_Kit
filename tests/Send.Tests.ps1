@@ -1717,18 +1717,21 @@ Describe 'Send: 잠금 해제 뒤에도 각 가드가 그대로 막는다 (K-071
         $text | Should Match '\$script:SendVerifySentImplemented\s*=\s*\$true'
         $text | Should Match '\$script:SendReadyApproved\s*=\s*\$true'
         ($script:SendReadyApproved -is [bool]) | Should Be $true
-        # 버전 목록은 파일을 실제로 읽어 비교한다(K-071 검토): 이 승인은 목록을 넓히지 않는다. 목록을 넓히는 것은 별도의 사용자 결정이다.
+        # 버전 목록은 파일을 실제로 읽어 비교한다(K-071 검토). 2026-12-15 사용자가 "카카오톡 26.10 검증 목록에 추가해" 라고 승인해(K-073) 목록은 정확히 두 개다. 이 두 개 말고는 늘리지 않는다.
         $file = Join-Path $kitRoot 'config\verified-versions.json'
         Test-Path -LiteralPath $file | Should Be $true
         $json = [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
         $onDisk = @($json.verified)
-        $onDisk.Count | Should Be 1
+        $onDisk.Count | Should Be 2
         $onDisk[0] | Should BeExactly '26.9.0.5337'
+        $onDisk[1] | Should BeExactly '26.10.0.5364'
         $loaded = @(Get-VerifiedKakaoVersions)
-        $loaded.Count | Should Be 1
+        $loaded.Count | Should Be 2
         $loaded[0] | Should BeExactly '26.9.0.5337'
-        # 이 PC 의 카카오톡 버전은 목록에 없으므로, 승인 뒤에도 그 버전은 시험 안 한 버전으로 멈춘다.
-        ($onDisk -ccontains '26.10.0.5364') | Should Be $false
+        $loaded[1] | Should BeExactly '26.10.0.5364'
+        # 목록에 없는 다른 버전(예: 26.9.1.5339, 26.10.1.0)은 여전히 시험 안 한 버전이다.
+        ($onDisk -ccontains '26.9.1.5339') | Should Be $false
+        ($onDisk -ccontains '26.10.1.0') | Should Be $false
     }
 
     # 붙여넣기 직전 재확인(K-071 검토 ①): 처음 초안 검사 뒤 기다리는 동안 입력란에 새 글이 생겨도 사람·AI 모두 키 0 으로 멈춘다.

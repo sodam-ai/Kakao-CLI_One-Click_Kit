@@ -185,11 +185,12 @@ Describe 'README: 내용이 실제와 같다' {
     It 'shows the real kit version and the verified KakaoTalk version' {
         $version = Get-KitVersion
         $verified = @(Get-VerifiedKakaoVersions)
-        $verified.Count | Should Be 1
+        $verified.Count | Should BeGreaterThan 0
         foreach ($d in $docs.Values) {
             $text = Read-Utf8 $d.Md
             $text.Contains($version) | Should Be $true
-            $text.Contains($verified[0]) | Should Be $true
+            # 목록의 모든 버전이 문서에 나와야 한다(K-073: 26.9.0.5337 과 26.10.0.5364).
+            foreach ($v in $verified) { $text.Contains($v) | Should Be $true }
         }
     }
 

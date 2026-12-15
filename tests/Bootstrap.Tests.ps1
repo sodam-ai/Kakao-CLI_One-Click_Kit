@@ -84,7 +84,7 @@ Describe 'Bootstrap: 관리자 권한 없음' {
 
 Describe 'Bootstrap: 한글 문구와 경로' {
     It 'Get-Msg formats a Korean message' {
-        Get-Msg -Key 'version.banner' -FormatArgs @('1.2.0') | Should Be '카카오톡 키트 1.2.0'
+        Get-Msg -Key 'version.banner' -FormatArgs @('1.2.1') | Should Be '카카오톡 키트 1.2.1'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -196,7 +196,7 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
     function Assert-StartBatShowsBanner([string]$Folder) {
         $r = Invoke-StartBatInFolder $Folder
         $r.TimedOut | Should Be $false
-        $r.Out | Should Match '카카오톡 키트 1\.2\.0'
+        $r.Out | Should Match '카카오톡 키트 1\.2\.1'
         $r.Out | Should Match '먼저 사용 동의가 필요합니다'
         $r.Out | Should Not Match '실행하지 못했습니다'
         $r.ExitCode | Should Be 1
@@ -240,7 +240,7 @@ Describe 'Bootstrap: kakao.cmd' {
         $r = Invoke-Cli @('version')
         $r.ExitCode | Should Be 0
         $r.Out | Should Match '카카오톡 키트'
-        $r.Out | Should Match '1\.2\.0'
+        $r.Out | Should Match '1\.2\.1'
     }
 
     It 'unknown command exits 1 with a Korean hint' {
