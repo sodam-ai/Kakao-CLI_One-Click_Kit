@@ -92,7 +92,7 @@ Describe 'Log: 오류 보고서' {
             $body = 'ZZZ-BODY'
             $rep = New-KitErrorReport
             $rep | Should Match '26\.9\.0\.5337'
-            $rep | Should Match '1\.1\.0'
+            $rep | Should Match '1\.2\.0'
             $rep | Should Match 'Windows'
             $rep | Should Match 'entry-060'
             $rep | Should Match 'entry-011'

@@ -482,15 +482,16 @@ Describe 'SendCommand: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    It 'kakao send with valid options (--file) stops at the locked sender: exit 3, nothing sent, no state file' {
+    # 승인 뒤(2026-12-15)에는 잠금(종료 코드 3)이 아니라 뒤따르는 가드가 막는다: 목록에 없는 방이면 1, 시험 안 한 카카오톡 버전이면 4. 미리보기라 카카오톡에는 입력하지 않는다.
+    It 'kakao send with valid options (--file) for a room that is not on the list is stopped by the guards, not by a lock: exit 1 (or 4 on an untested version), nothing sent, no state file' {
         Use-TempHome {
             Set-TestConsent
             $file = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-t2-' + [guid]::NewGuid().ToString('N') + '.txt')
             [System.IO.File]::WriteAllText($file, 'hello', (New-Object System.Text.UTF8Encoding($false)))
             try {
                 $r = Invoke-RealCli ('send --room 없는방 --file "' + $file + '" --dry-run')
-                $r.ExitCode | Should Be 3
-                $r.Out | Should Match '아직 열리지 않았습니다'
+                (@(1, 4) -contains $r.ExitCode) | Should Be $true
+                $r.Out | Should Not Match '아직 열리지 않았습니다'
                 Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
             }
             finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
@@ -544,41 +545,44 @@ Describe 'SendCommand: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    It 'kakao version still works and the no-command help now names send as locked' {
+    It 'kakao version still works and the no-command help names send without the old lock note' {
         (Invoke-RealCli 'version').ExitCode | Should Be 0
         $r = Invoke-RealCli ''
         $r.ExitCode | Should Be 1
-        $r.Out | Should Match 'send'
-        $r.Out | Should Match '잠겨 있음'
+        $r.Out | Should Match 'send \(보내기\)'
+        $r.Out | Should Not Match '잠겨 있음'
     }
 }
 
-Describe 'SendCommand: 실제 제공자는 잠겨 있다 (입력 0)' {
-    It 'with the real provider every send call, even a dry run, stops with exit 3 and no state file is written' {
+Describe 'SendCommand: 승인 뒤의 제품 Ready (실제 제공자의 입력은 부르지 않는다)' {
+    It 'with the product Ready value (true after the 2026-12-15 approval) a dry run previews, a call without --yes is refused with exit 1, and no input call is made' {
         Use-TempHome {
             Set-CmdRooms @((New-CmdRoom '테스트방'))
-            foreach ($argv in @(
-                    @('--room', '테스트방', '--text', 'hi', '--dry-run'),
-                    @('--room', '테스트방', '--text', 'hi', '--attempt-id', 'r1', '--yes'))) {
-                $r = Invoke-Send $argv $null
-                $r.Exit | Should Be 3
-                $r.Out | Should Match '아직 열리지 않았습니다'
-            }
+            [bool](& (Get-DefaultSendProvider).Ready) | Should Be $true
+            $f = New-FakeCmdProvider
+            $f.Provider.Ready = (Get-DefaultSendProvider).Ready
+            $r = Invoke-Send @('--room', '테스트방', '--text', 'hi', '--dry-run') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Out | Should Not Match '아직 열리지 않았습니다'
+            $r2 = Invoke-Send @('--room', '테스트방', '--text', 'hi', '--attempt-id', 'r1') $f.Provider
+            $r2.Exit | Should Be 1
+            (Get-InputCalls $f).Count | Should Be 0
             Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json')) | Should Be $false
         }
     }
 }
 
-Describe 'SendCommand: 보낸 글 확인용 내보내기 연결 (Z3, 보내기는 계속 잠김)' {
-    It 'a real run (no test provider) wires the real exporter into the verification hook, and still stops at the sending lock: exit 3, nothing sent' {
+Describe 'SendCommand: 보낸 글 확인용 내보내기 연결 (Z3, 승인 뒤에도 미리보기만 시험)' {
+    It 'a real run (no test provider, dry run only) wires the real exporter into the verification hook and sends nothing: exit 0 preview (or 4 on an untested version), no state file' {
         Use-TempHome {
             Set-CmdRooms @((New-CmdRoom '테스트방'))
             $script:SendExporter = $null
             try {
                 $r = Invoke-Send @('--room', '테스트방', '--text', 'hi', '--dry-run') $null
-                $r.Exit | Should Be 3
-                $r.Out | Should Match '아직 열리지 않았습니다'
+                (@(0, 4) -contains $r.Exit) | Should Be $true
+                $r.Out | Should Not Match '아직 열리지 않았습니다'
                 ($script:SendExporter -is [scriptblock]) | Should Be $true
+                Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json')) | Should Be $false
             }
             finally { $script:SendExporter = $null }
         }

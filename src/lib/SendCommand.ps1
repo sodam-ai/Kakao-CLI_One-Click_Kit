@@ -1,5 +1,5 @@
 ﻿# kakao send 명령 계층: 인자 해석, 본문 읽기, 호출자(사람/AI) 판정, 실행 잠금, 결과 표시.
-# 실제 보내기는 Send.ps1 이 한다. 여기서는 입력을 만들지 않고, 실제 제공자가 잠겨 있는 동안(Ready = $false)에는 어떤 호출도 입력 0 으로 멈춘다.
+# 실제 보내기는 Send.ps1 이 한다. 여기서는 입력을 만들지 않는다. 실제 제공자는 2026-12-15 사용자 승인으로 Ready = $true 이지만, Send.ps1 의 가드(허용 목록·AI 권한·모드·같은 글 막기·포커스 확인·초안 확인)를 모두 통과해야 보낸다.
 # 규칙: 호출자는 --human 이 있고 키보드 입력이 막혀 있지 않을 때만 사람이다. 그 밖에는 모두 AI 로 본다(기본이 더 엄격한 쪽).
 
 $script:SendFileMaxBytes = 8192
@@ -101,7 +101,7 @@ function Write-SendWarnings {
     Clear-KitWarnings
 }
 
-# kakao send 를 실행하고 종료 코드를 돌려준다. -Provider 는 시험이 가짜를 넣는 자리이고, 없으면 실제(잠긴) 제공자를 쓴다.
+# kakao send 를 실행하고 종료 코드를 돌려준다. -Provider 는 시험이 가짜를 넣는 자리이고, 없으면 실제 제공자를 쓴다.
 function Invoke-SendCommand {
     param(
         [string[]]$Argv = @(),

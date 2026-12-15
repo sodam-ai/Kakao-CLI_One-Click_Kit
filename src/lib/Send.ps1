@@ -1,5 +1,5 @@
 ﻿# 메시지 보내기(M8)의 안전 틀. 이 파일은 "입력이 나가기 전에 거절해야 하는 것"과 "입력이 나간 뒤의 결과 분류"를 맡는다.
-# 실제 제공자는 일부러 잠겨 있다: Ready 는 "VerifySent 구현"과 "사람 승인"이 모두 참일 때만 참이고 지금은 둘 다 거짓이라, 부르면 입력 0 으로 멈춘다(종료 코드 3).
+# 실제 제공자의 Ready 는 "VerifySent 구현"과 "사용자 승인"이 모두 참일 때만 참이다. 2026-12-15 사용자가 승인해 두 조건이 모두 참이 되었고(v1.2.0), 그 밖의 안전 가드(허용 목록·AI 권한·모드·같은 글 막기·포커스 확인·초안 확인·허용 키)는 그대로 둔다.
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층, M11)이 잡아야 하고, 잡지 않았으면 여기서 거절한다
 # (간격·시도 기록의 읽기와 쓰기가 한 덩어리로 안전하려면 한 번에 하나의 실행만 있어야 한다).
 # 필요한 부품: Config(Test-RoomAllowed, Find-Room, Get-KitConfig, Move-KitTempIntoPlace), Status(Get-KitMode, Assert-SendAllowedByMode), Room, Clip, Guard, Log.
@@ -8,7 +8,7 @@
 # 결과 객체를 돌려준다: 'confirmed'(보낸 글이 방에 나타난 것을 확인) 또는 'unknown'(입력은 보냈지만 확인 못 함). 'preview'는 -DryRun.
 # 불명일 때 자동 재시도는 없다: 같은 글을 다시 보내면 중복 전송이 되기 때문이다.
 #
-# 풀기 전의 관문(Ready 를 참으로 바꾸기 전에 실제 카카오톡으로 확인해야 하는 것, 모두 미확인):
+# 풀기 전의 관문(Ready 를 참으로 바꾸기 전에 실제 카카오톡으로 확인해야 했던 것. 2026-12-15 사용자 승인으로 풀었고, 아래 "이 확인의 실제 시험" 같은 미확인 항목은 풀린 뒤에도 사람의 첫 실물 보내기에서 확인한다):
 #   (1) 시험 완료(2026-11-15, 5342): 키트가 Enter 로 연 방 창은 입력란이 이미 키보드 포커스를 갖고 있다. 그래서 좌표 클릭 없이 UI 자동화로 포커스를 읽어 확인한다(Confirm-InputFocus).
 #       이 확인의 실제 카카오톡 시험은 열기→보내기→확인→닫기 끝까지 시험(④) 때 한다.
 #   (2) 시험 완료(2026-11-14, 5342): 방 창을 닫았다 열어도 쓰다 만 글(초안)이 남는다. 그래서 위의 "입력란이 비었다는 확인"을 둔다:
@@ -34,12 +34,12 @@ $script:SendSettleMs = 800
 # 입력란이 키보드 포커스를 갖기를 기다리는 시간과 확인 간격(밀리초). 포커스 확인은 읽기만 하며 키·클릭은 없다.
 $script:SendFocusWaitMs = 2000
 $script:SendFocusPollMs = 100
-# Ready(실제 보내기 열기)의 두 조건. 둘 다 거짓으로 출고한다. 참으로 바꾸는 것은 사람 승인 뒤의 별도 작업이다.
+# Ready(실제 보내기 열기)의 두 조건. 둘 다 참으로 출고한다(SendReadyApproved 는 2026-12-15 사용자 승인으로 참이 되었다).
 #  - SendVerifySentImplemented: 보낸 글을 방에서 확인하는 일(VerifySent)이 만들어지고 실제로 시험된 뒤에만 참. 없으면 모든 전송이 "불명"이 되어 같은 글을 다시 보내게 된다.
 #    (2026-11-20 참으로 바꿈: 내보내기 제공자를 명령 계층(SendCommand)에서 연결했고, 실제 카카오톡 D3 에서 "확인됨, 정확히 1건 일치"를 1회 확인했다.)
-#  - SendReadyApproved: 방 열기 → 보내기 → 확인 → 닫기 전체를 사람 승인 아래 실제 카카오톡에서 끝까지 시험하고, 사람이 열기로 정한 뒤에만 참.
+#  - SendReadyApproved: 사용자가 보내기를 열기로 승인한 뒤에만 참(2026-12-15 승인). 승인은 다른 가드를 대신하지 않는다: 허용 목록·AI 권한(aiSend·noDraft)·canSend·동의·모드·같은 글 막기·포커스 확인·초안 확인·허용 키는 그대로 적용된다.
 $script:SendVerifySentImplemented = $true
-$script:SendReadyApproved = $false
+$script:SendReadyApproved = $true
 # 보낸 글 확인에 쓸 내보내기 제공자(param($room, $since) 로 메시지 목록을 돌려주는 블록). 아직 없다($null) = 항상 불명. 시험이 가짜를 끼운다.
 $script:SendExporter = $null
 
@@ -49,6 +49,16 @@ function Get-SendUnmetReadyConditions {
     if (-not ($script:SendVerifySentImplemented -is [bool] -and $script:SendVerifySentImplemented -eq $true)) { $unmet += 'VerifySent' }
     if (-not ($script:SendReadyApproved -is [bool] -and $script:SendReadyApproved -eq $true)) { $unmet += 'Approval' }
     return $unmet
+}
+
+# 입력란 읽기 결과(돌려준 값 전부)를 한 낱말로 줄인다: 하나라도 draft 글자면 'draft', 글자 'empty' 하나뿐이면 'empty', 그 밖(못 읽음·애매함·여러 값)은 'other'.
+# 글자일 때만 비교한다(배열 비교는 다른 형을 글자로 바꿔 우연히 같다고 볼 수 있다).
+function Get-SendBoxStateKind {
+    param($States)
+    $list = @($States)
+    if (@($list | Where-Object { $_ -is [string] -and [string]::Equals($_, 'draft', [System.StringComparison]::Ordinal) }).Count -gt 0) { return 'draft' }
+    if ($list.Count -eq 1 -and $list[0] -is [string] -and [string]::Equals($list[0], 'empty', [System.StringComparison]::Ordinal)) { return 'empty' }
+    return 'other'
 }
 
 # 방 창을 앞으로 올리고 입력란에 키보드 포커스가 있는지 읽어 확인한다. 키도 클릭도 하지 않고, 포커스를 직접 옮기지도 않는다(읽기만).
@@ -96,7 +106,7 @@ function Get-DefaultFocusProvider {
 function Get-DefaultSendProvider {
     $ErrorActionPreference = 'Stop'
     return @{
-        # 두 조건(VerifySent 구현, 사람 승인)이 모두 채워질 때만 참이다. 지금은 사람 승인이 거짓이라 실제 보내기는 잠겨 있다(Get-SendUnmetReadyConditions).
+        # 두 조건(VerifySent 구현, 사용자 승인)이 모두 채워질 때만 참이다. 2026-12-15 사용자 승인으로 둘 다 참이다(Get-SendUnmetReadyConditions). 이것만으로는 보내지 않고, 뒤따르는 가드가 모두 통과해야 한다.
         Ready      = { @(Get-SendUnmetReadyConditions).Count -eq 0 }
         Mode       = { Get-KitMode }
         # 보내기를 시작할 때 기록에 남길 카카오톡 버전(읽기만). 읽지 못하거나 레지스트리·실행 파일 값이 다르면 'unknown'.
@@ -390,7 +400,7 @@ function Send-KakaoMessage {
                 & $Provider.WaitIdle
             }
             # 보낼 글을 입력하기 전에 방의 대화 목록을 읽어 둔다. 보낸 뒤 목록과 비교해야만 확인됨이 되기 때문이다(한 번의 내보내기로는 확인하지 않는다).
-            # 주의: 목록을 읽는 일 자체가 내보내기라서 Ctrl+S·붙여넣기·Enter 를 쓴다(글 입력 키가 아니다). 저장 창이 닫힌 뒤 입력란 포커스가 돌아오는지는 실제 카카오톡에서 확인하지 못했다.
+            # 주의: 목록을 읽는 일 자체가 내보내기라서 Ctrl+S·붙여넣기·Enter 를 쓴다(글 입력 키가 아니다). 저장 창이 닫힌 뒤 입력란 포커스가 돌아오는지는 실제 카카오톡에서 확인하지 못했다(돌아오지 않으면 바로 아래 FocusInput 의 포커스 확인이 키 0 으로 멈춘다: 시험 'regain focus').
             # 읽지 못하거나 읽는 장치가 없으면 키를 하나도 보내지 않고 멈춘다(보낸 뒤 확인할 수 없는 채로 보내면 같은 글을 다시 보내게 된다).
             # 같은 글 지문은 아직 기록하기 전이라 이 멈춤은 같은 글을 막지 않는다. 키트가 내는 멈춤(사람 손 감지, 창 확인 등)은 그 이유 그대로 알린다.
             $baseline = $null
@@ -404,6 +414,17 @@ function Send-KakaoMessage {
                 if ($null -eq $item -or $item -is [string] -or $item -is [ValueType]) { throw (New-KitError -Key 'send.baselineFailed' -ExitCode 2) }
             }
             [void](& $Provider.FocusInput ([long]$opened.Hwnd) $title)
+
+            # 붙여넣기 바로 전에 입력란을 한 번 더 읽는다(K-071 검토). 처음 확인 뒤 사람 답을 기다리고(WaitIdle) 기준 목록을 읽는 동안 입력란에 새 글이 생길 수 있고,
+            # 포커스 확인만으로는 그 글을 알 수 없다. draft 가 보이면 사람·AI 모두 키 0 으로 멈춘다. 처음에 분명히 비어 있다고 읽었다면 이번에도 분명히 비어 있어야 한다:
+            # 못 읽거나 애매하거나 던지면 멈춘다. 처음에도 못 읽었던(unknown) 환경은 그 확인만 건너뛰는 기존 약속을 그대로 두되, draft 가 보이면 멈춘다.
+            # 같은 글 지문은 아직 기록하기 전이라 이 멈춤은 같은 글을 막지 않는다.
+            $firstKind = Get-SendBoxStateKind -States $inputStates
+            $recheckStates = $null
+            try { $recheckStates = @(& $Provider.ReadInputState ([long]$opened.Hwnd) $title) } catch { $recheckStates = $null }
+            $recheckKind = if ($null -eq $recheckStates) { 'unreadable' } else { Get-SendBoxStateKind -States $recheckStates }
+            if ($recheckKind -ceq 'draft') { throw (New-KitError -Key 'send.draftFound' -ExitCode 2) }
+            if ($firstKind -ceq 'empty' -and $recheckKind -cne 'empty') { throw (New-KitError -Key 'send.draftRecheck' -ExitCode 2) }
 
             # 키가 하나라도 나갔으면 중간에 멈춰도 오류가 아니라 '불명'이고 다시 시도하지 않는다. 하나도 안 나갔으면 "실패"(예외)다.
             # 보낸 분(내보낸 시각은 지역 시각의 분 단위). 키가 나가기 바로 전에 잡는다.

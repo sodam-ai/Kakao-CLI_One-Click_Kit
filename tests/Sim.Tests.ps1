@@ -728,42 +728,35 @@ Describe '압축 시험(가짜 카카오톡)' {
     $send += New-SimCase 'human-option-with-stdin' @{ Cmd = 'send'; Via = 'stdin'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
     It '보내기(가짜 환경): <name>' -TestCases $send { param($name, $c) Assert-SimScene $c }
 
-    $locked = @()
+    # K-071(2026-12-15): 사용자 승인으로 제품의 Ready 가 참이 되었다. 제품의 실제 제공자는 부르지 않고(실제 카카오톡 입력으로 이어질 수 있다),
+    # 가짜 환경 제공자에 제품의 Ready 값만 끼워 넣어 가드가 그대로 막는지 본다.
+    $unlocked = @()
     foreach ($way in $ways) {
-        foreach ($extra in 'yes', 'dry-run', 'no-yes') { $locked += @{ name = "$($way.Label) $extra"; way = $way.Base; extra = $extra } }
+        foreach ($extra in 'ok', 'dry-run', 'no-yes', 'unverified-version', 'normal-room') { $unlocked += @{ name = "$($way.Label) $extra"; way = $way.Base; extra = $extra } }
     }
-    It '제품 상태에서는 send 가 잠겨 있다: <name>' -TestCases $locked {
+    It '제품 Ready 는 승인 뒤 참이다(실제 제공자는 부르지 않는다)' {
+        $script:SendReadyApproved | Should Be $true
+        @(Get-SendUnmetReadyConditions).Count | Should Be 0
+        [bool](& (Get-DefaultSendProvider).Ready) | Should Be $true
+    }
+    It '제품 Ready 를 끼워도 가드는 그대로다(가짜 환경): <name>' -TestCases $unlocked {
         param($name, $way, $extra)
-        $sim = $global:KitSim
-        $sim.Scenes++; $sim.RealCalls = 0; $sim.LockHeld = $false; $sim.Redirected = [bool]$way.Redirected; $sim.Out.Clear(); $sim.W = New-SimWorld
-        $script:SendReadyApproved | Should Be $false
-        (@(Get-SendUnmetReadyConditions) -contains 'Approval') | Should Be $true
-        [bool](& (Get-DefaultSendProvider).Ready) | Should Be $false
-        $argvExtra = @('--attempt-id', 'sim-1')
-        if ($extra -eq 'yes') { $argvExtra += '--yes' }
-        if ($extra -eq 'dry-run') { $argvExtra += '--dry-run' }
-        if ($way.Human) { $argvExtra += '--human' }
-        Use-TempHome {
-            Set-SimConfig @{ Type = 'self'; AiRead = $true; AiSend = $true; NoDraft = $true }
-            $argv = @('--room', $script:SimRoom) + $argvExtra
-            if ($way.Via -eq 'stdin') { $sim.Body = $script:SimMark; $argv += '--stdin' }
-            else {
-                $file = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'body.txt')
-                [System.IO.File]::WriteAllText($file, $script:SimMark, (New-Object System.Text.UTF8Encoding($false)))
-                $argv += @('--file', $file)
-            }
-            $script:simExit = Invoke-SendCommand -Argv $argv
-            $script:simFiles = Read-SimArtifacts
+        $shown = if ($way.Via -eq 'stdin') { '-' } else { $script:SimRoom }
+        $who = if ($way.Via -eq 'stdin') { '비공개' } else { $script:SimRoom }
+        $case = switch ($extra) {
+            'ok'                 { New-SimCase $name $way @{ Exit = '0'; Sent = 1; Msg = 'send.confirmed'; MsgArgs = @($shown) } }
+            'dry-run'            { New-SimCase $name $way @{ Exit = '0'; NoKeys = $true; Msg = 'send.preview'; MsgArgs = @($shown); DryRun = $true } }
+            'no-yes'             { New-SimCase $name $way @{ Exit = '1'; NoKeys = $true; Msg = 'send.confirmRequired'; NoYes = $true } }
+            'unverified-version' { New-SimCase $name $way @{ Exit = '4'; NoKeys = $true; Msg = 'error.sendLocked'; World = @{ Mode = 'readonly' } } }
+            'normal-room'        { New-SimCase $name $way @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } } }
         }
-        $script:simExit | Should Be 3
-        $sim.RealCalls | Should Be 0
-        $sim.W.Keys.Count | Should Be 0
-        $out = @($sim.Out.ToArray())
-        # 잠금 사유: 화면의 '아직 열리지 않았다' 안내와 기록의 종료 코드 3 한 줄.
-        ($out -ccontains (Get-Msg -Key 'send.notReady')) | Should Be $true
-        @($script:simFiles.Log | Where-Object { $_.EndsWith('stopped exit=3 reason=send.notReady') }).Count | Should Be 1
-        # 화면·기록·그 밖의 파일 어디에도 방 이름·대화 표식이 없다(예외 없음).
-        Get-SimLeakCount @{ Out = $out; Log = $script:simFiles.Log; Other = $script:simFiles.Other } $true | Should Be 0
+        $orig = $script:SimSend
+        try {
+            $script:SimSend = $orig.Clone()
+            $script:SimSend.Ready = (Get-DefaultSendProvider).Ready
+            Assert-SimScene $case.c
+        }
+        finally { $script:SimSend = $orig }
     }
 
     It '장면 수는 200건 이상이다' {

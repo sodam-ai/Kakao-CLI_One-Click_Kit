@@ -240,7 +240,7 @@ function Export-KakaoRoomMessages {
 }
 
 # 보내기(Send)의 내보내기 훅($script:SendExporter)에 넣을 스크립트 블록: 방 이름과 보낸 분을 받아 그 방의 메시지 목록을 돌려준다.
-# kakao send 명령이 실제 실행일 때 연결한다(SendCommand.ps1). 보내기는 잠겨 있어 지금은 불리지 않는다.
+# kakao send 명령이 실제 실행일 때 연결한다(SendCommand.ps1). 보내기 전·후에 보낸 글을 확인할 때 불린다(사용자 승인으로 보내기가 열린 뒤 2026-12-15).
 function Get-DefaultSendExporter {
     return { param($room, $since) Export-KakaoRoomMessages -Room ([string]$room) }
 }

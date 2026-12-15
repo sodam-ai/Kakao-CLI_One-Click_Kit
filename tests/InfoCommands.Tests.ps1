@@ -355,7 +355,7 @@ Describe 'status: 읽기만 하는 점검' {
             Set-InfoRooms @((New-InfoRoom 'a방' $true), (New-InfoRoom 'b방' $false))
             $r = Run-Info { Invoke-StatusCommand -Argv @() -InstallProvider (New-FakeInstall '26.9.0.5337' $true) -VerifiedList @('26.9.0.5337') -SendProvider (New-FakeSend $true) }
             $r.Exit | Should Be 0
-            $r.Out | Should Match '키트 버전: 1\.1\.0'
+            $r.Out | Should Match '키트 버전: 1\.2\.0'
             $r.Out | Should Match '카카오톡 버전: 26\.9\.0\.5337'
             $r.Out | Should Match '카카오톡 실행 중: 예'
             $r.Out | Should Match '보내기 모드: 전체'
@@ -455,13 +455,13 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    It 'status --json은 동의 전에도 허용된 필드와 실제 보내기 잠금만 반환한다' {
+    It 'status --json은 동의 전에도 허용된 필드와 보내기 잠금 여부(승인 뒤 거짓)만 반환한다' {
         Use-TempHome {
             $d = (Read-InfoJson 'status --json').data
             ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion,kakaoVersion,installed,running,mode,roomCount,sendLocked'
             $d.kitVersion | Should Be (Get-KitVersion)
             $d.roomCount | Should Be 0
-            ($d.sendLocked -is [bool] -and $d.sendLocked) | Should Be $true
+            ($d.sendLocked -is [bool] -and -not $d.sendLocked) | Should Be $true
             $d.mode | Should Match '^(full|readonly)$'
             Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
         }
@@ -683,8 +683,8 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $r.Out | Should Match '허용된 방이 없습니다'
             $s = Invoke-RealInfoCli 'status'
             $s.ExitCode | Should Be 0
-            $s.Out | Should Match '키트 버전: 1\.1\.0'
-            $s.Out | Should Match '실제 보내기는 아직 잠겨'
+            $s.Out | Should Match '키트 버전: 1\.2\.0'
+            $s.Out | Should Not Match '실제 보내기는 아직 잠겨'
             foreach ($c in 'read', 'search', 'rooms', 'version extra', 'status extra') {
                 $x = Invoke-RealInfoCli $c
                 $x.ExitCode | Should Be 1
