@@ -32,6 +32,47 @@ function Get-PublishedVersion([string]$Text) {
     if ($p.Count -eq 0) { return $null }
     return $p[0].Version
 }
+# K-075 PR 01 재작업: 설명서 머리말(맨 위 14줄)에는 후보판 상태 문구가 정확히 하나 있어야 한다.
+#  후보판 없음 -> "후보판 없음(키트 버전 X 은 이미 게시됨)" / "no candidate (kit version X is already published)"
+#  후보판 있음 -> "후보판 vX 은 병합 뒤 게시 예정(아직 게시 안 됨)" / "candidate vX is to be published after the merge (not published yet)"
+function Get-CandidateStatus([string]$Text, [string]$Lang) {
+    $head = (($Text -split "`n") | Select-Object -First 14) -join "`n"
+    if ($Lang -eq 'ko') {
+        $none = '후보판 없음\(키트 버전 (\d+\.\d+\.\d+) 은 이미 게시됨\)'
+        $cand = '후보판 v(\d+\.\d+\.\d+) 은 병합 뒤 게시 예정\(아직 게시 안 됨\)'
+    } else {
+        $none = 'no candidate \(kit version (\d+\.\d+\.\d+) is already published\)'
+        $cand = 'candidate v(\d+\.\d+\.\d+) is to be published after the merge \(not published yet\)'
+    }
+    $n = @([regex]::Matches($head, $none)); $c = @([regex]::Matches($head, $cand))
+    if ($n.Count -eq 1 -and $c.Count -eq 0) { return [pscustomobject]@{ Kind = 'none'; Version = $n[0].Groups[1].Value } }
+    if ($c.Count -eq 1 -and $n.Count -eq 0) { return [pscustomobject]@{ Kind = 'candidate'; Version = $c[0].Groups[1].Value } }
+    return [pscustomobject]@{ Kind = 'invalid'; Version = '' }
+}
+# 본문에서 "게시했다" 류 표현이 게시된 가장 높은 버전보다 높은 번호에 붙은 문장을 모은다(예정·아직·않음 같은 말이 있는 문장은 후보판 설명이라 뺀다).
+# 번호는 X.Y.Z 세 마디만 본다(카카오톡 버전 26.10.0.5364 같은 네 마디는 제외).
+function Get-FalsePublishedClaims([string]$Body, [version]$Published) {
+    $said = '게시(?:했|됐|돼|되었|되어|된|하였)|올렸|올라가|올라와|올라갔|공개했|배포했|출시|\b(?:has|have|had) been (?:published|released)|\b(?:was|were|is|are) (?:published|released)|\bpublished (?:as|on)\b|\bis out\b|\bwent live\b|\bshipped\b'
+    $hedge = '예정|아직|않|없|준비|\bwill\b|\bto be\b|\bnot\b|\bno\b|\byet\b'
+    $claims = @()
+    foreach ($sentence in [regex]::Split($Body, '(?<=[.!?。])\s+|\r?\n')) {
+        if (-not [regex]::IsMatch($sentence, $said)) { continue }
+        if ([regex]::IsMatch($sentence, $hedge)) { continue }
+        foreach ($m in [regex]::Matches($sentence, '(?<!\d)(?<!\d\.)v?(\d+\.\d+\.\d+)(?!\d)(?!\.\d)')) {
+            if ([version]$m.Groups[1].Value -gt $Published) { $claims += $sentence.Trim(); break }
+        }
+    }
+    return @($claims)
+}
+# 후보판 항목("병합 뒤 게시 예정")이 말하는 선언 시험 수들(게시된 항목은 게시 당시 수치를 그대로 두므로 보지 않는다).
+function Get-CandidateDeclaredCounts([string]$Text) {
+    $nums = @()
+    foreach ($x in @(Get-ChangelogEntries $Text | Where-Object { $_.Ok -and $_.Marker -ne '게시됨' })) {
+        $sec = [regex]::Match($Text, '(?ms)^## v' + [regex]::Escape($x.Version.ToString()) + ' \(.*?(?=^## v|\z)')
+        foreach ($m in [regex]::Matches($sec.Value, '선언 (\d+)개')) { $nums += [int]$m.Groups[1].Value }
+    }
+    return @($nums)
+}
 # 머리줄 형식·순서와, 키트 버전과 게시판의 관계를 검사한다. 문제가 없으면 빈 목록.
 #  같다 -> 그 버전은 게시됨이고 후보판은 없다 / 키트 버전이 더 높다 -> 맨 위에 그 버전 하나만 "병합 뒤 게시 예정" / 더 낮다 -> 잘못.
 function Get-ChangelogProblems([string]$Text, [string]$KitVersion) {
@@ -365,6 +406,12 @@ Describe 'README: 내용이 실제와 같다' {
         $kit = Get-KitVersion
         $published = Get-PublishedVersion $text
         @(Get-ChangelogProblems $text $kit).Count | Should Be 0
+        # 설명서 머리말(한·영)의 후보판 상태 문구가 CHANGELOG 와 맞아야 한다: 같으면 "후보판 없음", 높으면 "후보판 vX 은 병합 뒤 게시 예정".
+        foreach ($d in $docs.Values) {
+            $st = Get-CandidateStatus (Read-Utf8 $d.Md) $d.Lang
+            if ([version]$kit -eq $published) { $st.Kind | Should Be 'none' } else { $st.Kind | Should Be 'candidate' }
+            $st.Version | Should Be $kit
+        }
         if ([version]$kit -gt $published) {
             # 후보판: 설명서의 최근 시험판 안내가 후보판을 게시됐다고 하면 안 된다.
             foreach ($d in $docs.Values) {
@@ -381,6 +428,44 @@ Describe 'README: 내용이 실제와 같다' {
         @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, $cand)`n## v1.2.1 (2026-12-15, $pub)" '1.2.1').Count | Should BeGreaterThan 0
         @(Get-ChangelogProblems "## v1.2.0 (2026-12-15, $cand)`n## v1.2.1 (2026-12-15, $pub)" '1.2.1').Count | Should BeGreaterThan 0
         @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, $pub)" '1.2.0').Count | Should BeGreaterThan 0
+        # 머리말 상태 문구 규칙도 가짜 머리말로 확인한다(없음·후보판·둘 다·하나도 없음·한영 뒤섞임).
+        (Get-CandidateStatus '후보판 없음(키트 버전 1.2.1 은 이미 게시됨)' 'ko').Kind | Should Be 'none'
+        (Get-CandidateStatus '후보판 v1.3.0 은 병합 뒤 게시 예정(아직 게시 안 됨)' 'ko').Version | Should Be '1.3.0'
+        (Get-CandidateStatus '후보판 없음(키트 버전 1.2.1 은 이미 게시됨) 후보판 v1.3.0 은 병합 뒤 게시 예정(아직 게시 안 됨)' 'ko').Kind | Should Be 'invalid'
+        (Get-CandidateStatus '키트 버전 1.2.1(시험판)' 'ko').Kind | Should Be 'invalid'
+        (Get-CandidateStatus 'no candidate (kit version 1.2.1 is already published)' 'en').Kind | Should Be 'none'
+        (Get-CandidateStatus 'candidate v1.3.0 is to be published after the merge (not published yet)' 'en').Version | Should Be '1.3.0'
+        (Get-CandidateStatus '후보판 없음(키트 버전 1.2.1 은 이미 게시됨)' 'en').Kind | Should Be 'invalid'
+    }
+
+    # K-075 PR 01 재작업: 최신판 두 문장 말고 다른 표현("v1.3.0 시험판을 게시했습니다", "v1.3.0 has been published")으로도 게시된 번호보다 높은 번호를 게시됐다고 쓰면 안 된다.
+    It 'the guide never describes a version newer than the published one as published, in any wording (counter-examples in both languages)' {
+        $published = Get-PublishedVersion (Read-Utf8 $changelogPath)
+        $published | Should Not BeNullOrEmpty
+        $bodies = @{}
+        foreach ($d in $docs.Values) {
+            $body = (@((Read-Utf8 $d.Md) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })) -join "`n"
+            $bodies[$d.Lang] = $body
+            @(Get-FalsePublishedClaims $body $published).Count | Should Be 0
+        }
+        # 반례: 진짜 설명서 본문에 높은 번호를 "게시" 표현으로 덧붙이면 잡혀야 한다.
+        $higher = ('{0}.{1}.{2}' -f ($published.Major + 1), 0, 0)
+        @(Get-FalsePublishedClaims ($bodies['ko'] + "`n본문에서 v$higher 시험판을 게시했습니다.") $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims ($bodies['en'] + "`nIn the text v$higher has been published.") $published).Count | Should Be 1
+        # 반례(한국어): 여러 표현.
+        @(Get-FalsePublishedClaims 'v1.3.0 시험판을 게시했습니다.' $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims '`v1.3.0` 은 GitHub 에 올라와 있습니다.' $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims 'v1.2.1 과 v1.3.0 시험판을 모두 공개했습니다.' $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims 'v1.3.0 은 병합 뒤 게시 예정입니다.' $published).Count | Should Be 0
+        @(Get-FalsePublishedClaims 'v1.3.0 은 아직 게시하지 않았습니다.' $published).Count | Should Be 0
+        @(Get-FalsePublishedClaims 'v1.2.1 시험판을 게시했습니다.' $published).Count | Should Be 0
+        # 반례(영어).
+        @(Get-FalsePublishedClaims 'v1.3.0 has been published.' $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims 'The pre-release 1.3.0 was released today.' $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims 'Release v1.3.0 is out now' $published).Count | Should Be 1
+        @(Get-FalsePublishedClaims 'candidate v1.3.0 is to be published after the merge (not published yet)' $published).Count | Should Be 0
+        @(Get-FalsePublishedClaims 'v1.2.1 has been published.' $published).Count | Should Be 0
+        @(Get-FalsePublishedClaims 'KakaoTalk 26.10.0.5364 was released.' $published).Count | Should Be 0
     }
 
     # K-075 PR 01 (A5): 종료 코드 표의 번호 모음은 코드가 실제로 돌려주는 번호 모음과 같아야 한다.
@@ -413,8 +498,9 @@ Describe 'README: 내용이 실제와 같다' {
         }
     }
 
-    # K-075 PR 01: 선언된 시험 수는 CHANGELOG(지금 키트 버전 항목)·설명서 맨 위·설명서 표·실제 It 개수가 모두 같아야 한다.
-    It 'the declared test count in the CHANGELOG entry of the current version and in the guide header equals the real count' {
+    # K-075 PR 01: 현재 선언된 시험 수는 설명서 맨 위(한·영)와 실제 It 개수가 같아야 한다(표의 수는 아래 시험이 본다).
+    # CHANGELOG 의 게시된 항목은 게시 당시 수치를 그대로 둔다(현재 수로 강제하지 않는다). 후보판 항목("병합 뒤 게시 예정")이 수를 말하면 그것만 현재 수와 같아야 한다.
+    It 'the declared test count in the guide header equals the real count; a CHANGELOG candidate entry, if it states one, too, but published entries keep their own' {
         $total = 0
         foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $kitRoot 'tests') -Filter '*.Tests.ps1' -File)) { $total += [regex]::Matches((Read-Utf8 $f.FullName), "(?m)^\s+It '").Count }
         $total | Should BeGreaterThan 0
@@ -425,13 +511,11 @@ Describe 'README: 내용이 실제와 같다' {
             $m.Count | Should Be 1
             [int]$m[0].Groups[1].Value | Should Be $total
         }
-        $kit = Get-KitVersion
-        $changelog = Read-Utf8 $changelogPath
-        $sec = [regex]::Match($changelog, '(?ms)^## v' + [regex]::Escape($kit) + ' \(.*?(?=^## v|\z)')
-        $sec.Success | Should Be $true
-        $n = @([regex]::Matches($sec.Value, '선언 (\d+)개'))
-        $n.Count | Should Be 1
-        [int]$n[0].Groups[1].Value | Should Be $total
+        foreach ($n in @(Get-CandidateDeclaredCounts (Read-Utf8 $changelogPath))) { $n | Should Be $total }
+        # 규칙 확인: 게시된 항목의 수치는 보지 않고, 후보판 항목의 수치만 본다.
+        $pub = '시험판 게시됨'; $cand = '시험판 병합 뒤 게시 예정'
+        @(Get-CandidateDeclaredCounts "## v1.3.0 (2026-12-20, $cand)`n- 시험 (선언 1000개)`n## v1.2.1 (2026-12-15, $pub)`n- 시험 (선언 993개)") -join ',' | Should Be '1000'
+        @(Get-CandidateDeclaredCounts "## v1.2.1 (2026-12-15, $pub)`n- 시험 (선언 993개)").Count | Should Be 0
     }
 
     It 'lists the real number of tests per test file and in total' {
