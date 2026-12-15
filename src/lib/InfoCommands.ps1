@@ -87,7 +87,8 @@ function Invoke-InfoGuarded {
         if ($Json) { return (Write-InfoJsonError -Name $Name -Exception $_.Exception) }
         Write-InfoWarnings
         Write-Host $_.Exception.Message
-        Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $_.Exception.ExitCode)
+        # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록을 남기지 않는다(W15/A7).
+        if ($_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $_.Exception.ExitCode) }
         return [int]$_.Exception.ExitCode
     }
     catch {
@@ -247,22 +248,50 @@ function Invoke-SearchCommand {
         })
 }
 
+# 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
+function Test-KitFolderOnPath {
+    param([AllowNull()][string]$PathValue = $env:PATH, [string]$KitRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $root = $KitRoot.TrimEnd('\')
+    foreach ($entry in ([string]$PathValue).Split(';')) {
+        $e = $entry.Trim().Trim('"').TrimEnd('\')
+        if ($e.Length -gt 0 -and [string]::Equals($e, $root, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+# 데이터 폴더는 실제 경로를 내지 않는다: 기본 위치인지 KAKAO_KIT_HOME 으로 바꾼 것인지만 알린다.
+function Get-StatusDataDirText {
+    if ($env:KAKAO_KIT_HOME) { return 'KAKAO_KIT_HOME 지정' }
+    return '%LOCALAPPDATA%\KakaoKit'
+}
+
 # 설치 정보는 한 번만 읽고 같은 버전으로 모드를 판정한다. 경로와 방 이름은 내보내지 않는다.
+# sendLocked: 실제 보내기가 AI 에게 잠겨 있는가(보내기 승인이 없거나 시험해 본 적 없는 카카오톡 버전이라 읽기 전용이면 참). sendAllowed 는 그 반대다.
+# consent 는 동의했는지만(날짜는 내지 않는다). pathRegistered·callName 은 이 터미널에서 kakao 를 바로 부를 수 있는지다(레지스트리는 읽지 않는다).
 function Get-StatusJsonData {
-    param([hashtable]$InstallProvider = (Get-KakaoInstallProvider))
+    param([hashtable]$InstallProvider = (Get-KakaoInstallProvider), [hashtable]$SendProvider, [AllowNull()][string]$PathValue = $env:PATH, [string]$KitRoot)
     $ErrorActionPreference = 'Stop'
     $info = Get-KakaoInstallInfo -Provider $InstallProvider
     $known = $info.Source -ne 'error'
     $version = if ($info.Version -cmatch '\A[0-9]+(?:\.[0-9]+)+\z') { $info.Version }
-    $send = Get-DefaultSendProvider
+    $send = if ($null -ne $SendProvider) { $SendProvider } else { Get-DefaultSendProvider }
+    $mode = if (Test-KakaoVersionVerified -Version $version) { 'full' } else { 'readonly' }
+    $locked = (-not [bool](& $send.Ready)) -or ($mode -cne 'full')
+    $onPath = if ($PSBoundParameters.ContainsKey('KitRoot')) { Test-KitFolderOnPath -PathValue $PathValue -KitRoot $KitRoot } else { Test-KitFolderOnPath -PathValue $PathValue }
     return [ordered]@{
         kitVersion = Get-KitVersion
         kakaoVersion = $version
         installed = if ($known) { $info.Installed } else { $null }
         running = if ($known) { $info.Running } else { $null }
-        mode = if (Test-KakaoVersionVerified -Version $version) { 'full' } else { 'readonly' }
+        mode = $mode
         roomCount = @(Get-ConfigRooms -Config (Get-KitConfig)).Count
-        sendLocked = -not [bool](& $send.Ready)
+        consent = [bool](Test-KitConsent)
+        sendLocked = $locked
+        sendAllowed = -not $locked
+        dataDir = Get-StatusDataDirText
+        dataDirCustom = [bool]$env:KAKAO_KIT_HOME
+        pathRegistered = $onPath
+        callName = if ($onPath) { 'kakao' } else { '.\kakao.cmd' }
     }
 }
 
@@ -296,6 +325,15 @@ function Invoke-StatusCommand {
             Write-Host (Get-Msg -Key 'status.aiRead' -FormatArgs @($aiRead))
             Write-Host (Get-Msg -Key 'status.aiSend' -FormatArgs @($aiSend))
             if (-not [bool](& $send.Ready)) { Write-Host (Get-Msg -Key 'status.sendLocked') }
+            # 같은 정보를 더 보여 주고, 막힌 줄 옆에 다음 명령을 한 줄 적는다(--json 의 consent·dataDir·callName 과 같은 내용).
+            $consented = [bool](Test-KitConsent)
+            Write-Host (Get-Msg -Key 'status.consent' -FormatArgs @($(if ($consented) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' })))
+            if (-not $consented) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @('kakao consent --human')) }
+            if ($names.Count -eq 0) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @('kakao rooms add <방 이름> --type normal --human')) }
+            Write-Host (Get-Msg -Key 'status.dataDir' -FormatArgs @(Get-StatusDataDirText))
+            $onPath = Test-KitFolderOnPath
+            Write-Host (Get-Msg -Key 'status.call' -FormatArgs @($(if ($onPath) { 'kakao' } else { '.\kakao.cmd' })))
+            if (-not $onPath) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @('kakao path add --human')) }
             return 0
         })
 }

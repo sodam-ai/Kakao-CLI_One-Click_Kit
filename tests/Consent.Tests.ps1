@@ -36,10 +36,10 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
 }
 
 Describe 'Consent: 게이트 (Invoke-ConsentGate)' {
-    It 'stops with exit 1 and the consent message before consent, and lets the command through after consent' {
+    It 'stops with exit 5 and the consent message before consent, and lets the command through after consent' {
         Use-TempHome {
             $r = @(Invoke-ConsentGate 6>&1)
-            ($r | Where-Object { $_ -is [int] })[0] | Should Be 1
+            ($r | Where-Object { $_ -is [int] })[0] | Should Be 5
             (@($r | Where-Object { $_ -isnot [int] }) -join "`n") | Should Match '동의'
             Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
             Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @() })
@@ -161,11 +161,11 @@ Describe 'Consent: kakao consent (동의 확인과 받기)' {
 Describe 'Consent: 사람만 동의할 수 있다 (입력이 막힌 곳에서는 거부)' {
     Mock Test-InputRedirected { $true }
 
-    It 'kakao consent --human is refused when the keyboard is not attached: exit 1, no question, nothing recorded' {
+    It 'kakao consent --human is refused when the keyboard is not attached: exit 7, no question, nothing recorded' {
         Use-TempHome {
             $a = New-AnswerProvider '동의합니다'
             $r = Invoke-Consent @('--human') $a.Provider
-            $r.Exit | Should Be 1
+            $r.Exit | Should Be 7
             $r.Out | Should Match '키보드'
             $a.Asked | Should Be 0
             Test-KitConsent | Should Be $false
@@ -300,7 +300,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
     It '동의 전에는 대소문자와 관계없이 메뉴를 열지 않는다' {
         Use-TempHome {
             $r = Invoke-RealConsentCli 'MeNu'
-            $r.ExitCode | Should Be 1
+            $r.ExitCode | Should Be 5
             $r.Out | Should Match '사용 동의가 필요합니다'
             $r.Out | Should Not Match '더 보기'
             Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
@@ -331,7 +331,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             $files = @($log, "$log.1", "$log.2", "$log.3")
             $before = (Get-FileHash -LiteralPath $files).Hash
             $r = Invoke-RealConsentCli 'menu'
-            $r.ExitCode | Should Be 1
+            $r.ExitCode | Should Be 5
             $r.Out | Should Match '사용 동의가 필요합니다'
             ((Get-FileHash -LiteralPath $files).Hash -join ',') | Should Be ($before -join ',')
         }
@@ -355,7 +355,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
                 $answers.Dequeue()
             }
             $out = @(Invoke-MenuAction 'rooms.2' 6>&1)
-            $out[-1] | Should Be 1
+            $out[-1] | Should Be 5
             ($out -join '') | Should Match '먼저 사용 동의가 필요합니다'
             @(Get-ConfigRooms (Get-KitConfig)).Count | Should Be 0
             Test-Path (Get-KitPaths).LogsDir | Should Be $false
@@ -373,30 +373,30 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
                 $r.Out | Should Match '사용법: kakao menu'
             }
             $r = Invoke-RealConsentCli 'menu'
-            $r.ExitCode | Should Be 1
+            $r.ExitCode | Should Be 7
             $r.Out | Should Match '키보드'
             $r.Out | Should Not Match '선택한 항목'
             (Get-FileHash -LiteralPath $file).Hash | Should Be $before
         }
     }
 
-    It 'before consent: open, export, send, read, search and rooms add stop with exit 1 and the consent message; version, help, status, rooms list and consent still work' {
+    It 'before consent: open, export, send, read, search and rooms add stop with exit 5 and the consent message; version, help, status, rooms list and consent still work' {
         Use-TempHome {
             foreach ($c in 'open --room x', 'export x','send --room x --text hi --dry-run', 'read x', 'search x', 'rooms add x --type open --human') {
                 $r = Invoke-RealConsentCli $c
-                $r.ExitCode | Should Be 1
+                $r.ExitCode | Should Be 5
                 $r.Out | Should Match '사용 동의가 필요합니다'
             }
             foreach ($c in 'version', 'help', 'status', 'rooms list', 'consent') {
                 (Invoke-RealConsentCli $c).ExitCode | Should Be 0
             }
             (Invoke-RealConsentCli 'consent').Out | Should Match '아직 동의하지 않았습니다'
-            (Invoke-RealConsentCli 'consent --human').ExitCode | Should Be 1
+            (Invoke-RealConsentCli 'consent --human').ExitCode | Should Be 7
             Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
         }
     }
 
-    It 'after consent the gate lets the command through: send reaches its own guards (exit 1 for a room not on the list, 4 on an untested version) and read reaches its own usage check (exit 1)' {
+    It 'after consent the gate lets the command through: send reaches its own guards (exit 6 for a room not on the list, 4 on an untested version) and read reaches its own usage check (exit 1)' {
         Use-TempHome {
             Set-TestConsent
             # kakao.cmd 로는 --text 가 거절되므로(D-07) 글은 --file 로 넘긴다. 이 시험이 보려는 것은 동의 검사 뒤에 보내기가 자기 잠금까지 가는지다.
@@ -404,7 +404,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             [System.IO.File]::WriteAllText($file, 'hello', (New-Object System.Text.UTF8Encoding($false)))
             try {
                 $r = Invoke-RealConsentCli ('send --room 없는방 --file "' + $file + '" --dry-run')
-                (@(1, 4) -contains $r.ExitCode) | Should Be $true
+                (@(4, 6) -contains $r.ExitCode) | Should Be $true
                 $r.Out | Should Not Match '아직 열리지 않았습니다'
                 $r.Out | Should Not Match '사용 동의가 필요합니다'
             }

@@ -118,7 +118,7 @@ function Update-ExportStore {
 function Read-KakaoRoom {
     param([string]$Room, [int]$Last = 0, [timespan]$Since, [string]$Caller = 'human', [datetime]$Now = (Get-Date))
     $ErrorActionPreference = 'Stop'
-    if (-not (Test-RoomAllowed -Name $Room -Action 'read' -Caller $Caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($Room) -ExitCode 1) }
+    if (-not (Test-RoomAllowed -Name $Room -Action 'read' -Caller $Caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($Room) -ExitCode 6) }
     $useLast = $PSBoundParameters.ContainsKey('Last')
     $useSince = $PSBoundParameters.ContainsKey('Since')
     if (($useLast -and $Last -lt 1) -or ($useSince -and $Since -le [timespan]::Zero)) { throw (New-KitError -Key 'export.optionInvalid' -ExitCode 1) }

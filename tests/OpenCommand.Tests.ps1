@@ -69,13 +69,13 @@ Describe 'OpenCommand: 인자 검사 (입력 호출 0, 종료 코드 1)' {
 }
 
 Describe 'OpenCommand: 허용 목록과 호출자 (입력 전에 먼저)' {
-    It 'refuses a room that is not on the allowed list (exit 1) without reading windows or sending any key' {
+    It 'refuses a room that is not on the allowed list (exit 6) without reading windows or sending any key' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방'))
             foreach ($name in '다른방', '테스트방 ', '테스트') {
                 $f = New-OpenFlow
                 $r = Invoke-Open @('--room', $name) $f.Provider
-                $r.Exit | Should Be 1
+                $r.Exit | Should Be 6
                 $f.Calls.Count | Should Be 0
             }
         }
@@ -85,7 +85,7 @@ Describe 'OpenCommand: 허용 목록과 호출자 (입력 전에 먼저)' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $false))
             $f = New-OpenFlow
-            (Invoke-Open @('--room', '테스트방') $f.Provider).Exit | Should Be 1
+            (Invoke-Open @('--room', '테스트방') $f.Provider).Exit | Should Be 6
             $f.Calls.Count | Should Be 0
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
             $f = New-OpenFlow
@@ -93,12 +93,12 @@ Describe 'OpenCommand: 허용 목록과 호출자 (입력 전에 먼저)' {
         }
     }
 
-    It '--human needs a keyboard: with redirected input it exits 1 and makes no call; with a keyboard it works without the AI switch' {
+    It '--human needs a keyboard: with redirected input it exits 7 and makes no call; with a keyboard it works without the AI switch' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방'))
             function Test-InputRedirected { return $true }
             $f = New-OpenFlow
-            (Invoke-Open @('--room', '테스트방', '--human') $f.Provider).Exit | Should Be 1
+            (Invoke-Open @('--room', '테스트방', '--human') $f.Provider).Exit | Should Be 7
             $f.Calls.Count | Should Be 0
             function Test-InputRedirected { return $false }
             $f = New-OpenFlow
@@ -237,10 +237,10 @@ Describe 'OpenCommand: 실행 잠금과 알 수 없는 오류' {
             @(Get-OpenLog).Count | Should Be 0
 
             # 허용되지 않은 방 이름은 기록에 남기지 않는다.
-            (Invoke-Open @('--room', '다른방') (New-OpenFlow).Provider).Exit | Should Be 1
+            (Invoke-Open @('--room', '다른방') (New-OpenFlow).Provider).Exit | Should Be 6
             $lines = @(Get-OpenLog)
             $lines.Count | Should Be 1
-            $lines[0] | Should Match '\| warn \| open \| - \| stopped exit=1 reason=room\.notAllowed$'
+            $lines[0] | Should Match '\| warn \| open \| - \| stopped exit=6 reason=room\.notAllowed$'
             $lines[0] | Should Not Match '다른방'
 
             $f = New-OpenFlow

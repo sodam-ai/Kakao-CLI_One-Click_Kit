@@ -124,13 +124,13 @@ Describe 'Send: 입력 전에 거절하는 것들 (입력 호출 0)' {
         }
     }
 
-    It 'rejects a room that is not on the allowed list, or cannot send, or is an unverified type (friend room), with exit 1' {
+    It 'rejects a room that is not on the allowed list, or cannot send, or is an unverified type (friend room), with exit 6' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'), (New-TestRoom '읽기전용' -CanSend $false), (New-TestRoom '친구방' -Verified $false))
             foreach ($name in '없는방', '테스트방 ', '읽기전용', '친구방', '') {
                 $f = New-FakeSendProvider
                 $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room $name -Text 'hi' -Yes -Provider $f.Provider }
-                $e.ExitCode | Should Be 1
+                $e.ExitCode | Should Be 6
                 (Get-SendInputCalls $f).Count | Should Be 0
             }
         }
@@ -140,7 +140,7 @@ Describe 'Send: 입력 전에 거절하는 것들 (입력 호출 0)' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '꺼짐'), (New-TestRoom '켜짐' -AiSend $true))
             $f = New-FakeSendProvider
-            (Get-ThrownError { Send-KakaoMessage -Room '꺼짐' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0001' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Room '꺼짐' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0001' -Provider $f.Provider }).ExitCode | Should Be 6
             (Get-SendInputCalls $f).Count | Should Be 0
             (Send-KakaoMessage -Room '켜짐' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0002' -Provider $f.Provider).Sent | Should Be $true
             $f2 = New-FakeSendProvider
@@ -1132,13 +1132,13 @@ Describe 'Send: 소스 규칙 (키·클릭·창 닫기)' {
 
 
 Describe 'Send: 입력란이 비었다는 확인 (4번 시험: 닫았다 열어도 초안이 남는다)' {
-    It 'an AI caller is refused (exit 1, no input, nothing recorded) in a room the person has not marked as draft-free' {
+    It 'an AI caller is refused (exit 6, no input, nothing recorded) in a room the person has not marked as draft-free' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom 'AI방' -AiSend $true -NoDraft $false))
             $f = New-FakeSendProvider
             $e = Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0100' -Provider $f.Provider }
             $e.GetType().Name | Should Be 'KakaoKitException'
-            $e.ExitCode | Should Be 1
+            $e.ExitCode | Should Be 6
             (Get-SendInputCalls $f).Count | Should Be 0
             (Test-Path -LiteralPath (Get-StateFilePath)) | Should Be $false
         }
@@ -1148,7 +1148,7 @@ Describe 'Send: 입력란이 비었다는 확인 (4번 시험: 닫았다 열어�
         Use-TempHome {
             Set-TestRooms @((New-TestRoom 'AI방' -AiSend $true -NoDraft $false))
             $f = New-FakeSendProvider
-            (Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -DryRun -Caller 'ai' -AttemptId 'ai-0101' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -DryRun -Caller 'ai' -AttemptId 'ai-0101' -Provider $f.Provider }).ExitCode | Should Be 6
             (Get-SendInputCalls $f).Count | Should Be 0
         }
     }
@@ -1170,14 +1170,14 @@ Describe 'Send: 입력란이 비었다는 확인 (4번 시험: 닫았다 열어�
                 New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
                 [System.IO.File]::WriteAllText($p.ConfigFile, $raw, (New-Object System.Text.UTF8Encoding($false)))
                 $f = New-FakeSendProvider
-                (Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0103' -Provider $f.Provider }).ExitCode | Should Be 1
+                (Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0103' -Provider $f.Provider }).ExitCode | Should Be 6
                 (Get-SendInputCalls $f).Count | Should Be 0
             }
             # 항목이 아예 없는(예전에 만든) 방도 막힌다.
             $raw = '{"version":1,"rooms":[{"name":"AI방","type":"open","verified":true,"canRead":true,"canSend":true,"selfOnly":true,"aiRead":false,"aiSend":true}]}'
             [System.IO.File]::WriteAllText((Get-KitPaths).ConfigFile, $raw, (New-Object System.Text.UTF8Encoding($false)))
             $f = New-FakeSendProvider
-            (Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0104' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Room 'AI방' -Text 'hi' -Yes -Caller 'ai' -AttemptId 'ai-0104' -Provider $f.Provider }).ExitCode | Should Be 6
         }
     }
 
@@ -1285,7 +1285,7 @@ Describe 'Send: 입력란을 읽어서 초안이 보이면 멈춘다 (UI 자동�
                 (Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text 'hi' -Yes -AttemptId ('ok-' + $state) -Provider $f2.Provider).Sent | Should Be $true
                 $f3 = New-FakeSendProvider
                 $f3.InputState = $state
-                (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '표시없음' -Text 'hi' -Yes -AttemptId ('no-' + $state) -Provider $f3.Provider }).ExitCode | Should Be 1
+                (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '표시없음' -Text 'hi' -Yes -AttemptId ('no-' + $state) -Provider $f3.Provider }).ExitCode | Should Be 6
                 (Get-SendInputCalls $f3).Count | Should Be 0
             }
         }
@@ -1550,7 +1550,7 @@ Describe 'Send: 잠금 해제 뒤에도 각 가드가 그대로 막는다 (K-071
                 (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text $bad -Yes -Provider $f.Provider }).ExitCode | Should Be 1
             }
             foreach ($name in '없는방', '읽기전용', '친구방') {
-                (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room $name -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 1
+                (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room $name -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 6
             }
             (Get-SendInputCalls $f).Count | Should Be 0
         }
@@ -1572,8 +1572,8 @@ Describe 'Send: 잠금 해제 뒤에도 각 가드가 그대로 막는다 (K-071
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '꺼짐'), (New-TestRoom '표시없음' -AiSend $true -NoDraft $false), (New-TestRoom '켜짐' -AiSend $true -NoDraft $true))
             $f = New-UnlockedSendProvider
-            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '꺼짐' -Text 'hi' -Yes -AttemptId 'a-1' -Provider $f.Provider }).ExitCode | Should Be 1
-            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '표시없음' -Text 'hi' -Yes -AttemptId 'a-2' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '꺼짐' -Text 'hi' -Yes -AttemptId 'a-1' -Provider $f.Provider }).ExitCode | Should Be 6
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '표시없음' -Text 'hi' -Yes -AttemptId 'a-2' -Provider $f.Provider }).ExitCode | Should Be 6
             (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '켜짐' -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 1
             (Get-SendInputCalls $f).Count | Should Be 0
         }

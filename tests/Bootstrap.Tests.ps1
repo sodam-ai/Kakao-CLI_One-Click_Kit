@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.3.0 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.3.0'
-        (Get-KitVersionPattern) | Should BeExactly '1\.3\.0'
+    It 'Get-KitVersion is pinned to 1.4.0 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.4.0'
+        (Get-KitVersionPattern) | Should BeExactly '1\.4\.0'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -207,7 +207,7 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
         $r.Out | Should Match ('카카오톡 키트 ' + (Get-KitVersionPattern))
         $r.Out | Should Match '먼저 사용 동의가 필요합니다'
         $r.Out | Should Not Match '실행하지 못했습니다'
-        $r.ExitCode | Should Be 1
+        $r.ExitCode | Should Be 5
     }
 
     It 'shows the version banner in a plain folder (control: proves the test itself works)' { Assert-StartBatShowsBanner 'plain' }

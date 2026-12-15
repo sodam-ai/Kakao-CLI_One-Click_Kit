@@ -346,12 +346,12 @@ function Invoke-KitUninstallRun {
     return (Get-KitUninstallEndCode $preview)
 }
 
-# 종료 코드를 돌려준다. 0 끝남, 1 취소·키보드 아님, 2 잠금 사용 중·목록 바뀜·일부만 끝남, 3 확인할 수 없어 멈춤.
+# 종료 코드를 돌려준다. 0 끝남, 1 취소, 7 키보드 아님(사람 전용), 2 잠금 사용 중·목록 바뀜·일부만 끝남, 3 확인할 수 없어 멈춤.
 function Invoke-UninstallRunCommand {
     $ErrorActionPreference = 'Stop'
     if (-not (Test-KitUninstallConsole)) {
         Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
-        return 1
+        return 7
     }
     $locked = $false
     $state = @{ Started = $false }

@@ -11,7 +11,7 @@ function Search-KakaoExports {
     if ([string]::IsNullOrWhiteSpace($Keyword)) { throw (New-KitError -Key 'search.keywordEmpty' -ExitCode 1) }
     $explicit = $PSBoundParameters.ContainsKey('Room')
     if ($explicit) {
-        if (-not (Test-RoomAllowed -Name $Room -Action 'read' -Caller $Caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($Room) -ExitCode 1) }
+        if (-not (Test-RoomAllowed -Name $Room -Action 'read' -Caller $Caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($Room) -ExitCode 6) }
         $targets = @($Room)
     }
     else {

@@ -169,7 +169,7 @@ Describe '번호 메뉴 표시와 선택' {
     It '출력이 전환되면 첫 화면을 쓰거나 키를 기다리기 전에 거절한다' {
         $r = Invoke-TestMenu @(8) -RedirectOutput
         $r.Keys | Should BeNullOrEmpty
-        $r.Exit | Should Be 1
+        $r.Exit | Should Be 7
         $r.Text | Should Match '터미널에서 직접 실행'
         $r.Text | Should Not Match '번호 메뉴|숫자 하나|선택한 항목'
     }
@@ -198,7 +198,7 @@ Describe '번호 메뉴 명령 연결' {
 
     It '목록은 동의한 뒤에만 조회하며 빈 목록을 구별한다' {
         Use-TempHome {
-            (Invoke-TestMenu @(5,1)).Exit | Should Be 1
+            (Invoke-TestMenu @(5,1)).Exit | Should Be 5
             Set-TestConsent
             (Invoke-TestMenu @(5,1)).Text | Should Match '허용된 방이 없습니다'
             Test-Path (Get-KitPaths).LogsDir | Should Be $false
@@ -280,7 +280,7 @@ Describe '번호 메뉴 명령 연결' {
         Use-TempHome {
             Set-TestConsent
             foreach ($r in (Invoke-TestMenu @(2) @('비공개방')), (Invoke-TestMenu @(3) @('비공개방','비공개어'))) {
-                $r.Exit | Should Be 1
+                $r.Exit | Should Be 6
                 $r.Text | Should Not Match '비공개방|비공개어|[A-Za-z]:\\'
             }
             Test-Path (Get-KitPaths).LogsDir | Should Be $false
@@ -314,10 +314,10 @@ Describe '번호 메뉴 명령 연결' {
     It '입력이나 출력이 다른 곳으로 연결되면 방 변경과 조회를 거절한다' {
         Use-TempHome {
             Set-TestConsent
-            (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectInput).Exit | Should Be 1
+            (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectInput).Exit | Should Be 7
             foreach ($r in (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectAfterChoice), (Invoke-TestMenu @(5,1) -RedirectAfterChoice)) {
                 $r.Keys | Should Be '12345670,12340'
-                $r.Exit | Should Be 1
+                $r.Exit | Should Be 7
                 $r.Text | Should Match '출력을 다른 곳으로 보내지 말고'
             }
             @(Get-ConfigRooms (Get-KitConfig)).Count | Should Be 0
@@ -342,8 +342,8 @@ Describe '번호 메뉴 명령 연결' {
             $cfg = Get-KitConfig
             $cfg.rooms[0].canRead = $false
             Save-KitConfig $cfg
-            (Invoke-TestMenu @(2) @('가상')).Exit | Should Be 1
-            (Invoke-TestMenu @(3) @('가상','낱말')).Exit | Should Be 1
+            (Invoke-TestMenu @(2) @('가상')).Exit | Should Be 6
+            (Invoke-TestMenu @(3) @('가상','낱말')).Exit | Should Be 6
             Test-Path (Get-KitPaths).LogsDir | Should Be $false
         }
     }

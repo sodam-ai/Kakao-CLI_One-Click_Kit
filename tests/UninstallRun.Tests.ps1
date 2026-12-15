@@ -355,7 +355,7 @@ Describe 'UninstallRun: 실패하면 지우지 않는다' {
                     $proc.StandardInput.Close()
                     $out = $proc.StandardOutput.ReadToEnd().Trim()
                     $proc.WaitForExit()
-                    $proc.ExitCode | Should Be 1
+                    $proc.ExitCode | Should Be 7
                 }
                 finally { $proc.Dispose() }
                 if ($case[1]) { $out | Should Be (Get-Msg -Key $case[1]) }

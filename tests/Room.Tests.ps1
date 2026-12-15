@@ -67,12 +67,12 @@ function New-OpenScenario {
 }
 
 Describe 'Room: Open-KakaoRoom 허용 목록 (입력 전에 먼저)' {
-    It 'rejects a room that is not on the allowed list with exit 1 and makes no call at all' {
+    It 'rejects a room that is not on the allowed list with exit 6 and makes no call at all' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
             $e = Get-ThrownError { Open-KakaoRoom -Name '다른방' -Provider $f.Provider }
-            $e.ExitCode | Should Be 1
+            $e.ExitCode | Should Be 6
             $f.Calls.Count | Should Be 0
         }
     }
@@ -83,7 +83,7 @@ Describe 'Room: Open-KakaoRoom 허용 목록 (입력 전에 먼저)' {
             foreach ($name in '테스트방 ', '테스트', '테스트방1', ' 테스트방', '') {
                 $f = New-FakeRoomProvider
                 $e = Get-ThrownError { Open-KakaoRoom -Name $name -Provider $f.Provider }
-                $e.ExitCode | Should Be 1
+                $e.ExitCode | Should Be 6
                 $f.Calls.Count | Should Be 0
             }
         }
@@ -92,7 +92,7 @@ Describe 'Room: Open-KakaoRoom 허용 목록 (입력 전에 먼저)' {
     It 'rejects everything when there is no config at all' {
         Use-TempHome {
             $f = New-FakeRoomProvider
-            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }).ExitCode | Should Be 6
             $f.Calls.Count | Should Be 0
         }
     }
@@ -101,7 +101,7 @@ Describe 'Room: Open-KakaoRoom 허용 목록 (입력 전에 먼저)' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방' $false))
             $f = New-FakeRoomProvider
-            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Caller ai -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Caller ai -Provider $f.Provider }).ExitCode | Should Be 6
             $f.Calls.Count | Should Be 0
         }
     }

@@ -334,10 +334,10 @@ function Send-KakaoMessage {
         if (-not [bool](& $Provider.Ready)) { throw (New-KitError -Key 'send.notReady' -ExitCode 3) }
         Assert-SendAllowedByMode -Mode ([string](& $Provider.Mode)) -AllowUnverified:$AllowUnverified -Caller $Caller
         if (-not (Test-RoomAllowed -Name $Room -Action 'send' -Caller $Caller)) {
-            throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Room) -ExitCode 1)
+            throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Room) -ExitCode 6)
         }
         # AI 는 사람에게 "입력란이 비었습니까?"를 물을 수 없다. 그래서 사람이 미리 "이 방에는 쓰다 만 글을 남기지 않는다"고 표시한 방에만 보낸다.
-        if ($Caller -ceq 'ai' -and -not (Test-RoomNoDraft -Name $Room)) { throw (New-KitError -Key 'send.draftUnknown' -ExitCode 1) }
+        if ($Caller -ceq 'ai' -and -not (Test-RoomNoDraft -Name $Room)) { throw (New-KitError -Key 'send.draftUnknown' -ExitCode 6) }
         # 부르는 쪽이 넘긴 글자가 아니라 설정에 저장된 방 이름을 쓴다.
         $title = [string](Find-Room -Config (Get-KitConfig) -Name $Room).name
         if (-not $HideRoom) { $logRoom = $title }

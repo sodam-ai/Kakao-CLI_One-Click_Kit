@@ -9,8 +9,8 @@ function Test-InputRedirected { return [Console]::IsInputRedirected }
 function Assert-HumanPath {
     param([switch]$Human)
     $ErrorActionPreference = 'Stop'
-    if (-not $Human) { throw (New-KitError -Key 'error.humanOnly' -ExitCode 1) }
-    if (Test-InputRedirected) { throw (New-KitError -Key 'error.humanNeedsConsole' -ExitCode 1) }
+    if (-not $Human) { throw (New-KitError -Key 'error.humanOnly' -ExitCode 7) }
+    if (Test-InputRedirected) { throw (New-KitError -Key 'error.humanNeedsConsole' -ExitCode 7) }
 }
 
 # 설정 파일을 읽는 순간과 바꿔 넣는 순간이 겹치지 않게 하는 짧은 잠금(키트 실행끼리). 겹치면 읽는 쪽이 파일이 없는 순간을 보고
@@ -274,7 +274,7 @@ function Test-KitConsent {
 
 function Assert-KitReady {
     $ErrorActionPreference = 'Stop'
-    if (-not (Test-KitConsent)) { throw (New-KitError -Key 'error.consentRequired' -ExitCode 1) }
+    if (-not (Test-KitConsent)) { throw (New-KitError -Key 'error.consentRequired' -ExitCode 5) }
 }
 
 # 검증된(실제로 시험해 본) 카카오톡 버전 목록. 파일이 없으면 빈 목록(= 읽기 전용 모드).

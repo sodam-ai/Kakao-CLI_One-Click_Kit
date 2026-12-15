@@ -378,13 +378,13 @@ function Invoke-PathCommand {
         return 1
     }
     if ($change -and ($Argv.Count -ne 2 -or ([string]$Argv[1]) -cne '--human')) {
-        if ($Argv.Count -eq 1) { Write-Host (Get-Msg -Key 'error.humanOnly') }
-        else { Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage)) }
+        if ($Argv.Count -eq 1) { Write-Host (Get-Msg -Key 'error.humanOnly'); return 7 }
+        Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage))
         return 1
     }
     if ($change -and -not (Test-KitPathConsole)) {
         Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
-        return 1
+        return 7
     }
     try {
         if ($null -eq $Settings) { $Settings = Get-KitPathSettings }

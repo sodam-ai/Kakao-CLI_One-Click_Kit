@@ -7,13 +7,13 @@ function Invoke-CliFixture {
     $dir = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
     $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
     Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
-    foreach ($name in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
+    foreach ($name in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
                       'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand', 'PathRegistry') {
         $target = Join-Path $lib.FullName ($name + '.ps1')
         if ($Parts.ContainsKey($name)) {
             if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
         }
-        elseif ($name -in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Manifest') {
+        elseif ($name -in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest') {
             Copy-Item -LiteralPath (Join-Path $kitLibDir ($name + '.ps1')) -Destination $target
         }
         else { [IO.File]::WriteAllText($target, '', [Text.Encoding]::UTF8) }
@@ -82,12 +82,13 @@ Describe 'CLI 표준입력과 보내기 가드' {
         }
         finally { $proc.Dispose() }
     }
-    It '동의 전에는 열려 있는 입력을 읽지 않고 기존 동의 기록만 남긴다' {
+    It '동의 전에는 열려 있는 입력을 읽지 않고 종료 5 로 멈추며 기록 줄도 폴더도 만들지 않는다' {
         Use-TempHome {
             $r = Invoke-StdinCli @(255) -KeepOpen
-            $r.Exit | Should Be 1
+            $r.Exit | Should Be 5
             $r.Out | Should Match '먼저 사용 동의'
-            [IO.File]::ReadAllText($r.Log) | Should Match 'consent .+stopped exit=1'
+            Test-Path -LiteralPath $r.Log | Should Be $false
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }
     }
     It '손상된 설정은 경로 없이 종료 3과 기존 동의 오류 기록을 남긴다' {
@@ -99,15 +100,15 @@ Describe 'CLI 표준입력과 보내기 가드' {
             [IO.File]::ReadAllText($r.Log) | Should Match 'consent .+stopped exit=3'
         }
     }
-    # 승인 뒤(2026-12-15)에는 허용 목록에 없는 방이라 가드가 막는다(종료 코드 1, 시험 안 한 카카오톡 버전이면 4). 미리보기 요청이라 카카오톡에는 입력하지 않는다.
+    # 승인 뒤(2026-12-15)에는 허용 목록에 없는 방이라 가드가 막는다(종료 코드 6, 시험 안 한 카카오톡 버전이면 4). 미리보기 요청이라 카카오톡에는 입력하지 않는다.
     It '동의 후 정상 UTF-8 파이프도 허용 목록에 없는 방이라 미리보기 전에 가드가 멈춘다' {
         Use-TempHome {
             Set-TestConsent
             foreach ($direct in $false,$true) {
                 $r = Invoke-StdinCli ([Text.Encoding]::UTF8.GetBytes("K36_body 한글 😀`n")) -Direct:$direct
-                (@(1, 4) -contains $r.Exit) | Should Be $true
+                (@(4, 6) -contains $r.Exit) | Should Be $true
                 $r.Out | Should Not Match '아직 열리지 않았습니다'
-                [IO.File]::ReadAllText($r.Log) | Should Match 'send .+stopped exit=(1|4)'
+                [IO.File]::ReadAllText($r.Log) | Should Match 'send .+stopped exit=(4|6)'
             }
         }
     }
@@ -253,7 +254,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $r.Out | Should Be 'ARGV=remove|--human'
             foreach ($words in 'path add', 'path remove') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
-                $r.Code | Should Be 1
+                $r.Code | Should Be 7
                 $r.Out | Should Be (Get-Msg -Key 'error.humanOnly')
             }
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
@@ -263,12 +264,17 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
     It 'path 의 잘못된 하위 명령과 남는 인자는 사용법 오류(1)이고 부품을 부르지 않는다' {
         Use-TempHome {
             $stub = 'function Invoke-PathCommand { Write-Host ''CALLED''; return 0 }'
-            foreach ($words in 'path', 'path list', 'path status extra', 'path add --human extra', 'path add --json', 'path remove --HUMAN') {
+            foreach ($words in 'path', 'path list', 'path status extra', 'path add --human extra', 'path remove --HUMAN') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
                 $r.Code | Should Be 1
                 $r.Out | Should Match '사용법'
                 $r.Out | Should Not Match 'CALLED'
             }
+            # 사람 전용 + --json 은 사용법 오류가 아니라 종료 7 의 JSON 오류다(부품은 부르지 않는다).
+            $r = Invoke-CliFixture 'path add --json' @{PathRegistry = $stub}
+            $r.Code | Should Be 7
+            ($r.Out | ConvertFrom-Json).code | Should BeExactly 'human.required'
+            $r.Out | Should Not Match 'CALLED'
         }
     }
 
@@ -278,7 +284,11 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $r = Invoke-CliFixture 'path status --json' @{PathRegistry = $stub}
             $r.Code | Should Be 0
             $o = $r.Out | ConvertFrom-Json
-            ($o.PSObject.Properties.Name -join ',') | Should Be 'ok,exitCode,data,error,warnings'
+            # R24·M1: stdout 에는 한 줄 봉투만, stderr 는 비어 있다.
+            $r.Err | Should BeNullOrEmpty
+            $r.Out | Should Match '\A\{[^\r\n]+\}\z'
+            ($o.PSObject.Properties.Name -join ',') | Should Be 'schemaVersion,ok,exitCode,code,data,error,next,needsHuman,retry,retryable,warnings'
+            $o.code | Should BeExactly 'ok'
             $o.ok | Should Be $true
             ($o.data.PSObject.Properties.Name -join ',') | Should Be 'state,registered'
             $o.data.state | Should Be 'registered'

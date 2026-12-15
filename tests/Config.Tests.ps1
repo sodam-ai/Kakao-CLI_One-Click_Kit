@@ -218,7 +218,7 @@ Describe 'Config: 사람만 바꿀 수 있다' {
     It 'Add-AllowedRoom without -Human throws and writes nothing' {
         Use-TempHome {
             $e = Get-ThrownError { Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true }
-            $e.ExitCode | Should Be 1
+            $e.ExitCode | Should Be 7
             Test-Path (Get-KitPaths).ConfigFile | Should Be $false
         }
     }
@@ -226,9 +226,9 @@ Describe 'Config: 사람만 바꿀 수 있다' {
     It 'Set-RoomPermission, Remove-AllowedRoom and Set-KitConsent without -Human change nothing' {
         Use-TempHome {
             Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human
-            (Get-ThrownError { Set-RoomPermission -Name '비밀방' -Permission aiRead -Value $true }).ExitCode | Should Be 1
-            (Get-ThrownError { Remove-AllowedRoom -Name '비밀방' }).ExitCode | Should Be 1
-            (Get-ThrownError { Set-KitConsent }).ExitCode | Should Be 1
+            (Get-ThrownError { Set-RoomPermission -Name '비밀방' -Permission aiRead -Value $true }).ExitCode | Should Be 7
+            (Get-ThrownError { Remove-AllowedRoom -Name '비밀방' }).ExitCode | Should Be 7
+            (Get-ThrownError { Set-KitConsent }).ExitCode | Should Be 7
             $r = @((Get-KitConfig).rooms)[0]
             $r.aiRead | Should Be $false
             Test-KitConsent | Should Be $false
@@ -242,7 +242,7 @@ Describe 'Config: 입력이 막힌 곳(자동 실행)에서는 사람 작업도 
     It 'Add-AllowedRoom -Human is refused when stdin is redirected' {
         Use-TempHome {
             $e = Get-ThrownError { Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human }
-            $e.ExitCode | Should Be 1
+            $e.ExitCode | Should Be 7
             $e.Message | Should Match '키보드'
             Test-Path (Get-KitPaths).ConfigFile | Should Be $false
         }
@@ -250,7 +250,7 @@ Describe 'Config: 입력이 막힌 곳(자동 실행)에서는 사람 작업도 
 
     It 'Set-KitConsent -Human is refused when stdin is redirected' {
         Use-TempHome {
-            (Get-ThrownError { Set-KitConsent -Human }).ExitCode | Should Be 1
+            (Get-ThrownError { Set-KitConsent -Human }).ExitCode | Should Be 7
             Test-KitConsent | Should Be $false
         }
     }
@@ -262,7 +262,7 @@ Describe 'Config: 동의' {
     It 'Assert-KitReady throws before consent and passes after Set-KitConsent' {
         Use-TempHome {
             $e = Get-ThrownError { Assert-KitReady }
-            $e.ExitCode | Should Be 1
+            $e.ExitCode | Should Be 5
             $e.Message | Should Match '동의'
             Test-KitConsent | Should Be $false
             Set-KitConsent -Human
@@ -279,7 +279,7 @@ Describe 'Config: 동의' {
             foreach ($bad in 'false', 'true', '0', '1', '"no"', '"yes"', '"  "', '[]', '{}', '"2026-13-45T99:00:00"') {
                 [System.IO.File]::WriteAllText($p.ConfigFile, ('{"version":1,"consentAcceptedAt":' + $bad + ',"rooms":[]}'), (New-Object System.Text.UTF8Encoding($false)))
                 Test-KitConsent | Should Be $false
-                (Get-ThrownError { Assert-KitReady }).ExitCode | Should Be 1
+                (Get-ThrownError { Assert-KitReady }).ExitCode | Should Be 5
             }
             [System.IO.File]::WriteAllText($p.ConfigFile, '{"version":1,"consentAcceptedAt":"2026-10-27T13:30:00","rooms":[]}', (New-Object System.Text.UTF8Encoding($false)))
             Test-KitConsent | Should Be $true
@@ -507,7 +507,7 @@ Describe 'Config: 초안 없음 표시(noDraft)' {
     It 'only a person can switch it, and it is a valid permission name' {
         Use-TempHome {
             Add-AllowedRoom -Name '비밀방' -Type 'open' -SelfOnly $true -Human
-            (Get-ThrownError { Set-RoomPermission -Name '비밀방' -Permission noDraft -Value $true }).ExitCode | Should Be 1
+            (Get-ThrownError { Set-RoomPermission -Name '비밀방' -Permission noDraft -Value $true }).ExitCode | Should Be 7
             Test-RoomNoDraft -Name '비밀방' | Should Be $false
             Set-RoomPermission -Name '비밀방' -Permission noDraft -Value $true -Human
             Test-RoomNoDraft -Name '비밀방' | Should Be $true
