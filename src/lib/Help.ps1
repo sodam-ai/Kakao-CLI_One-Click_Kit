@@ -50,7 +50,7 @@ $script:HelpOptDryRun = New-HelpOpt -Name '--dry-run' -Key 'help.opt.dryRun'
 $script:HelpOptAttemptId = New-HelpOpt -Name '--attempt-id' -Key 'help.opt.attemptId' -Value '<번호>'
 $script:HelpPermissions = @('aiRead', 'aiSend', 'canSend', 'noDraft')
 
-# 명령 표. 순서가 kakao help 에 보이는 순서다. rooms·read·search·status 는 소문자만 알아듣는다(라우터와 같은 규칙).
+# 명령 표. 순서가 kakao help 에 보이는 순서다. rooms·read·search·status 는 소문자만 알아듣고 나머지는 대소문자를 가리지 않는다(라우터와 같은 규칙).
 $script:KitHelpCommands = @(
     (New-HelpCmd -Name 'version' -Key 'help.cmd.version' -Aliases @('--version') `
             -Usage @('kakao version [--json]') -Options @($script:HelpOptJson) `
@@ -102,7 +102,7 @@ $script:KitHelpCommands = @(
     (New-HelpCmd -Name 'uninstall' -Key 'help.cmd.uninstall' `
             -Usage @('kakao uninstall [--json]', 'kakao uninstall --human') -Options @($script:HelpOptJson, $script:HelpOptHuman) `
             -Examples @('kakao uninstall', 'kakao uninstall --json', 'kakao uninstall --human')),
-    (New-HelpCmd -Name 'path' -Key 'help.cmd.path' -CaseSensitive `
+    (New-HelpCmd -Name 'path' -Key 'help.cmd.path' `
             -Usage @('kakao path status [--json]') -Examples @('kakao path status', 'kakao path add --human') `
             -Subs @(
             (New-HelpLeaf -Name 'status' -Key 'help.sub.path.status' -Probe @('path', 'status') `
@@ -175,7 +175,7 @@ function Get-HelpEditDistance {
 }
 
 # "비슷한 명령" 제안: 소문자로 맞춰 편집 거리가 가깝거나(이름이 4글자 이상이면 2, 아니면 1) 앞부분이 같은 이름을 가까운 순서로 최대 Max 개 돌려준다.
-# 대소문자만 틀린 경우(예: Rooms)도 거리 0 이라 첫 제안이 된다. 입력한 글자는 판정에만 쓰고 파일·기록에 쓰지 않는다.
+# 대소문자만 틀린 경우(예: Rooms)도 거리 0 이라 첫 제안이 된다. 입력한 글자는 판정에만 쓰고, 화면·JSON·파일·기록 어디에도 되풀이하지 않는다(돌려주는 것은 표에 있는 이름뿐이다).
 function Get-KitSimilarCommands {
     param([AllowNull()][string]$Name, [int]$Max = 3, [object[]]$Table = $script:KitHelpCommands)
     $typed = ([string]$Name).ToLowerInvariant()
@@ -202,21 +202,15 @@ function Get-KitSimilarCommands {
     return @($found | Sort-Object -Property Score, Order | Select-Object -First $Max | ForEach-Object { [string]$_.Name })
 }
 
-# 화면에 되풀이하는 입력은 제어 문자를 빼고 40글자까지만 보인다.
-function Get-HelpSafeText {
-    param([AllowNull()][string]$Text)
-    $t = [regex]::Replace([string]$Text, '[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', '')
-    if ($t.Length -gt 40) { $t = $t.Substring(0, 40) + '...' }
-    return $t
-}
-
 # 도움말 요청인가(순수 판정. 아무것도 읽거나 쓰지 않는다).
 #  Kind 'help' : kakao help [<명령> [<하위 명령>]] [--json] (--help·-h 로 시작해도 같다). 이 모양이 아니면 Bad(사용법 오류).
-#  Kind 'flag' : 알려진 명령 뒤에 --help 또는 -h 가 있는 호출. 나머지 낱말은 모두 무시한다(실행·동의 확인·사람 전용 확인 없음).
+#  Kind 'flag' : 알려진 명령 뒤에 --help 또는 -h 가 있는 호출. 도움말만 보이고 실행·동의 확인·사람 전용 확인은 없다. 단 판정 1(명령 모양)이 먼저라서
+#                그 명령에 없는 하위 명령(BadReason 'sub')이나 없는 옵션(BadReason 'option')이 함께 있으면 Bad 다(종료 1). 옵션 이름은 `--` 로 시작하는 낱말만 본다(실제 해석 함수와 같다).
+#                `--json` 은 도움말 자신의 옵션이라 어느 명령에서나 받는다. 다른 낱말(방 이름·값)은 되풀이하지도 판정하지도 않는다.
 #  Kind 'none' : 도움말이 아니다(모르는 명령 포함).
 function Get-HelpRequest {
     param([string[]]$Argv = @())
-    $none = @{ Kind = 'none'; Topic = @(); Json = $false; Bad = $false }
+    $none = @{ Kind = 'none'; Topic = @(); Json = $false; Bad = $false; BadReason = '' }
     if ($Argv.Count -eq 0) { return $none }
     $first = [string]$Argv[0]
     $cmd = Find-KitHelpCommand -Name $first
@@ -234,29 +228,57 @@ function Get-HelpRequest {
             else { $topic += $s }
         }
         if ($topic.Count -gt 2) { $bad = $true }
-        return @{ Kind = 'help'; Topic = @($topic); Json = $json; Bad = $bad }
+        return @{ Kind = 'help'; Topic = @($topic); Json = $json; Bad = $bad; BadReason = '' }
     }
     $hasHelp = $false
     foreach ($t in $rest) { if (([string]$t) -ceq '--help' -or ([string]$t) -ceq '-h') { $hasHelp = $true } }
     if (-not $hasHelp) { return $none }
     $topic = @([string]$cmd.Name)
-    if ($cmd.Subs.Count -gt 0 -and $rest.Count -gt 0 -and $null -ne (Find-KitHelpSub -Command $cmd -Name ([string]$rest[0]))) { $topic += [string]$rest[0] }
-    return @{ Kind = 'flag'; Topic = @($topic); Json = ($rest -ccontains '--json'); Bad = $false }
+    $json = ($rest -ccontains '--json')
+    $result = @{ Kind = 'flag'; Topic = @($topic); Json = $json; Bad = $false; BadReason = '' }
+    # 하위 명령이 있는 명령(rooms·path): 첫 낱말이 옵션도 -h 도 아니면 하위 명령 자리다. 표에 없으면 사용법 오류다(그 낱말은 되풀이하지 않는다).
+    $skip = -1
+    $leaf = $cmd
+    $allowed = @(@($cmd.Options) + @($cmd.Subs | ForEach-Object { $_.Options }))
+    if ($cmd.Subs.Count -gt 0 -and $rest.Count -gt 0) {
+        $w = [string]$rest[0]
+        if (-not $w.StartsWith('-', [System.StringComparison]::Ordinal)) {
+            $sub = Find-KitHelpSub -Command $cmd -Name $w
+            if ($null -eq $sub) { $result.Bad = $true; $result.BadReason = 'sub'; return $result }
+            $skip = 0
+            $topic += [string]$sub.Name
+            $allowed = @($sub.Options)
+        }
+    }
+    elseif ($cmd.Subs.Count -eq 0) { $allowed = @($cmd.Options) }
+    $result.Topic = @($topic)
+    $i = 0
+    while ($i -lt $rest.Count) {
+        $s = [string]$rest[$i]
+        if ($i -ne $skip -and $s.StartsWith('--', [System.StringComparison]::Ordinal) -and $s -cne '--help' -and $s -cne '--json') {
+            $opt = @($allowed | Where-Object { ([string]$_.Name) -ceq $s })
+            if ($opt.Count -eq 0) { $result.Bad = $true; $result.BadReason = 'option'; return $result }
+            if ($opt[0].Kind -ceq 'value' -and ($i + 1) -lt $rest.Count -and -not ([string]$rest[$i + 1]).StartsWith('--', [System.StringComparison]::Ordinal)) { $i++ }
+        }
+        $i++
+    }
+    return $result
 }
 
 # 주제(명령, 하위 명령)를 표에서 찾는다. Strict(kakao help 형)이면 모르는 명령·하위 명령을 오류로 돌려주고, 아니면(명령 --help 형) 하위 명령을 못 찾아도 명령 도움말로 본다.
+# 돌려주는 오류에는 입력한 글자를 싣지 않는다(Name 은 표의 명령 이름이거나, 모르는 명령일 때만 비슷한 이름을 찾는 판정에 쓰는 값이다).
 function Resolve-HelpTopic {
     param([string[]]$Topic = @(), [switch]$Strict)
     $Topic = @($Topic)
     if ($Topic.Count -eq 0) { return @{ Ok = $true; Command = $null; Sub = $null } }
     $cmd = Find-KitHelpCommand -Name $Topic[0]
-    if ($null -eq $cmd) { return @{ Ok = $false; Error = 'unknownTopic'; Name = [string]$Topic[0] } }
+    if ($null -eq $cmd) { return @{ Ok = $false; Error = 'unknownTopic'; Typed = [string]$Topic[0] } }
     if ($Topic.Count -eq 1) { return @{ Ok = $true; Command = $cmd; Sub = $null } }
     $sub = Find-KitHelpSub -Command $cmd -Name $Topic[1]
     if ($null -ne $sub) { return @{ Ok = $true; Command = $cmd; Sub = $sub } }
     if (-not $Strict) { return @{ Ok = $true; Command = $cmd; Sub = $null } }
     if ($cmd.Subs.Count -eq 0) { return @{ Ok = $false; Error = 'extra'; Name = [string]$cmd.Name } }
-    return @{ Ok = $false; Error = 'unknownSub'; Name = [string]$cmd.Name; Sub = [string]$Topic[1]; SubNames = (@($cmd.Subs | ForEach-Object { [string]$_.Name }) -join ', ') }
+    return @{ Ok = $false; Error = 'unknownSub'; Name = [string]$cmd.Name; SubNames = (@($cmd.Subs | ForEach-Object { [string]$_.Name }) -join ', ') }
 }
 
 # 동의가 필요한가를 Consent.ps1 의 판정으로 읽는다: Required(그대로 필요), WithHuman(--human 을 붙일 때만 필요, 예: uninstall), None(필요 없음).

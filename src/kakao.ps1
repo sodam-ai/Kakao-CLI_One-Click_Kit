@@ -108,10 +108,10 @@ function Write-KitIntro {
     return 0
 }
 
-# 모르는 명령: 종료 1, 비슷한 명령(있으면)을 함께 알려 준다. 입력한 글자는 제어 문자를 빼고 줄여서만 되풀이하고, 아무 곳에도 기록하지 않는다.
+# 모르는 명령: 종료 1, 비슷한 명령(있으면)을 함께 알려 준다. 입력한 글자는 판정에만 쓰고 화면·JSON·기록 어디에도 되풀이하지 않는다(고정 후보 이름만 보인다).
 function Write-KitUnknownCommand {
     param([string]$Name)
-    $text = Get-Msg -Key 'error.unknownCommand' -FormatArgs @((Get-HelpSafeText -Text $Name), ((Get-KitHelpCommandNames) -join ', '))
+    $text = Get-Msg -Key 'error.unknownCommand' -FormatArgs @(((Get-KitHelpCommandNames) -join ', '))
     $similar = @(Get-KitSimilarCommands -Name $Name)
     if ($similar.Count -gt 0) { $text += "`n" + (Get-Msg -Key 'error.didYouMean' -FormatArgs @(($similar -join ', '))) }
     return (Write-KitFailure -Key 'error.unknownCommand' -Message $text)
@@ -121,17 +121,28 @@ function Write-KitUnknownCommand {
 function Invoke-HelpRequest {
     param($Request)
     $json = [bool]$Request.Json
-    if ($Request.Bad) { return (Write-KitFailure -Key 'help.extraArgs' -Json:$json) }
+    if ($Request.Bad) {
+        # 명령 --help 형: 그 명령에 없는 하위 명령·옵션이 함께 있으면 판정 1(명령 모양)이라 먼저 1 이다. 문구는 표의 고정 글자만 쓴다.
+        $badCmd = Find-KitHelpCommand -Name ([string]$Request.Topic[0])
+        if ($Request.Kind -ceq 'flag' -and $null -ne $badCmd) {
+            if ($Request.BadReason -ceq 'sub') {
+                $text = Get-Msg -Key 'help.unknownSub' -FormatArgs @([string]$badCmd.Name, (@($badCmd.Subs | ForEach-Object { [string]$_.Name }) -join ', '))
+                return (Write-KitFailure -Key 'help.unknownSub' -Message $text -Json:$json)
+            }
+            return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao help ' + [string]$badCmd.Name) -Json:$json)
+        }
+        return (Write-KitFailure -Key 'help.extraArgs' -Json:$json)
+    }
     $res = Resolve-HelpTopic -Topic @($Request.Topic) -Strict:($Request.Kind -ceq 'help')
     if (-not $res.Ok) {
         if ($res.Error -ceq 'unknownTopic') {
-            $text = Get-Msg -Key 'help.unknownTopic' -FormatArgs @((Get-HelpSafeText -Text $res.Name))
-            $similar = @(Get-KitSimilarCommands -Name $res.Name)
+            $text = Get-Msg -Key 'help.unknownTopic'
+            $similar = @(Get-KitSimilarCommands -Name $res.Typed)
             if ($similar.Count -gt 0) { $text += "`n" + (Get-Msg -Key 'error.didYouMean' -FormatArgs @(($similar -join ', '))) }
             return (Write-KitFailure -Key 'help.unknownTopic' -Message $text -Json:$json)
         }
         if ($res.Error -ceq 'unknownSub') {
-            $text = Get-Msg -Key 'help.unknownSub' -FormatArgs @($res.Name, (Get-HelpSafeText -Text $res.Sub), $res.SubNames)
+            $text = Get-Msg -Key 'help.unknownSub' -FormatArgs @($res.Name, $res.SubNames)
             return (Write-KitFailure -Key 'help.unknownSub' -Message $text -Json:$json)
         }
         return (Write-KitFailure -Key 'help.extraArgs' -Json:$json)
@@ -390,8 +401,14 @@ catch {
     # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
     $notice = '예상하지 못한 오류로 멈췄습니다.'
     # 도움말·메뉴·로그인 안내·업데이트 안내는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
-    if ($args.Count -eq 0 -or $args[0] -in 'help', '--help', '-h', '--version', 'menu', 'login', 'update') {
-        Write-Host $notice
+    # `<명령> --help` 도 같다(send --help 처럼 부품이 많은 명령도 도움말만 보는 호출이라 기록 0). 도움말·--version 의 --json 은 평문이 아니라 JSON 한 줄 봉투(종료 3)로 낸다.
+    $viewOnly = ($args.Count -eq 0 -or $args[0] -in 'help', '--help', '-h', '--version', 'menu', 'login', 'update')
+    $helpFlag = $false
+    foreach ($a in $args) { if (([string]$a) -ceq '--help' -or ([string]$a) -ceq '-h') { $helpFlag = $true } }
+    if ($viewOnly -or $helpFlag) {
+        $viewJson = ($args -ccontains '--json') -and ($helpFlag -or $args[0] -in 'help', '--version')
+        if ($viewJson) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
+        else { Write-Host $notice }
         exit 3
     }
     # 제거 미리보기와 전역 등록(path)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).

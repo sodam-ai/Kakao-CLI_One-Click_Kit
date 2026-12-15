@@ -165,6 +165,31 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
+    It '도움말 부품이 없으면 send --help 같은 접미 도움말도 고정 안내와 종료 3만 내고 기록·폴더를 만들지 않으며, help·--version 의 --json 은 JSON 한 줄이다' {
+        foreach ($cmd in 'send --help', 'send -h', 'rooms add --help', 'read K80_A -h', 'export --help', '--version', 'help', 'help rooms', 'rooms list -h --bogus') {
+            Use-TempHome {
+                $r = Invoke-CliFixture $cmd @{Help = $null}
+                Assert-CliStopped $r
+                $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            }
+        }
+        foreach ($cmd in 'help --json', '--version --json', 'send --help --json', 'rooms add -h --json', 'help rooms --json') {
+            Use-TempHome {
+                $r = Invoke-CliFixture $cmd @{Help = $null}
+                $r.Code | Should Be 3
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '^\{[^\r\n]+\}$'
+                $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
+                $obj = $r.Out | ConvertFrom-Json
+                $obj.ok | Should Be $false
+                $obj.exitCode | Should Be 3
+                $obj.error | Should Match '[가-힣]'
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            }
+        }
+    }
+
     It '명령별 부품이 없으면 파일 이름과 호출 위치를 숨긴다' {
         Use-TempHome {
             Assert-CliStopped (Invoke-CliFixture 'consent' @{Config = $null})

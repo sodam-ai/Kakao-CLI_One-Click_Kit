@@ -8,6 +8,12 @@ $script:RouterText = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\kaka
 # 라우터의 Test-InfoJsonRequest 만 꺼내 쓴다(kakao.ps1 을 통째로 불러오면 명령이 실행된다).
 $script:InfoJsonSource = [regex]::Match($script:RouterText, '(?s)function Test-InfoJsonRequest \{.*?\r?\n\}\r?\n').Value
 . ([scriptblock]::Create($script:InfoJsonSource))
+# path·uninstall·consent 의 낱말 모양 판정도 라우터의 것을 그대로 꺼내 쓴다(실제 해석 함수가 없는 명령의 "받는 옵션"을 라우터에서 읽는다).
+foreach ($fn in 'Get-PathArgShape', 'Test-HumanFlagShape') {
+    $src = [regex]::Match($script:RouterText, '(?s)function ' + [regex]::Escape($fn) + ' \{.*?\r?\n\}\r?\n').Value
+    if ($src -eq '') { throw ('router function not found: ' + $fn) }
+    . ([scriptblock]::Create($src))
+}
 
 function Invoke-HelpCli {
     param([string[]]$CliArgs)
@@ -156,21 +162,82 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
         }
     }
 
-    It 'the options in the table are the options the real argument parsers know (--json is the router and --text is a removed option, so both are left out)' {
-        $map = @(
-            @{ Command = 'open'; File = 'OpenCommand.ps1'; Function = 'ConvertFrom-OpenArgv' },
-            @{ Command = 'export'; File = 'ExportCommand.ps1'; Function = 'ConvertFrom-ExportArgv' },
-            @{ Command = 'send'; File = 'SendCommand.ps1'; Function = 'ConvertFrom-SendArgv' },
-            @{ Command = 'rooms'; File = 'InfoCommands.ps1'; Function = 'ConvertFrom-RoomsArgv' },
-            @{ Command = 'read'; File = 'InfoCommands.ps1'; Function = 'ConvertFrom-ReadArgv' },
-            @{ Command = 'search'; File = 'InfoCommands.ps1'; Function = 'ConvertFrom-SearchArgv' }
+    # 이름이 가리키는 잎(명령 또는 하위 명령) 하나가 주어진 낱말(명령·하위 명령 이름 뒤)을 실제 해석에서 받아들이는가. 실제 해석 함수·라우터의 모양 판정만 쓴다.
+    # 해석 함수가 따로 없는 명령(version·status·menu·login·update)은 실제 새 프로세스로 부른다(받아들이는 쪽은 부르지 않는다: status·menu 는 안 건드리는 쪽만 본다).
+    function Test-LeafAccepts {
+        param([string]$Path, [string[]]$Words = @())
+        $w = @($Words)
+        try {
+            switch ($Path) {
+                'open' { $null = ConvertFrom-OpenArgv -Argv $w; return $true }
+                'export' { $null = ConvertFrom-ExportArgv -Argv $w; return $true }
+                'send' { $null = ConvertFrom-SendArgv -Argv $w; return $true }
+                'read' { $null = ConvertFrom-ReadArgv -Argv $w; return $true }
+                'search' { $null = ConvertFrom-SearchArgv -Argv $w; return $true }
+                'rooms list' { $null = ConvertFrom-RoomsArgv -Argv (@('list') + $w) -Json $false; return $true }
+                'rooms add' { $null = ConvertFrom-RoomsArgv -Argv (@('add') + $w) -Json $false; return $true }
+                'rooms remove' { $null = ConvertFrom-RoomsArgv -Argv (@('remove') + $w) -Json $false; return $true }
+                'rooms set' { $null = ConvertFrom-RoomsArgv -Argv (@('set') + $w) -Json $false; return $true }
+                'path status' { $s = Get-PathArgShape -Argv (@('path', 'status') + $w); return [bool]($s.Valid -and $s.Status) }
+                'path add' { $s = Get-PathArgShape -Argv (@('path', 'add') + $w); return [bool]($s.Valid -and $s.Change) }
+                'path remove' { $s = Get-PathArgShape -Argv (@('path', 'remove') + $w); return [bool]($s.Valid -and $s.Change) }
+                'consent' { return [bool](Test-HumanFlagShape -Argv (@('consent') + $w)) }
+                'uninstall' { return [bool](Test-HumanFlagShape -Argv (@('uninstall') + $w)) }
+                'help' { return (-not [bool](Get-HelpRequest -Argv (@('help') + $w)).Bad) }
+                default { return ((Invoke-HelpCli (@($Path) + $w)).Exit -eq 0) }
+            }
+        }
+        catch { return $false }
+    }
+
+    It 'for every command and every subcommand on its own (path, consent, uninstall and rooms remove included, nothing pooled), the table options are exactly the options its real parser accepts, and every other option is refused' {
+        $value = @{ '--type' = 'normal'; '--since' = '7d'; '--last' = '5'; '--room' = '방'; '--file' = 'a.txt'; '--attempt-id' = 'a1' }
+        # --json 은 라우터가 떼는 낱말이라 이 시험에서는 빼고(Test-InfoJsonRequest 시험이 따로 본다), 나머지 옵션 전부를 후보로 둔다.
+        $universe = @('--human', '--type', '--self-only', '--room', '--since', '--last', '--file', '--stdin', '--dry-run', '--yes', '--attempt-id')
+        $specs = @(
+            @{ Path = 'version'; Process = $true; Variants = @(, @()) },
+            @{ Path = 'status'; Process = $true; Variants = @(, @()) },
+            @{ Path = 'menu'; Process = $true; Variants = @(, @()) },
+            @{ Path = 'login'; Process = $true; Variants = @(, @()) },
+            @{ Path = 'update'; Process = $true; Variants = @(, @()) },
+            @{ Path = 'help'; Process = $false; Variants = @(, @()) },
+            @{ Path = 'open'; Process = $false; Variants = @(, @('--room', '방', '--human')) },
+            @{ Path = 'export'; Process = $false; Variants = @(, @('방', '--human')) },
+            @{ Path = 'read'; Process = $false; Variants = @(, @('방', '--since', '7d', '--last', '5', '--human')) },
+            @{ Path = 'search'; Process = $false; Variants = @(, @('낱말', '--room', '방', '--human')) },
+            @{ Path = 'send'; Process = $false; Variants = @(@('--room', '방', '--file', 'a.txt', '--dry-run', '--yes', '--attempt-id', 'a1', '--human'), @('--room', '방', '--stdin', '--dry-run')) },
+            @{ Path = 'consent'; Process = $false; Variants = @(, @('--human')) },
+            @{ Path = 'uninstall'; Process = $false; Variants = @(, @('--human')) },
+            @{ Path = 'rooms list'; Process = $false; Variants = @(, @()) },
+            @{ Path = 'rooms add'; Process = $false; Variants = @(, @('방', '--type', 'normal', '--self-only', '--human')) },
+            @{ Path = 'rooms remove'; Process = $false; Variants = @(, @('방', '--human')) },
+            @{ Path = 'rooms set'; Process = $false; Variants = @(, @('방', 'aiRead', 'on', '--human')) },
+            @{ Path = 'path status'; Process = $false; Variants = @(, @()) },
+            @{ Path = 'path add'; Process = $false; Variants = @(, @('--human')) },
+            @{ Path = 'path remove'; Process = $false; Variants = @(, @('--human')) }
         )
-        foreach ($m in $map) {
-            $body = Get-FunctionBody -FileName $m.File -Function $m.Function
-            $inParser = @([regex]::Matches($body, "'(--[a-z][a-z-]*)'") | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne '--text' } | Sort-Object -Unique)
-            $cmd = Find-KitHelpCommand -Name $m.Command
-            $inTable = @((@($cmd.Options) + @($cmd.Subs | ForEach-Object { $_.Options })) | ForEach-Object { [string]$_.Name } | Where-Object { $_ -ne '--json' } | Sort-Object -Unique)
-            ($inTable -join ',') | Should Be ($inParser -join ',')
+        # 시험표가 표의 모든 잎을 덮는다(잎이 늘면 여기도 늘려야 한다).
+        (@($specs | ForEach-Object { $_.Path } | Sort-Object) -join ',') | Should Be (@((Get-HelpLeaves) | ForEach-Object { $_.Path } | Sort-Object) -join ',')
+        Use-TempHome {
+            foreach ($spec in $specs) {
+                $leaf = @((Get-HelpLeaves) | Where-Object { $_.Path -ceq $spec.Path })[0]
+                $table = @($leaf.Leaf.Options | ForEach-Object { [string]$_.Name } | Where-Object { $_ -ne '--json' } | Sort-Object)
+                $used = @($spec.Variants | ForEach-Object { $_ } | Where-Object { ([string]$_).StartsWith('--') } | Sort-Object -Unique)
+                # 표의 옵션 = 이 잎을 쓰는 올바른 호출들이 쓰는 옵션
+                ($spec.Path + ' uses: ' + ($used -join ',')) | Should Be ($spec.Path + ' uses: ' + ($table -join ','))
+                $maximal = @()
+                foreach ($v in $spec.Variants) {
+                    if (@($v).Count -ge $maximal.Count) { $maximal = @($v) }
+                    if (-not $spec.Process) { ($spec.Path + ' ' + (@($v) -join ' ') + ' => ' + (Test-LeafAccepts -Path $spec.Path -Words @($v))) | Should Be ($spec.Path + ' ' + (@($v) -join ' ') + ' => True') }
+                }
+                # 표에 없는 옵션은 실제 해석이 모두 거절한다(받는 옵션이 표보다 많으면 여기서 걸린다).
+                foreach ($o in $universe) {
+                    if ($o -in $table) { continue }
+                    $extra = @($o)
+                    if ($value.ContainsKey($o)) { $extra += [string]$value[$o] }
+                    ($spec.Path + ' + ' + $o + ' => ' + (Test-LeafAccepts -Path $spec.Path -Words (@($maximal) + $extra))) | Should Be ($spec.Path + ' + ' + $o + ' => False')
+                }
+            }
         }
     }
 
@@ -203,22 +270,29 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
         }
     }
 
-    It 'the usage lines and examples use only options of their own command (and --json or --help)' {
-        foreach ($c in (Get-KitHelpTable)) {
-            $allowed = @(@($c.Options) + @($c.Subs | ForEach-Object { $_.Options }) | ForEach-Object { [string]$_.Name })
-            $texts = @($c.Usage) + @($c.Examples) + @($c.Subs | ForEach-Object { @($_.Usage) + @($_.Examples) })
-            foreach ($t in $texts) {
+    It 'the usage lines and examples of every command and subcommand use only the options of that very leaf (and --json or --help), the command level of rooms and path may use the options of its subcommands' {
+        $check = {
+            param($Name, $Allowed, $Texts)
+            foreach ($t in $Texts) {
                 $t | Should Match '\Akakao '
                 foreach ($tok in ($t -split '[\s\[\]()|]+')) {
                     if ($tok -match '\A--[a-z]') {
-                        $ok = ($tok -in $allowed) -or ($tok -in '--help', '--version', '--stdin')
-                        if (-not $ok) { throw ($c.Name + ': unlisted option ' + $tok + ' in: ' + $t) }
+                        $ok = ($tok -in $Allowed) -or ($tok -in '--help', '--version', '--stdin')
+                        if (-not $ok) { throw ($Name + ': unlisted option ' + $tok + ' in: ' + $t) }
                     }
                 }
                 # 예시가 알려진 명령으로 시작한다.
                 $first = ($t -split ' ')[1]
                 if ($first -notmatch '\A[<-]') { (Find-KitHelpCommand -Name $first) | Should Not Be $null }
             }
+        }
+        foreach ($leaf in (Get-HelpLeaves)) {
+            $allowed = @($leaf.Leaf.Options | ForEach-Object { [string]$_.Name })
+            & $check $leaf.Path $allowed (@($leaf.Leaf.Usage) + @($leaf.Leaf.Examples))
+        }
+        foreach ($c in (Get-KitHelpTable)) {
+            $allowed = @(@($c.Options) + @($c.Subs | ForEach-Object { $_.Options }) | ForEach-Object { [string]$_.Name })
+            & $check $c.Name $allowed (@($c.Usage) + @($c.Examples))
         }
     }
 
@@ -270,7 +344,17 @@ Describe 'Help: 요청 해석과 비슷한 명령 제안' {
             @{ Argv = @('help', 'a', 'b', 'c'); Kind = 'help'; Topic = 'a b c'; Json = $false; Bad = $true },
             @{ Argv = @('send', '--help'); Kind = 'flag'; Topic = 'send'; Json = $false; Bad = $false },
             @{ Argv = @('rooms', 'add', '방', '--help', '--json'); Kind = 'flag'; Topic = 'rooms add'; Json = $true; Bad = $false },
-            @{ Argv = @('rooms', 'nosuch', '-h'); Kind = 'flag'; Topic = 'rooms'; Json = $false; Bad = $false },
+            @{ Argv = @('rooms', 'nosuch', '-h'); Kind = 'flag'; Topic = 'rooms'; Json = $false; Bad = $true; Reason = 'sub' },
+            @{ Argv = @('path', 'nosuch', '--help'); Kind = 'flag'; Topic = 'path'; Json = $false; Bad = $true; Reason = 'sub' },
+            @{ Argv = @('send', '--bogus', '--help'); Kind = 'flag'; Topic = 'send'; Json = $false; Bad = $true; Reason = 'option' },
+            @{ Argv = @('rooms', 'list', '--bogus', '-h'); Kind = 'flag'; Topic = 'rooms list'; Json = $false; Bad = $true; Reason = 'option' },
+            @{ Argv = @('rooms', '--bogus', '-h'); Kind = 'flag'; Topic = 'rooms'; Json = $false; Bad = $true; Reason = 'option' },
+            @{ Argv = @('status', '--human', '--help'); Kind = 'flag'; Topic = 'status'; Json = $false; Bad = $true; Reason = 'option' },
+            @{ Argv = @('version', '--version', '-h'); Kind = 'flag'; Topic = 'version'; Json = $false; Bad = $true; Reason = 'option' },
+            @{ Argv = @('read', '방', '--last', '5', '--since', '7d', '--help'); Kind = 'flag'; Topic = 'read'; Json = $false; Bad = $false },
+            @{ Argv = @('rooms', 'add', '방', '--type', '--help'); Kind = 'flag'; Topic = 'rooms add'; Json = $false; Bad = $false },
+            @{ Argv = @('send', '--json', '-h'); Kind = 'flag'; Topic = 'send'; Json = $true; Bad = $false },
+            @{ Argv = @('Path', 'status', '-h'); Kind = 'flag'; Topic = 'path status'; Json = $false; Bad = $false },
             @{ Argv = @('--version', '--help'); Kind = 'flag'; Topic = 'version'; Json = $false; Bad = $false },
             @{ Argv = @('status'); Kind = 'none'; Topic = ''; Json = $false; Bad = $false },
             @{ Argv = @('nosuch', '--help'); Kind = 'none'; Topic = ''; Json = $false; Bad = $false },
@@ -283,6 +367,7 @@ Describe 'Help: 요청 해석과 비슷한 명령 제안' {
             (@($r.Topic) -join ' ') | Should BeExactly $c.Topic
             [bool]$r.Json | Should Be $c.Json
             [bool]$r.Bad | Should Be $c.Bad
+            if ($c.ContainsKey('Reason')) { [string]$r.BadReason | Should Be $c.Reason }
         }
     }
 
@@ -293,6 +378,8 @@ Describe 'Help: 요청 해석과 비슷한 명령 제안' {
         $s = Resolve-HelpTopic -Topic @('rooms', 'nosuch') -Strict
         $s.Error | Should Be 'unknownSub'
         $s.SubNames | Should Be 'list, add, remove, set'
+        # 모르는 하위 명령을 친 글자는 결과에 아예 없다(표의 이름만 있다).
+        (@($s.Values | ForEach-Object { [string]$_ }) -join '|').Contains('nosuch') | Should Be $false
         (Resolve-HelpTopic -Topic @('status', 'x') -Strict).Error | Should Be 'extra'
         $f = Resolve-HelpTopic -Topic @('rooms', 'nosuch')
         $f.Ok | Should Be $true
@@ -312,12 +399,6 @@ Describe 'Help: 요청 해석과 비슷한 명령 제안' {
         @(Get-KitSimilarCommands -Name '').Count | Should Be 0
         @(Get-KitSimilarCommands -Name 'se').Count | Should BeLessThan 4
         (Get-HelpEditDistance -A 'kitten' -B 'sitting') | Should Be 3
-    }
-
-    It 'a typed word is echoed without control characters and shortened to 40 characters' {
-        (Get-HelpSafeText -Text ("a`tb" + [char]0x200B + "c`r`nd")) | Should Be 'abcd'
-        (Get-HelpSafeText -Text ('x' * 100)).Length | Should Be 43
-        (Get-HelpSafeText -Text '짧은말') | Should Be '짧은말'
     }
 }
 
@@ -464,7 +545,8 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
         Use-TempHome {
             $r = Invoke-HelpCli @('stauts')
             $r.Exit | Should Be 1
-            $r.Out | Should Match 'stauts'
+            # 친 글자(stauts)는 화면에 되풀이하지 않는다. 고정 후보(비슷한 명령 status)만 보인다.
+            $r.Out.Contains('stauts') | Should Be $false
             $r.Out | Should Match 'kakao help'
             $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'error.didYouMean' -FormatArgs @('status'))))
             foreach ($n in Get-KitHelpCommandNames) { $r.Out | Should Match ([regex]::Escape($n)) }
@@ -478,6 +560,7 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             $s = Invoke-HelpCli @('help', 'rooms', 'nosuch')
             $s.Exit | Should Be 1
             $s.Out | Should Match 'list, add, remove, set'
+            $s.Out.Contains('nosuch') | Should Be $false
             $e = Invoke-HelpCli @('help', 'rooms', 'add', 'x')
             $e.Exit | Should Be 1
             $e.Out | Should Be (Get-Msg -Key 'help.extraArgs')
@@ -487,6 +570,86 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             $jenv.ok | Should Be $false
             $jenv.code | Should Be 'usage.unknownCommand'
             $jenv.next | Should Be 'kakao help'
+            Test-HomeAbsent | Should Be $true
+        }
+    }
+
+    It 'typed words are never printed: unknown command, help topic, help subcommand and the flag forms show only fixed names, on screen and in JSON, with no file and no log' {
+        Use-TempHome {
+            foreach ($word in 'zq7Secret', '비밀방이름', 'stauts') {
+                $rows = @(
+                    @($word), @($word, '--help'), @($word, '-h', '--json'), @('help', $word), @('help', $word, '--json'), @('help', 'rooms', $word), @('help', 'rooms', $word, '--json'),
+                    @('rooms', $word, '-h'), @('rooms', $word, '-h', '--json'), @('path', $word, '--help'), @('send', '--room', $word, '--bogus', '--help'), @('send', '--room', $word, '--bogus', '--help', '--json')
+                )
+                foreach ($row in $rows) {
+                    $r = Invoke-HelpCli $row
+                    ($row -join ' ') + ' => ' + $r.Exit | Should Be (($row -join ' ') + ' => 1')
+                    $r.Err | Should BeNullOrEmpty
+                    ($row -join ' ') + ' => ' + $r.Out.Contains($word) | Should Be (($row -join ' ') + ' => False')
+                    if ($row -contains '--json' -and $row[0] -ceq 'help') {
+                        $env1 = $r.Out | ConvertFrom-Json
+                        $env1.ok | Should Be $false
+                        $env1.data | Should Be $null
+                        ([string]$env1.error).Contains($word) | Should Be $false
+                    }
+                }
+            }
+            # 고정 후보는 그대로 보인다(비슷한 명령과 하위 명령 목록).
+            (Invoke-HelpCli @('stauts')).Out | Should Match ([regex]::Escape((Get-Msg -Key 'error.didYouMean' -FormatArgs @('status'))))
+            (Invoke-HelpCli @('rooms', 'zq7Secret', '-h')).Out | Should Match 'list, add, remove, set'
+            Test-HomeAbsent | Should Be $true
+        }
+    }
+
+    It 'a call with --help or -h still stops with exit 1 first when it also has an unknown subcommand or option (command shape comes first), and shows the help when everything is known' {
+        Use-TempHome {
+            $bad = @(
+                'send --bogus --help', 'rooms nosuch -h', 'rooms list --bogus -h', 'rooms add --type normal --bogus --help', 'read 방 --nope -h', 'export --bogus -h',
+                'open --room 방 --stdin --help', 'search 낱말 --since 7d -h', 'status --human --help', 'version --version -h', 'path nosuch --help', 'path status --human -h',
+                'uninstall --bogus --help', 'consent --yes -h', 'login --x -h', 'update --x -h', 'menu --x -h', 'help --bogus --help'
+            )
+            foreach ($line in $bad) {
+                $r = Invoke-HelpCli @($line -split ' ')
+                $line + ' => ' + $r.Exit | Should Be ($line + ' => 1')
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Not Match '(?m)^kakao [a-z]+( [a-z]+)?: '
+            }
+            $j = Invoke-HelpCli @('send', '--bogus', '--help', '--json')
+            $j.Exit | Should Be 1
+            $jenv = $j.Out | ConvertFrom-Json
+            $jenv.ok | Should Be $false
+            $jenv.code | Should Be 'usage.invalid'
+            $good = @('send --room 방 --file a.txt --attempt-id a1 --help', 'rooms add 방 --type normal --self-only --human -h', 'rooms --json -h', 'read 방 --last 5 --since 7d --help', 'status --json --help', 'uninstall --human --help', 'path remove --human -h', 'send --json -h', 'rooms list --help --json')
+            foreach ($line in $good) {
+                $r = Invoke-HelpCli @($line -split ' ')
+                $line + ' => ' + $r.Exit | Should Be ($line + ' => 0')
+            }
+            Test-HomeAbsent | Should Be $true
+        }
+    }
+
+    It 'path is read like the other commands: any letter case works (only rooms, read, search and status are lowercase only, exactly the router list), and the shape check is unchanged' {
+        $m = [regex]::Match($script:RouterText, "\{ \`$_ -cin ((?:'\w+'(?:,\s*)?)+)\s*\}")
+        $m.Success | Should Be $true
+        $router = @([regex]::Matches($m.Groups[1].Value, "'(\w+)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
+        $table = @((Get-KitHelpTable) | Where-Object { $_.CaseSensitive } | ForEach-Object { [string]$_.Name } | Sort-Object)
+        ($table -join ',') | Should Be ($router -join ',')
+        (Find-KitHelpCommand -Name 'path').Name | Should BeExactly 'path'
+        foreach ($n in 'Path', 'PATH', 'pAtH') { (Find-KitHelpCommand -Name $n).Name | Should BeExactly 'path' }
+        $q = Get-HelpRequest -Argv @('Path', 'status', '-h')
+        $q.Kind | Should Be 'flag'
+        $q.Bad | Should Be $false
+        (@($q.Topic) -join ' ') | Should BeExactly 'path status'
+        # path 의 하위 명령 이름은 처음부터 소문자만이다(라우터의 Get-PathArgShape 와 같다).
+        (Get-HelpRequest -Argv @('path', 'Status', '-h')).BadReason | Should Be 'sub'
+        Use-TempHome {
+            foreach ($line in 'Path status -h', 'PATH add --human --help') {
+                $r = Invoke-HelpCli @($line -split ' ')
+                $line + ' => ' + $r.Exit | Should Be ($line + ' => 0')
+                $r.Out | Should Match '(?m)^kakao path (status|add): '
+            }
+            $r = Invoke-HelpCli @('Rooms', 'list', '-h')
+            $r.Exit | Should Be 1
             Test-HomeAbsent | Should Be $true
         }
     }
