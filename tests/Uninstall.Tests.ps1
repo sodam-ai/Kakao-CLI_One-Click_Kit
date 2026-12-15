@@ -24,6 +24,19 @@ function Invoke-UninstallCli {
     finally { $proc.Dispose() }
 }
 
+# 제거 시험의 임시 폴더는 키트 안에 만들지 않는다(키트 안은 보호 폴더라 미리보기가 거절한다). 그래서 tests 폴더를 후보에 넣지 않는다.
+# 남은 후보를 모두 못 쓰면 Use-TempHome 이 "시험 폴더를 만들 수 없습니다"로 멈춘다.
+function Use-OutsideTempHome {
+    param(
+        [scriptblock]$Body,
+        [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments'))
+    )
+    # TEMP·TMP 가 키트 안을 가리켜도 후보에서 뺀다.
+    $kit = $kitRoot.TrimEnd('\') + '\'
+    $outside = @($Roots | Where-Object { $_ -and -not ([System.IO.Path]::GetFullPath($_).TrimEnd('\') + '\').StartsWith($kit, [System.StringComparison]::OrdinalIgnoreCase) })
+    Use-TempHome -Body $Body -Roots $outside
+}
+
 function New-TestFile([string]$Relative, [string]$Text = 'x') {
     $path = [System.IO.Path]::Combine((Get-KitPaths).DataDir, $Relative)
     [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))
@@ -63,7 +76,7 @@ $keptCount = 9
 
 Describe 'Uninstall: 미리보기가 세는 것' {
     It 'says there is no data folder and does not make one' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             $p = Get-KitUninstallPreview
             $p.dataDirExists | Should Be $false
             $p.manifest | Should Be 'missing'
@@ -77,7 +90,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 
     It 'keeps every file when there is no manifest' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestFile 'config.json'
             New-TestFile 'logs\kakao.log'
             $p = Get-KitUninstallPreview
@@ -89,7 +102,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 
     It 'keeps every file when the manifest is damaged or not the kit shape' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestFile 'config.json'
             foreach ($bad in 'not json', '{"version":"1","createdDataDir":true,"items":["config"]}', '{"version":1,"createdDataDir":true,"items":["C:\\x"]}') {
                 New-TestFile 'manifest.json' $bad
@@ -105,7 +118,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 
     It 'counts every recorded category by the kit file names only' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestData
             Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
             $p = Get-KitUninstallPreview
@@ -118,7 +131,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 
     It 'shows only what the manifest lists, even when kit files of other categories exist' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestData
             Save-TestManifest @('logs') $false
             $p = Get-KitUninstallPreview
@@ -129,7 +142,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 
     It 'counts an item listed twice only once, so the kept count never goes below zero' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestFile "exports\$room-$hex\latest.txt"
             New-TestFile 'logs\kakao.log'
             Save-TestManifest @("export:$hex", "export:$hex", 'logs', 'logs')
@@ -141,7 +154,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 
     It 'keeps both export folders when two of them end with the same hash' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestFile "exports\$room-$hex\latest.txt"
             New-TestFile "exports\copy_$room-$hex\latest.txt"
             Save-TestManifest @("export:$hex")
@@ -155,7 +168,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
 
 Describe 'Uninstall: 명령' {
     It 'changes nothing: the same files, contents and times before and after, and no log' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestData
             Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
             $before = Get-TestSnapshot
@@ -166,7 +179,7 @@ Describe 'Uninstall: 명령' {
     }
 
     It 'prints counts with relative places only: no full path, room name or folder name' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestData
             Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
             $r = Invoke-UninstallCli
@@ -181,7 +194,7 @@ Describe 'Uninstall: 명령' {
     }
 
     It 'with --json writes one object whose exit code matches and has no path or room name' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestData
             Save-TestManifest @('config', "export:$hex")
             $r = Invoke-UninstallCli '--json'
@@ -199,7 +212,7 @@ Describe 'Uninstall: 명령' {
     }
 
     It 'needs no consent and does not read a damaged config file' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             New-TestFile 'config.json' '{ broken'
             Save-TestManifest @('config')
             foreach ($words in '', '--json') {
@@ -212,7 +225,7 @@ Describe 'Uninstall: 명령' {
     }
 
     It 'rejects any other word or option and makes nothing' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             foreach ($words in 'now', '--human', '--JSON', '--json extra', '--json --json', 'extra --json') {
                 $r = Invoke-UninstallCli $words
                 $r.Code | Should Be 1
@@ -223,7 +236,7 @@ Describe 'Uninstall: 명령' {
     }
 
     It 'a missing part stops with a fixed message and writes no log' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             $copy = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
             Copy-Item -LiteralPath (Join-Path $kitRoot 'src') -Destination $copy -Recurse
             Remove-Item -LiteralPath (Join-Path $copy 'lib\Uninstall.ps1')
@@ -240,18 +253,17 @@ Describe 'Uninstall: 명령' {
 }
 
 Describe 'Uninstall: 다루지 않는 폴더' {
-    It 'keeps test folders outside the kit when TEMP and TMP are not English paths' {
-        $oldTemp = $env:TEMP
-        $oldTmp = $env:TMP
-        try {
-            $env:TEMP = $env:TMP = 'C:\한글 임시'
-            $used = Use-TempHome { $env:KAKAO_KIT_HOME }
+    It 'never makes a test folder inside the kit, even when Public Documents cannot be written' {
+        Use-OutsideTempHome {
+            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
+            # 실제 TEMP·TMP·공용 문서를 건드리지 않고 가짜 경로로 재현한다: 한글 TEMP, 파일이라 폴더를 만들 수 없는 "공용 문서", 키트 안.
+            $korean = Join-Path $base '한글 임시'
+            $blocked = (New-Item -ItemType File -Path $base -Name 'PublicDocs').FullName
+            $inside = @((Join-Path $kitRoot 'tests'), $kitRoot.ToUpperInvariant())
+            { Use-OutsideTempHome -Roots (@($korean, $blocked) + $inside) -Body {} } | Should Throw 'TEMP'
+            $used = Use-OutsideTempHome -Roots (@($korean, $blocked) + $inside + $base) -Body { $env:KAKAO_KIT_HOME }
+            (Split-Path -Parent (Split-Path -Parent $used)) | Should Be $base
         }
-        finally {
-            $env:TEMP = $oldTemp
-            $env:TMP = $oldTmp
-        }
-        $used.StartsWith($kitRoot + '\', [System.StringComparison]::OrdinalIgnoreCase) | Should Be $false
     }
 
     It 'accepts only a local folder that is not a protected place and holds none' {
@@ -281,7 +293,7 @@ Describe 'Uninstall: 다루지 않는 폴더' {
     }
 
     It 'refuses a junction in or below the data folder and a file in its place' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             $root = Split-Path -Parent $env:KAKAO_KIT_HOME
             $outside = (New-Item -ItemType Directory -Path (Join-Path $root 'outside')).FullName
             [System.IO.File]::WriteAllText((Join-Path $outside 'keep.txt'), 'x')
@@ -308,7 +320,7 @@ Describe 'Uninstall: 다루지 않는 폴더' {
     }
 
     It 'the command stops with exit 3 and a fixed message for the program folder, JSON too' {
-        Use-TempHome {
+        Use-OutsideTempHome {
             $env:KAKAO_KIT_HOME = $kitRoot
             $r = Invoke-UninstallCli
             $r.Code | Should Be 3

@@ -24,7 +24,7 @@ function New-TestHomeParent([string[]]$Roots) {
 function Use-TempHome {
     param(
         [scriptblock]$Body,
-        # tests 폴더는 마지막에 쓴다: 키트 안이라 제거 미리보기의 보호 폴더에 걸린다.
+        # tests 폴더(키트 안)는 다른 후보를 모두 못 쓸 때만 쓴다. 제거 시험은 아예 쓰지 않는다(Uninstall.Tests.ps1).
         [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments'), $PSScriptRoot)
     )
     $old = $env:KAKAO_KIT_HOME
