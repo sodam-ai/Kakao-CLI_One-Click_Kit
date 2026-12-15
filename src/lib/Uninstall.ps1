@@ -198,6 +198,7 @@ function Write-KitUninstallPreview($Preview) {
         }
     }
     Write-Host (Get-Msg -Key 'uninstall.kept' -FormatArgs @($Preview.keptFiles))
+    Write-Host (Get-Msg -Key 'uninstall.pathNote')
 }
 
 # 종료 코드를 돌려준다. -Json 일 때는 kakao.ps1 의 Write-InfoJson 을 쓴다(Write-InfoJsonError 는 기록을 남기므로 쓰지 않는다).
@@ -217,6 +218,7 @@ function Invoke-UninstallCommand {
     Write-Host (Get-Msg -Key 'uninstall.title')
     if (-not $preview.dataDirExists) {
         Write-Host (Get-Msg -Key 'uninstall.noFolder')
+        Write-Host (Get-Msg -Key 'uninstall.pathNote')
         return 0
     }
     Write-KitUninstallPreview $preview

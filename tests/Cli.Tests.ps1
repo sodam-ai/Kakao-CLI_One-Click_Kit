@@ -8,7 +8,7 @@ function Invoke-CliFixture {
     $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
     Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
     foreach ($name in 'Messages.ko', 'Paths', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
-                      'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand') {
+                      'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand', 'PathRegistry') {
         $target = Join-Path $lib.FullName ($name + '.ps1')
         if ($Parts.ContainsKey($name)) {
             if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
@@ -236,6 +236,71 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
                 $r.Code | Should Be $code
                 $r.Out | Should Be '처리됨'
             }
+        }
+    }
+
+    # 전역 등록(PATH): 라우터가 하위 명령을 어떻게 나눠 주는지만 본다. 부품은 가짜이고 실제 레지스트리는 열지 않는다.
+    It 'path 는 동의 없이도 가짜 부품으로 넘어가고 add·remove 는 --human 이 있을 때만 부품에 닿는다' {
+        Use-TempHome {
+            $stub = 'function Invoke-PathCommand { param([string[]]$Argv) Write-Host (''ARGV='' + ($Argv -join ''|'')); return 5 }'
+            $r = Invoke-CliFixture 'path status' @{PathRegistry = $stub}
+            $r.Code | Should Be 5
+            $r.Out | Should Be 'ARGV=status'
+            $r = Invoke-CliFixture 'path add --human' @{PathRegistry = $stub}
+            $r.Code | Should Be 5
+            $r.Out | Should Be 'ARGV=add|--human'
+            $r = Invoke-CliFixture 'path remove --human' @{PathRegistry = $stub}
+            $r.Out | Should Be 'ARGV=remove|--human'
+            foreach ($words in 'path add', 'path remove') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $r.Code | Should Be 1
+                $r.Out | Should Be (Get-Msg -Key 'error.humanOnly')
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'path 의 잘못된 하위 명령과 남는 인자는 사용법 오류(1)이고 부품을 부르지 않는다' {
+        Use-TempHome {
+            $stub = 'function Invoke-PathCommand { Write-Host ''CALLED''; return 0 }'
+            foreach ($words in 'path', 'path list', 'path status extra', 'path add --human extra', 'path add --json', 'path remove --HUMAN') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $r.Code | Should Be 1
+                $r.Out | Should Match '사용법'
+                $r.Out | Should Not Match 'CALLED'
+            }
+        }
+    }
+
+    It 'path status --json 은 동의 전에도 state 와 registered 만 담아 한 줄 JSON 으로 낸다' {
+        Use-TempHome {
+            $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) return [ordered]@{ state = ''registered''; registered = $true } }'
+            $r = Invoke-CliFixture 'path status --json' @{PathRegistry = $stub}
+            $r.Code | Should Be 0
+            $o = $r.Out | ConvertFrom-Json
+            ($o.PSObject.Properties.Name -join ',') | Should Be 'ok,exitCode,data,error,warnings'
+            $o.ok | Should Be $true
+            ($o.data.PSObject.Properties.Name -join ',') | Should Be 'state,registered'
+            $o.data.state | Should Be 'registered'
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'path status --json 이 읽기에 실패하면 고정 문구와 종료 3 이고, 사용법이 틀리면 JSON 오류 1 이다' {
+        Use-TempHome {
+            $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) throw ''secret C:\\x\\y'' }'
+            $r = Invoke-CliFixture 'path status --json' @{PathRegistry = $stub}
+            $r.Code | Should Be 3
+            $o = $r.Out | ConvertFrom-Json
+            $o.ok | Should Be $false
+            $o.error | Should Be (Get-Msg -Key 'path.failed')
+            $r.Out | Should Not Match 'secret'
+            $r = Invoke-CliFixture 'path status --json --json' @{PathRegistry = $stub}
+            $r.Code | Should Be 1
+            ($r.Out | ConvertFrom-Json).ok | Should Be $false
+            $r = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
+            $r.Code | Should Be 1
+            ($r.Out | ConvertFrom-Json).error | Should Match 'kakao path status \[--json\]'
         }
     }
 }

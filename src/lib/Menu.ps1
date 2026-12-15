@@ -1,5 +1,5 @@
 ﻿# 표시와 선택에 같은 키 순서를 쓴다. 숫자 0은 모든 화면에서 마지막 키다.
-$script:MenuKeys = @{ main = '12345670'; more = '123450'; rooms = '12340' }
+$script:MenuKeys = @{ main = '12345670'; more = '1234560'; rooms = '12340' }
 
 function Format-MenuScreen([string]$Page) {
     $lines = @(
@@ -41,6 +41,7 @@ function Invoke-MenuAction([string]$Action) {
             'more.3'  { return (Invoke-KakaoCommand -Argv @('help')) }
             'more.4'  { return (Invoke-KakaoCommand -Argv @('login')) }
             'more.5'  { return (Invoke-KakaoCommand -Argv @('uninstall','--human')) }
+            'more.6'  { return (Invoke-KakaoCommand -Argv @('path','status')) }
             'main.6'  { return (Invoke-StatusCommand -ForMenu) }
             'rooms.1' { return (Invoke-RoomsCommand -Argv @('list') -ForMenu) }
         }
@@ -129,7 +130,7 @@ function Invoke-MenuCommand {
             continue
         }
         $action = "$page.$key"
-        if ($action -in 'main.2','main.3','main.6','more.1','more.2','more.3','more.4','more.5','rooms.1','rooms.2','rooms.3','rooms.4') {
+        if ($action -in 'main.2','main.3','main.6','more.1','more.2','more.3','more.4','more.5','more.6','rooms.1','rooms.2','rooms.3','rooms.4') {
             return (Invoke-MenuAction $action)
         }
         $label = Get-Msg -Key "menu.$page.$key"

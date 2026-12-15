@@ -38,11 +38,11 @@ Describe '번호 메뉴 표시와 선택' {
         $screen | Should Not Match '로그인됨|검증됨'
     }
 
-    It '더 보기 화면은 한 문자열로 다섯 항목과 뒤로를 표시한다' {
+    It '더 보기 화면은 한 문자열로 여섯 항목과 뒤로를 표시한다' {
         $screen = Show-MoreMenu
         ($screen -is [string]) | Should Be $true
         $items = [regex]::Matches($screen, '(?m)^([0-9])\. [가-힣 ]+ \(([a-z]+)\)')
-        (($items | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value }) -join ',') | Should Be '1version,2update,3help,4login,5uninstall'
+        (($items | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value }) -join ',') | Should Be '1version,2update,3help,4login,5uninstall,6path'
         $screen | Should Match '0\. 뒤로'
     }
 
@@ -53,15 +53,15 @@ Describe '번호 메뉴 표시와 선택' {
         $r.Text | Should Not Match '선택한 항목'
     }
 
-    It '더 보기 여섯 번째 위치는 숫자 0으로 돌아가 다시 첫 화면을 받는다' {
-        $r = Invoke-TestMenu @(7,6,8)
-        $r.Keys | Should Be '12345670,123450,12345670'
+    It '더 보기 일곱 번째 위치는 숫자 0으로 돌아가 다시 첫 화면을 받는다' {
+        $r = Invoke-TestMenu @(7,7,8)
+        $r.Keys | Should Be '12345670,1234560,12345670'
         $r.Exit | Should Be 0
         $r.Text | Should Not Match '선택한 항목'
     }
 
     It '뒤로를 거친 뒤에도 같은 번호는 첫 화면 항목으로 처리한다' {
-        $r = Invoke-TestMenu @(7,6,7,6,4)
+        $r = Invoke-TestMenu @(7,7,7,7,4)
         $r.Exit | Should Be 0
         $r.Text | Should Match '선택한 항목.*\(export\)'
     }
@@ -89,7 +89,7 @@ Describe '번호 메뉴 표시와 선택' {
             Set-TestConsent
             function Invoke-KakaoCommand { param($Argv) Write-Host ('fixture:' + ($Argv -join ' ')); return 3 }
             $r = Invoke-TestMenu @(7,2)
-            $r.Keys | Should Be '12345670,123450'
+            $r.Keys | Should Be '12345670,1234560'
             $r.Exit | Should Be 3
             ([regex]::Matches($r.Text,'fixture:')).Count | Should Be 1
             $r.Text | Should Match 'fixture:update(\r?\n|$)'
@@ -120,6 +120,18 @@ Describe '번호 메뉴 표시와 선택' {
         }
     }
 
+    It '더 보기의 등록 상태는 읽기만 하는 path status 를 한 번 실행하고 종료 코드를 돌려준다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-KakaoCommand { param($Argv) Write-Host ('fixture:' + ($Argv -join ' ')); return 3 }
+            $r = Invoke-TestMenu @(7,6)
+            $r.Exit | Should Be 3
+            ([regex]::Matches($r.Text,'fixture:')).Count | Should Be 1
+            $r.Text | Should Match 'fixture:path status(\r?\n|$)'
+            $r.Text | Should Not Match 'path (add|remove)'
+        }
+    }
+
     It '취소 0은 두 화면 모두 정상 종료나 뒤로가 아니다' {
         foreach ($r in (Invoke-TestMenu @(0)), (Invoke-TestMenu @(7,0))) {
             $r.Exit | Should Be 3
@@ -134,7 +146,7 @@ Describe '번호 메뉴 표시와 선택' {
                 $r.Text | Should Not Match '선택한 항목'
             }
         }
-        (Invoke-TestMenu @(7,7)).Exit | Should Be 3
+        (Invoke-TestMenu @(7,8)).Exit | Should Be 3
     }
 
     It '입력 부품 예외는 원문 없이 중단한다' {
@@ -172,7 +184,7 @@ Describe '번호 메뉴 명령 연결' {
     It '더 보기에서 실제 버전과 도움말을 표시한다' {
         Use-TempHome {
             Set-TestConsent
-            (Invoke-TestMenu @(7,1)).Text | Should Match '카카오톡 키트 1\.2\.1'
+            (Invoke-TestMenu @(7,1)).Text | Should Match ('카카오톡 키트 ' + (Get-KitVersionPattern))
             (Invoke-TestMenu @(7,3)).Text | Should Match '카카오톡 키트 사용법'
         }
     }

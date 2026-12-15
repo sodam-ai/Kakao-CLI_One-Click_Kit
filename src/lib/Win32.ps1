@@ -303,3 +303,24 @@ function Get-KakaoWindows {
     }
     return $found
 }
+
+# 전역 등록(PATH)을 바꾼 뒤 "환경 변수가 바뀌었다"고 열려 있는 창(탐색기 등)에 한 번 알린다. 키·클릭·입력은 보내지 않는다.
+# PathRegistry.ps1 의 등록·해제 한 곳에서만 부른다. 알림이 실패해도 등록은 되돌리지 않는다(새 명령 창부터는 바뀐 값을 읽는다).
+if (-not ('KakaoKitEnvBroadcast' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+
+public static class KakaoKitEnvBroadcast {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, UIntPtr wParam, string lParam, uint flags, uint timeoutMs, out UIntPtr result);
+    // 모든 최상위 창에 WM_SETTINGCHANGE("Environment")를 보낸다. 응답하지 않는 창은 창마다 최대 2초만 기다리고 넘어간다.
+    public static bool Notify() {
+        UIntPtr result;
+        return SendMessageTimeoutW(new IntPtr(0xFFFF), 0x001A, UIntPtr.Zero, "Environment", 2, 2000, out result) != IntPtr.Zero;
+    }
+}
+"@
+}
+
+function Send-KitEnvironmentChange { return [KakaoKitEnvBroadcast]::Notify() }

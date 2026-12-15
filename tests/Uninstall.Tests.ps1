@@ -183,6 +183,23 @@ Describe 'Uninstall: 명령' {
         }
     }
 
+    It 'tells that this command does not touch the PATH registration, with and without a data folder, and never reads the registry' {
+        Use-OutsideTempHome {
+            $none = Invoke-UninstallCli
+            $none.Code | Should Be 0
+            $none.Out.Contains((Get-Msg -Key 'uninstall.pathNote')) | Should Be $true
+            New-TestData
+            $some = Invoke-UninstallCli
+            $some.Code | Should Be 0
+            $some.Out.Contains((Get-Msg -Key 'uninstall.pathNote')) | Should Be $true
+            $json = Invoke-UninstallCli '--json'
+            $json.Out | Should Not Match 'pathNote|PATH'
+        }
+        foreach ($file in 'Uninstall.ps1', 'UninstallRun.ps1') {
+            ([System.IO.File]::ReadAllText((Join-Path $kitLibDir $file)) -match 'HKCU:\\Environment|HKCU:\\Software\\KakaoKit|PathRegistry|Get-KitPath(Status|Settings|State)|Read-KitRegistry') | Should Be $false
+        }
+    }
+
     It 'prints counts with relative places only: no full path, room name or folder name' {
         Use-OutsideTempHome {
             New-TestData
