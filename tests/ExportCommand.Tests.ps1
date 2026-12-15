@@ -712,6 +712,9 @@ Describe 'ExportCommand: --json 결과' {
             (@($r.Json.warnings) -contains (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @('비공개'))) | Should Be $true
             $r.Err.Contains((Get-Msg -Key 'export.handsOff')) | Should Be $true
             ($r.Out + $r.Err) | Should Not Match '테스트방|정오'
+            $lines = @(Get-TestLogLines)
+            @($lines | Where-Object { $_ -match '\| info \| export \| - \| stored count=1$' }).Count | Should Be 1
+            ($lines -join "`n") | Should Not Match '테스트방|본문-표식'
         }
     }
 
@@ -750,6 +753,40 @@ Describe 'ExportCommand: --json 결과' {
             $r.Exit | Should Be 2
             $r.Json.code | Should BeExactly 'export.alreadyOpen'
             $r.Out | Should Not Match '테스트방'
+            $f = New-FakeExportFlow
+            $f.Boom = $true
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 3
+            $r.Out | Should Not Match '테스트방|SECRET-RAW-ERROR'
+            # 기록 파일에도 방 이름이 없다: 성공(--human)과 멈춤(6·4·2·2·3) 모두 방 칸이 '-' 다.
+            $lines = @(Get-TestLogLines)
+            foreach ($code in '6', '4', '2', 'error') { @($lines | Where-Object { $_ -match ('\| export \| - \| stopped exit=' + $code + ' ') }).Count | Should Not Be 0 }
+            @($lines | Where-Object { $_ -match '\| info \| export \| - \| stored count=1$' }).Count | Should Be 1
+            @($lines | Where-Object { $_ -match '\| export \|' -and $_ -notmatch '\| export \| - \|' }).Count | Should Be 0
+            ($lines -join "`n") | Should Not Match '테스트방|본문-표식|SECRET-RAW-ERROR'
+        }
+    }
+
+    It 'a stop before consent (exit 5) or a human-only stop (exit 7) writes no log and leaves the file list as it was, in text mode and with --json' {
+        Use-TempHome {
+            # 설정은 있지만 동의가 없다. 방 x 는 목록에 없어서, 동의 검사가 뚫려도 창은 건드리지 않는다.
+            Set-XRooms @((New-XRoom 'open' $true))
+            $before = Get-TestHomeSnapshot
+            foreach ($words in 'export x', 'export x --json', 'export x --human --json') {
+                (Invoke-TestRouterProcess $words).Exit | Should Be 5
+            }
+            Get-TestHomeSnapshot | Should BeExactly $before
+
+            function Test-InputRedirected { return $true }
+            $f = New-FakeExportFlow
+            $before = Get-TestHomeSnapshot
+            (Invoke-X @('테스트방', '--human') $f.Provider).Exit | Should Be 7
+            $r = Invoke-XJson @('테스트방', '--human') $f.Provider
+            $r.Exit | Should Be 7
+            $r.Json.code | Should BeExactly 'human.needsKeyboard'
+            $f.Calls.Count | Should Be 0
+            Get-TestHomeSnapshot | Should BeExactly $before
+            Test-Path -LiteralPath (Get-KitPaths).LogsDir | Should Be $false
         }
     }
 

@@ -102,7 +102,8 @@ function Invoke-ExportCommand {
         # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
         if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
-        $logRoom = [string]$room.name
+        # -Json 실행은 방 이름을 기록하지 않는다(늘 '-').
+        if (-not $Json) { $logRoom = [string]$room.name }
 
         if ([string](& $Provider.Mode) -cne 'full') {
             if ($caller -cne 'human') { throw (New-KitError -Key 'export.unverifiedAi' -ExitCode 4) }
@@ -162,7 +163,8 @@ function Invoke-ExportCommand {
         return 0
     }
     catch [KakaoKitException] {
-        if ($logAllowed) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
+        # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록도 폴더도 만들지 않는다(W15/A7).
+        if ($logAllowed -and $_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         if ($Json) {
             $safe = Get-KitSafeNotice -Exception $_.Exception
             return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode) -Warnings (@($notes) + @(Get-KitWarnings)) -AfterAttempt:([bool]$_.Exception.Data['kitAfterAttempt']))

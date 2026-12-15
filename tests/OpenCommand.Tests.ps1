@@ -293,6 +293,8 @@ Describe 'OpenCommand: --json 결과' {
             $r2.Json.data.closeRequested | Should Be $false
             $r2.Json.warnings[0] | Should Be (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @('비공개'))
             $r2.Out | Should Not Match '테스트방'
+            # 성공한 열기는 기록하지 않는다.
+            @(Get-TestLogLines).Count | Should Be 0
         }
     }
 
@@ -322,6 +324,33 @@ Describe 'OpenCommand: --json 결과' {
             $r.Exit | Should Be 3
             $r.Out | Should Not Match 'SECRET-RAW-ERROR'
             $r.Extra | Should Be 0
+            # 기록 파일에도 방 이름이 없다: 멈춘 네 번(6·2·1·3) 모두 방 칸이 '-' 다.
+            $lines = @(Get-TestLogLines)
+            $lines.Count | Should Be 4
+            foreach ($line in $lines) { $line | Should Match '\| (warn|error) \| open \| - \| stopped exit=' }
+            ($lines -join "`n") | Should Not Match '테스트방|없는비밀방|SECRET-RAW-ERROR'
+        }
+    }
+
+    It 'a stop before consent (exit 5) or a human-only stop (exit 7) writes no log and leaves the file list as it was, in text mode and with --json' {
+        Use-TempHome {
+            # 설정은 있지만 동의가 없다. 방 x 는 목록에 없어서, 동의 검사가 뚫려도 창은 건드리지 않는다.
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
+            $before = Get-TestHomeSnapshot
+            foreach ($words in 'open --room x', 'open --room x --json', 'open --room x --human --json') {
+                (Invoke-TestRouterProcess $words).Exit | Should Be 5
+            }
+            Get-TestHomeSnapshot | Should BeExactly $before
+
+            function Test-InputRedirected { return $true }
+            $f = New-OpenFlow
+            (Invoke-Open @('--room', '테스트방', '--human') $f.Provider).Exit | Should Be 7
+            $r = Invoke-OpenJson @('--room', '테스트방', '--human') $f.Provider
+            $r.Exit | Should Be 7
+            $r.Json.code | Should BeExactly 'human.needsKeyboard'
+            $f.Calls.Count | Should Be 0
+            Get-TestHomeSnapshot | Should BeExactly $before
+            Test-Path -LiteralPath (Get-KitPaths).LogsDir | Should Be $false
         }
     }
 }

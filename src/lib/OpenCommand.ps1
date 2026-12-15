@@ -51,7 +51,7 @@ function Invoke-OpenCommand {
     $ErrorActionPreference = 'Stop'
     Clear-KitWarnings
     $locked = $false
-    # 기록의 방 이름 칸은 허용 확인을 통과한 뒤에만 채운다. 그 전에 멈추면 '-' 다.
+    # 기록의 방 이름 칸은 허용 확인을 통과한 뒤에만 채운다. 그 전에 멈추면 '-' 다. -Json 실행은 방 이름을 기록하지 않는다(늘 '-').
     $logRoom = '-'
     $notes = @()
     $script:KitNoticeToStderr = [bool]$Json
@@ -71,7 +71,7 @@ function Invoke-OpenCommand {
         # 일반 방을 열면 상대에게 읽음 표시가 뜰 수 있다(설계서 7장 9번). 허용된 방일 때만 미리 알린다(허용되지 않으면 아래 열기가 거절한다).
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
         if ($room -and (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) {
-            $logRoom = [string]$room.name
+            if (-not $Json) { $logRoom = [string]$room.name }
             if ([string]$room.type -ceq 'normal') {
                 if ($Json) { $notes += Get-Msg -Key 'open.readMarkWarning' -FormatArgs @('비공개') }
                 else { Write-Host (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @($o.Room)) }
@@ -94,7 +94,8 @@ function Invoke-OpenCommand {
     }
     catch [KakaoKitException] {
         # 멈춘 이유는 고정 코드만 기록한다(오류 글·본문·창 제목은 넣지 않는다). 성공한 실행은 기록하지 않는다.
-        Write-KitLog -Level 'warn' -Command 'open' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception))
+        # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록도 폴더도 만들지 않는다(W15/A7).
+        if ($_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'open' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         if ($Json) {
             $safe = Get-KitSafeNotice -Exception $_.Exception
             return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode) -Warnings (@($notes) + @(Get-KitWarnings)) -AfterAttempt:([bool]$_.Exception.Data['kitAfterAttempt']))
