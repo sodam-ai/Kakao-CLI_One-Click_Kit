@@ -84,12 +84,17 @@ Describe '번호 메뉴 표시와 선택' {
         }
     }
 
-    It '더 보기의 업데이트는 선택만 표시한다' {
-        $r = Invoke-TestMenu @(7,2)
-        $r.Keys | Should Be '12345670,123450'
-        $r.Exit | Should Be 0
-        $r.Text | Should Match '선택한 항목.*\(update\)'
-        $r.Text | Should Not Match '카카오톡 키트 사용법|1\.0\.0'
+    It '더 보기의 업데이트는 update 안내를 한 번 실행하고 종료 코드를 돌려준다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-KakaoCommand { param($Argv) Write-Host ('fixture:' + ($Argv -join ' ')); return 3 }
+            $r = Invoke-TestMenu @(7,2)
+            $r.Keys | Should Be '12345670,123450'
+            $r.Exit | Should Be 3
+            ([regex]::Matches($r.Text,'fixture:')).Count | Should Be 1
+            $r.Text | Should Match 'fixture:update(\r?\n|$)'
+            $r.Text | Should Not Match '선택한 항목'
+        }
     }
 
     It '더 보기의 로그인은 login 안내를 한 번 실행하고 종료 코드를 돌려준다' {

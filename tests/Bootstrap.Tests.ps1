@@ -258,7 +258,7 @@ Describe 'Bootstrap: kakao.cmd' {
         }
     }
 
-    It 'help prints the usage, exits 0, and marks the commands that do not exist yet as "in preparation"' {
+    It 'help prints the usage, exits 0, and shows every connected command with no "in preparation" line left' {
         $r = Invoke-Cli @('help')
         $r.ExitCode | Should Be 0
         $r.Out | Should Match '카카오톡 키트 사용법'
@@ -267,9 +267,9 @@ Describe 'Bootstrap: kakao.cmd' {
         $r.Out | Should Not Match '준비 중인 기능.*export'
         @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+menu\s.*선택' }).Count | Should Be 1
         $r.Out | Should Not Match '준비 중인 기능.*menu'
-        # 아직 없는 명령은 "준비 중" 줄에만 있어야 하고, 쓸 수 있는 명령 줄로 나오면 안 된다.
-        $r.Out | Should Match '준비 중인 기능.*update'
-        @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+update\s' }).Count | Should Be 0
+        # update 는 2026-12-15 에 안내 명령으로 연결했다: 명령 줄이 있고, 아직 없는 명령이 없으므로 "준비 중" 줄도 없다.
+        @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+update\s.*안내' }).Count | Should Be 1
+        $r.Out | Should Not Match '준비 중'
         # uninstall 은 미리보기와 사람 확인(--human) 삭제가 연결됐다: 명령 줄이 있고 "준비 중" 줄에는 없다.
         @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+uninstall\s.*미리.*--human' }).Count | Should Be 1
         $r.Out | Should Not Match '준비 중인 기능.*uninstall'

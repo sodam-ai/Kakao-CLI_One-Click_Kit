@@ -37,6 +37,7 @@ function Invoke-MenuAction([string]$Action) {
         Assert-KitReady
         switch ($Action) {
             'more.1'  { return (Invoke-KakaoCommand -Argv @('version')) }
+            'more.2'  { return (Invoke-KakaoCommand -Argv @('update')) }
             'more.3'  { return (Invoke-KakaoCommand -Argv @('help')) }
             'more.4'  { return (Invoke-KakaoCommand -Argv @('login')) }
             'more.5'  { return (Invoke-KakaoCommand -Argv @('uninstall','--human')) }
@@ -128,7 +129,7 @@ function Invoke-MenuCommand {
             continue
         }
         $action = "$page.$key"
-        if ($action -in 'main.2','main.3','main.6','more.1','more.3','more.4','more.5','rooms.1','rooms.2','rooms.3','rooms.4') {
+        if ($action -in 'main.2','main.3','main.6','more.1','more.2','more.3','more.4','more.5','rooms.1','rooms.2','rooms.3','rooms.4') {
             return (Invoke-MenuAction $action)
         }
         $label = Get-Msg -Key "menu.$page.$key"
