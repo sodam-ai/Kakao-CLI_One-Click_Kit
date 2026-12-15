@@ -74,6 +74,17 @@ function Remove-FakePathRaw($Settings) {
     finally { $handle.Dispose() }
 }
 
+# 시험 전용 키(또는 그 위쪽 시험 키)가 지금 레지스트리에 있는지 본다(열기만 한다). 시험 전용 이름이 아니면 거절한다. Which: Env | Record | Parent.
+function Test-FakeKeyPresent($Settings, [string]$Which) {
+    $sub = Get-KitRegistrySubKey -Path $(if ($Which -eq 'Env') { $Settings.EnvironmentKey } else { $Settings.RecordKey })
+    if ($Which -eq 'Parent') { $sub = $sub.Substring(0, $sub.LastIndexOf('\')) }
+    if ($sub -notmatch '\ASoftware\\KakaoKitTest-[0-9a-f]{32}(\\(Env|Record))?\z') { throw '시험 전용 키가 아닙니다' }
+    $handle = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($sub, $false)
+    if ($null -eq $handle) { return $false }
+    $handle.Dispose()
+    return $true
+}
+
 # 실패 주입: 'Write:이름' 또는 'Remove:이름'(그 이름의 쓰기·지우기를 모두 실패시킴), 'Write:이름@2'(그 이름의 두 번째 호출만 실패)를 준다.
 # 'WriteThen:이름'(@N 도 가능)은 실제로 쓴 뒤에 실패시킨다("쓰기는 됐는데 오류가 났다"). 실패가 일어나는 순간 Hook(있으면)을 부른다("그 사이에 다른 프로그램이 바꿨다").
 # 'After:이름'(@N 도 가능)은 실제로 쓰고 오류 없이 Hook 만 부른다("쓰기 직후 다른 프로그램이 끼어들었다"). 'AfterRead:이름'(@N 도 가능)은 그 이름을 N 번째로 읽은 직후 Hook 을 부른다(읽은 값은 그대로 돌려준다: "읽은 뒤 바뀌었다").
@@ -543,6 +554,48 @@ Describe '전역 등록(PATH): 등록과 해제' {
         }
     }
 
+    It '원래 값 보관에 같은 폴더가 대소문자·끝 역슬래시·따옴표·%변수% 표기만 달라도 등록할 때와 같은 정규화로 같은 폴더로 보고 아무것도 바꾸지 않은 채 path.remove.changed 로 멈추며, 명령은 묻지 않고 종료 코드 3 이다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            $varName = 'KKTEST_' + [guid]::NewGuid().ToString('N')
+            [Environment]::SetEnvironmentVariable($varName, $s.Folder, 'Process')
+            try {
+                $variants = @(
+                    ('C:\Tools;' + $s.Folder.ToUpperInvariant()),
+                    ('C:\Tools;' + $s.Folder.ToLowerInvariant()),
+                    ('C:\Tools;' + $s.Folder + '\'),
+                    ('C:\Tools;"' + $s.Folder + '"'),
+                    ('C:\Tools;%' + $varName + '%')
+                )
+                $done = 0
+                foreach ($variant in $variants) {
+                    foreach ($n in 'PathEntry', 'PathRegistrationId', 'PathOriginalKind', 'PathOriginalValue', 'RegisteredAt', 'KitVersion', 'PathRemovedAt') { Remove-KitRegistryValue -Key $s.RecordKey -Name $n }
+                    Set-FakePath $s 'C:\Tools'
+                    [void](Add-KitPathEntry -Settings $s)
+                    Set-FakeRawValue $s 'PathOriginalValue' $variant 'String'
+                    $before = Get-FakePath $s
+                    $broadcasts = $c.Count
+                    $e = Get-ThrownError { Remove-KitPathEntry -Settings $s }
+                    [string]$e.Data['kitReason'] | Should Be 'path.remove.changed'
+                    (Get-FakePath $s).Value | Should BeExactly $before.Value
+                    (Get-FakePath $s).Kind | Should Be $before.Kind
+                    (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
+                    (Get-FakeRecord $s 'PathRemovedAt').Exists | Should Be $false
+                    $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+                    $r.Exit | Should Be 3
+                    $r.Text | Should Be (Get-Msg -Key 'path.remove.changed')
+                    $r.Prompts | Should Be 0
+                    $c.Count | Should Be $broadcasts
+                    $done++
+                }
+                $done | Should Be 5
+                Set-FakeRawValue $s 'PathOriginalValue' ('C:\Tools;' + $s.Folder + '\sub') 'String'
+                (Remove-KitPathEntry -Settings $s) | Should Be 'removed'
+            }
+            finally { [Environment]::SetEnvironmentVariable($varName, $null, 'Process') }
+        }
+    }
+
     It 'PATH 에 사람이 넣은 C:\Tools 가 있고 기록의 PathEntry 가 C:\Tools 로 바뀌어도(식별자는 그대로) 키트는 그 줄을 지우지 않는다' {
         Use-FakePathRegistry {
             param($s, $c)
@@ -864,6 +917,58 @@ Describe '전역 등록(PATH): 등록과 해제' {
             (Get-FakeRecord $s 'PathEntry').Exists | Should Be $true
             (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
             $c.Count | Should Be 0
+        }
+    }
+
+    It '처음 등록이 실패해 깨끗하게 되돌리면 이번에 새로 만든 빈 키(기록 키·PATH 키·그 위쪽 키)는 남기지 않고, 이전부터 있던 키와 값이 든 키는 지우지 않는다' {
+        $cases = @(
+            @{ Fault = 'Write:KitVersion@1'; Hook = $null; Record = $false; Env = $false; Parent = $false },
+            @{ Fault = 'Write:PathEntry@1'; Hook = $null; Record = $false; Env = $false; Parent = $false },
+            @{ Fault = 'Write:Path@1'; Hook = $null; Record = $false; Env = $false; Parent = $false },
+            @{ Fault = 'WriteThen:Path@1'; Hook = $null; Record = $false; Env = $false; Parent = $false },
+            @{ Fault = 'After:PathEntry@1'; Hook = 'create-path'; Record = $false; Env = $true; Parent = $true },
+            @{ Fault = 'Write:Path@1'; Hook = $null; PreRecord = $true; Record = $true; Env = $false; Parent = $true },
+            @{ Fault = 'Write:Path@1'; Hook = $null; PreEnv = $true; Record = $false; Env = $true; Parent = $true },
+            @{ Fault = 'Write:Path@1'; Hook = $null; PreEmptyRecord = $true; Record = $true; Env = $false; Parent = $true },
+            @{ Fault = 'Write:Path@1'; Hook = $null; PreEmptyEnv = $true; Record = $false; Env = $true; Parent = $true }
+        )
+        $done = 0
+        foreach ($case in $cases) {
+            $script:keyCase = $case
+            Use-FakePathRegistry {
+                param($s, $c)
+                $x = $script:keyCase
+                if ($x.PreRecord) { Write-KitRegistryValue -Key $s.RecordKey -Name 'Other' -Value 'keep' }
+                if ($x.PreEnv) { Set-FakePath $s 'C:\Tools' }
+                # 이전부터 있던 빈 키(값을 쓰고 지워 키만 남긴다)도 지우면 안 된다.
+                if ($x.PreEmptyRecord) { Write-KitRegistryValue -Key $s.RecordKey -Name 'Tmp' -Value 'x'; Remove-KitRegistryValue -Key $s.RecordKey -Name 'Tmp' }
+                if ($x.PreEmptyEnv) { Write-KitRegistryValue -Key $s.EnvironmentKey -Name 'Tmp' -Value 'x'; Remove-KitRegistryValue -Key $s.EnvironmentKey -Name 'Tmp' }
+                $e = if ($x.Hook -eq 'create-path') { Invoke-WithRegistryFaults @($x.Fault) { Get-ThrownError { Add-KitPathEntry -Settings $s } } -Hook { Set-FakePathRaw $s 'C:\Theirs' 'ExpandString' } }
+                     else { Invoke-WithRegistryFaults @($x.Fault) { Get-ThrownError { Add-KitPathEntry -Settings $s } } }
+                [string]$e.Data['kitReason'] | Should Be $(if ($x.Hook -eq 'create-path') { 'path.add.changed' } else { 'path.failed' })
+                # 지우기 전에(이 본문이 끝나 시험 키를 통째로 지우기 전에) 남아 있는 키를 확인한다.
+                Test-FakeKeyPresent $s 'Record' | Should Be $x.Record
+                Test-FakeKeyPresent $s 'Env' | Should Be $x.Env
+                Test-FakeKeyPresent $s 'Parent' | Should Be $x.Parent
+                if ($x.PreRecord) { (Get-FakeRecord $s 'Other').Value | Should BeExactly 'keep' }
+                $c.Count | Should Be 0
+                (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+            }
+            $done++
+        }
+        $done | Should Be 9
+    }
+
+    It '등록 실패 뒤 기록을 되돌리지 못하면 빈 키를 정리하지 않고(기록이 남았으므로) path.partial 이며, 성공한 등록은 키를 그대로 둔다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            $e = Invoke-WithRegistryFaults @('Write:Path@1', 'Remove:PathEntry') { Get-ThrownError { Add-KitPathEntry -Settings $s } }
+            [string]$e.Data['kitReason'] | Should Be 'path.partial'
+            Test-FakeKeyPresent $s 'Record' | Should Be $true
+            (Get-FakeRecord $s 'PathEntry').Exists | Should Be $true
+            (Add-KitPathEntry -Settings $s) | Should Be 'added'
+            Test-FakeKeyPresent $s 'Record' | Should Be $true
+            Test-FakeKeyPresent $s 'Env' | Should Be $true
         }
     }
 
