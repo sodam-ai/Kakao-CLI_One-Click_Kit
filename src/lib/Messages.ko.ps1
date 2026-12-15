@@ -231,6 +231,7 @@ $script:KitMessages = @{
     'path.unsafe'          = '이 폴더는 등록할 수 없어 멈췄습니다. 아무것도 바꾸지 않았습니다. 드라이브 글자로 시작하는 폴더에 kakao.cmd 가 있어야 하고 폴더 이름에 ; 나 % 가 없어야 합니다.'
     'path.tooLong'         = 'PATH 가 너무 길어 더하지 못했습니다. 아무것도 바꾸지 않았습니다.'
     'path.failed'          = 'PATH 를 읽거나 바꾸지 못해 멈췄습니다. kakao path status 로 상태를 확인한 뒤 다시 실행해 주세요.'
+    'path.add.changed'     = 'PATH 가 등록하는 사이에 바뀌어 PATH 는 건드리지 않고 키트 기록만 처음 모습으로 되돌린 뒤 멈췄습니다. 다른 프로그램이 PATH 를 바꾸고 있는지 확인하고 kakao path status 로 상태를 본 다음 다시 실행해 주세요.'
     'path.remove.changed'  = 'PATH 나 키트 기록이 확인하는 사이에 바뀌었거나 믿을 수 없어 아무것도 바꾸지 않고 멈췄습니다. 키트가 더한 줄이 어느 것인지 알 수 없는 경우도 같습니다. kakao path status 로 확인하고, 필요하면 윈도우 환경 변수 창에서 키트 폴더 한 줄을 직접 지워 주세요.'
     'path.partial'         = 'PATH 를 바꾸는 도중 멈췄고 이전 상태로 되돌리는 일을 다 하지 못했습니다. 그 사이 다른 프로그램이 PATH 를 바꿨다면 그 값은 건드리지 않았습니다. kakao path status 로 상태를 확인하고, 어긋나 있으면 윈도우 환경 변수 창에서 PATH 와 키트 폴더 한 줄을 직접 확인해 주세요.'
     'uninstall.title'      = '제거 미리보기입니다. 아무것도 지우지 않았습니다.'

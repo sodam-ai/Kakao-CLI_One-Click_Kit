@@ -211,6 +211,7 @@ function Restore-KitPathValue {
 
 # 해제에 쓸 키트 기록을 읽고 검사한다. Status: none(PathEntry 가 없음) | corrupt(있지만 믿을 수 없음) | mismatch(형식은 맞지만 키트가 지금 계산한 폴더와 다르거나 원래 값 보관에 그 폴더가 이미 들어 있음) | valid(Entry, Id, OriginalKind, OriginalValue 포함).
 # 기록은 확인용이다. 지울 줄은 기록이 아니라 Settings.Folder 로 정하므로, 기록이 그 폴더와 글자 그대로 같지 않으면 믿지 않는다.
+# 기록 필드끼리 앞뒤가 안 맞아도(원래 PATH 가 없었다는데 보관한 원래 값은 비어 있지 않음) 믿지 않는다(corrupt).
 function Read-KitPathRecord {
     param([Parameter(Mandatory)][hashtable]$Settings)
     $ErrorActionPreference = 'Stop'
@@ -222,7 +223,8 @@ function Read-KitPathRecord {
     $valid = $entry.Kind -ceq 'String' -and $entry.Value -is [string] -and (Test-KitPathEntryText -Text ([string]$entry.Value)) -and
         $id.Exists -and $id.Kind -ceq 'String' -and $id.Value -is [string] -and ([string]$id.Value) -cmatch '\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z' -and
         $originalKind.Exists -and $originalKind.Kind -ceq 'String' -and $originalKind.Value -is [string] -and ([string]$originalKind.Value) -cin 'String', 'ExpandString', 'absent' -and
-        $originalValue.Exists -and $originalValue.Kind -ceq 'String' -and $originalValue.Value -is [string]
+        $originalValue.Exists -and $originalValue.Kind -ceq 'String' -and $originalValue.Value -is [string] -and
+        -not ([string]$originalKind.Value -ceq 'absent' -and -not [string]::IsNullOrEmpty([string]$originalValue.Value))
     if (-not $valid) { return @{ Status = 'corrupt' } }
     $target = [string]$Settings.Folder
     if (-not (Test-KitPathEntryText -Text $target) -or -not [string]::Equals([string]$entry.Value, $target, [System.StringComparison]::Ordinal)) { return @{ Status = 'mismatch' } }
@@ -234,6 +236,7 @@ function Read-KitPathRecord {
 
 # 등록: 'added' | 'already' | 'stale'. 잠금 안에서 상태를 다시 읽고, 원래 값과 등록 기록(식별자 포함)을 키트 전용 키에 먼저 적은 뒤 PATH 를 바꾼다.
 # 어느 단계가 실패하면 적은 기록을 이전 모습으로 되돌린다(PATH 는 마지막 한 번만 쓰므로 그 앞에서 멈추면 PATH 는 그대로다).
+# PATH 를 쓰기 직전에 다시 읽어 처음 읽은 값과 다르면(그 사이 다른 프로그램이 바꿨다) PATH 는 건드리지 않고 기록만 되돌린 뒤 path.add.changed 로 멈춘다.
 function Add-KitPathEntry {
     param([Parameter(Mandatory)][hashtable]$Settings)
     $ErrorActionPreference = 'Stop'
@@ -251,6 +254,7 @@ function Add-KitPathEntry {
         $record = $Settings.RecordKey
         $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names @('PathOriginalValue', 'PathOriginalKind', 'RegisteredAt', 'KitVersion', 'PathRegistrationId', 'PathEntry')
         $pathAttempted = $false
+        $concurrent = $false
         try {
             Write-KitRegistryValue -Key $record -Name 'PathOriginalValue' -Value $text
             Write-KitRegistryValue -Key $record -Name 'PathOriginalKind' -Value $(if ($current.Exists) { [string]$current.Kind } else { 'absent' })
@@ -258,6 +262,9 @@ function Add-KitPathEntry {
             Write-KitRegistryValue -Key $record -Name 'KitVersion' -Value (Get-KitVersion)
             Write-KitRegistryValue -Key $record -Name 'PathRegistrationId' -Value ([guid]::NewGuid().ToString('D'))
             Write-KitRegistryValue -Key $record -Name 'PathEntry' -Value ([string]$Settings.Folder)
+            # 쓰기 직전에 PATH 를 다시 읽어(있는지·종류·글자) 처음 읽은 값과 대조한다. 기록을 쓰는 사이 다른 프로그램이 바꿨다면 PATH 는 쓰지 않고 기록만 되돌린다.
+            $latest = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+            if (-not (Test-KitSameRegistryValue -A $latest -B $current)) { $concurrent = $true; throw 'path changed before write' }
             $pathAttempted = $true
             Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value $new -Kind $kind
         }
@@ -267,7 +274,8 @@ function Add-KitPathEntry {
             if ($pathAttempted) { $pathResult = Restore-KitPathValue -Settings $Settings -Written @{ Exists = $true; Value = $new; Kind = $kind } -Original $current }
             $clean = $pathResult -in 'untouched', 'unchanged', 'restored'
             if ($clean) { $clean = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot }
-            throw (New-KitError -Key $(if ($clean) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
+            $reason = if (-not $clean) { 'path.partial' } elseif ($concurrent) { 'path.add.changed' } else { 'path.failed' }
+            throw (New-KitError -Key $reason -ExitCode 3)
         }
         return 'added'
     }
@@ -307,6 +315,14 @@ function Remove-KitPathEntry {
         if ($exact.Count -gt 1 -or ($exact.Count -eq 0 -and $similar -gt 0)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
 
         $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names @('PathEntry', 'PathRegistrationId', 'PathRemovedAt')
+        # 쓰기 직전에 PATH 와 키트 기록을 다시 읽어 처음 읽은 것과 대조한다. 하나라도 다르면 아무것도 쓰지 않고 path.remove.changed 로 멈춘다.
+        try {
+            $latest = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+            $again = Read-KitPathRecord -Settings $Settings
+        }
+        catch { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
+        if (-not (Test-KitSameRegistryValue -A $latest -B $current)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
+        if ($again.Status -ne 'valid' -or -not [string]::Equals([string]$again.Id, [string]$rec.Id, [System.StringComparison]::Ordinal) -or -not [string]::Equals([string]$again.Entry, [string]$rec.Entry, [System.StringComparison]::Ordinal)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
         $pathAttempted = $false
         $written = @{ Exists = $false; Value = $null; Kind = '' }
         try {
@@ -413,7 +429,7 @@ function Invoke-PathCommand {
     catch {
         # 시스템 오류 원문에는 경로가 들어갈 수 있어 고정 문구만 보여 준다.
         $reason = [string]$_.Exception.Data['kitReason']
-        $key = if ($reason -in 'path.unsafe', 'path.tooLong', 'path.failed', 'path.remove.changed', 'path.partial') { $reason } else { 'path.failed' }
+        $key = if ($reason -in 'path.unsafe', 'path.tooLong', 'path.failed', 'path.add.changed', 'path.remove.changed', 'path.partial') { $reason } else { 'path.failed' }
         Write-Host (Get-Msg -Key $key)
         return 3
     }
