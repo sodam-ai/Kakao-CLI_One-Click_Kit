@@ -110,6 +110,7 @@ $script:KitMessages = @{
     'guard.processMismatch' = '대상 창이 카카오톡이 아닙니다. 입력하지 않았습니다.'
     'guard.titleMismatch'  = '대상 창의 제목이 예상과 다릅니다. 입력하지 않았습니다. (예상: {0})'
     'guard.notForeground'  = '대상 창이 맨 앞에 있지 않습니다. 입력하지 않았습니다.'
+    'guard.clickWaitTimeout' = '카카오톡 창이 맨 앞에 오기를 기다렸지만 시간이 지나 멈췄습니다. 더는 아무것도 입력하지 않았습니다.'
     'guard.clickRange'     = '클릭할 위치가 창 밖입니다. 입력하지 않았습니다.'
     'guard.clickCovered'   = '클릭할 자리가 다른 창에 가려져 있습니다. 입력하지 않았습니다.'
     'guard.userInterference' = '키보드나 마우스를 쓰신 것이 감지되어 작업을 중단했습니다. 작업 중에는 손대지 말아 주세요.'

@@ -458,7 +458,7 @@ function Send-KakaoMessage {
     catch {
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($_.Exception -is [KakaoKitException]) { $_.Exception.ExitCode } else { 'error' }
-        Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code)
+        Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $_.Exception))
         throw
     }
 }

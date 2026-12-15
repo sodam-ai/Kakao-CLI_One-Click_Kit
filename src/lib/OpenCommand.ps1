@@ -49,6 +49,8 @@ function Invoke-OpenCommand {
     $ErrorActionPreference = 'Stop'
     Clear-KitWarnings
     $locked = $false
+    # 기록의 방 이름 칸은 허용 확인을 통과한 뒤에만 채운다. 그 전에 멈추면 '-' 다.
+    $logRoom = '-'
     try {
         $o = ConvertFrom-OpenArgv -Argv $Argv
         $caller = 'ai'
@@ -64,8 +66,9 @@ function Invoke-OpenCommand {
 
         # 일반 방을 열면 상대에게 읽음 표시가 뜰 수 있다(설계서 7장 9번). 허용된 방일 때만 미리 알린다(허용되지 않으면 아래 열기가 거절한다).
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
-        if ($room -and ([string]$room.type -ceq 'normal') -and (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) {
-            Write-Host (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @($o.Room))
+        if ($room -and (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) {
+            $logRoom = [string]$room.name
+            if ([string]$room.type -ceq 'normal') { Write-Host (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @($o.Room)) }
         }
 
         $opened = Open-KakaoRoom @params
@@ -83,12 +86,15 @@ function Invoke-OpenCommand {
         return 0
     }
     catch [KakaoKitException] {
+        # 멈춘 이유는 고정 코드만 기록한다(오류 글·본문·창 제목은 넣지 않는다). 성공한 실행은 기록하지 않는다.
+        Write-KitLog -Level 'warn' -Command 'open' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception))
         Write-OpenWarnings
         Write-Host $_.Exception.Message
         return [int]$_.Exception.ExitCode
     }
     catch {
         # 알 수 없는 오류: 원문을 화면에 내지 않는다.
+        Write-KitLog -Level 'error' -Command 'open' -Room $logRoom -Result ('stopped exit=error ' + (Get-KitStopReason $_.Exception))
         Write-OpenWarnings
         Write-Host (Get-Msg -Key 'error.unexpected')
         return 3

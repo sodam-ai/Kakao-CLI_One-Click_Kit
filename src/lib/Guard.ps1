@@ -43,7 +43,10 @@ $script:ForegroundRaiseTries = 3
 
 function New-GuardError {
     param([Parameter(Mandatory)][string]$Key, [object[]]$FormatArgs = @())
-    return New-Object KakaoGuardException -ArgumentList @(Get-Msg -Key $Key -FormatArgs $FormatArgs)
+    $e = New-Object KakaoGuardException -ArgumentList @(Get-Msg -Key $Key -FormatArgs $FormatArgs)
+    # New-KitError 와 같이 문구 키를 남긴다: 기록의 reason= 과 AI 표준 입력 보내기의 안내가 원인별로 나뉜다(키에는 본문·방 이름이 없다).
+    $e.Data['kitReason'] = $Key
+    return $e
 }
 
 function New-GuardStatusError {

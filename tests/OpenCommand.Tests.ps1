@@ -225,6 +225,34 @@ Describe 'OpenCommand: 실행 잠금과 알 수 없는 오류' {
         }
     }
 
+    It 'writes one log line with a fixed reason code when it stops, with the room name only after the permission check, and none on success' {
+        function Get-OpenLog {
+            $file = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+            if (-not (Test-Path -LiteralPath $file)) { return @() }
+            return @([System.IO.File]::ReadAllLines($file, [System.Text.Encoding]::UTF8))
+        }
+        Use-TempHome {
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
+            (Invoke-Open @('--room', '테스트방') (New-OpenFlow).Provider).Exit | Should Be 0
+            @(Get-OpenLog).Count | Should Be 0
+
+            # 허용되지 않은 방 이름은 기록에 남기지 않는다.
+            (Invoke-Open @('--room', '다른방') (New-OpenFlow).Provider).Exit | Should Be 1
+            $lines = @(Get-OpenLog)
+            $lines.Count | Should Be 1
+            $lines[0] | Should Match '\| warn \| open \| - \| stopped exit=1 reason=room\.notAllowed$'
+            $lines[0] | Should Not Match '다른방'
+
+            $f = New-OpenFlow
+            $f.Boom = $true
+            (Invoke-Open @('--room', '테스트방') $f.Provider).Exit | Should Be 3
+            $lines = @(Get-OpenLog)
+            $lines.Count | Should Be 2
+            $lines[1] | Should Match '\| error \| open \| 테스트방 \| stopped exit=error reason=type-[A-Za-z.]+$'
+            $lines[1] | Should Not Match 'SECRET-RAW-ERROR'
+        }
+    }
+
     It 'never sends a key outside the allowed set: only Esc (main window), search, paste and Enter reach the provider, and the source has no click or banned key' {
         $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'OpenCommand.ps1'), (New-Object System.Text.UTF8Encoding($false)))
         $src | Should Not Match '(?i)ClickAt|Invoke-RelClick|SendInput|Remove-Item|0x1B|Ctrl\+A|Delete|Backspace'
