@@ -90,9 +90,19 @@ function Invoke-KakaoCommand {
                 Write-Host (Get-Msg -Key 'help.extraArgs')
                 return 1
             }
-            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.uninstall', 'help.help', 'help.soon') {
+            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.uninstall', 'help.login', 'help.help', 'help.soon') {
                 Write-Host (Get-Msg -Key $key)
             }
+            return 0
+        }
+        'login' {
+            # 안내 문구만 보여 준다. 카카오톡을 실행하지 않고, 비밀번호를 묻거나 받지 않고, 로그인 상태를 확인하지 않는다(파일·기록도 만들지 않는다).
+            if ($Argv.Count -gt 1) {
+                Write-Host (Get-Msg -Key 'login.usage')
+                return 1
+            }
+            Write-Host (Get-Msg -Key 'login.guide')
+            Write-Host (Get-Msg -Key 'login.notice')
             return 0
         }
         'menu' {
@@ -188,8 +198,8 @@ catch {
     $errorType = $_.Exception.GetType().Name
     # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
     $notice = '예상하지 못한 오류로 멈췄습니다.'
-    # 도움말과 메뉴는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
-    if ($args[0] -in 'help', 'menu') {
+    # 도움말·메뉴·로그인 안내는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
+    if ($args[0] -in 'help', 'menu', 'login') {
         Write-Host $notice
         exit 3
     }
