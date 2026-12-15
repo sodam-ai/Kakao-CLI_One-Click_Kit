@@ -108,6 +108,16 @@ Describe 'UninstallRun: 확인과 삭제' {
         }
     }
 
+    It 'shows the PATH note before the questions and leaves the PATH registration to 되돌리기.bat' {
+        Use-OutsideTempHome {
+            New-TestData
+            $r = Invoke-TestRun -Answers @('제거', '')
+            (Test-Says $r 'uninstall.pathNote') | Should Be $true
+            $r.Text | Should Match '되돌리기\.bat'
+            $r.Text | Should Not Match 'HKCU|Environment'
+        }
+    }
+
     It 'keeps the saved conversations by default, removes the other kit files and empty folders, and keeps unknown files' {
         Use-OutsideTempHome {
             New-TestData -WithUnknown

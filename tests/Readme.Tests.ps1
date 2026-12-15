@@ -268,9 +268,10 @@ Describe 'README: 내용이 실제와 같다' {
         }
     }
 
-    # K-076(K-073 검토 낮음 a·b): 현재 키트 버전을 "준비 중·미게시" 로 적으면 안 된다. 최근 시험판 안내(맨 위 기준일 아래 업데이트 절·18장 릴리스 줄)는 지금 버전을 가리켜야 한다.
+    # K-076(K-073 검토 낮음 a·b) + K-075 PR 02(AI 결정 P): 이미 게시된 키트 버전은 "준비 중·미게시" 로 적으면 안 된다(후보판은 해당 없음).
+    # 최근 시험판 안내 두 문장(맨 위 기준일 아래 업데이트 절·18장 릴리스 줄)은 게시된 가장 높은 버전을 가리켜야 한다(키트 버전이 후보판이면 후보판이 아니다).
     # export 의 "AI 실행 미확인" 은 정식 CLI 경로(`kakao export` 직접 호출)로 한정해야 한다.
-    It 'does not call the current version "in preparation / unpublished", names it as the latest pre-release, and limits the "AI has not run export" notice to the official CLI path' {
+    It 'does not call an already published kit version "in preparation / unpublished", names the highest published version as the latest pre-release, and limits the "AI has not run export" notice to the official CLI path' {
         $version = Get-KitVersion
         $v = [regex]::Escape($version)
         # K-075 PR 01: "게시판" 검사. 최근 시험판 안내는 CHANGELOG 에서 "게시됨" 으로 적힌 가장 높은 버전을 가리킨다(후보판이 있어도 후보판이 아니다).

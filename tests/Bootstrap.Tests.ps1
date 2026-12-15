@@ -4,6 +4,9 @@ foreach ($f in 'Messages.ko.ps1', 'Paths.ps1') {
     $p = Join-Path $root ('src\lib\' + $f)
     if (Test-Path $p) { . $p }
 }
+# 버전 정규식의 유일한 출처(Get-KitVersionPattern)를 다른 시험 파일과 같이 _Load.ps1 에서 가져온다.
+$libs = @()
+. (Join-Path $here '_Load.ps1')
 
 function Get-RepoFiles([string[]]$Extensions) {
     Get-ChildItem -Path $root -Recurse -File |
@@ -84,7 +87,12 @@ Describe 'Bootstrap: 관리자 권한 없음' {
 
 Describe 'Bootstrap: 한글 문구와 경로' {
     It 'Get-Msg formats a Korean message' {
-        Get-Msg -Key 'version.banner' -FormatArgs @('1.2.1') | Should Be '카카오톡 키트 1.2.1'
+        Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
+    }
+
+    It 'Get-KitVersion is pinned to 1.3.0 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.3.0'
+        (Get-KitVersionPattern) | Should BeExactly '1\.3\.0'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -196,7 +204,7 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
     function Assert-StartBatShowsBanner([string]$Folder) {
         $r = Invoke-StartBatInFolder $Folder
         $r.TimedOut | Should Be $false
-        $r.Out | Should Match '카카오톡 키트 1\.2\.1'
+        $r.Out | Should Match ('카카오톡 키트 ' + (Get-KitVersionPattern))
         $r.Out | Should Match '먼저 사용 동의가 필요합니다'
         $r.Out | Should Not Match '실행하지 못했습니다'
         $r.ExitCode | Should Be 1
@@ -240,7 +248,7 @@ Describe 'Bootstrap: kakao.cmd' {
         $r = Invoke-Cli @('version')
         $r.ExitCode | Should Be 0
         $r.Out | Should Match '카카오톡 키트'
-        $r.Out | Should Match '1\.2\.1'
+        $r.Out | Should Match (Get-KitVersionPattern)
     }
 
     It 'unknown command exits 1 with a Korean hint' {
@@ -304,6 +312,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
             Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
+            if ($Wrapper -in '설치.bat', '되돌리기.bat') { Copy-Item -LiteralPath (Join-Path $root $Wrapper) -Destination $dir }
             [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
@@ -393,6 +402,38 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         $r = Invoke-WrapperWithStub '시작.bat' '0' '1'
         $r.TimedOut | Should Be $false
         $r.Out | Should Not Match '실행하지 못했습니다'
+    }
+
+    It '설치.bat 은 설명을 보인 뒤 kakao path add --human 만 한 번 부르고 마지막에 대기한다' {
+        $r = Invoke-WrapperWithStub '설치.bat' '0' ''
+        $r.TimedOut | Should Be $false
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Match 'stub=path,add,--human'
+        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 1
+        $r.Out | Should Match '관리자 권한은 필요 없고'
+        $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+        $r.Out | Should Not Match '실행하지 못했습니다'
+    }
+    It '되돌리기.bat 은 설명을 보인 뒤 kakao path remove --human 만 한 번 부른다' {
+        $r = Invoke-WrapperWithStub '되돌리기.bat' '0' ''
+        $r.TimedOut | Should Be $false
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Match 'stub=path,remove,--human'
+        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 1
+        $r.Out | Should Match '다른 항목과 설정, 보관한 대화는 그대로입니다'
+        $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+    }
+    It '설치.bat 과 되돌리기.bat 은 kakao 가 실패하면 그 종료 코드를 그대로 돌려주고 부모의 errorlevel 변수에 속지 않는다' {
+        foreach ($wrapper in '설치.bat', '되돌리기.bat') {
+            foreach ($shadow in '', '0') {
+                $r = Invoke-WrapperWithStub $wrapper '1' $shadow
+                $r.TimedOut | Should Be $false
+                $r.ExitCode | Should Be 1
+                $r.Out | Should Not Match '실행하지 못했습니다'
+            }
+            (Invoke-WrapperWithStub $wrapper '3' '0').ExitCode | Should Be 3
+            (Invoke-WrapperWithStub $wrapper '0' '1').ExitCode | Should Be 0
+        }
     }
 }
 

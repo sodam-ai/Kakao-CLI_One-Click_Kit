@@ -6,7 +6,7 @@ function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
     return $Argv[0] -in 'version', 'uninstall' -or $Argv[0] -cin 'status', 'read', 'search' -or
-        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list')
+        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ceq 'path' -and $Argv[1] -ceq 'status')
 }
 
 # 호출자에게는 종료 코드만 돌려준다. 오류 원문이나 설정 객체는 직렬화하지 않는다.
@@ -68,8 +68,9 @@ function Invoke-KakaoCommand {
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
-        if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2)) {
-            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+        $pathJson = $Argv[0] -ceq 'path'
+        if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3)) {
+            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-InfoJson -Code 1 -Notice (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage)))
         }
         $Argv = $Argv[0..($Argv.Count - 2)]
@@ -90,7 +91,7 @@ function Invoke-KakaoCommand {
                 Write-Host (Get-Msg -Key 'help.extraArgs')
                 return 1
             }
-            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.uninstall', 'help.login', 'help.update', 'help.help') {
+            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.uninstall', 'help.path', 'help.login', 'help.update', 'help.help') {
                 Write-Host (Get-Msg -Key $key)
             }
             return 0
@@ -174,6 +175,30 @@ function Invoke-KakaoCommand {
                 }
             }
         }
+        'path' {
+            # 전역 kakao 등록(PATH). status 는 읽기만 한다. add·remove 는 사람이 --human 과 확인 낱말로만 하고, 기록을 남기지 않고 설정 파일을 읽지 않는다.
+            $sub = if ($Argv.Count -ge 2) { [string]$Argv[1] } else { '' }
+            $status = $sub -ceq 'status' -and $Argv.Count -eq 2
+            $change = $sub -cin 'add', 'remove'
+            $human = $change -and $Argv.Count -eq 3 -and ([string]$Argv[2]) -ceq '--human'
+            if (-not ($status -or $human -or ($change -and $Argv.Count -eq 2))) {
+                Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao path status [--json] | kakao path add --human | kakao path remove --human'))
+                return 1
+            }
+            if ($change -and -not $human) {
+                Write-Host (Get-Msg -Key 'error.humanOnly')
+                return 1
+            }
+            $names = if ($status) { @('Errors', 'PathRegistry') } else { @('Errors', 'Win32', 'PathRegistry') }
+            foreach ($name in $names) {
+                . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+            }
+            if ($json) {
+                try { return (Write-InfoJson -Code 0 -Data (Get-KitPathStatusData -Settings (Get-KitPathSettings))) }
+                catch { return (Write-InfoJson -Code 3 -Notice (Get-Msg -Key 'path.failed')) }
+            }
+            return (Invoke-PathCommand -Argv @($Argv | Select-Object -Skip 1))
+        }
         'uninstall' {
             # 기본은 미리보기(읽기만). --human 은 사람이 키보드로 확인한 뒤에만 지운다. 둘 다 기록을 남기지 않고 설정 파일을 읽지 않는다.
             $run = $Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human'
@@ -214,8 +239,8 @@ catch {
         Write-Host $notice
         exit 3
     }
-    # 제거 미리보기도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
-    if ($args[0] -eq 'uninstall') {
+    # 제거 미리보기와 전역 등록(path)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
+    if ($args[0] -in 'uninstall', 'path') {
         if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice) }
         else { Write-Host $notice }
         exit 3

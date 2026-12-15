@@ -6,6 +6,10 @@ foreach ($libName in (@('Messages.ko', 'Paths', 'Errors') + @($libs))) {
     if (Test-Path -LiteralPath $libPath) { . $libPath }
 }
 
+# 시험에서 키트 버전을 정규식으로 쓸 때의 유일한 출처다. 시험 파일에 버전 숫자를 적지 말고 이것을 쓴다(버전을 올릴 때 한 곳만 바뀐다).
+# 버전 숫자 자체를 적어 두는 시험은 Bootstrap.Tests.ps1 의 "Get-KitVersion is pinned" 한 개뿐이다.
+function Get-KitVersionPattern { return [regex]::Escape((Get-KitVersion)) }
+
 # export가 허용하는 로컬 영문 경로 중 처음으로 폴더를 만들 수 있는 곳을 쓴다.
 function New-TestHomeParent([string[]]$Roots) {
     $name = 'kakaokit-test-' + [guid]::NewGuid().ToString('N')
