@@ -70,13 +70,13 @@ function New-TestData {
     foreach ($name in 'config.json', 'config.json.tmp', 'logs\kakao.log', 'logs\kakao.log.3', 'state\send-state.json', 'state\send-state.json.tmp',
         'verify\v0123456789ab.txt', "exports\$room-$hex\latest.txt", "exports\$room-$hex\latest.txt.tmp", "exports\$room-$hex\snapshot-20261215-101010.txt",
         "exports\$room-$hex\snapshot-20261215-101011.txt.tmp") { New-TestFile $name }
-    # 목록을 바꿔 넣다 끊겨 남은 임시 파일: 지울 대상에도 남길 파일에도 세지 않는다.
+    # 목록을 바꿔 넣다 끊겨 남은 임시 파일: 누가 만들었는지 확인할 수 없어 남길 파일로 센다.
     New-TestFile 'manifest.json.0123456789abcdef0123456789abcdef.tmp'
     foreach ($name in 'memo.txt', 'logs\kakao.log.4', 'logs\note.log', 'state\other.json', 'verify\mine.txt', "exports\$room-$hex\memo.txt",
         "exports\$room-$otherHex\latest.txt", "exports\$room-$hex\sub\latest.txt", 'Config.json.bak') { New-TestFile $name }
 }
 $targetCount = 11
-$keptCount = 9
+$keptCount = 10
 
 Describe 'Uninstall: 미리보기가 세는 것' {
     It 'says there is no data folder and does not make one' {

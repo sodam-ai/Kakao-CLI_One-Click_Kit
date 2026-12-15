@@ -233,6 +233,7 @@ $script:KitMessages = @{
     'uninstall.unverified' = '폴더나 파일의 실제 위치를 확인할 수 없어 멈췄습니다. 아무것도 지우지 않았습니다. 미리보기(kakao uninstall)를 보고 직접 지워 주세요.'
     'uninstall.kakaoUnverified' = '카카오톡이 설치된 폴더를 확인할 수 없어 멈췄습니다. 아무것도 지우지 않았습니다. 카카오톡을 끈 뒤 다시 실행해 주세요.'
     'uninstall.notOwned'   = '키트가 만든 데이터 폴더인지 확인할 수 없어 멈췄습니다(카카오톡이 파일을 받는 폴더일 수 있습니다). 아무것도 지우지 않았습니다. 미리보기(kakao uninstall)를 보고 직접 지워 주세요.'
+    'uninstall.aliasPath'  = '별칭 경로(subst 드라이브·네트워크 드라이브·연결 지점·바로 가기 링크)에서는 제거하지 않습니다. 아무것도 지우지 않았습니다. 실제 경로에서 다시 실행하세요.'
     'uninstall.runFailed'  = '데이터 폴더를 확인하지 못해 멈췄습니다. 아무것도 지우지 않았습니다.'
     'uninstall.unsafeFolder' = '이 데이터 폴더(위치: 비공개)는 제거 대상으로 다룰 수 없어 멈췄습니다. 아무것도 지우거나 바꾸지 않았습니다. KAKAO_KIT_HOME 설정을 확인해 주세요.'
     'uninstall.failed'     = '데이터 폴더를 읽지 못해 미리보기를 마치지 못했습니다. 아무것도 지우거나 바꾸지 않았습니다.'

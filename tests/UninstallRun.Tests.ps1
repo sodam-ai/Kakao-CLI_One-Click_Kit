@@ -45,7 +45,7 @@ function Get-TestSnapshot {
 
 # 실행 흐름을 이 프로세스에서 돌린다: 키보드 확인과 답, 실제 경로 검사 값을 가짜로 넣는다.
 function Invoke-TestRun {
-    param([object[]]$Answers = @(), [string[]]$KakaoFolders = @(), [string[]]$Protected = @(), [string]$DefaultParent = 'Q:\no-such-parent', [scriptblock]$OnAsk)
+    param([object[]]$Answers = @(), [string[]]$KakaoFolders = @(), [string[]]$Protected = @(), [string]$DefaultParent = 'Q:\no-such-parent', [string]$KitRoot = '', [scriptblock]$OnAsk)
     function Test-KitUninstallConsole { return $true }
     function Get-KitUninstallRunRules {
         return @{
@@ -53,6 +53,7 @@ function Invoke-TestRun {
             Exact         = [string[]]@()
             DefaultParent = $DefaultParent
             KakaoFolders  = { $KakaoFolders }
+            KitRoot       = $KitRoot
         }
     }
     $queue = New-Object System.Collections.Queue
@@ -206,6 +207,62 @@ Describe 'UninstallRun: 실패하면 지우지 않는다' {
         }
     }
 
+    It 'puts every file back when the manifest is locked' {
+        Use-OutsideTempHome {
+            New-TestData
+            $before = Get-TestSnapshot
+            $hold = [System.IO.File]::Open((Join-Path (Get-KitPaths).DataDir 'manifest.json'), 'Open', 'Read', 'Read')
+            try { $r = Invoke-TestRun -Answers @('제거', '삭제') }
+            finally { $hold.Dispose() }
+            $r.Code | Should Be 3
+            (Test-Says $r 'uninstall.restored') | Should Be $true
+            (Get-TestSnapshot) | Should BeExactly $before
+        }
+    }
+
+    It 'keeps the manifest when a file cannot be deleted after moving' {
+        Use-OutsideTempHome {
+            New-TestData
+            function Remove-KitUninstallFile([string]$Path) {
+                if ($Path -like '*config.json') { throw 'test: cannot delete' }
+                [System.IO.File]::Delete($Path)
+            }
+            $r = Invoke-TestRun -Answers @('제거', '삭제')
+            $r.Code | Should Be 2
+            (Test-Says $r 'uninstall.partial') | Should Be $true
+            Test-DataFile 'manifest.json' | Should Be $true
+            (Get-KitUninstallPreview).leftoverFiles | Should Be 1
+        }
+    }
+
+    It 'keeps temporary files it cannot prove the kit made' {
+        Use-OutsideTempHome {
+            New-TestData
+            $temps = 'manifest.json.tmp', 'manifest.json.0123456789abcdef0123456789abcdef.tmp'
+            foreach ($name in $temps) { New-TestFile $name 'not ours' }
+            (Get-KitUninstallPreview).keptFiles | Should Be 2
+            $r = Invoke-TestRun -Answers @('제거', '삭제')
+            $r.Code | Should Be 0
+            Test-DataFile 'manifest.json' | Should Be $false
+            foreach ($name in $temps) { [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).DataDir $name)) | Should BeExactly 'not ours' }
+        }
+    }
+
+    It 'stops when an empty room folder or a manifest item appears while the questions are being asked' {
+        Use-OutsideTempHome {
+            New-TestData
+            $empty = "exports\빈방-$hex"
+            $r = Invoke-TestRun -Answers @('제거', '삭제') -OnAsk { param($n) if ($n -eq 2) { [void][System.IO.Directory]::CreateDirectory((Join-Path (Get-KitPaths).DataDir $empty)) } }
+            $r.Code | Should Be 2
+            (Test-Says $r 'uninstall.changed') | Should Be $true
+            Test-DataFile $empty | Should Be $true
+            $r = Invoke-TestRun -Answers @('제거', '삭제') -OnAsk { param($n) if ($n -eq 2) { Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex", 'export:abcdefabcdef') } }
+            $r.Code | Should Be 2
+            (Test-Says $r 'uninstall.changed') | Should Be $true
+            foreach ($name in $kitFiles + $exportFiles + 'manifest.json', $empty) { Test-DataFile $name | Should Be $true }
+        }
+    }
+
     It 'does not start while another kit task holds the input lock' {
         Use-OutsideTempHome {
             New-TestData
@@ -319,6 +376,63 @@ Describe 'UninstallRun: 실제 경로와 카카오톡 폴더' {
             { Get-KitKakaoInstallFolders -ReadEntries { [pscustomobject]@{ UninstallString = 'MsiExec.exe /X{0}' } } -ReadProcessPaths { } } | Should Throw
             { Get-KitKakaoInstallFolders -ReadEntries { } -ReadProcessPaths { '' } } | Should Throw
             { Get-KitKakaoInstallFolders -ReadEntries { throw 'registry' } -ReadProcessPaths { } } | Should Throw
+            (Get-TestSnapshot) | Should BeExactly $before
+        }
+    }
+
+    It 'refuses when a folder cannot be read, instead of treating it as missing' {
+        Use-OutsideTempHome {
+            New-TestData
+            $before = Get-TestSnapshot
+            $locked = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'locked'
+            $child = (New-Item -ItemType Directory -Path (Join-Path $locked 'child')).FullName
+            $me = '*' + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            try {
+                & icacls.exe $child /deny ($me + ':(RA)') | Out-Null
+                & icacls.exe $locked /deny ($me + ':(RD)') | Out-Null
+                [System.IO.Directory]::Exists($child) | Should Be $false
+                (Resolve-KitRealPath $child) | Should BeNullOrEmpty
+                $r = Invoke-TestRun -Answers @('제거', '삭제') -Protected @($child)
+                $r.Code | Should Be 3
+                $r.Asked | Should Be 0
+                (Test-Says $r 'uninstall.unverified') | Should Be $true
+                (Get-TestSnapshot) | Should BeExactly $before
+            }
+            finally {
+                & icacls.exe $locked /remove:d $me | Out-Null
+                & icacls.exe $child /remove:d $me | Out-Null
+            }
+            (Resolve-KitRealPath $child) | Should Not BeNullOrEmpty
+        }
+    }
+
+    It 'refuses a data folder or kit folder named through a subst alias, even when it is an ordinary folder' {
+        (Get-KitUninstallRunRules).KitRoot | Should Be $kitRoot
+        Use-OutsideTempHome {
+            New-TestData
+            $before = Get-TestSnapshot
+            $realHome = $env:KAKAO_KIT_HOME
+            $base = Split-Path -Parent $realHome
+            [void][System.IO.Directory]::CreateDirectory((Join-Path $base 'kit'))
+            $used = @([System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
+            $free = @('Z', 'Y', 'X', 'W', 'V', 'U', 'T') | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+            $free | Should Not BeNullOrEmpty
+            & subst.exe ($free + ':') $base
+            try {
+                $LASTEXITCODE | Should Be 0
+                $byKit = Invoke-TestRun -Answers @('제거', '삭제') -KitRoot ($free + ':\kit')
+                $env:KAKAO_KIT_HOME = $free + ':\' + (Split-Path -Leaf $realHome)
+                $byData = Invoke-TestRun -Answers @('제거', '삭제')
+                foreach ($r in $byKit, $byData) {
+                    $r.Code | Should Be 3
+                    $r.Asked | Should Be 0
+                    (Test-Says $r 'uninstall.aliasPath') | Should Be $true
+                }
+            }
+            finally {
+                $env:KAKAO_KIT_HOME = $realHome
+                & subst.exe ($free + ':') /d
+            }
             (Get-TestSnapshot) | Should BeExactly $before
         }
     }

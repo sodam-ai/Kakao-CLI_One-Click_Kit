@@ -156,8 +156,8 @@ function Get-KitUninstallInventory {
             if ($dir.Name -cmatch '\A[\p{L}\p{N}_-]{1,30}-([0-9a-f]{12})\z' -and $recorded -ccontains ('export:' + $Matches[1])) { $roomFolders += 'exports\' + $dir.Name }
         }
     }
-    # 목록 파일과 그 임시 파일(Manifest.ps1 이 짓는 이름, 이전 판의 manifest.json.tmp 포함)은 남길 파일로 세지 않는다.
-    $manifestFiles = @($files | Where-Object { $_ -cmatch '\Amanifest\.json(?:(?:\.[0-9a-f]{32})?\.tmp)?\z' })
+    # 목록 파일은 남길 파일로 세지 않는다. 목록의 임시 파일(manifest.json.tmp 등)은 누가 만들었는지 확인할 수 없어 지우지 않고 남길 파일로 센다.
+    $manifestFiles = @($files | Where-Object { $_ -ceq 'manifest.json' })
     # 지난 제거가 끝내지 못하고 남긴 임시 폴더의 파일은 따로 센다(자동으로 지우지 않는다).
     $leftover = @($files | Where-Object { $_ -cmatch '\A\.uninstall-[0-9a-f]{32}\\' }).Count
 
@@ -177,6 +177,7 @@ function Get-KitUninstallInventory {
         ExportTargets = [string[]]$exportTargets
         ExportFolders = [string[]]@($roomFolders | Select-Object -Unique)
         ManifestFiles = [string[]]$manifestFiles
+        ManifestItems = [string[]]@($manifest.Items)
     }
 }
 
