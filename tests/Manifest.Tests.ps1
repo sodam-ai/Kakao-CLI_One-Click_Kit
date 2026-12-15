@@ -145,6 +145,59 @@ Describe 'Manifest: 기록 파일 다루기' {
         }
     }
 
+    It 'treats a version that is not the number 1, or a list around the object, as damaged' {
+        Use-TempHome {
+            New-TestDataDir
+            $rest = ',"createdDataDir":false,"items":[]}'
+            foreach ($bad in ('{"version":"1"' + $rest), ('{"version":true' + $rest), ('{"version":1.0' + $rest), ('[{"version":1' + $rest + ']'), '') {
+                Clear-KitWarnings
+                [System.IO.File]::WriteAllText((Get-KitPaths).ManifestFile, $bad)
+                Add-KitManifestItem -Item 'config'
+                [System.IO.File]::ReadAllText((Get-KitPaths).ManifestFile) | Should Be $bad
+                (@(Get-KitWarnings) -ccontains (Get-Msg -Key 'warn.manifestFailed')) | Should Be $true
+            }
+            Clear-KitWarnings
+        }
+    }
+
+    It 'leaves no temporary file when the new list cannot be put in place' {
+        Use-TempHome {
+            New-TestDataDir
+            Add-KitManifestItem -Item 'config'
+            $path = (Get-KitPaths).ManifestFile
+            $before = [System.IO.File]::ReadAllText($path)
+            Clear-KitWarnings
+            # 읽기만 함께 허용해 열어 두면 읽기는 되고 바꿔 넣기는 끝까지 실패한다.
+            $hold = [System.IO.File]::Open($path, 'Open', 'Read', 'Read')
+            try { Add-KitManifestItem -Item 'logs' }
+            finally { $hold.Dispose() }
+            [System.IO.File]::ReadAllText($path) | Should Be $before
+            @(Get-ChildItem -LiteralPath (Get-KitPaths).DataDir -Filter '*.tmp' -Force).Count | Should Be 0
+            (@(Get-KitWarnings) -ccontains (Get-Msg -Key 'warn.manifestFailed')) | Should Be $true
+            Clear-KitWarnings
+        }
+    }
+
+    It 'never overwrites or deletes a temporary file that was there before' {
+        Use-TempHome {
+            New-TestDataDir
+            $tmp = (Get-KitPaths).ManifestFile + '.tmp'
+            [System.IO.File]::WriteAllText($tmp, 'not ours')
+            Clear-KitWarnings
+            # 다른 프로그램이 쓰기만 막고 지우기는 허용한 채 열고 있는 경우.
+            $hold = [System.IO.File]::Open($tmp, 'Open', 'Read', 'Read, Delete')
+            try { Add-KitManifestItem -Item 'config' }
+            finally { $hold.Dispose() }
+            Test-Path -LiteralPath $tmp | Should Be $true
+            # 남아 있던 파일이 쓰기 가능해도 그대로 두고, 기록은 이어진다.
+            Add-KitManifestItem -Item 'logs'
+            [System.IO.File]::ReadAllText($tmp) | Should BeExactly 'not ours'
+            (@((Read-TestManifest).items) -join ',') | Should Be 'config,logs'
+            @(Get-KitWarnings).Count | Should Be 0
+            @(Get-ChildItem -LiteralPath (Get-KitPaths).DataDir -Filter '*.tmp' -Force).Count | Should Be 1
+        }
+    }
+
     It 'keeps every item when several processes record at the same time' {
         Use-TempHome {
             New-TestDataDir

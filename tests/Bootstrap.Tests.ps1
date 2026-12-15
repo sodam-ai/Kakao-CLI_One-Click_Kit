@@ -267,11 +267,12 @@ Describe 'Bootstrap: kakao.cmd' {
         $r.Out | Should Not Match '준비 중인 기능.*export'
         @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+menu\s.*선택' }).Count | Should Be 1
         $r.Out | Should Not Match '준비 중인 기능.*menu'
-        foreach ($c in 'update', 'uninstall') {
-            # 아직 없는 명령은 "준비 중" 줄에만 있어야 하고, 쓸 수 있는 명령 줄로 나오면 안 된다.
-            $r.Out | Should Match ('준비 중인 기능.*' + $c)
-            @($r.Out -split "`r?`n" | Where-Object { $_ -match ('^\s+' + $c + '\s') }).Count | Should Be 0
-        }
+        # 아직 없는 명령은 "준비 중" 줄에만 있어야 하고, 쓸 수 있는 명령 줄로 나오면 안 된다.
+        $r.Out | Should Match '준비 중인 기능.*update'
+        @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+update\s' }).Count | Should Be 0
+        # uninstall 은 미리보기만 된다: 명령 줄이 있고, "준비 중" 줄에는 실제 지우기만 남는다.
+        @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+uninstall\s.*아무것도 지우지 않습니다' }).Count | Should Be 1
+        $r.Out | Should Match '준비 중인 기능.*uninstall 의 실제 지우기'
     }
 
     It 'help lists exactly the commands the router really handles (it cannot drift from the router)' {
