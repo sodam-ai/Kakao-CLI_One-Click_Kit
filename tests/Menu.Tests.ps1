@@ -84,14 +84,25 @@ Describe '번호 메뉴 표시와 선택' {
         }
     }
 
-    It '더 보기의 업데이트·로그인·제거는 선택만 표시한다' {
+    It '더 보기의 업데이트·로그인은 선택만 표시한다' {
         $names = 'version','update','help','login','uninstall'
-        foreach ($n in 2,4,5) {
+        foreach ($n in 2,4) {
             $r = Invoke-TestMenu @(7,$n)
             $r.Keys | Should Be '12345670,123450'
             $r.Exit | Should Be 0
             $r.Text | Should Match ('선택한 항목.*\(' + $names[$n-1] + '\)')
             $r.Text | Should Not Match '카카오톡 키트 사용법|1\.0\.0'
+        }
+    }
+
+    It '더 보기의 제거는 사람 확인용 uninstall --human 을 한 번 실행하고 종료 코드를 돌려준다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-KakaoCommand { param($Argv) Write-Host ('fixture:' + ($Argv -join ' ')); return 3 }
+            $r = Invoke-TestMenu @(7,5)
+            $r.Exit | Should Be 3
+            ([regex]::Matches($r.Text,'fixture:')).Count | Should Be 1
+            $r.Text | Should Match 'fixture:uninstall --human(\r?\n|$)'
         }
     }
 

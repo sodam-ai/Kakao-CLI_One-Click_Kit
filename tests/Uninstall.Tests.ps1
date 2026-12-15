@@ -1,6 +1,6 @@
 ﻿# 제거 미리보기(kakao uninstall). 아무것도 지우지 않는다. 모두 임시 폴더(KAKAO_KIT_HOME)와 합성 자료로만 시험한다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Manifest', 'Log', 'Uninstall')
+$libs = @('Manifest', 'Log', 'Uninstall', 'UninstallRun')
 . (Join-Path $here '_Load.ps1')
 
 $router = Join-Path $kitRoot 'src\kakao.ps1'
@@ -29,11 +29,15 @@ function Invoke-UninstallCli {
 function Use-OutsideTempHome {
     param(
         [scriptblock]$Body,
-        [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments'))
+        [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments')),
+        [string]$Kit = $kitRoot
     )
-    # TEMP·TMP 가 키트 안을 가리켜도 후보에서 뺀다.
-    $kit = $kitRoot.TrimEnd('\') + '\'
-    $outside = @($Roots | Where-Object { $_ -and -not ([System.IO.Path]::GetFullPath($_).TrimEnd('\') + '\').StartsWith($kit, [System.StringComparison]::OrdinalIgnoreCase) })
+    # 글자 경로가 아니라 실제 경로로 비교한다: 연결 지점·별칭 드라이브로 키트 안을 가리키는 후보도 뺀다. 확인할 수 없는 후보도 뺀다.
+    $realKit = Resolve-KitRealPath $Kit
+    $outside = @($Roots | Where-Object {
+            $real = if ($_) { Resolve-KitRealPath $_ }
+            $real -and -not $real.StartsWith($realKit, [System.StringComparison]::OrdinalIgnoreCase)
+        })
     Use-TempHome -Body $Body -Roots $outside
 }
 
@@ -66,13 +70,14 @@ function New-TestData {
     foreach ($name in 'config.json', 'config.json.tmp', 'logs\kakao.log', 'logs\kakao.log.3', 'state\send-state.json', 'state\send-state.json.tmp',
         'verify\v0123456789ab.txt', "exports\$room-$hex\latest.txt", "exports\$room-$hex\latest.txt.tmp", "exports\$room-$hex\snapshot-20261215-101010.txt",
         "exports\$room-$hex\snapshot-20261215-101011.txt.tmp") { New-TestFile $name }
-    # 목록을 바꿔 넣다 끊겨 남은 임시 파일: 지울 대상에도 남길 파일에도 세지 않는다.
+    # 목록을 바꿔 넣다 끊겨 남은 임시 파일: 누가 만들었는지 확인할 수 없어 남길 파일로 센다.
     New-TestFile 'manifest.json.0123456789abcdef0123456789abcdef.tmp'
     foreach ($name in 'memo.txt', 'logs\kakao.log.4', 'logs\note.log', 'state\other.json', 'verify\mine.txt', "exports\$room-$hex\memo.txt",
         "exports\$room-$otherHex\latest.txt", "exports\$room-$hex\sub\latest.txt", 'Config.json.bak') { New-TestFile $name }
 }
-$targetCount = 11
-$keptCount = 9
+$targetCount = 7
+# 목록에 파일 단위 기록이 없는 임시 파일(.tmp) 4개도 남길 파일이다.
+$keptCount = 14
 
 Describe 'Uninstall: 미리보기가 세는 것' {
     It 'says there is no data folder and does not make one' {
@@ -124,7 +129,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
             $p = Get-KitUninstallPreview
             $p.manifest | Should Be 'ok'
             $p.dataDirCreatedByKit | Should Be $true
-            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'config=2,logs=2,send-state=2,verify=1,exports=4'
+            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'config=1,logs=2,send-state=1,verify=1,exports=2'
             (Get-TestItem $p 'exports').folders | Should Be 1
             $p.keptFiles | Should Be $keptCount
         }
@@ -184,8 +189,8 @@ Describe 'Uninstall: 명령' {
             Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
             $r = Invoke-UninstallCli
             $r.Code | Should Be 0
-            foreach ($key in 'uninstall.title', 'uninstall.manifestOk', 'uninstall.targets', 'uninstall.notYet') { $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true }
-            $r.Out.Contains((Get-Msg -Key 'uninstall.item.exports' -FormatArgs @(1, 4))) | Should Be $true
+            foreach ($key in 'uninstall.title', 'uninstall.manifestOk', 'uninstall.targets', 'uninstall.next') { $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true }
+            $r.Out.Contains((Get-Msg -Key 'uninstall.item.exports' -FormatArgs @(1, 2))) | Should Be $true
             $r.Out.Contains((Get-Msg -Key 'uninstall.kept' -FormatArgs @($keptCount))) | Should Be $true
             $r.Out | Should Not Match ([regex]::Escape((Get-KitPaths).DataDir))
             $r.Out | Should Not Match "$room|$hex|[A-Za-z]:\\"
@@ -226,7 +231,7 @@ Describe 'Uninstall: 명령' {
 
     It 'rejects any other word or option and makes nothing' {
         Use-OutsideTempHome {
-            foreach ($words in 'now', '--human', '--JSON', '--json extra', '--json --json', 'extra --json') {
+            foreach ($words in 'now', '--Human', '--human extra', '--human --json', '--json --human', '--JSON', '--json extra', '--json --json', 'extra --json') {
                 $r = Invoke-UninstallCli $words
                 $r.Code | Should Be 1
                 $r.Out.Contains('kakao uninstall [--json]') | Should Be $true
@@ -253,6 +258,24 @@ Describe 'Uninstall: 명령' {
 }
 
 Describe 'Uninstall: 다루지 않는 폴더' {
+    It 'never makes a test folder behind a junction that leads into the kit' {
+        Use-OutsideTempHome {
+            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
+            # 실제 키트가 아니라 임시 폴더 안의 가짜 키트와, 그 키트를 가리키는 연결 지점으로 재현한다.
+            $fakeKit = (New-Item -ItemType Directory -Path (Join-Path $base 'fake-kit\tmp')).Parent.FullName
+            $good = (New-Item -ItemType Directory -Path (Join-Path $base 'good')).FullName
+            $link = Join-Path $base 'alias'
+            New-Item -ItemType Junction -Path $link -Value $fakeKit | Out-Null
+            try {
+                $script:picked = $null
+                Use-OutsideTempHome -Kit $fakeKit -Roots @((Join-Path $link 'tmp'), $link, $good) -Body { $script:picked = $env:KAKAO_KIT_HOME }
+                $script:picked.StartsWith($good + '\', [System.StringComparison]::OrdinalIgnoreCase) | Should Be $true
+                @(Get-ChildItem -LiteralPath (Join-Path $fakeKit 'tmp') -Force).Count | Should Be 0
+            }
+            finally { [System.IO.Directory]::Delete($link) }
+        }
+    }
+
     It 'never makes a test folder inside the kit, even when Public Documents cannot be written' {
         Use-OutsideTempHome {
             $base = Split-Path -Parent $env:KAKAO_KIT_HOME

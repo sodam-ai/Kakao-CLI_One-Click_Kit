@@ -69,7 +69,7 @@ function Invoke-KakaoCommand {
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2)) {
-            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-InfoJson -Code 1 -Notice (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage)))
         }
         $Argv = $Argv[0..($Argv.Count - 2)]
@@ -154,15 +154,20 @@ function Invoke-KakaoCommand {
             }
         }
         'uninstall' {
-            # 제거 미리보기: 읽기만 한다. 아무것도 지우거나 만들거나 기록하지 않아 동의를 묻지 않고, 설정 파일도 읽지 않는다.
-            if ($Argv.Count -ne 1) {
-                Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao uninstall [--json]'))
+            # 기본은 미리보기(읽기만). --human 은 사람이 키보드로 확인한 뒤에만 지운다. 둘 다 기록을 남기지 않고 설정 파일을 읽지 않는다.
+            $run = $Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human'
+            if ($Argv.Count -ne 1 -and -not $run) {
+                Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @('kakao uninstall [--json] | kakao uninstall --human'))
                 return 1
             }
             foreach ($name in 'Errors', 'Manifest', 'Uninstall') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
-            return (Invoke-UninstallCommand -Json:$json)
+            if (-not $run) { return (Invoke-UninstallCommand -Json:$json) }
+            foreach ($name in 'Guard', 'UninstallRun') {
+                . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+            }
+            return (Invoke-UninstallRunCommand)
         }
         default {
             Write-Host (Get-Msg -Key 'error.unknownCommand' -FormatArgs @($Argv[0]))
