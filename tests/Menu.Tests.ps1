@@ -66,11 +66,11 @@ Describe '번호 메뉴 표시와 선택' {
         $r.Text | Should Match '선택한 항목.*\(export\)'
     }
 
-    It '보내기는 잠금 표시만 하고 방이나 본문을 묻지 않는다' {
+    It '보내기는 메뉴 미지원 표시만 하고 방이나 본문을 묻지 않는다' {
         $r = Invoke-TestMenu @(1)
         $r.Keys | Should Be '12345670'
         $r.Exit | Should Be 0
-        $r.Text | Should Match '선택한 항목.*\(send\).*잠김'
+        $r.Text | Should Match '선택한 항목.*\(send\).*메뉴 미지원'
         $r.Text | Should Not Match '방 이름|본문|받는 사람'
     }
 
@@ -172,7 +172,7 @@ Describe '번호 메뉴 명령 연결' {
     It '더 보기에서 실제 버전과 도움말을 표시한다' {
         Use-TempHome {
             Set-TestConsent
-            (Invoke-TestMenu @(7,1)).Text | Should Match '카카오톡 키트 1\.1\.0'
+            (Invoke-TestMenu @(7,1)).Text | Should Match '카카오톡 키트 1\.2\.0'
             (Invoke-TestMenu @(7,3)).Text | Should Match '카카오톡 키트 사용법'
         }
     }

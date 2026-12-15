@@ -396,7 +396,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
         }
     }
 
-    It 'after consent the gate lets the command through: send reaches its own lock (exit 3) and read reaches its own usage check (exit 1)' {
+    It 'after consent the gate lets the command through: send reaches its own guards (exit 1 for a room not on the list, 4 on an untested version) and read reaches its own usage check (exit 1)' {
         Use-TempHome {
             Set-TestConsent
             # kakao.cmd 로는 --text 가 거절되므로(D-07) 글은 --file 로 넘긴다. 이 시험이 보려는 것은 동의 검사 뒤에 보내기가 자기 잠금까지 가는지다.
@@ -404,8 +404,8 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             [System.IO.File]::WriteAllText($file, 'hello', (New-Object System.Text.UTF8Encoding($false)))
             try {
                 $r = Invoke-RealConsentCli ('send --room 없는방 --file "' + $file + '" --dry-run')
-                $r.ExitCode | Should Be 3
-                $r.Out | Should Match '아직 열리지 않았습니다'
+                (@(1, 4) -contains $r.ExitCode) | Should Be $true
+                $r.Out | Should Not Match '아직 열리지 않았습니다'
                 $r.Out | Should Not Match '사용 동의가 필요합니다'
             }
             finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }

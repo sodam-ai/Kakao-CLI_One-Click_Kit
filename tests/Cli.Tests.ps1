@@ -49,8 +49,8 @@ function Assert-CliStopped($Result) {
     $Result.Code | Should Be 3
 }
 
-Describe 'CLI 표준입력과 보내기 잠금' {
-    # 별도 프로세스에 합성 바이트만 보낸다. 실제 제공자는 미리보기 전에 잠겨 있다.
+Describe 'CLI 표준입력과 보내기 가드' {
+    # 별도 프로세스에 합성 바이트만 보낸다. 승인 뒤에도 미리보기 요청만 보내며, 허용 목록에 없는 방은 가드가 입력 전에 멈춘다.
     function Invoke-StdinCli([byte[]]$Bytes, [switch]$KeepOpen, [switch]$Direct) {
         $psi = New-Object Diagnostics.ProcessStartInfo
         $psi.FileName = $env:ComSpec
@@ -99,14 +99,15 @@ Describe 'CLI 표준입력과 보내기 잠금' {
             [IO.File]::ReadAllText($r.Log) | Should Match 'consent .+stopped exit=3'
         }
     }
-    It '동의 후 정상 UTF-8 파이프도 보내기 잠금에서 미리보기 전에 멈춘다' {
+    # 승인 뒤(2026-12-15)에는 허용 목록에 없는 방이라 가드가 막는다(종료 코드 1, 시험 안 한 카카오톡 버전이면 4). 미리보기 요청이라 카카오톡에는 입력하지 않는다.
+    It '동의 후 정상 UTF-8 파이프도 허용 목록에 없는 방이라 미리보기 전에 가드가 멈춘다' {
         Use-TempHome {
             Set-TestConsent
             foreach ($direct in $false,$true) {
                 $r = Invoke-StdinCli ([Text.Encoding]::UTF8.GetBytes("K36_body 한글 😀`n")) -Direct:$direct
-                $r.Exit | Should Be 3
-                $r.Out | Should Match '아직 열리지 않았습니다'
-                [IO.File]::ReadAllText($r.Log) | Should Match 'send .+stopped exit=3'
+                (@(1, 4) -contains $r.Exit) | Should Be $true
+                $r.Out | Should Not Match '아직 열리지 않았습니다'
+                [IO.File]::ReadAllText($r.Log) | Should Match 'send .+stopped exit=(1|4)'
             }
         }
     }

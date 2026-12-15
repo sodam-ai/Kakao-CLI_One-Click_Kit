@@ -157,14 +157,10 @@ Describe 'Send: 입력 전에 거절하는 것들 (입력 호출 0)' {
         }
     }
 
-    It 'the real provider is not ready: a real call stops with exit 3 before any input (this must change only together with a measured input-box position)' {
-        Use-TempHome {
-            Set-TestRooms @((New-TestRoom '테스트방'))
-            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes }
-            $e.GetType().Name | Should Be 'KakaoKitException'
-            $e.ExitCode | Should Be 3
-            (Test-Path -LiteralPath (Get-StateFilePath)) | Should Be $false
-        }
+    # 실제 제공자로는 부르지 않는다(승인 뒤에는 실제 카카오톡 입력으로 이어질 수 있다). 제품의 Ready 값만 읽는다.
+    It 'the real provider is ready after the 2026-12-15 approval (only its Ready value is read, no real send is made)' {
+        @(Get-SendUnmetReadyConditions).Count | Should Be 0
+        [bool](& (Get-DefaultSendProvider).Ready) | Should Be $true
     }
 
     It 'stops with exit 4 in readonly mode, even for a dry run; only a person can lift it' {
@@ -588,13 +584,13 @@ Describe 'Send: 보낸 글 확인(VerifySent)에 보낸 시각을 넘긴다 (읽
         }
     }
 
-    It 'the real provider has no exporter yet: it never confirms, never throws, and Ready stays locked' {
+    It 'the real provider has no exporter yet: it never confirms and never throws (Ready is open since the 2026-12-15 approval)' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $real = Get-DefaultSendProvider
             $out = @(& $real.VerifySent '테스트방' 'hi' 'id1' ([datetime]::Now))
             ($out.Count -eq 1 -and $out[0] -is [bool] -and $out[0] -eq $true) | Should Be $false
-            [bool](& $real.Ready) | Should Be $false
+            [bool](& $real.Ready) | Should Be $true
         }
     }
 
@@ -1473,14 +1469,15 @@ Describe 'Send: Confirm-InputFocus (③-a, 클릭 없이 창을 올리고 입력
     }
 }
 
-Describe 'Send: Ready 조건 함수 (③-b, 기본은 계속 꺼 둔다)' {
-    It 'lists what is still missing, and real sending stays locked while anything is missing' {
+Describe 'Send: Ready 조건 함수 (③-b, 2026-12-15 사용자 승인으로 둘 다 참)' {
+    It 'lists nothing missing after the approval, and the product Ready is true' {
         $unmet = @(Get-SendUnmetReadyConditions)
-        # Z3(2026-11-20): 보낸 글 확인 장치가 연결돼 VerifySent 조건은 채워졌다. 사람 승인(Approval)만 남아 보내기는 계속 잠겨 있다.
+        # Z3(2026-11-20): 보낸 글 확인 장치 연결. K-071(2026-12-15): 사용자 승인. 둘 다 채워져 목록이 비고 Ready 가 참이다.
         ($unmet -contains 'VerifySent') | Should Be $false
-        ($unmet -contains 'Approval') | Should Be $true
+        ($unmet -contains 'Approval') | Should Be $false
+        $unmet.Count | Should Be 0
         $p = Get-DefaultSendProvider
-        [bool](& $p.Ready) | Should Be $false
+        [bool](& $p.Ready) | Should Be $true
     }
 
     It 'stays locked when only one of the two conditions is met, and opens only when both are' {
@@ -1510,10 +1507,213 @@ Describe 'Send: Ready 조건 함수 (③-b, 기본은 계속 꺼 둔다)' {
         finally { $script:SendVerifySentImplemented = $oldV; $script:SendReadyApproved = $oldA }
     }
 
-    It 'the verification switch ships as true (wired in Z3) but the approval switch ships as false in the source' {
+    It 'both switches ship as true in the source (verification wired in Z3, approval given by the user on 2026-12-15)' {
         $text = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\Send.ps1'))
         $text | Should Match '\$script:SendVerifySentImplemented\s*=\s*\$true'
-        $text | Should Match '\$script:SendReadyApproved\s*=\s*\$false'
+        $text | Should Match '\$script:SendReadyApproved\s*=\s*\$true'
+    }
+}
+
+# K-071(2026-12-15): 사용자 승인으로 SendReadyApproved 가 참이 되었다. 승인은 Ready 만 열 뿐이고 다른 가드를 대신하지 않는다.
+# 아래 시험은 제품의 진짜 Ready 값(Get-DefaultSendProvider).Ready 를 가짜 제공자에 끼워 넣고, 가드마다 입력 0 으로 멈추는지 확인한다. 실제 카카오톡·실제 제공자의 입력 함수는 부르지 않는다.
+function New-UnlockedSendProvider {
+    $f = New-FakeSendProvider
+    $f.Verify = $true
+    $f.Provider.Ready = (Get-DefaultSendProvider).Ready
+    return $f
+}
+# 키(붙여넣기·Enter)와 포커스 입력은 하나도 나가지 않았다(방 열기와 닫기는 제외).
+function Assert-NoKeysOrFocus($f) { @($f.Calls | Where-Object { $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' }).Count | Should Be 0 }
+
+Describe 'Send: 잠금 해제 뒤에도 각 가드가 그대로 막는다 (K-071, 제품 Ready 값 + 가짜 부품)' {
+    It 'the product Ready is true after the approval, and a fully allowed human send then goes through the fake input once' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            @(Get-SendUnmetReadyConditions).Count | Should Be 0
+            $f = New-UnlockedSendProvider
+            $r = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider
+            $r.Status | Should Be 'confirmed'
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+        }
+    }
+
+    It 'a missing or odd caller, a bad text, a room off the list, a no-send room and an unverified room type still stop with exit 1 and no input' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'), (New-TestRoom '읽기전용' -CanSend $false), (New-TestRoom '친구방' -Verified $false))
+            $f = New-UnlockedSendProvider
+            (Get-ThrownError { Send-KakaoMessage -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Caller 'HUMAN' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 1
+            foreach ($bad in @($null, '', ' ', ('가' * 1001), ('a' + [char]0x1B + 'b'))) {
+                (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text $bad -Yes -Provider $f.Provider }).ExitCode | Should Be 1
+            }
+            foreach ($name in '없는방', '읽기전용', '친구방') {
+                (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room $name -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 1
+            }
+            (Get-SendInputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'readonly mode (a version that was never tested) still stops everything with exit 4, even a dry run and an AI call that asks to skip the check' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'), (New-TestRoom 'AI방' -AiSend $true))
+            $f = New-UnlockedSendProvider
+            $f.Mode = 'readonly'
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 4
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -DryRun -Provider $f.Provider }).ExitCode | Should Be 4
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text 'hi' -Yes -AttemptId 'ro-1' -AllowUnverified -Provider $f.Provider }).ExitCode | Should Be 4
+            (Get-SendInputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'an AI caller still needs aiSend on the room, the draft-free mark (noDraft) and an attempt number; a person never skips them for the AI' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '꺼짐'), (New-TestRoom '표시없음' -AiSend $true -NoDraft $false), (New-TestRoom '켜짐' -AiSend $true -NoDraft $true))
+            $f = New-UnlockedSendProvider
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '꺼짐' -Text 'hi' -Yes -AttemptId 'a-1' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '표시없음' -Text 'hi' -Yes -AttemptId 'a-2' -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '켜짐' -Text 'hi' -Yes -Provider $f.Provider }).ExitCode | Should Be 1
+            (Get-SendInputCalls $f).Count | Should Be 0
+        }
+    }
+
+    It 'the confirmation switch is still required for a real send; a dry run still previews with no input and nothing recorded' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-UnlockedSendProvider
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Provider $f.Provider }).ExitCode | Should Be 1
+            $r = Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -DryRun -Provider $f.Provider
+            $r.Status | Should Be 'preview'
+            $r.Sent | Should Be $false
+            (Get-SendInputCalls $f).Count | Should Be 0
+            (Test-Path -LiteralPath (Get-StateFilePath)) | Should Be $false
+        }
+    }
+
+    It 'the run lock, the 2-second gap, a repeated attempt number and the same text within 90 seconds still stop with exit 2 and no key' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'), (New-TestRoom 'AI방' -AiSend $true -NoDraft $true))
+            $f0 = New-UnlockedSendProvider
+            $f0.LockHeld = $false
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f0.Provider }).ExitCode | Should Be 2
+            (Get-SendInputCalls $f0).Count | Should Be 0
+            # 첫 보내기는 성공한다(가짜 입력).
+            $f1 = New-UnlockedSendProvider
+            (Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '첫 글' -Yes -AttemptId 'unlock-1' -Provider $f1.Provider).Sent | Should Be $true
+            # 1초 뒤: 2초 간격에 걸린다.
+            $f2 = New-UnlockedSendProvider
+            $f2.Now = $f1.Now.AddSeconds(1)
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '다른 글' -Yes -AttemptId 'unlock-2' -Provider $f2.Provider }).ExitCode | Should Be 2
+            Assert-NoKeysOrFocus $f2
+            # 10초 뒤: 같은 시도 번호는 다시 쓸 수 없다.
+            $f3 = New-UnlockedSendProvider
+            $f3.Now = $f1.Now.AddSeconds(10)
+            (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '다른 글' -Yes -AttemptId 'unlock-1' -Provider $f3.Provider }).ExitCode | Should Be 2
+            Assert-NoKeysOrFocus $f3
+            # 10초 뒤: 같은 방에 같은 글은 90초 안에 다시 보낼 수 없다.
+            $f4 = New-UnlockedSendProvider
+            $f4.Now = $f1.Now.AddSeconds(10)
+            Assert-RefusedAsRepeat (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '첫 글' -Yes -AttemptId 'unlock-3' -Provider $f4.Provider })
+            Assert-NoKeysOrFocus $f4
+            # 다른 글은 막지 않는다(과하게 막지 않는다).
+            $f5 = New-UnlockedSendProvider
+            $f5.Now = $f1.Now.AddSeconds(10)
+            (Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '다른 글' -Yes -AttemptId 'unlock-4' -Provider $f5.Provider).Sent | Should Be $true
+        }
+    }
+
+    It 'a window that was already open, a draft in the box, and a person who says the box is not empty still stop with exit 2 and no key' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '사람방' -NoDraft $false))
+            $f1 = New-UnlockedSendProvider
+            $f1.OpenedByKit = $false
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '사람방' -Text 'hi' -Yes -Provider $f1.Provider }).ExitCode | Should Be 2
+            Assert-NoKeysOrFocus $f1
+            # 2초 간격 막기(exit 2)가 먼저 걸리지 않도록 시도마다 시각을 10초씩 뒤로 한다(이유가 그 막기가 아니라 각 가드임을 보이려는 것이다).
+            $f2 = New-UnlockedSendProvider
+            $f2.Now = $f1.Now.AddSeconds(10)
+            $f2.InputState = 'draft'
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '사람방' -Text 'hi' -Yes -Provider $f2.Provider }).ExitCode | Should Be 2
+            Assert-NoKeysOrFocus $f2
+            $f3 = New-UnlockedSendProvider
+            $f3.Now = $f1.Now.AddSeconds(20)
+            $f3.EmptyAnswer = $false
+            (Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '사람방' -Text 'hi' -Yes -Provider $f3.Provider }).ExitCode | Should Be 2
+            Assert-NoKeysOrFocus $f3
+            # 세 번 모두 방을 열기까지 갔다. 키트가 연 창은 닫고, 이미 열려 있던 창은 닫지 않는다.
+            foreach ($x in @($f1, $f2, $f3)) { @($x.Calls | Where-Object { $_ -like 'Open:*' }).Count | Should Be 1 }
+            @($f1.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
+            @($f2.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            @($f3.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+        }
+    }
+
+    It 'when the list before the send cannot be read, nothing is typed (exit 2, no key) and the same text is not blocked afterwards' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $step = 0
+            foreach ($bad in @('read failed', $null)) {
+                $f = New-UnlockedSendProvider
+                $f.Now = $f.Now.AddSeconds(10 * $step)
+                $step++
+                if ($null -eq $bad) { $f.Baseline = 'not a list' } else { $f.BaselineThrows = $bad }
+                $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+                $e.ExitCode | Should Be 2
+                Assert-NoKeysOrFocus $f
+                @($f.Calls | Where-Object { $_ -like 'Baseline:*' }).Count | Should Be 1
+                @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            }
+            $ok = New-UnlockedSendProvider
+            $ok.Now = $ok.Now.AddSeconds(25)
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $ok.Provider).Sent | Should Be $true
+        }
+    }
+
+    # 보류 메모(Send.ps1 의 기준 목록 읽기 ↔ Ctrl+S 저장 창 뒤 입력란 포커스 복귀 미확인)에 대한 시험:
+    # 진짜 Confirm-InputFocus 를 가짜 포커스 제공자(포커스가 끝내 안 옴)로 돌려, 기준 목록을 읽은 "뒤에" 포커스 확인이 있고 거기서 멈추면 키가 0 인지 본다.
+    It 'when the input box does not regain focus after the baseline read, the real focus check stops with exit 2 before any paste key and the kit window is closed' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $focus = New-FakeFocusProvider
+            $focus.FocusOnPoll = 0
+            $f = New-UnlockedSendProvider
+            $s = $f
+            $confirm = ${function:Confirm-InputFocus}
+            $fp = $focus.Provider
+            # 제품의 FocusInput 과 같은 모양(Confirm-InputFocus 를 부르고 결과를 버림)이고, 실제 창 대신 가짜 포커스 제공자를 쓴다.
+            $f.Provider.FocusInput = { param($hwnd, $title) [void]$s.Calls.Add(('Focus:{0}:{1}' -f $hwnd, $title)); [void](& $confirm -Hwnd ([long]$hwnd) -Title $title -Provider $fp) }.GetNewClosure()
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.GetType().Name | Should Be 'KakaoKitException'
+            $e.ExitCode | Should Be 2
+            $e.Message | Should Match '포커스'
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            @($f.Bodies).Count | Should Be 0
+            # 순서: 기준 목록 읽기 → 포커스 확인(여기서 멈춤). 붙여넣기·보낸 글 확인은 불리지 않는다.
+            $order = @($f.Calls | Where-Object { $_ -like 'Baseline:*' -or $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' -or $_ -eq 'Verify' })
+            ($order -join '|') | Should Be 'Baseline:테스트방|Focus:20:테스트방'
+            @($focus.Calls | Where-Object { $_ -eq 'HasFocus' }).Count | Should BeGreaterThan 1
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            # 키가 나가지 않았으므로 같은 글은 막히지 않는다(같은 글 90초 차단은 키 전 멈춤에서 풀린다).
+            $again = New-UnlockedSendProvider
+            $again.Now = $f.Now.AddSeconds(5)
+            (Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $again.Provider).Sent | Should Be $true
+        }
+    }
+
+    It 'the real provider reads the baseline first and confirms the focus after it, before the keys (source order)' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\Send.ps1'))
+        $iBase = $text.IndexOf('& $Provider.ReadBaseline')
+        $iFocus = $text.IndexOf('& $Provider.FocusInput')
+        $iPaste = $text.IndexOf('& $Provider.PasteEnter')
+        $iBase | Should BeGreaterThan -1
+        $iFocus | Should BeGreaterThan $iBase
+        $iPaste | Should BeGreaterThan $iFocus
+    }
+
+    It 'the other switches did not move: the verification switch is true, the version list is unchanged and the approval is a real boolean true' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\Send.ps1'))
+        $text | Should Match '\$script:SendVerifySentImplemented\s*=\s*\$true'
+        $text | Should Match '\$script:SendReadyApproved\s*=\s*\$true'
+        ($script:SendReadyApproved -is [bool]) | Should Be $true
     }
 }
 
