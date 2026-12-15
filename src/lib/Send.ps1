@@ -51,6 +51,16 @@ function Get-SendUnmetReadyConditions {
     return $unmet
 }
 
+# 입력란 읽기 결과(돌려준 값 전부)를 한 낱말로 줄인다: 하나라도 draft 글자면 'draft', 글자 'empty' 하나뿐이면 'empty', 그 밖(못 읽음·애매함·여러 값)은 'other'.
+# 글자일 때만 비교한다(배열 비교는 다른 형을 글자로 바꿔 우연히 같다고 볼 수 있다).
+function Get-SendBoxStateKind {
+    param($States)
+    $list = @($States)
+    if (@($list | Where-Object { $_ -is [string] -and [string]::Equals($_, 'draft', [System.StringComparison]::Ordinal) }).Count -gt 0) { return 'draft' }
+    if ($list.Count -eq 1 -and $list[0] -is [string] -and [string]::Equals($list[0], 'empty', [System.StringComparison]::Ordinal)) { return 'empty' }
+    return 'other'
+}
+
 # 방 창을 앞으로 올리고 입력란에 키보드 포커스가 있는지 읽어 확인한다. 키도 클릭도 하지 않고, 포커스를 직접 옮기지도 않는다(읽기만).
 # 순서: 창 올리기(키 없음) → 맨 앞이 아니면 Wait-KakaoForeground 로 사람이 창을 한 번 눌러 주기를 기다림(안 되면 정지) → 포커스를 짧게 기다리며 확인.
 # 포커스가 확인되지 않으면 입력 0 으로 멈춘다(종료 코드 2). 확인 결과는 진짜 불리언 $true 하나일 때만 인정한다.
@@ -404,6 +414,17 @@ function Send-KakaoMessage {
                 if ($null -eq $item -or $item -is [string] -or $item -is [ValueType]) { throw (New-KitError -Key 'send.baselineFailed' -ExitCode 2) }
             }
             [void](& $Provider.FocusInput ([long]$opened.Hwnd) $title)
+
+            # 붙여넣기 바로 전에 입력란을 한 번 더 읽는다(K-071 검토). 처음 확인 뒤 사람 답을 기다리고(WaitIdle) 기준 목록을 읽는 동안 입력란에 새 글이 생길 수 있고,
+            # 포커스 확인만으로는 그 글을 알 수 없다. draft 가 보이면 사람·AI 모두 키 0 으로 멈춘다. 처음에 분명히 비어 있다고 읽었다면 이번에도 분명히 비어 있어야 한다:
+            # 못 읽거나 애매하거나 던지면 멈춘다. 처음에도 못 읽었던(unknown) 환경은 그 확인만 건너뛰는 기존 약속을 그대로 두되, draft 가 보이면 멈춘다.
+            # 같은 글 지문은 아직 기록하기 전이라 이 멈춤은 같은 글을 막지 않는다.
+            $firstKind = Get-SendBoxStateKind -States $inputStates
+            $recheckStates = $null
+            try { $recheckStates = @(& $Provider.ReadInputState ([long]$opened.Hwnd) $title) } catch { $recheckStates = $null }
+            $recheckKind = if ($null -eq $recheckStates) { 'unreadable' } else { Get-SendBoxStateKind -States $recheckStates }
+            if ($recheckKind -ceq 'draft') { throw (New-KitError -Key 'send.draftFound' -ExitCode 2) }
+            if ($firstKind -ceq 'empty' -and $recheckKind -cne 'empty') { throw (New-KitError -Key 'send.draftRecheck' -ExitCode 2) }
 
             # 키가 하나라도 나갔으면 중간에 멈춰도 오류가 아니라 '불명'이고 다시 시도하지 않는다. 하나도 안 나갔으면 "실패"(예외)다.
             # 보낸 분(내보낸 시각은 지역 시각의 분 단위). 키가 나가기 바로 전에 잡는다.
