@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-15 · 키트 버전 1.2.0(시험판, <a href="CHANGELOG.md">바뀐 점</a>) · 선언된 자동 시험 993개(1.1.0 의 2026-12-15 전체 시험에서 실제로 돌린 것은 1386개이고, 1.2.0 은 파일별 시험만 돌렸습니다, <a href="#dev">18장</a>) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-15 · 키트 버전 1.2.0(시험판, <a href="CHANGELOG.md">바뀐 점</a>) · 선언된 자동 시험 993개(실제로 돌린 것은 장면까지 센 수로, 1.2.0 의 격리 전체 시험은 통과 1408 · 실패 0 · 건너뜀 0 입니다. 2026-12-15, PR 가지 <code>0ae0407</code> 과 병합 뒤 main <code>e48f071</code> 모두 같은 결과입니다. 실제 카카오톡에 보낸 확인과 <code>Ctrl+S</code> 뒤 포커스 복귀 확인은 아직 없습니다, <a href="#dev">18장</a>) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <ul>
 <li>✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 </li>
@@ -579,7 +579,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 <tr><td><code>--room &lt;방&gt;</code></td><td><code>open</code>, <code>send</code>, <code>search</code></td><td>✅</td><td>대상 방입니다. <code>search</code> 에서는 검색 범위를 한 방으로 좁힙니다.</td></tr>
 <tr><td><code>--text &lt;글&gt;</code></td><td><code>send</code></td><td>❌ 없앰 (2026-12-08)</td><td>쓸 수 없습니다(종료 코드 1, 아무것도 보내지 않음). cmd 가 명령줄 안의 <code>%이름%</code> 을 바꿔 버리므로 글은 <code>--file</code> 또는 <code>--stdin</code>으로 받습니다.</td></tr>
 <tr><td><code>--file &lt;경로&gt;</code></td><td><code>send</code></td><td>✅ 연결됨 (보내기 열림, 실물 미확인)</td><td>8KB 이하의 UTF-8 글 파일에서 본문을 읽습니다. 특수문자에 더 안전합니다.</td></tr>
-<tr><td><code>--dry-run</code></td><td><code>send</code></td><td>✅ 연결됨 (보내기 열림, 실물 미확인)</td><td>미리보기용입니다. 카카오톡에 입력하지 않고, 통과하면 기록도 남기지 않습니다. 방·동의·권한·카카오톡 버전 검사까지만 하고 끝나며, 본문은 보여 주지 않고, 2초 간격·시도 번호·같은 글·입력란·포커스 확인은 하지 않습니다(그런 확인은 실제로 보낼 때만 합니다). 검사에 걸려 멈추면 멈춘 이유가 기록에 남습니다(본문 없음).</td></tr>
+<tr><td><code>--dry-run</code></td><td><code>send</code></td><td>✅ 연결됨 (보내기 열림, 실물 미확인)</td><td>미리보기용입니다. 카카오톡에 입력하지 않고, 통과하면 기록도 남기지 않습니다. 방·동의·권한·카카오톡 버전 검사까지만 하고 끝나며, 본문은 보여 주지 않고, 시도 번호는 모양(영문·숫자·밑줄·붙임표 64자 이내)만 검사하며 AI 에게 필수인지와 번호 중복은 보지 않습니다. 2초 간격·같은 글·입력란·포커스 확인도 하지 않습니다(그런 확인은 실제로 보낼 때만 합니다). 검사에 걸려 멈추면 멈춘 이유가 기록에 남습니다(본문 없음).</td></tr>
 <tr><td><code>--yes</code></td><td><code>send</code></td><td>✅ 연결됨 (보내기 열림, 실물 미확인)</td><td>보내겠다는 확인입니다.</td></tr>
 <tr><td><code>--attempt-id &lt;번호&gt;</code></td><td><code>send</code></td><td>✅ 연결됨 (보내기 열림, 실물 미확인)</td><td>같은 시도의 중복 전송을 막는 번호입니다. AI 는 반드시 붙여야 합니다.</td></tr>
 <tr><td><code>--since 7d</code>, <code>--last N</code></td><td><code>read</code></td><td>✅</td><td>최근 7일, 최근 N개처럼 읽을 범위를 정합니다. <code>h</code> 는 시간입니다.</td></tr>
