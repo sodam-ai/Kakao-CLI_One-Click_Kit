@@ -332,7 +332,7 @@ How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE
   search    <낱말> [--room <방>] [--human] [--json]  보관된 대화 파일에서 낱말을 찾습니다.
   send      메시지 보내기입니다. 지금은 안전을 위해 잠겨 있어 아무것도 보내지 않습니다.
   consent   사용 동의 상태를 보여 줍니다. 처음 한 번 kakao consent --human 으로 사람이 직접 동의합니다.
-  menu      사용 동의 후 키보드로 조회·방 관리·점검·도움말을 선택합니다. 보내기는 잠겨 있습니다.
+  menu      사용 동의 후 키보드로 조회·방 관리·점검·도움말·로그인 안내·업데이트 안내를 선택합니다. 보내기는 잠겨 있습니다.
   uninstall  제거할 때 지울 것을 미리 보여 줍니다(끝에 --json 가능). 사람이 직접 --human 을 붙이면 확인한 뒤 지웁니다.
   login     카카오톡을 직접 켜고 직접 로그인하라는 안내만 보여 줍니다.
   update    새 버전으로 바꾸는 방법만 안내합니다. 내려받거나 실행하지 않습니다.
@@ -496,7 +496,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 | `kakao login` | ✅ Available (notice only) | Shows only two lines, `카카오톡은 직접 켜고 직접 로그인해 주세요.` ("Start KakaoTalk yourself and log in yourself.") and `이 키트는 카카오톡을 실행하지 않고, 비밀번호를 묻거나 받지 않으며, 로그인했는지도 확인하지 않습니다.` ("This kit does not start KakaoTalk, does not ask for or take a password, and does not check whether you are logged in.") (exit code 0). It works without consent and creates no files or records. Adding any word prints `사용법: kakao login (뒤에 글자를 붙이지 마세요.)` (exit code 1). | 10 |
 | `kakao update` | ✅ Available (notice only) | Shows only four lines: `새 버전은 새 폴더로 받아 그 폴더의 시작.bat 을 실행해 주세요.` ("Get a new version as a new folder and run 시작.bat in that folder."), `저장소를 git 으로 받았다면 그 폴더에서 git pull 을 실행해 주세요.` ("If you got the repository with git, run git pull in that folder."), `설정·동의·기록·보관한 대화는 프로그램 폴더와 따로 저장되어 그대로 남습니다.` ("Settings, consent, records and saved chats are stored apart from the program folder and remain.") and `이 키트는 새 버전을 내려받거나 실행하지 않고, 스스로 업데이트하지 않으며, 최신인지도 확인하지 않습니다.` ("This kit does not download or run a new version, does not update itself and does not check whether it is the latest.") (exit code 0). It works without consent, creates no files or records and changes no program file. Adding any word prints `사용법: kakao update (뒤에 글자를 붙이지 마세요.)` (exit code 1). | 12 |
 | `kakao uninstall [--json] [--human]` | ✅ Preview + removal confirmed by a person (tested in temporary folders only) | Without options it only shows how many files of each listed category there are and how many would be kept. With `--human` it asks for a confirmation word, removes only what the kit created, and asks separately whether to delete kept chats (default: keep). | 12 |
-| `kakao menu` | ✅ Partial | After consent, use a terminal for read, search, room management, status, version and help. Accepts no arguments. | 11 |
+| `kakao menu` | ✅ Partial | After consent, use a terminal for read, search, room management, status, version, help, login guidance and update guidance. Accepts no arguments. | 11 |
 
 ### JSON output for the five queries
 
@@ -724,7 +724,7 @@ Open-KakaoRoom <room name>
 | `OpenCommand.ps1` | The command layer of `kakao open`: parsing the arguments (an unknown option, a repeated option, a missing value, a value starting with `--`, an empty name, a word that is not an option, or different letter case is a usage error), deciding the caller (a person only with `--human` and when keyboard input is not redirected; anything else is an AI, and an AI needs the room's AI-reading switch on), taking and releasing the run lock, a read-mark notice for ordinary rooms, opening the room (`Open-KakaoRoom`) and then closing only the window the kit opened, and hiding the raw text of unknown errors. It creates no new input and moves only within the allowed keys of `Room.ps1`. | ✅ Parts (connected) |
 | `Foreground.ps1` | Waits, with no input, until KakaoTalk is the front window (design 13.8). It goes on when the window has been in front for 2 seconds in a row and stops if that does not happen within 120 seconds (exit code 2). It only reads the front window; it sends no keys, no clicks and does not change the focus. **It is placed in the input-box focus step of sending (sending is locked now) and in the room-opening (`kakao open` and `kakao export`) flow.** | ✅ Parts (connected to sending and room opening) |
 | `InfoCommands.ps1` | The command layer of `kakao status`, `rooms`, `read` and `search`: parsing the arguments (letter case counts; an unknown option, a repeated option, a missing value or a value starting with `--` is a usage error), deciding the caller (a person only with `--human` and when keyboard input is not redirected), changing the allowed list by a person only, checking the `aiRead` permission for reading, removing control characters before printing, keeping only the room name and a count in the records (no text, no word), and unknown errors without their raw text. It does not operate KakaoTalk. | ✅ Parts (connected) |
-| `Menu.ps1` | Handles numbered choices and keyboard input for saved chats, room management, status, version and help. | ✅ Partial |
+| `Menu.ps1` | Handles numbered choices and keyboard input for saved chats, room management, status, version, help, login guidance and update guidance. | ✅ Partial |
 | `Install.ps1` | First run, update | ⏳ step 12 |
 
 ### Why it was built this way
