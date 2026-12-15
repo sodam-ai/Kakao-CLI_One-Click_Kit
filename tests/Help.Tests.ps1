@@ -305,6 +305,32 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
         (Test-InfoJsonRequest -Argv @('help', 'rooms', '--json')) | Should Be $true
     }
 
+    It 'Test-InfoJsonRequest reads the command name with the router letter case rule (path, version, help and uninstall in any case; rooms, read, search and status lowercase only), and sub-command words stay lowercase only' {
+        foreach ($c in 'path', 'Path', 'PATH', 'pAtH') { (Test-InfoJsonRequest -Argv @($c, 'status', '--json')) | Should Be $true }
+        foreach ($c in 'version', 'Version', 'VERSION') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
+        foreach ($c in 'help', 'Help', 'HELP') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
+        foreach ($c in 'uninstall', 'Uninstall', 'UNINSTALL') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
+        foreach ($c in 'Status', 'STATUS', 'Read', 'Search') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $false }
+        (Test-InfoJsonRequest -Argv @('Rooms', 'list', '--json')) | Should Be $false
+        (Test-InfoJsonRequest -Argv @('rooms', 'LIST', '--json')) | Should Be $false
+        (Test-InfoJsonRequest -Argv @('path', 'STATUS', '--json')) | Should Be $false
+        (Test-InfoJsonRequest -Argv @('Path', 'Status', '--json')) | Should Be $false
+        (Test-InfoJsonRequest -Argv @('--VERSION', '--json')) | Should Be $false
+    }
+
+    It 'a capitalised command name with --json is still one line of JSON on stdout (Version, HELP and UNINSTALL read only; path is in Cli.Tests with a fake registry part)' {
+        Use-TempHome {
+            foreach ($line in 'Version --json', 'VERSION --json', 'HELP --json', 'Help rooms --json', 'Uninstall --json', 'UNINSTALL --json') {
+                $r = Invoke-HelpCli @($line -split ' ')
+                $line + ' => ' + $r.Exit | Should Be ($line + ' => 0')
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '\A\{[^\r\n]+\}\z'
+                ($r.Out | ConvertFrom-Json).ok | Should Be $true
+            }
+            Test-HomeAbsent | Should Be $true
+        }
+    }
+
     It 'consent and human-only notes come from the Consent.ps1 decisions, and exactly rooms add|remove|set and path add|remove are human-only' {
         $all = Get-HelpJsonData
         $humanOnly = @()

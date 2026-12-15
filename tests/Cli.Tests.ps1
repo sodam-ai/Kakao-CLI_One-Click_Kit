@@ -335,6 +335,36 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
+    It 'path 는 명령 이름의 대소문자와 관계없이 status --json 이 종료 0 의 한 줄 JSON 이고, 하위 명령의 대소문자 틀림은 지금처럼 사용법 오류(1)다' {
+        Use-TempHome {
+            $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) return [ordered]@{ state = ''registered''; registered = $true } }; function Invoke-PathCommand { Write-Host ''CALLED''; return 0 }'
+            foreach ($words in 'path status --json', 'Path status --json', 'PATH status --json', 'pAtH status --json') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $words + ' => ' + $r.Code | Should Be ($words + ' => 0')
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '\A\{[^\r\n]+\}\z'
+                $o = $r.Out | ConvertFrom-Json
+                $o.ok | Should Be $true
+                $o.data.state | Should Be 'registered'
+            }
+            # 남는 인자가 있는 JSON 호출은 이름의 대소문자와 관계없이 같은 JSON 오류(1)다.
+            $lower = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
+            $lower.Code | Should Be 1
+            foreach ($words in 'Path status extra --json', 'PATH status extra --json') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $r.Code | Should Be 1
+                $r.Out | Should Be $lower.Out
+                ($r.Out | ConvertFrom-Json).ok | Should Be $false
+            }
+            foreach ($words in 'path STATUS --json', 'Path Status --json', 'PATH STATUS') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $words + ' => ' + $r.Code | Should Be ($words + ' => 1')
+                $r.Out | Should Not Match 'CALLED'
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
     It 'path status --json 이 읽기에 실패하면 고정 문구와 종료 3 이고, 사용법이 틀리면 JSON 오류 1 이다' {
         Use-TempHome {
             $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) throw ''secret C:\\x\\y'' }'

@@ -6,7 +6,7 @@ function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
     return $Argv[0] -in 'version', 'uninstall', 'help' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
-        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ceq 'path' -and $Argv[1] -ceq 'status')
+        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ieq 'path' -and $Argv[1] -ceq 'status')
 }
 
 # 결과 JSON 한 줄(봉투, schemaVersion 1). 호출자에게는 종료 코드만 돌려준다. 오류 원문이나 설정 객체는 직렬화하지 않는다.
@@ -233,7 +233,7 @@ function Invoke-KakaoCommand {
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다(이것도 명령 모양이라 동의 확인보다 먼저 본다).
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
-        $pathJson = $Argv[0] -ceq 'path'
+        $pathJson = $Argv[0] -ieq 'path'
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3)) {
             $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
