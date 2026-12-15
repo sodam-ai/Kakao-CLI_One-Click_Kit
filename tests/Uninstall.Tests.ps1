@@ -1,6 +1,6 @@
 ﻿# 제거 미리보기(kakao uninstall). 아무것도 지우지 않는다. 모두 임시 폴더(KAKAO_KIT_HOME)와 합성 자료로만 시험한다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Manifest', 'Log', 'Uninstall')
+$libs = @('Manifest', 'Log', 'Uninstall', 'UninstallRun')
 . (Join-Path $here '_Load.ps1')
 
 $router = Join-Path $kitRoot 'src\kakao.ps1'
@@ -29,11 +29,15 @@ function Invoke-UninstallCli {
 function Use-OutsideTempHome {
     param(
         [scriptblock]$Body,
-        [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments'))
+        [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments')),
+        [string]$Kit = $kitRoot
     )
-    # TEMP·TMP 가 키트 안을 가리켜도 후보에서 뺀다.
-    $kit = $kitRoot.TrimEnd('\') + '\'
-    $outside = @($Roots | Where-Object { $_ -and -not ([System.IO.Path]::GetFullPath($_).TrimEnd('\') + '\').StartsWith($kit, [System.StringComparison]::OrdinalIgnoreCase) })
+    # 글자 경로가 아니라 실제 경로로 비교한다: 연결 지점·별칭 드라이브로 키트 안을 가리키는 후보도 뺀다. 확인할 수 없는 후보도 뺀다.
+    $realKit = Resolve-KitRealPath $Kit
+    $outside = @($Roots | Where-Object {
+            $real = if ($_) { Resolve-KitRealPath $_ }
+            $real -and -not $real.StartsWith($realKit, [System.StringComparison]::OrdinalIgnoreCase)
+        })
     Use-TempHome -Body $Body -Roots $outside
 }
 
@@ -184,7 +188,7 @@ Describe 'Uninstall: 명령' {
             Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
             $r = Invoke-UninstallCli
             $r.Code | Should Be 0
-            foreach ($key in 'uninstall.title', 'uninstall.manifestOk', 'uninstall.targets', 'uninstall.notYet') { $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true }
+            foreach ($key in 'uninstall.title', 'uninstall.manifestOk', 'uninstall.targets', 'uninstall.next') { $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true }
             $r.Out.Contains((Get-Msg -Key 'uninstall.item.exports' -FormatArgs @(1, 4))) | Should Be $true
             $r.Out.Contains((Get-Msg -Key 'uninstall.kept' -FormatArgs @($keptCount))) | Should Be $true
             $r.Out | Should Not Match ([regex]::Escape((Get-KitPaths).DataDir))
@@ -226,7 +230,7 @@ Describe 'Uninstall: 명령' {
 
     It 'rejects any other word or option and makes nothing' {
         Use-OutsideTempHome {
-            foreach ($words in 'now', '--human', '--JSON', '--json extra', '--json --json', 'extra --json') {
+            foreach ($words in 'now', '--Human', '--human extra', '--human --json', '--json --human', '--JSON', '--json extra', '--json --json', 'extra --json') {
                 $r = Invoke-UninstallCli $words
                 $r.Code | Should Be 1
                 $r.Out.Contains('kakao uninstall [--json]') | Should Be $true
@@ -253,6 +257,24 @@ Describe 'Uninstall: 명령' {
 }
 
 Describe 'Uninstall: 다루지 않는 폴더' {
+    It 'never makes a test folder behind a junction that leads into the kit' {
+        Use-OutsideTempHome {
+            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
+            # 실제 키트가 아니라 임시 폴더 안의 가짜 키트와, 그 키트를 가리키는 연결 지점으로 재현한다.
+            $fakeKit = (New-Item -ItemType Directory -Path (Join-Path $base 'fake-kit\tmp')).Parent.FullName
+            $good = (New-Item -ItemType Directory -Path (Join-Path $base 'good')).FullName
+            $link = Join-Path $base 'alias'
+            New-Item -ItemType Junction -Path $link -Value $fakeKit | Out-Null
+            try {
+                $script:picked = $null
+                Use-OutsideTempHome -Kit $fakeKit -Roots @((Join-Path $link 'tmp'), $link, $good) -Body { $script:picked = $env:KAKAO_KIT_HOME }
+                $script:picked.StartsWith($good + '\', [System.StringComparison]::OrdinalIgnoreCase) | Should Be $true
+                @(Get-ChildItem -LiteralPath (Join-Path $fakeKit 'tmp') -Force).Count | Should Be 0
+            }
+            finally { [System.IO.Directory]::Delete($link) }
+        }
+    }
+
     It 'never makes a test folder inside the kit, even when Public Documents cannot be written' {
         Use-OutsideTempHome {
             $base = Split-Path -Parent $env:KAKAO_KIT_HOME

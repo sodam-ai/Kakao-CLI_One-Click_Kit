@@ -1,5 +1,6 @@
 ﻿# 제거 미리보기(kakao uninstall). 아무것도 지우거나 만들거나 바꾸지 않는다(기록 파일 포함. 그래서 Log.ps1 을 부르지 않는다).
-# 나중에 지울 대상 = 만든 것 목록(manifest.json)에 적힌 분류이면서 아래에 고정한 키트 파일 이름인 것. 그 밖은 모두 남긴다.
+# 실제 지우기(--human)는 UninstallRun.ps1 이 여기의 목록을 받아서 한다.
+# 지울 대상 = 만든 것 목록(manifest.json)에 적힌 분류이면서 아래에 고정한 키트 파일 이름인 것. 그 밖은 모두 남긴다.
 # 방 폴더 이름·해시·전체 경로는 결과에 넣지 않는다(개수와 데이터 폴더 기준의 고정 이름만).
 
 # 데이터 폴더 기준의 상대 경로에 대소문자까지 맞아야 한다. 차례가 화면에 보여 주는 차례다.
@@ -86,7 +87,8 @@ function Get-KitUninstallFiles {
     return , $files.ToArray()
 }
 
-function Get-KitUninstallPreview {
+# 화면·JSON 에 낼 미리보기와, 실행 때만 쓰는 상대 경로 목록(방 폴더 이름이 들어가므로 출력하지 않는다)을 함께 만든다.
+function Get-KitUninstallInventory {
     $ErrorActionPreference = 'Stop'
     $paths = Get-KitPaths
     $rules = Get-KitUninstallFolderRules
@@ -107,55 +109,92 @@ function Get-KitUninstallPreview {
         }
     }
 
-    $counts = @{}
+    $found = @{}
     $exportFolders = @{}
     foreach ($file in $files) {
         foreach ($rule in $script:KitUninstallItems) {
-            if ($file -cmatch $rule.Rule) { $counts[$rule.Item] = 1 + $counts[$rule.Item] }
+            if ($file -cmatch $rule.Rule) { $found[$rule.Item] = @($found[$rule.Item]) + $file }
         }
         if ($file -cmatch $script:KitUninstallExportRule) {
             $hash = $Matches['hash']
             $folder = $Matches['folder']
             if (-not $exportFolders.ContainsKey($hash)) { $exportFolders[$hash] = @{} }
-            $exportFolders[$hash][$folder] = 1 + $exportFolders[$hash][$folder]
+            $exportFolders[$hash][$folder] = @($exportFolders[$hash][$folder]) + $file
         }
     }
 
     $items = @()
-    $targets = 0
+    $targets = @()
+    $exportTargets = @()
+    $roomFolders = @()
     foreach ($rule in $script:KitUninstallItems) {
         if ($manifest.Items -cnotcontains $rule.Item) { continue }
-        $count = [int]$counts[$rule.Item]
-        $targets += $count
-        $items += [pscustomobject]@{ item = $rule.Item; path = $rule.Path; files = $count }
+        $own = @($found[$rule.Item] | Where-Object { $_ })
+        $targets += $own
+        $items += [pscustomobject]@{ item = $rule.Item; path = $rule.Path; files = $own.Count }
     }
     # 손으로 고친 목록에 같은 항목이 두 번 있어도 한 번만 센다(두 번 세면 남길 파일 수가 음수가 된다).
     $recorded = @($manifest.Items | Where-Object { $_ -clike 'export:*' } | Select-Object -Unique)
     if ($recorded.Count -gt 0) {
-        $count = 0
         $folders = 0
         foreach ($entry in $recorded) {
             $hash = $entry.Substring(7)
             # 같은 해시로 끝나는 폴더가 둘 이상이면 어느 것이 키트 것인지 알 수 없어 모두 남긴다.
             if (-not $exportFolders.ContainsKey($hash) -or $exportFolders[$hash].Count -ne 1) { continue }
             $folders++
-            foreach ($n in $exportFolders[$hash].Values) { $count += $n }
+            foreach ($name in @($exportFolders[$hash].Keys)) {
+                $roomFolders += 'exports\' + $name
+                $exportTargets += @($exportFolders[$hash][$name] | Where-Object { $_ })
+            }
         }
-        $targets += $count
-        $items += [pscustomobject]@{ item = 'exports'; path = 'exports'; files = $count; folders = $folders }
+        $items += [pscustomobject]@{ item = 'exports'; path = 'exports'; files = $exportTargets.Count; folders = $folders }
+    }
+    # 실행 때 파일이 없는 방 폴더도 비어 있으면 지울 수 있게, 목록에 적힌 해시의 빈 폴더를 덧붙인다.
+    $exportsDir = [System.IO.Path]::Combine($paths.DataDir, 'exports')
+    if ($recorded.Count -gt 0 -and [System.IO.Directory]::Exists($exportsDir)) {
+        foreach ($dir in (New-Object System.IO.DirectoryInfo($exportsDir)).GetDirectories()) {
+            if ($dir.Name -cmatch '\A[\p{L}\p{N}_-]{1,30}-([0-9a-f]{12})\z' -and $recorded -ccontains ('export:' + $Matches[1])) { $roomFolders += 'exports\' + $dir.Name }
+        }
     }
     # 목록 파일과 그 임시 파일(Manifest.ps1 이 짓는 이름, 이전 판의 manifest.json.tmp 포함)은 남길 파일로 세지 않는다.
-    $own = @($files | Where-Object { $_ -cmatch '\Amanifest\.json(?:(?:\.[0-9a-f]{32})?\.tmp)?\z' }).Count
+    $manifestFiles = @($files | Where-Object { $_ -cmatch '\Amanifest\.json(?:(?:\.[0-9a-f]{32})?\.tmp)?\z' })
+    # 지난 제거가 끝내지 못하고 남긴 임시 폴더의 파일은 따로 센다(자동으로 지우지 않는다).
+    $leftover = @($files | Where-Object { $_ -cmatch '\A\.uninstall-[0-9a-f]{32}\\' }).Count
 
-    return [pscustomobject]@{
+    $preview = [pscustomobject]@{
         preview             = $true
         dataDirExists       = $exists
         dataDirCreatedByKit = $manifest.CreatedDataDir
         manifest            = $state
         items               = [object[]]$items
-        keptFiles           = $files.Count - $targets - $own
+        keptFiles           = $files.Count - $targets.Count - $exportTargets.Count - $manifestFiles.Count - $leftover
+        leftoverFiles       = $leftover
         deleted             = 0
     }
+    return @{
+        Preview       = $preview
+        Targets       = [string[]]$targets
+        ExportTargets = [string[]]$exportTargets
+        ExportFolders = [string[]]@($roomFolders | Select-Object -Unique)
+        ManifestFiles = [string[]]$manifestFiles
+    }
+}
+
+function Get-KitUninstallPreview { return (Get-KitUninstallInventory).Preview }
+
+# 만든 것 목록 상태, 지울 대상 개수, 남길 파일 수를 보여 준다(경로·방 이름 없음).
+function Write-KitUninstallPreview($Preview) {
+    $stateKey = @{ ok = 'uninstall.manifestOk'; missing = 'uninstall.manifestMissing'; damaged = 'uninstall.manifestDamaged' }[$Preview.manifest]
+    Write-Host (Get-Msg -Key $stateKey)
+    if ($Preview.items.Count -eq 0) { Write-Host (Get-Msg -Key 'uninstall.noTargets') }
+    else {
+        Write-Host (Get-Msg -Key 'uninstall.targets')
+        foreach ($item in $Preview.items) {
+            $values = if ($item.item -eq 'exports') { @($item.folders, $item.files) } else { @($item.files) }
+            Write-Host (Get-Msg -Key ('uninstall.item.' + $item.item) -FormatArgs $values)
+        }
+    }
+    Write-Host (Get-Msg -Key 'uninstall.kept' -FormatArgs @($Preview.keptFiles))
 }
 
 # 종료 코드를 돌려준다. -Json 일 때는 kakao.ps1 의 Write-InfoJson 을 쓴다(Write-InfoJsonError 는 기록을 남기므로 쓰지 않는다).
@@ -177,17 +216,8 @@ function Invoke-UninstallCommand {
         Write-Host (Get-Msg -Key 'uninstall.noFolder')
         return 0
     }
-    $stateKey = @{ ok = 'uninstall.manifestOk'; missing = 'uninstall.manifestMissing'; damaged = 'uninstall.manifestDamaged' }[$preview.manifest]
-    Write-Host (Get-Msg -Key $stateKey)
-    if ($preview.items.Count -eq 0) { Write-Host (Get-Msg -Key 'uninstall.noTargets') }
-    else {
-        Write-Host (Get-Msg -Key 'uninstall.targets')
-        foreach ($item in $preview.items) {
-            $values = if ($item.item -eq 'exports') { @($item.folders, $item.files) } else { @($item.files) }
-            Write-Host (Get-Msg -Key ('uninstall.item.' + $item.item) -FormatArgs $values)
-        }
-    }
-    Write-Host (Get-Msg -Key 'uninstall.kept' -FormatArgs @($preview.keptFiles))
-    Write-Host (Get-Msg -Key 'uninstall.notYet')
+    Write-KitUninstallPreview $preview
+    if ($preview.leftoverFiles -gt 0) { Write-Host (Get-Msg -Key 'uninstall.leftover' -FormatArgs @($preview.leftoverFiles)) }
+    Write-Host (Get-Msg -Key 'uninstall.next')
     return 0
 }
