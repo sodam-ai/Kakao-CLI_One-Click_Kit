@@ -11,6 +11,50 @@ function Read-Utf8([string]$Path) { return [System.IO.File]::ReadAllText($Path, 
 # 코드 블록(``` ... ```) 안은 표·목록·제목 세기에서 뺀다.
 function Remove-CodeBlocks([string]$Text) { return [regex]::Replace($Text, '(?ms)^```.*?^```[ \t]*$', '') }
 
+# K-075 PR 01: CHANGELOG 머리줄은 `## vX.Y.Z (YYYY-MM-DD, 시험판 게시됨)` 또는 `## vX.Y.Z (YYYY-MM-DD, 시험판 병합 뒤 게시 예정)` 하나뿐이다.
+# "게시됨" = 이미 GitHub Releases 에 시험판으로 올라간 버전, "병합 뒤 게시 예정" = 후보판(병합된 뒤 게시한다). 파일만 읽고 네트워크는 쓰지 않는다.
+$changelogPath = Join-Path $kitRoot 'CHANGELOG.md'
+$changelogHeading = '^## v(\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2}), 시험판 (게시됨|병합 뒤 게시 예정)\)$'
+function Get-ChangelogEntries([string]$Text) {
+    $out = @()
+    foreach ($raw in ($Text -split "`n")) {
+        $line = $raw.TrimEnd()
+        if ($line -notmatch '^## v') { continue }
+        $m = [regex]::Match($line, $changelogHeading)
+        if ($m.Success) { $out += [pscustomobject]@{ Ok = $true; Version = [version]$m.Groups[1].Value; Marker = $m.Groups[3].Value; Line = $line } }
+        else { $out += [pscustomobject]@{ Ok = $false; Version = $null; Marker = ''; Line = $line } }
+    }
+    return $out
+}
+# 게시됨 으로 적힌 가장 높은 버전(없으면 $null).
+function Get-PublishedVersion([string]$Text) {
+    $p = @(@(Get-ChangelogEntries $Text) | Where-Object { $_.Ok -and $_.Marker -eq '게시됨' } | Sort-Object Version -Descending)
+    if ($p.Count -eq 0) { return $null }
+    return $p[0].Version
+}
+# 머리줄 형식·순서와, 키트 버전과 게시판의 관계를 검사한다. 문제가 없으면 빈 목록.
+#  같다 -> 그 버전은 게시됨이고 후보판은 없다 / 키트 버전이 더 높다 -> 맨 위에 그 버전 하나만 "병합 뒤 게시 예정" / 더 낮다 -> 잘못.
+function Get-ChangelogProblems([string]$Text, [string]$KitVersion) {
+    $problems = @()
+    $entries = @(Get-ChangelogEntries $Text)
+    if ($entries.Count -eq 0) { return @('no version heading') }
+    foreach ($x in $entries) { if (-not $x.Ok) { $problems += ('bad heading: ' + $x.Line) } }
+    $good = @($entries | Where-Object { $_.Ok })
+    for ($i = 1; $i -lt $good.Count; $i++) { if ($good[$i].Version -ge $good[$i - 1].Version) { $problems += ('not descending: ' + $good[$i].Line) } }
+    $published = @($good | Where-Object { $_.Marker -eq '게시됨' })
+    $candidates = @($good | Where-Object { $_.Marker -ne '게시됨' })
+    if ($published.Count -eq 0) { return @($problems + 'no published entry') }
+    $high = (Get-PublishedVersion $Text)
+    $kit = [version]$KitVersion
+    if ($kit -lt $high) { $problems += 'kit version is lower than the highest published version' }
+    elseif ($kit -eq $high) { if ($candidates.Count -gt 0) { $problems += 'a candidate entry exists although the kit version is already published' } }
+    else {
+        if ($candidates.Count -ne 1) { $problems += 'a newer kit version needs exactly one candidate entry' }
+        elseif ($candidates[0].Version -ne $kit -or $good[0].Version -ne $kit) { $problems += 'the candidate must be the top entry and equal the kit version' }
+    }
+    return @($problems)
+}
+
 $docs = @{
     ko = @{ Md = (Join-Path $kitRoot 'README.md'); Html = (Join-Path $kitRoot 'README.html'); Lang = 'ko' }
     en = @{ Md = (Join-Path $kitRoot 'README.en.md'); Html = (Join-Path $kitRoot 'README.en.html'); Lang = 'en' }
@@ -220,24 +264,29 @@ Describe 'README: 내용이 실제와 같다' {
     It 'does not call the current version "in preparation / unpublished", names it as the latest pre-release, and limits the "AI has not run export" notice to the official CLI path' {
         $version = Get-KitVersion
         $v = [regex]::Escape($version)
+        # K-075 PR 01: "게시판" 검사. 최근 시험판 안내는 CHANGELOG 에서 "게시됨" 으로 적힌 가장 높은 버전을 가리킨다(후보판이 있어도 후보판이 아니다).
+        $published = [string](Get-PublishedVersion (Read-Utf8 $changelogPath))
+        $published | Should Not BeNullOrEmpty
         foreach ($d in $docs.Values) {
             $text = Read-Utf8 $d.Md
             $lines = @($text -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })
             $body = $lines -join "`n"
-            # 현재 버전 바로 뒤(같은 문장 안)에 준비 중·미게시 류 말이 붙으면 안 된다.
-            $stale = '(?:v?' + $v + '`?)[^.\n|]{0,80}?(?:준비 중|미게시|아직 게시|게시하지 않|Release 로 내지 않|in preparation|not (?:been )?published|unpublished)'
-            ([regex]::IsMatch($body, $stale)) | Should Be $false
-            # 최근 시험판 안내가 지금 버전을 가리킨다(릴리스 소개 줄마다 정확히 한 번씩).
-            $latest = @()
-            if ($d.Lang -eq 'ko') {
-                $latest += @([regex]::Matches($body, 'Releases 에는 시험판 `v(\d+\.\d+\.\d+)`'))
-                $latest += @([regex]::Matches($body, '지금 게시된 가장 최근 시험판은 `v(\d+\.\d+\.\d+)`'))
-            } else {
-                $latest += @([regex]::Matches($body, 'Releases page on GitHub has the pre-release `v(\d+\.\d+\.\d+)`'))
-                $latest += @([regex]::Matches($body, 'the latest pre-release published now is `v(\d+\.\d+\.\d+)`'))
+            # 현재 버전 바로 뒤(같은 문장 안)에 준비 중·미게시 류 말이 붙으면 안 된다. 이미 게시된 버전에만 적용한다(후보판은 "병합 뒤 게시 예정" 이라고 적는 것이 맞다).
+            if ($version -eq $published) {
+                $stale = '(?:v?' + $v + '`?)[^.\n|]{0,80}?(?:준비 중|미게시|아직 게시|게시하지 않|Release 로 내지 않|in preparation|not (?:been )?published|unpublished)'
+                ([regex]::IsMatch($body, $stale)) | Should Be $false
             }
-            $latest.Count | Should Be 2
-            foreach ($m in $latest) { $m.Groups[1].Value | Should Be $version }
+            # 최근 시험판 안내 두 문장은 각각 정확히 한 번씩 나오고 게시된 가장 높은 버전을 가리킨다(두 문장을 합쳐 `-eq 2` 로 세지 않는다: 한쪽이 둘이고 다른 쪽이 없어도 통과하던 틈).
+            if ($d.Lang -eq 'ko') {
+                $patterns = @('Releases 에는 시험판 `v(\d+\.\d+\.\d+)`', '지금 게시된 가장 최근 시험판은 `v(\d+\.\d+\.\d+)`')
+            } else {
+                $patterns = @('Releases page on GitHub has the pre-release `v(\d+\.\d+\.\d+)`', 'the latest pre-release published now is `v(\d+\.\d+\.\d+)`')
+            }
+            foreach ($pat in $patterns) {
+                $found = @([regex]::Matches($body, $pat))
+                $found.Count | Should Be 1
+                $found[0].Groups[1].Value | Should Be $published
+            }
             # export 줄: AI 실행 미확인은 정식 CLI 경로로 한정한다(옛 문구는 범위를 한정하지 않았다).
             if ($d.Lang -eq 'ko') {
                 $body.Contains('AI 가 이 명령으로 돌려 본 기록은 없습니다') | Should Be $false
@@ -292,6 +341,97 @@ Describe 'README: 내용이 실제와 같다' {
                 if (-not $text.Contains($head)) { throw ('설명서에 없는 화면 문구 (' + $key + '): ' + $head) }
             }
         }
+    }
+
+    # K-075 PR 01: CHANGELOG 머리줄 형식(게시됨 / 병합 뒤 게시 예정). 옛 "시험판 Pre-release" 같은 자유 문구는 허용하지 않는다.
+    It 'every CHANGELOG version heading uses the fixed form, versions go down, and at least one entry is marked as published' {
+        $entries = @(Get-ChangelogEntries (Read-Utf8 $changelogPath))
+        $entries.Count | Should BeGreaterThan 0
+        foreach ($x in $entries) { $x.Ok | Should Be $true }
+        $good = @($entries | Where-Object { $_.Ok })
+        for ($i = 1; $i -lt $good.Count; $i++) { ($good[$i].Version -lt $good[$i - 1].Version) | Should Be $true }
+        @($good | Where-Object { $_.Marker -eq '게시됨' }).Count | Should BeGreaterThan 0
+        # 형식 규칙 자체도 본다: 옛 자유 문구와 표식 없는 머리줄은 문제로 잡힌다.
+        @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, 시험판 Pre-release)`n## v1.2.0 (2026-12-15, 시험판 게시됨)" '1.2.1').Count | Should BeGreaterThan 0
+        @(Get-ChangelogProblems "## v1.2.1 (2026-12-15)`n## v1.2.0 (2026-12-15, 시험판 게시됨)" '1.2.1').Count | Should BeGreaterThan 0
+        @(Get-ChangelogProblems "## v1.2.0 (2026-12-15, 시험판 게시됨)`n## v1.2.1 (2026-12-15, 시험판 게시됨)" '1.2.1').Count | Should BeGreaterThan 0
+    }
+
+    # K-075 PR 01: "후보판" 검사. 키트 버전이 게시된 가장 높은 버전과 같으면 그 항목은 게시됨이고 후보판이 없어야 하며,
+    # 더 높으면 맨 위에 그 버전 하나만 "병합 뒤 게시 예정" 으로 적혀 있고 설명서는 그 버전을 게시됐다고 하지 않아야 한다.
+    # (설명서 맨 위 버전·출력 예시 버전이 키트 버전과 같은지는 위의 두 시험이 이미 본다.)
+    It 'the CHANGELOG candidate entry matches the kit version: published when equal, "to be published after the merge" when newer' {
+        $text = Read-Utf8 $changelogPath
+        $kit = Get-KitVersion
+        $published = Get-PublishedVersion $text
+        @(Get-ChangelogProblems $text $kit).Count | Should Be 0
+        if ([version]$kit -gt $published) {
+            # 후보판: 설명서의 최근 시험판 안내가 후보판을 게시됐다고 하면 안 된다.
+            foreach ($d in $docs.Values) {
+                $body = (@((Read-Utf8 $d.Md) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })) -join "`n"
+                ([regex]::IsMatch($body, '(?:Releases 에는 시험판 |지금 게시된 가장 최근 시험판은 |has the pre-release |latest pre-release published now is )`v' + [regex]::Escape($kit) + '`')) | Should Be $false
+            }
+        }
+        # 규칙이 두 경우 모두 제대로 동작하는지 가짜 CHANGELOG 로 확인한다.
+        $pub = '시험판 게시됨'; $cand = '시험판 병합 뒤 게시 예정'
+        @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, $pub)`n## v1.2.0 (2026-12-15, $pub)" '1.2.1').Count | Should Be 0
+        @(Get-ChangelogProblems "## v1.3.0 (2026-12-20, $cand)`n## v1.2.1 (2026-12-15, $pub)" '1.3.0').Count | Should Be 0
+        @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, $pub)" '1.3.0').Count | Should BeGreaterThan 0
+        @(Get-ChangelogProblems "## v1.3.0 (2026-12-20, $cand)`n## v1.2.1 (2026-12-15, $pub)" '1.2.1').Count | Should BeGreaterThan 0
+        @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, $cand)`n## v1.2.1 (2026-12-15, $pub)" '1.2.1').Count | Should BeGreaterThan 0
+        @(Get-ChangelogProblems "## v1.2.0 (2026-12-15, $cand)`n## v1.2.1 (2026-12-15, $pub)" '1.2.1').Count | Should BeGreaterThan 0
+        @(Get-ChangelogProblems "## v1.2.1 (2026-12-15, $pub)" '1.2.0').Count | Should BeGreaterThan 0
+    }
+
+    # K-075 PR 01 (A5): 종료 코드 표의 번호 모음은 코드가 실제로 돌려주는 번호 모음과 같아야 한다.
+    # 코드 쪽: 라우터(src\kakao.ps1)와 명령 파일(src\lib\*.ps1)의 `-ExitCode N`, `return N`, `exit N`. Win32.ps1 은 창 도우미가 쓰는 내부 값이라 뺀다.
+    It 'the exit code table lists exactly the codes the router and the commands use, and row 3 no longer names the approved send' {
+        $codes = @{}
+        $files = @(Join-Path $kitRoot 'src\kakao.ps1') + @(Get-ChildItem -LiteralPath (Join-Path $kitRoot 'src\lib') -Filter '*.ps1' -File | Where-Object { $_.Name -ne 'Win32.ps1' } | ForEach-Object { $_.FullName })
+        foreach ($f in $files) {
+            foreach ($m in [regex]::Matches((Read-Utf8 $f), '(?<![\w-])(?:-ExitCode\s+|return\s+|exit\s+)(\d+)\b')) { $codes[[int]$m.Groups[1].Value] = $true }
+        }
+        $source = (@($codes.Keys | Sort-Object) -join ',')
+        $source | Should Be '0,1,2,3,4'
+        foreach ($d in $docs.Values) {
+            $plain = Remove-CodeBlocks (Read-Utf8 $d.Md)
+            $head = if ($d.Lang -eq 'ko') { '### 종료 코드 (결과 번호)' } else { '### Exit codes (result numbers)' }
+            $start = $plain.IndexOf($head)
+            $start | Should BeGreaterThan -1
+            $rest = $plain.Substring($start + $head.Length)
+            $next = [regex]::Match($rest, '(?m)^#')
+            $section = if ($next.Success) { $rest.Substring(0, $next.Index) } else { $rest }
+            $rows = @([regex]::Matches($section, '(?m)^\| (\d+) \|'))
+            $rows.Count | Should BeGreaterThan 0
+            $documented = (@($rows | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object) -join ',')
+            $documented | Should Be $source
+            # 3번 줄: 지금 제품은 승인되어 있으므로 "코드에서 승인 값이 꺼진 send" 를 지금 나오는 경우처럼 앞세우면 안 된다.
+            $row3 = @($section -split "`n" | Where-Object { $_ -match '^\| 3 \|' })
+            $row3.Count | Should Be 1
+            $stale = if ($d.Lang -eq 'ko') { '코드에서 승인 값이 꺼진 `send`' } else { '`send` while the approval switch is off in the code' }
+            $row3[0].Contains($stale) | Should Be $false
+        }
+    }
+
+    # K-075 PR 01: 선언된 시험 수는 CHANGELOG(지금 키트 버전 항목)·설명서 맨 위·설명서 표·실제 It 개수가 모두 같아야 한다.
+    It 'the declared test count in the CHANGELOG entry of the current version and in the guide header equals the real count' {
+        $total = 0
+        foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $kitRoot 'tests') -Filter '*.Tests.ps1' -File)) { $total += [regex]::Matches((Read-Utf8 $f.FullName), "(?m)^\s+It '").Count }
+        $total | Should BeGreaterThan 0
+        foreach ($d in $docs.Values) {
+            $headLines = (((Read-Utf8 $d.Md) -split "`n") | Select-Object -First 14) -join "`n"
+            $pat = if ($d.Lang -eq 'ko') { '선언된 자동 시험 (\d+)개' } else { '(\d+) declared automated tests' }
+            $m = @([regex]::Matches($headLines, $pat))
+            $m.Count | Should Be 1
+            [int]$m[0].Groups[1].Value | Should Be $total
+        }
+        $kit = Get-KitVersion
+        $changelog = Read-Utf8 $changelogPath
+        $sec = [regex]::Match($changelog, '(?ms)^## v' + [regex]::Escape($kit) + ' \(.*?(?=^## v|\z)')
+        $sec.Success | Should Be $true
+        $n = @([regex]::Matches($sec.Value, '선언 (\d+)개'))
+        $n.Count | Should Be 1
+        [int]$n[0].Groups[1].Value | Should Be $total
     }
 
     It 'lists the real number of tests per test file and in total' {
