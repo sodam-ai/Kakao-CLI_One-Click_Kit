@@ -88,6 +88,27 @@ Describe 'UninstallRun: 확인과 삭제' {
         }
     }
 
+    It 'treats an answer with an invisible character as a different word' {
+        Use-OutsideTempHome {
+            New-TestData
+            $before = Get-TestSnapshot
+            $hidden = 0x00AD, 0x200B, 0x200C, 0x200D, 0x200E, 0x2060, 0xFEFF, 0x0000 | ForEach-Object { [string][char]$_ }
+            foreach ($mark in $hidden) {
+                foreach ($answer in ($mark + '제거'), ('제' + $mark + '거'), ('제거' + $mark)) {
+                    $r = Invoke-TestRun -Answers @($answer, '삭제')
+                    $r.Code | Should Be 1
+                    $r.Asked | Should Be 1
+                }
+            }
+            (Get-TestSnapshot) | Should BeExactly $before
+            foreach ($mark in $hidden) {
+                New-TestData
+                (Invoke-TestRun -Answers @('제거', ('삭' + $mark + '제'))).Code | Should Be 0
+                foreach ($name in $exportFiles) { Test-DataFile $name | Should Be $true }
+            }
+        }
+    }
+
     It 'keeps the saved conversations by default, removes the other kit files and empty folders, and keeps unknown files' {
         Use-OutsideTempHome {
             New-TestData -WithUnknown

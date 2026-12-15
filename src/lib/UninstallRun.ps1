@@ -298,8 +298,8 @@ function Invoke-KitUninstallRun {
         return (Get-KitUninstallEndCode $preview)
     }
 
-    # 질문을 모두 마친 뒤에만 지운다.
-    if ((Read-Host (Get-Msg -Key 'uninstall.confirm')) -cne '제거') {
+    # 질문을 모두 마친 뒤에만 지운다. 확인 낱말은 글자 번호까지 같아야 한다(-ceq 는 소프트 하이픈·0폭 공백처럼 안 보이는 글자를 무시한다).
+    if (-not [string]::Equals((Read-Host (Get-Msg -Key 'uninstall.confirm')), '제거', [System.StringComparison]::Ordinal)) {
         Write-Host (Get-Msg -Key 'uninstall.cancelled')
         return 1
     }
@@ -310,7 +310,7 @@ function Invoke-KitUninstallRun {
             Write-Host (Get-Msg -Key 'uninstall.cancelled')
             return 1
         }
-        $withExports = $answer -ceq '삭제'
+        $withExports = [string]::Equals($answer, '삭제', [System.StringComparison]::Ordinal)
     }
 
     $now = Get-KitUninstallPlan
