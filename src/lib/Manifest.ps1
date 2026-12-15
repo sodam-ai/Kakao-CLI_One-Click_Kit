@@ -43,9 +43,15 @@ function Add-KitManifestItem {
             if (-not $known) { $items += $Item }
 
             $doc = [ordered]@{ version = 1; createdDataDir = ($old.CreatedDataDir -or $CreatedDataDir); items = [string[]]$items }
-            $tmp = $path + '.tmp'
+            # 임시 파일은 호출마다 새 이름으로 새로 만든다(CreateNew). 전부터 있던 파일은 덮어쓰지도 지우지도 않는다.
+            $tmp = $path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+            $created = $false
             try {
-                [System.IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject $doc), (New-Object System.Text.UTF8Encoding($false)))
+                $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-Json -InputObject $doc))
+                $stream = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+                $created = $true
+                try { $stream.Write($bytes, 0, $bytes.Length) }
+                finally { $stream.Dispose() }
                 # 한 번에 바꿔 넣는다. 다른 프로그램이 잠깐 잡은 경우에만 조금 기다려 다시 한다.
                 for ($try = 0; ; $try++) {
                     try {
@@ -60,8 +66,8 @@ function Add-KitManifestItem {
                 }
             }
             finally {
-                # 바꿔 넣지 못한 임시 파일은 남기지 않는다(성공했으면 이미 없다). 지우기 실패가 원래 오류를 가리지 않게 한다.
-                if ([System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
+                # 이번에 만든 임시 파일을 바꿔 넣지 못했으면 남기지 않는다(성공했으면 이미 없다). 지우기 실패가 원래 오류를 가리지 않게 한다.
+                if ($created -and [System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
             }
         }
         finally {

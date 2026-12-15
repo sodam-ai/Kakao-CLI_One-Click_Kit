@@ -24,7 +24,8 @@ function New-TestHomeParent([string[]]$Roots) {
 function Use-TempHome {
     param(
         [scriptblock]$Body,
-        [string[]]$Roots = @($env:TMP, $env:TEMP, $PSScriptRoot, [Environment]::GetFolderPath('CommonDocuments'))
+        # tests 폴더는 마지막에 쓴다: 키트 안이라 제거 미리보기의 보호 폴더에 걸린다.
+        [string[]]$Roots = @($env:TMP, $env:TEMP, [Environment]::GetFolderPath('CommonDocuments'), $PSScriptRoot)
     )
     $old = $env:KAKAO_KIT_HOME
     $dir = New-TestHomeParent -Roots $Roots

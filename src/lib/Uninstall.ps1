@@ -129,7 +129,8 @@ function Get-KitUninstallPreview {
         $targets += $count
         $items += [pscustomobject]@{ item = $rule.Item; path = $rule.Path; files = $count }
     }
-    $recorded = @($manifest.Items | Where-Object { $_ -clike 'export:*' })
+    # 손으로 고친 목록에 같은 항목이 두 번 있어도 한 번만 센다(두 번 세면 남길 파일 수가 음수가 된다).
+    $recorded = @($manifest.Items | Where-Object { $_ -clike 'export:*' } | Select-Object -Unique)
     if ($recorded.Count -gt 0) {
         $count = 0
         $folders = 0
@@ -143,7 +144,8 @@ function Get-KitUninstallPreview {
         $targets += $count
         $items += [pscustomobject]@{ item = 'exports'; path = 'exports'; files = $count; folders = $folders }
     }
-    $own = @($files | Where-Object { $_ -cin 'manifest.json', 'manifest.json.tmp' }).Count
+    # 목록 파일과 그 임시 파일(Manifest.ps1 이 짓는 이름, 이전 판의 manifest.json.tmp 포함)은 남길 파일로 세지 않는다.
+    $own = @($files | Where-Object { $_ -cmatch '\Amanifest\.json(?:(?:\.[0-9a-f]{32})?\.tmp)?\z' }).Count
 
     return [pscustomobject]@{
         preview             = $true

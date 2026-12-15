@@ -172,9 +172,29 @@ Describe 'Manifest: 기록 파일 다루기' {
             try { Add-KitManifestItem -Item 'logs' }
             finally { $hold.Dispose() }
             [System.IO.File]::ReadAllText($path) | Should Be $before
-            Test-Path -LiteralPath ($path + '.tmp') | Should Be $false
+            @(Get-ChildItem -LiteralPath (Get-KitPaths).DataDir -Filter '*.tmp' -Force).Count | Should Be 0
             (@(Get-KitWarnings) -ccontains (Get-Msg -Key 'warn.manifestFailed')) | Should Be $true
             Clear-KitWarnings
+        }
+    }
+
+    It 'never overwrites or deletes a temporary file that was there before' {
+        Use-TempHome {
+            New-TestDataDir
+            $tmp = (Get-KitPaths).ManifestFile + '.tmp'
+            [System.IO.File]::WriteAllText($tmp, 'not ours')
+            Clear-KitWarnings
+            # 다른 프로그램이 쓰기만 막고 지우기는 허용한 채 열고 있는 경우.
+            $hold = [System.IO.File]::Open($tmp, 'Open', 'Read', 'Read, Delete')
+            try { Add-KitManifestItem -Item 'config' }
+            finally { $hold.Dispose() }
+            Test-Path -LiteralPath $tmp | Should Be $true
+            # 남아 있던 파일이 쓰기 가능해도 그대로 두고, 기록은 이어진다.
+            Add-KitManifestItem -Item 'logs'
+            [System.IO.File]::ReadAllText($tmp) | Should BeExactly 'not ours'
+            (@((Read-TestManifest).items) -join ',') | Should Be 'config,logs'
+            @(Get-KitWarnings).Count | Should Be 0
+            @(Get-ChildItem -LiteralPath (Get-KitPaths).DataDir -Filter '*.tmp' -Force).Count | Should Be 1
         }
     }
 

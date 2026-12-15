@@ -53,6 +53,8 @@ function New-TestData {
     foreach ($name in 'config.json', 'config.json.tmp', 'logs\kakao.log', 'logs\kakao.log.3', 'state\send-state.json', 'state\send-state.json.tmp',
         'verify\v0123456789ab.txt', "exports\$room-$hex\latest.txt", "exports\$room-$hex\latest.txt.tmp", "exports\$room-$hex\snapshot-20261215-101010.txt",
         "exports\$room-$hex\snapshot-20261215-101011.txt.tmp") { New-TestFile $name }
+    # 목록을 바꿔 넣다 끊겨 남은 임시 파일: 지울 대상에도 남길 파일에도 세지 않는다.
+    New-TestFile 'manifest.json.0123456789abcdef0123456789abcdef.tmp'
     foreach ($name in 'memo.txt', 'logs\kakao.log.4', 'logs\note.log', 'state\other.json', 'verify\mine.txt', "exports\$room-$hex\memo.txt",
         "exports\$room-$otherHex\latest.txt", "exports\$room-$hex\sub\latest.txt", 'Config.json.bak') { New-TestFile $name }
 }
@@ -123,6 +125,18 @@ Describe 'Uninstall: 미리보기가 세는 것' {
             $p.dataDirCreatedByKit | Should Be $false
             (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'logs=2'
             $p.keptFiles | Should Be ($targetCount + $keptCount - 2)
+        }
+    }
+
+    It 'counts an item listed twice only once, so the kept count never goes below zero' {
+        Use-TempHome {
+            New-TestFile "exports\$room-$hex\latest.txt"
+            New-TestFile 'logs\kakao.log'
+            Save-TestManifest @("export:$hex", "export:$hex", 'logs', 'logs')
+            $p = Get-KitUninstallPreview
+            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'logs=1,exports=1'
+            (Get-TestItem $p 'exports').folders | Should Be 1
+            $p.keptFiles | Should Be 0
         }
     }
 
@@ -226,6 +240,20 @@ Describe 'Uninstall: 명령' {
 }
 
 Describe 'Uninstall: 다루지 않는 폴더' {
+    It 'keeps test folders outside the kit when TEMP and TMP are not English paths' {
+        $oldTemp = $env:TEMP
+        $oldTmp = $env:TMP
+        try {
+            $env:TEMP = $env:TMP = 'C:\한글 임시'
+            $used = Use-TempHome { $env:KAKAO_KIT_HOME }
+        }
+        finally {
+            $env:TEMP = $oldTemp
+            $env:TMP = $oldTmp
+        }
+        $used.StartsWith($kitRoot + '\', [System.StringComparison]::OrdinalIgnoreCase) | Should Be $false
+    }
+
     It 'accepts only a local folder that is not a protected place and holds none' {
         $fixed = { param($root) [System.IO.DriveType]::Fixed }
         $network = { param($root) [System.IO.DriveType]::Network }
