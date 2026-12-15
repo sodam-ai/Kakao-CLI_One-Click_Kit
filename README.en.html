@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>This is an unofficial tool.</strong> It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read <a href="#legal">Chapter 17, Law, Copyright and License</a>.
 </li></ul>
 </blockquote>
-<p>Document date: 2026-12-16 · kit version 1.4.0 (pre-release, <a href="CHANGELOG.md">what changed</a>) · 1114 declared automated tests (the count actually run includes simulation scenes: the isolated full run of the published 1.4.0 passed 1529 with 0 failed and 0 skipped on 2026-12-16; it ran on the PR branch <code>5f14bfd</code>, and main <code>630faa9</code> after the merge has the same file tree. The earlier 1.3.0 passed 1488 with 0 failed and 0 skipped (2026-12-16, PR branch <code>4ad9712</code>, main <code>6fe5674</code> after the merge). The 1.2.1 before it passed 1408 with 0 failed and 0 skipped (2026-12-15, PR branch <code>2b610cb</code>, main <code>89b4e8e</code> after the merge). The earlier 1.2.0 had the same result (PR branch <code>0ae0407</code>, main <code>e48f071</code> after the merge). After 1.2.1, 80 tests were added, giving 1073 declared tests; after 1.3.0, 41 more were added, so the declared tests are now 1114. Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after <code>Ctrl+S</code>, <a href="#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
+<p>Document date: 2026-12-16 · kit version 1.5.0 (pre-release, <a href="CHANGELOG.md">what changed</a>) · 1142 declared automated tests (the count actually run includes simulation scenes: the isolated full run of the published 1.4.0 passed 1529 with 0 failed and 0 skipped on 2026-12-16; it ran on the PR branch <code>5f14bfd</code>, and main <code>630faa9</code> after the merge has the same file tree. The earlier 1.3.0 passed 1488 with 0 failed and 0 skipped (2026-12-16, PR branch <code>4ad9712</code>, main <code>6fe5674</code> after the merge). The 1.2.1 before it passed 1408 with 0 failed and 0 skipped (2026-12-15, PR branch <code>2b610cb</code>, main <code>89b4e8e</code> after the merge). The earlier 1.2.0 had the same result (PR branch <code>0ae0407</code>, main <code>e48f071</code> after the merge). After 1.2.1, 80 tests were added, giving 1073 declared tests; after 1.3.0, 41 more were added (1114 declared tests); after 1.4.0, 28 more were added, so the declared tests are now 1142. Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after <code>Ctrl+S</code>, <a href="#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
 <ul>
 <li>✅ = works right now. ⏳ = does not work yet (planned).
 </li>
@@ -62,6 +62,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <thead><tr><th>What you may wonder</th><th>Answer</th></tr></thead>
 <tbody>
 <tr><td>Commands you can use now</td><td><code>version</code>, <code>help</code>, <code>status</code>, <code>consent</code>, <code>rooms</code>, <code>menu</code>, <code>open</code>, <code>export</code>, <code>read</code>, <code>search</code>, <code>send</code>, <code>login</code>, <code>update</code> and <code>uninstall</code> are connected (<code>login</code> and <code>update</code> only show a notice, and the removal of <code>uninstall</code> was tested only in temporary folders). Of these, <code>menu</code>, <code>open</code>, <code>export</code>, <code>send</code>, <code>read</code>, <code>search</code> and <code>rooms add/remove/set</code> run only after a person has agreed with <code>kakao consent --human</code>. <code>send</code> was opened by the user's approval on 2026-12-15, but it has never been used on the real KakaoTalk and, because this PC's KakaoTalk 26.10.0.5364 has been on the tried list since 2026-12-15, the version no longer stops it (the other safety checks are unchanged); <code>export</code> has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and <code>read</code> and <code>search</code> only read files kept by <code>export</code> (Chapter 8).</td></tr>
+<tr><td>How to read the usage</td><td>Typing only <code>kakao</code> prints the first steps. <code>kakao help</code> lists every command; <code>kakao help &lt;command&gt;</code> or <code>kakao &lt;command&gt; --help</code> shows that command's one-line option descriptions, usage and examples (sub-commands too). An AI reads <code>kakao help --json</code>. All of it needs no consent and creates or changes nothing (chapter 7).</td></tr>
 <tr><td>Sending messages, reading chats</td><td><strong>Not recommended for everyday use yet.</strong> Sending has been opened but has never been checked on the real KakaoTalk, and <code>export</code>, which saves chats, has been tested with fake parts and has succeeded three times on the real KakaoTalk, nothing more (Chapter 2).</td></tr>
 <tr><td>Setup and preparation</td><td>Copy the folder and you are done. No installer, no sign-up, no administrator rights and no internet are needed (Chapters 3-4).</td></tr>
 <tr><td>Who uses it</td><td>As the owner decided, it is used <strong>for personal use only</strong>. It is tested only with your own account, on your own computer, in a room where you are alone, and it is not published, distributed or sold (Chapter 17).</td></tr>
@@ -286,7 +287,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <pre><code class="language-text">  카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.4.0
+카카오톡 키트 1.5.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.</code></pre>
@@ -294,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li>If the menu opens, press <code>0</code> on its main screen. At the last prompt, press any key to close the window.
 </li></ol>
 <p>The version number on screen is just a number inside the code (a pre-release); it does not mean development is finished. If it does not look like the above, see <a href="#troubleshooting">Chapter 15</a>.</p>
-<p>To do the same check with a command: click the address bar at the top of File Explorer, type <code>cmd</code> and press Enter; a black window opens in that folder. Type <code>.\kakao.cmd version</code> there and press Enter, and <code>카카오톡 키트 1.4.0</code> (KakaoTalk Kit 1.4.0) appears.</p>
+<p>To do the same check with a command: click the address bar at the top of File Explorer, type <code>cmd</code> and press Enter; a black window opens in that folder. Type <code>.\kakao.cmd version</code> there and press Enter, and <code>카카오톡 키트 1.5.0</code> (KakaoTalk Kit 1.5.0) appears.</p>
 <h3>If you are new to computers (5 basic actions)</h3>
 <ol>
 <li>A <strong>folder</strong> is a drawer that holds files; you open it with <strong>File Explorer</strong> (the yellow folder picture on the taskbar).
@@ -367,8 +368,8 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>Number</th><th>Meaning</th><th>When does it appear?</th></tr></thead>
 <tbody>
-<tr><td>0</td><td>Success</td><td>Most normal runs. After sending is opened, "confirmed" and a preview are also 0.</td></tr>
-<tr><td>1</td><td>Wrong usage</td><td>No command, unknown command, a wrong or missing option or value (judged before the consent check, so <code>menu --bogus</code> before consent is 1, not 5), or a person cancelled by typing the confirmation word wrongly. Up to 1.3.0 this code also covered "before consent", "a room that is not allowed" and "work only a person may do"; since 1.4.0 those are split into 5, 6 and 7 below.</td></tr>
+<tr><td>0</td><td>Success</td><td>Most normal runs, including <code>kakao</code> alone, <code>help</code>, <code>--help</code>, <code>-h</code> and <code>--version</code>. After sending is opened, "confirmed" and a preview are also 0.</td></tr>
+<tr><td>1</td><td>Wrong usage</td><td>An unknown command (similar commands are suggested), a command or sub-command that help does not know, a wrong or missing option or value (judged before the consent check, so <code>menu --bogus</code> before consent is 1, not 5), or a person cancelled by typing the confirmation word wrongly. Up to 1.3.0 this code also covered "before consent", "a room that is not allowed" and "work only a person may do"; since 1.4.0 those are split into 5, 6 and 7 below.</td></tr>
 <tr><td>2</td><td>Stopped by a safety device</td><td>For example, in <code>open</code>, when the screen or window title differs or a person touched the keyboard or mouse. After sending is opened, the result "unknown" is also 2.</td></tr>
 <tr><td>3</td><td>Environment problem</td><td>No kept export, the KakaoTalk main window not found, a damaged or busy settings file. In code where the send approval value is switched off, <code>send</code> would also stop with 3, but the product is approved now, so this case does not appear.</td></tr>
 <tr><td>4</td><td>Sending locked because the KakaoTalk version is not verified</td><td>The <code>send</code> command stops with it on a KakaoTalk version that has not been tried (since the approval lock was released on 2026-12-15, the command now reaches this check). KakaoTalk 26.10.0.5364 on this PC has been on the list since 2026-12-15, so it is not affected (another version such as 26.9.1.5339 is).</td></tr>
@@ -377,41 +378,233 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td>7</td><td>Only a person may do this</td><td>Work that needs <code>--human</code> (a person at the keyboard) — <code>consent</code>, <code>rooms add/remove/set</code>, <code>path add/remove</code>, <code>uninstall --human</code> — was called without <code>--human</code>, with input or output redirected, or with <code>--json</code> appended. Opening the number menu without a person at the keyboard is also 7.</td></tr>
 <tr><td>8</td><td>(Reserved) a non-interactive call needs KakaoTalk in front</td><td>No command returns 8 yet. The number is kept free for a later change.</td></tr>
 </tbody></table></div>
-<p><strong>Which number wins?</strong> When an input matches several rows, the first of this order wins: (1) the command is shaped wrongly (1) → (2) a person-only task with <code>--json</code> (7, before the consent check; no logs, no folders; but for <code>path</code>, <code>uninstall</code> and <code>consent</code> a wrong option or an extra value comes first and gives 1) → (3) no consent (5; zero log lines, no <code>logs</code> folder, no <code>manifest.json</code>) → (4) the room or mode does not allow it (6) → (5) the other safety devices (2, 3, 4). The numbers let an AI choose its next step from <code>$LASTEXITCODE</code> alone: 5 needs a person's consent and 7 needs a person at the keyboard; an AI does not retry either on its own. Step (1) includes unknown options, unknown sub-commands (<code>rooms foo</code>, <code>path foo</code>) and missing values: a call with wrong options stops with 1 before the consent check (which reads the settings) is reached. In the consent check only looking is on the exempt list (<code>version</code>, <code>help</code>, <code>status</code>, <code>consent</code>, <code>login</code>, <code>update</code>, <code>uninstall</code> (preview), <code>rooms list</code>, <code>path status</code>) and passes without consent; anything that changes something (<code>rooms add|remove|set</code>, <code>path add|remove</code>, <code>uninstall --human</code>) and any command not on the list needs consent (the default is "consent needed"). The <code>retry</code> field of an error JSON depends on the stage: <code>same</code> (removing the cause makes the same command safe to run again) is used only for rejections <strong>before</strong> the attempt number of a send is saved, and a stop <strong>after</strong> the number is saved is always <code>never</code> even for the same key (for example <code>room.notAllowed</code> when the room permission changed in between). On a person's screen the error text gets the fixed table line <code>다음: …</code> below it; when the result of a send is unknown (unknown result, a repeated attempt number, the same text within 90 seconds, a late <code>Enter</code>, a send that stopped) the line is <code>다음: 카카오톡에서 직접 확인</code> (Next: check in KakaoTalk yourself) so that the same text is not sent twice.</p>
+<p><strong>Which number wins?</strong> When an input matches several rows, the first of this order wins: (1) the command is shaped wrongly (1) → (2) a person-only task with <code>--json</code> (7, before the consent check; no logs, no folders; but for <code>path</code>, <code>uninstall</code> and <code>consent</code> a wrong option or an extra value comes first and gives 1) → (3) no consent (5; zero log lines, no <code>logs</code> folder, no <code>manifest.json</code>) → (4) the room or mode does not allow it (6) → (5) the other safety devices (2, 3, 4). The numbers let an AI choose its next step from <code>$LASTEXITCODE</code> alone: 5 needs a person's consent and 7 needs a person at the keyboard; an AI does not retry either on its own. Step (1) includes unknown options, unknown sub-commands (<code>rooms foo</code>, <code>path foo</code>) and missing values: a call with wrong options stops with 1 before the consent check (which reads the settings) is reached. In the consent check only looking is on the exempt list (<code>version</code>, <code>--version</code>, <code>help</code>, <code>--help</code>, <code>-h</code>, <code>status</code>, <code>consent</code>, <code>login</code>, <code>update</code>, <code>uninstall</code> (preview), <code>rooms list</code>, <code>path status</code>) and passes without consent; anything that changes something (<code>rooms add|remove|set</code>, <code>path add|remove</code>, <code>uninstall --human</code>) and any command not on the list needs consent (the default is "consent needed"). The <code>retry</code> field of an error JSON depends on the stage: <code>same</code> (removing the cause makes the same command safe to run again) is used only for rejections <strong>before</strong> the attempt number of a send is saved, and a stop <strong>after</strong> the number is saved is always <code>never</code> even for the same key (for example <code>room.notAllowed</code> when the room permission changed in between). On a person's screen the error text gets the fixed table line <code>다음: …</code> below it; when the result of a send is unknown (unknown result, a repeated attempt number, the same text within 90 seconds, a late <code>Enter</code>, a send that stopped) the line is <code>다음: 카카오톡에서 직접 확인</code> (Next: check in KakaoTalk yourself) so that the same text is not sent twice.</p>
 <p>How to check: in cmd type <code>echo %errorlevel%</code>, in PowerShell type <code>$LASTEXITCODE</code>.</p>
 <a id="usage"></a>
 <h2>7. How to use</h2>
 <h3>What you can do now</h3>
 <ul>
-<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.4.0</code> (exit code 0).
-</li>
+<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.5.0</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.5.0","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
+</li></ul>
+<pre><code class="language-text">카카오톡 키트 1.5.0
+새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.</code></pre>
+<ul>
 <li>Double-click <code>시작.bat</code> to see the version, followed by the menu or instructions for giving consent.
 </li>
-<li>Typing only <code>.\kakao.cmd</code> with no command prints <code>명령이 없습니다. 지금 쓸 수 있는 명령: version (버전 보기), status (점검), rooms (허용 방 관리), open (방 열기 확인), export (대화 저장), read (대화 읽기), search (대화 찾기), send (보내기), consent (사용 동의), menu (번호 선택), uninstall (제거 미리보기), login (로그인 안내), update (업데이트 안내), path (전역 등록), help (도움말). 자세한 설명은 kakao help</code> ("There is no command. Commands you can use now: version (show the version), status (check), rooms (manage allowed rooms), open (check opening a room), export (save a chat), read (read a chat), search (search a chat), send (send), consent (give consent to use), menu (select an item), uninstall (preview a removal), login (login notice), update (update notice), path (global registration), help. For details: kakao help.") (exit code 1).
-</li>
-<li>Typing an unknown command prints <code>알 수 없는 명령입니다: &lt;what you typed&gt;  (지금 쓸 수 있는 명령: version, status, rooms, open, export, read, search, send, consent, menu, uninstall, login, update, path, help. 자세한 설명은 kakao help)</code> ("Unknown command: ... (commands you can use now: version, status, rooms, open, export, read, search, send, consent, menu, uninstall, login, update, path, help. For details: kakao help)") (exit code 1).
-</li>
-<li>Typing <code>.\kakao.cmd help</code> prints the text below (exit code 0). It only shows text and does not touch KakaoTalk, the settings file or the records. No command is "in preparation" now, and a test checks that this list never drifts from the commands in the code.
+<li>Typing only <code>.\kakao.cmd</code> with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to <code>kakao help</code>. It needs no consent and creates no log, file or folder. <code>예시방</code> in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
+</li></ul>
+<pre><code class="language-text">카카오톡 키트 1.5.0: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+  1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
+  2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
+  3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
+  4. kakao export 예시방 --human        허용한 방의 대화를 내보내 보관합니다.
+  5. kakao read 예시방 --last 20 --human  보관한 대화를 읽습니다.
+예시방 자리에는 허용한 방 이름을 넣습니다. 이 안내는 아무것도 만들거나 바꾸지 않습니다.
+모든 명령은 kakao help, 명령 하나의 옵션과 예시는 kakao help &lt;명령&gt; 으로 봅니다. AI 가 읽을 목록은 kakao help --json 입니다.</code></pre>
+<ul>
+<li>Typing an unknown command prints the text below (exit code 1). If you were one or two letters off, used another letter case, or typed only the first letters, a second line suggests up to three close commands. The typed word is shown without control characters and cut to 40 characters ("Unknown command: ... (commands you can use now: ... For details: kakao help)", "Did you mean one of these? Similar command: status"):
+</li></ul>
+<pre><code class="language-text">알 수 없는 명령입니다: stauts  (지금 쓸 수 있는 명령: version, status, rooms, open, export, read, search, send, consent, menu, uninstall, path, login, update, help. 자세한 설명은 kakao help)
+혹시 이 명령인가요? 비슷한 명령: status</code></pre>
+<ul>
+<li>Typing <code>.\kakao.cmd help</code> (the same as <code>kakao --help</code> and <code>kakao -h</code>) prints the text below (exit code 0). It only shows text and does not touch KakaoTalk, the settings file or the records, and it needs no consent. This list, every help screen below, <code>help --json</code> and the command list used to judge an unknown command all come from one table in the code (<code>src\lib\Help.ps1</code>). A test checks that the table, the command router, the real option parsing and the option list of <code>help --json</code> agree, and fails if any option has an empty description.
 </li></ul>
 <pre><code class="language-text">카카오톡 키트 사용법: kakao &lt;명령&gt; [옵션]  (PowerShell 에서는 .\kakao.cmd &lt;명령&gt;)
-  version   키트 버전을 보여 줍니다. 끝에 --json을 붙일 수 있습니다.
-  status    키트와 카카오톡의 상태를 읽기만 해서 보여 줍니다. 끝에 --json을 붙일 수 있습니다.
-  rooms     rooms list [--json]으로 허용한 방을 봅니다. 추가·삭제·권한 변경은 사람만 할 수 있습니다.
-  open      허용한 방을 열어 창 제목을 확인하고 닫습니다. (글을 쓰거나 보내지 않습니다)
-  export    허용한 방을 열어 대화를 내보내 보관합니다. (글을 쓰거나 보내지 않습니다)
-  read      &lt;방&gt; [--since 7d|12h] [--last N] [--human] [--json]  보관된 대화 파일을 읽습니다.
-  search    &lt;낱말&gt; [--room &lt;방&gt;] [--human] [--json]  보관된 대화 파일에서 낱말을 찾습니다.
-  send      메시지 보내기입니다. 허용한 방에만, 동의·권한·안전 확인을 모두 통과해야 보냅니다. 처음에는 --dry-run 으로 방·권한 검사만 미리 확인하세요(본문은 보여 주지 않습니다).
-  consent   사용 동의 상태를 보여 줍니다. 처음 한 번 kakao consent --human 으로 사람이 직접 동의합니다.
-  menu      사용 동의 후 키보드로 조회·방 관리·점검·도움말·로그인 안내·업데이트 안내를 선택합니다. 보내기는 메뉴가 아니라 kakao send 로 합니다.
-  uninstall  제거할 때 지울 것을 미리 보여 줍니다(끝에 --json 가능). 사람이 직접 --human 을 붙이면 확인한 뒤 지웁니다.
-  path      kakao 를 어느 폴더에서나 쓰게 등록한 상태를 봅니다(path status [--json]). 등록(add)과 해제(remove)는 사람만 --human 으로 합니다.
-  login     카카오톡을 직접 켜고 직접 로그인하라는 안내만 보여 줍니다.
-  update    새 버전으로 바꾸는 방법만 안내합니다. 내려받거나 실행하지 않습니다.
-  help      이 설명을 보여 줍니다.</code></pre>
-<p>The help screen lists menu actions and shows the optional <code>--json</code> flag for <code>rooms list</code>, <code>read</code> and <code>search</code>.</p>
+  version    키트 버전을 보여 줍니다. 새 버전이 나왔는지는 확인하지 않습니다.
+  status     키트와 카카오톡의 상태를 읽기만 해서 보여 줍니다.
+  rooms      허용한 방을 보고(list), 추가·삭제·권한 변경은 사람만 합니다.
+  open       허용한 방을 열어 창 제목을 확인하고 닫습니다. (글을 쓰거나 보내지 않습니다)
+  export     허용한 방을 열어 대화를 내보내 보관합니다. (글을 쓰거나 보내지 않습니다)
+  read       보관된 대화 파일을 읽습니다.
+  search     보관된 대화 파일에서 낱말을 찾습니다.
+  send       메시지 보내기입니다. 허용한 방에만, 동의·권한·안전 확인을 모두 통과해야 보냅니다. 처음에는 --dry-run 으로 방·권한 검사만 미리 확인하세요(본문은 보여 주지 않습니다).
+  consent    사용 동의 상태를 보여 줍니다. 처음 한 번 kakao consent --human 으로 사람이 직접 동의합니다.
+  menu       사용 동의 후 키보드로 조회·방 관리·점검·도움말·로그인 안내·업데이트 안내를 선택합니다. 보내기는 메뉴가 아니라 kakao send 로 합니다.
+  uninstall  제거할 때 지울 것을 미리 보여 줍니다. 사람이 직접 --human 을 붙이면 확인한 뒤 지웁니다.
+  path       kakao 를 어느 폴더에서나 쓰게 등록한 상태를 봅니다(status). 등록(add)과 해제(remove)는 사람만 --human 으로 합니다.
+  login      카카오톡을 직접 켜고 직접 로그인하라는 안내만 보여 줍니다.
+  update     새 버전으로 바꾸는 방법만 안내합니다. 내려받거나 실행하지 않습니다.
+  help       이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명령의 옵션과 예시를 보여 줍니다.
+
+명령 하나의 옵션과 예시: kakao help &lt;명령&gt; (하위 명령은 kakao help rooms add). 어떤 명령 뒤에든 --help 또는 -h 를 붙여도 됩니다.
+AI 가 읽는 목록: kakao help --json
+
+공통 낱말(여러 명령에서 같은 뜻입니다):
+    --human           사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+    --dry-run         미리보기입니다. 방·권한 검사만 확인하고 아무것도 보내지 않습니다(본문은 보여 주지 않습니다).
+    --attempt-id &lt;번호&gt; 보내기 한 번을 가리키는 시도 번호입니다(영문·숫자·밑줄·붙임표 64자 이내). 같은 번호로는 다시 보낼 수 없어 같은 글이 두 번 나가지 않고, AI 가 부를 때는 반드시 있어야 합니다.
+    --json            결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식).
+
+방 권한 4가지(사람이 kakao rooms set 으로 켜고 끕니다):
+    aiRead    AI 가 이 방의 보관된 대화를 읽어도 됩니다.
+    aiSend    AI 가 이 방에 글을 보내도 됩니다.
+    canSend   이 방에 보내기를 쓸 수 있습니다.
+    noDraft   사람이 이 방에 쓰다 만 글(초안)을 남기지 않는 방이라고 표시했습니다. AI 보내기에 필요합니다.</code></pre>
 <ul>
-<li>Adding any other word after <code>help</code> prints <code>help 는 뒤에 글자를 받지 않습니다. kakao help 만 입력하세요.</code> ("help takes no extra words. Type only kakao help.") (exit code 1).
+<li>Help for one command (a one-line description of every option, usage, examples, and whether consent is needed) is shown by <code>kakao help &lt;command&gt;</code> or <code>kakao &lt;command&gt; --help</code> (<code>-h</code> works too) (exit code 0, no consent, it does nothing). <code>rooms</code> and <code>path</code>, which have sub-commands, can be shown per sub-command, as in <code>kakao help rooms add</code> or <code>kakao rooms add --help</code>. Example:
+</li></ul>
+<pre><code class="language-text">kakao rooms add: 방을 허용 목록에 더합니다. 사람만 할 수 있습니다.
+사용법:
+  kakao rooms add &lt;방&gt; --type &lt;open|self|normal&gt; [--self-only] --human
+옵션:
+  --type &lt;open|self|normal&gt;  방 종류입니다. open(오픈채팅), self(나와의 채팅), normal(일반 방) 중 하나입니다.
+  --self-only                "나 혼자만 있는 방"이라는 표시입니다(사람이 확인해서 붙입니다).
+  --human                    사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+예시:
+  kakao rooms add 예시방 --type normal --human
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+사람 전용: AI 가 --json 으로 부르면 종료 코드 7 로 멈추고 아무것도 바꾸지 않습니다. 사람이 키보드로 직접 --human 으로 합니다.</code></pre>
+<p>Below are the help screens of the other commands. They all have the same shape: the first line is <code>kakao {0}: {1}</code> (command name: one-line description), followed by other names, usage, options, examples and whether consent is needed. A <code>&gt;</code> at the start of a line marks the command that was typed.</p>
+<pre><code class="language-text">&gt; kakao help send
+kakao send: 메시지 보내기입니다. 허용한 방에만, 동의·권한·안전 확인을 모두 통과해야 보냅니다. 처음에는 --dry-run 으로 방·권한 검사만 미리 확인하세요(본문은 보여 주지 않습니다).
+사용법:
+  kakao send --room &lt;방&gt; (--file &lt;파일&gt; | --stdin) [--dry-run] [--yes] [--attempt-id &lt;번호&gt;] [--human]
+옵션:
+  --room &lt;방&gt;         보낼 방 이름입니다(허용 목록에 있어야 합니다).
+  --file &lt;파일&gt;        보낼 글이 들어 있는 파일입니다(UTF-8, 8192바이트 이하).
+  --stdin            파일 대신 표준 입력으로 글을 받습니다(--file 과 둘 중 하나이고, --human 과는 함께 쓸 수 없습니다). 단독 - 도 같은 뜻입니다.
+  --dry-run          미리보기입니다. 방·권한 검사만 확인하고 아무것도 보내지 않습니다(본문은 보여 주지 않습니다).
+  --yes              보내기를 확인했다는 뜻입니다. 없으면 --dry-run 이 아닌 보내기는 아무것도 보내지 않고 멈춥니다. 붙여도 동의·방 허용·권한 같은 안전 확인은 모두 통과해야 합니다.
+  --attempt-id &lt;번호&gt;  보내기 한 번을 가리키는 시도 번호입니다(영문·숫자·밑줄·붙임표 64자 이내). 같은 번호로는 다시 보낼 수 없어 같은 글이 두 번 나가지 않고, AI 가 부를 때는 반드시 있어야 합니다.
+  --human            사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+예시:
+  kakao send --room 예시방 --file 글.txt --dry-run
+  kakao send --room 예시방 --file 글.txt --attempt-id try-001 --yes
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+
+&gt; kakao help rooms
+kakao rooms: 허용한 방을 보고(list), 추가·삭제·권한 변경은 사람만 합니다.
+사용법:
+  kakao rooms list [--json]
+  kakao rooms add &lt;방&gt; --type &lt;open|self|normal&gt; [--self-only] --human
+  kakao rooms remove &lt;방&gt; --human
+  kakao rooms set &lt;방&gt; &lt;aiRead|aiSend|canSend|noDraft&gt; &lt;on|off&gt; --human
+하위 명령:
+  list    허용한 방의 목록을 보여 줍니다. 누구나 볼 수 있습니다.
+  add     방을 허용 목록에 더합니다. 사람만 할 수 있습니다.
+  remove  방을 허용 목록에서 뺍니다. 사람만 할 수 있습니다.
+  set     방의 권한 하나(aiRead, aiSend, canSend, noDraft)를 켜거나 끕니다. 사람만 할 수 있습니다.
+하위 명령 하나의 사용법은 kakao help rooms &lt;하위 명령&gt; 으로 봅니다.
+예시:
+  kakao rooms list
+  kakao rooms list --json
+
+&gt; kakao help path
+kakao path: kakao 를 어느 폴더에서나 쓰게 등록한 상태를 봅니다(status). 등록(add)과 해제(remove)는 사람만 --human 으로 합니다.
+사용법:
+  kakao path status [--json]
+  kakao path add --human
+  kakao path remove --human
+하위 명령:
+  status  등록 상태를 읽기만 해서 보여 줍니다.
+  add     내 계정의 PATH 에 키트 폴더 한 줄을 더해 어느 폴더에서나 kakao 로 부르게 합니다. 사람만 할 수 있습니다.
+  remove  더했던 PATH 한 줄만 뺍니다. 사람만 할 수 있습니다.
+하위 명령 하나의 사용법은 kakao help path &lt;하위 명령&gt; 으로 봅니다.
+예시:
+  kakao path status
+  kakao path add --human
+
+&gt; kakao help read
+kakao read: 보관된 대화 파일을 읽습니다.
+사용법:
+  kakao read &lt;방&gt; [--since 7d|12h] [--last N] [--human] [--json]
+옵션:
+  --since &lt;7d|12h&gt;  이 기간 안의 대화만 읽습니다. 7d(7일), 12h(12시간) 꼴입니다.
+  --last &lt;N&gt;        끝에서 N 개의 메시지만 읽습니다.
+  --human           사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+  --json            결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식).
+예시:
+  kakao read 예시방 --last 20 --human
+  kakao read 예시방 --since 7d --json
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+
+&gt; kakao help search
+kakao search: 보관된 대화 파일에서 낱말을 찾습니다.
+사용법:
+  kakao search &lt;낱말&gt; [--room &lt;방&gt;] [--human] [--json]
+옵션:
+  --room &lt;방&gt;  이 방에서만 찾습니다. 빼면 허용된 모든 방에서 찾습니다.
+  --human     사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+  --json      결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식).
+예시:
+  kakao search 낱말 --room 예시방 --human
+  kakao search 낱말 --json
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+
+&gt; kakao help open
+kakao open: 허용한 방을 열어 창 제목을 확인하고 닫습니다. (글을 쓰거나 보내지 않습니다)
+사용법:
+  kakao open --room &lt;방&gt; [--human]
+옵션:
+  --room &lt;방&gt;  열 방 이름입니다(허용 목록에 있어야 합니다).
+  --human     사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+예시:
+  kakao open --room 예시방
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+
+&gt; kakao help uninstall
+kakao uninstall: 제거할 때 지울 것을 미리 보여 줍니다. 사람이 직접 --human 을 붙이면 확인한 뒤 지웁니다.
+사용법:
+  kakao uninstall [--json]
+  kakao uninstall --human
+옵션:
+  --json   결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식).
+  --human  사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+예시:
+  kakao uninstall
+  kakao uninstall --json
+  kakao uninstall --human
+동의: 미리보기는 없어도 됩니다. 지우는 --human 호출은 먼저 kakao consent --human 으로 동의해야 합니다.
+
+&gt; kakao help version
+kakao version: 키트 버전을 보여 줍니다. 새 버전이 나왔는지는 확인하지 않습니다.
+다른 이름: --version
+사용법:
+  kakao version [--json]
+옵션:
+  --json  결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식).
+예시:
+  kakao version
+  kakao version --json
+  kakao --version
+동의: 없어도 됩니다.
+
+&gt; kakao help login
+kakao login: 카카오톡을 직접 켜고 직접 로그인하라는 안내만 보여 줍니다.
+사용법:
+  kakao login
+옵션: 없습니다.
+예시:
+  kakao login
+동의: 없어도 됩니다.
+
+&gt; kakao help help
+kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명령의 옵션과 예시를 보여 줍니다.
+다른 이름: --help, -h
+사용법:
+  kakao help [&lt;명령&gt; [&lt;하위 명령&gt;]] [--json]
+  kakao &lt;명령&gt; --help
+옵션:
+  --json  결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식).
+예시:
+  kakao help
+  kakao help rooms add
+  kakao help --json
+  kakao send --help
+동의: 없어도 됩니다.</code></pre>
+<ul>
+<li><code>kakao help --json</code> prints the same table as one JSON envelope line. Its <code>data</code> holds <code>kitVersion</code>, <code>commands</code> (per command: <code>path</code>, <code>name</code>, <code>aliases</code>, <code>summary</code>, <code>usage</code>, <code>options</code> (per option: <code>name</code>, <code>aliases</code>, <code>kind</code>, <code>value</code>, <code>summary</code>), <code>examples</code>, <code>consentRequired</code>, <code>consentRequiredWith</code>, <code>humanOnly</code>, <code>subcommands</code>), <code>globalOptions</code>, <code>glossary</code> and <code>permissions</code>, so an AI can choose a command. <code>kakao help &lt;command&gt; --json</code> and <code>kakao &lt;command&gt; --help --json</code> hold only that command. Examples use only <code>예시방</code> ("example room"), never a real room name.
+</li>
+<li>A command or sub-command that help does not know, or too many words, prints a one-line notice with exit code 1 and creates nothing, as below (when a close name exists, a <code>혹시 이 명령인가요?</code> ("Did you mean this command?") line is added):
+</li></ul>
+<pre><code class="language-text">&gt; kakao help zzz
+도움말에 없는 명령입니다: zzz  (모든 명령 보기: kakao help)
+&gt; kakao help rooms zzz
+도움말에 없는 하위 명령입니다: rooms zzz  (쓸 수 있는 하위 명령: list, add, remove, set. 자세히: kakao help rooms)
+&gt; kakao help rooms list x
+도움말 사용법이 올바르지 않습니다. 사용법: kakao help [&lt;명령&gt; [&lt;하위 명령&gt;]] [--json]  (명령 뒤에 --help 또는 -h 를 붙여도 됩니다)</code></pre>
+<ul>
+<li>The <code>globalOptions</code> of <code>help --json</code> hold <code>--help</code> (also <code>-h</code>), which can follow any command: "그 명령의 도움말을 보여 줍니다. 어떤 명령 뒤에든 붙일 수 있고, 아무것도 실행하지 않습니다." (shows that command's help; can follow any command; runs nothing).
 </li>
 <li>The messages of <code>kakao open</code>. A wrong usage prints <code>사용법: kakao open --room 방이름 [--human]  (허용 목록에 있는 방을 열어 창 제목을 확인한 뒤 닫습니다)</code> ("Usage: ... opens a room on the allowed list, checks the window title and then closes it") (exit code 1). When the kit opens the room, sees the same window title and closes it, it prints <code>방을 열고 창 제목이 같은 것을 확인하고 닫았습니다: &lt;room name&gt;</code> ("Opened the room, confirmed the window title is the same, and closed it") (exit code 0). If the room was already open it is not closed and <code>이미 열려 있는 방이라 그대로 두었습니다. 창 제목은 같은 것을 확인했습니다: &lt;room name&gt;</code> ("The room was already open, so it was left as it is. The window title was confirmed to be the same") is printed (exit code 0). For an ordinary room, <code>일반 방을 열면 상대에게 읽음 표시가 뜰 수 있습니다: &lt;room name&gt;</code> ("Opening an ordinary room may show a read mark to the other person") is printed first.
 </li>
@@ -427,7 +620,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li>
 <li>Only the command line of <code>.\kakao.cmd send ...</code> is connected. Sending was opened by the user's approval on 2026-12-15. Even so, if any safety check (allowed room, consent, permissions, a tried KakaoTalk version, the same-text block, the draft check) is not passed, it stops and sends nothing (exit code 5 without consent, exit code 6 when the room is not on the allowed list or lacks the send permission, exit code 4 on a KakaoTalk version that has not been tried). <code>--dry-run</code> types nothing into KakaoTalk and stops after the room, consent, permission and KakaoTalk version checks (it does not show the text, and the same-text, input box and focus checks happen only on a real send). Wrong options print the usage (exit code 1). Only when the approval value in the code is off does it print <code>보내기는 아직 열리지 않았습니다. 사용자 승인이 없어 안전을 위해 잠가 두었습니다. 아무것도 보내지 않았습니다.</code> and stop with exit code 3 (this does not appear in the product now).
 </li>
-<li><code>kakao help</code> lists the available commands.
+<li><code>kakao help</code> lists the available commands, and <code>kakao help &lt;command&gt;</code> shows the options and examples of one command.
 </li></ul>
 <p><strong>Removal preview (<code>uninstall</code>)</strong></p>
 <p><code>.\kakao.cmd uninstall</code> shows, as counts only, what a later uninstall would delete. <strong>It deletes, creates and changes nothing and writes no log</strong>, it needs no consent and works even when the settings file is damaged. Only files that belong to a category written in the list of created things (<code>manifest.json</code>) and have a file name the kit uses are targets; every other file is kept. Temporary files (<code>.tmp</code>) are never deleted, because the list does not record single files and nothing shows who made them. For kept chats, when two or more room folders (empty ones included) share the same 12-character hash, all of them are kept. Room folder names and full paths are not shown. Example screen (the counts are examples; the kit prints Korean):</p>
@@ -577,8 +770,8 @@ on(켜기) 또는 off(끄기)를 입력하세요
 <div class="table-wrap"><table>
 <thead><tr><th>Command</th><th>Status</th><th>What it does</th><th>Step</th></tr></thead>
 <tbody>
-<tr><td><code>kakao version [--json]</code></td><td>✅ Available</td><td>Shows the kit version. Default output is <code>카카오톡 키트 1.4.0</code>. Extra arguments such as <code>kakao version extra</code> return exit code 1 even without <code>--json</code>.</td><td>1</td></tr>
-<tr><td><code>kakao help</code></td><td>✅ Available</td><td>Shows the commands you can use. Does not touch KakaoTalk, the settings or the records. Adding any word after it is exit code 1.</td><td>11</td></tr>
+<tr><td><code>kakao version [--json]</code></td><td>✅ Available</td><td>Shows the kit version. Default output is <code>카카오톡 키트 1.5.0</code> plus one line saying it does not check for a new version; the <code>data</code> of <code>--json</code> is <code>kitVersion</code> and <code>updateCheck</code> (<code>manual</code>). <code>kakao --version</code> has the same output and exit code and needs no consent. Extra arguments such as <code>kakao version extra</code> return exit code 1 even without <code>--json</code>.</td><td>1</td></tr>
+<tr><td><code>kakao help [&lt;command&gt; [&lt;sub-command&gt;]] [--json]</code></td><td>✅ Available</td><td>Shows the commands you can use. <code>kakao</code> alone (the getting-started guide), <code>kakao &lt;command&gt; --help</code> and <code>-h</code> come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0. A command or sub-command that help does not know, or too many words, is exit code 1.</td><td>11</td></tr>
 <tr><td><code>kakao open --room &lt;room&gt; [--human]</code></td><td>✅ Command connected (checked once for real)</td><td>Opens a room that is word for word on the allowed list, checks that the window title is exactly the room name, and closes the window if the kit opened it (a window that was already open is left alone). It writes and sends nothing and moves only within the allowed keys (<code>Ctrl+F</code>, <code>Ctrl+V</code>, <code>Enter</code>, and <code>Esc</code> only to close the search in the main window). Without <code>--human</code> it is treated as an AI and refused when the room's AI-reading switch is off. Through this command it passed once in real KakaoTalk on 2026-11-15 (one test room, open → check title → close, exit code 0, the window list was the same as at the start afterwards). It was one run only, so repeat stability, 150% scaling, other tabs and ordinary rooms are unconfirmed. It does not run without consent to use (<code>kakao consent</code>).</td><td>7</td></tr>
 <tr><td><code>kakao consent [--human]</code></td><td>✅ Available (automated tests pass; a consent record was found on the development PC, and the record does not say who typed it)</td><td>Without options it only shows the consent state. With <code>--human</code>, a person at the keyboard reads the five notice lines and records consent only by typing <code>동의합니다</code> exactly (any other input is refused, and automated execution is refused). Without consent, <code>open</code>, <code>send</code>, <code>export</code>, <code>read</code>, <code>search</code>, <code>menu</code> and <code>rooms add/remove/set</code> stop before running with exit code 5 (zero log lines, no <code>logs</code> folder and no <code>manifest.json</code> made), while <code>version</code>, <code>help</code>, <code>status</code>, <code>rooms list</code>, <code>consent</code>, <code>uninstall</code>, <code>login</code>, <code>update</code> and <code>path status</code> work without consent. It does not operate KakaoTalk.</td><td>12</td></tr>
 <tr><td><code>kakao status [--json]</code></td><td>✅ Available (minimal)</td><td>The default output shows the kit version, the KakaoTalk version and whether it is running, the sending mode (full / read-only), the number of allowed rooms and of rooms with AI permission, and whether sending is locked. The login state, monitor scaling and recent errors are added in step 10.</td><td>10</td></tr>
@@ -714,7 +907,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
   -&gt; call kakao.cmd version
        -&gt; powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -&gt; the router (Invoke-KakaoCommand) recognises 'version'
-            -&gt; prints "카카오톡 키트 1.4.0", exit code 0
+            -&gt; prints "카카오톡 키트 1.5.0", exit code 0
   -&gt; on success, run kakao.cmd menu
        -&gt; show the menu after consent or explain how to give consent
   -&gt; print "Press any key to close" (in Korean) and wait</code></pre>
@@ -790,6 +983,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 <thead><tr><th>File (under <code>src\lib\</code>)</th><th>What it does</th><th>Status</th></tr></thead>
 <tbody>
 <tr><td><code>Messages.ko.ps1</code></td><td>Builds every Korean message shown to the user in one place.</td><td>✅</td></tr>
+<tr><td><code>Help.ps1</code></td><td>Defines the 15 commands, their sub-commands, a one-line description of every option, usage and examples in <strong>one table</strong>, and builds <code>kakao help</code>, <code>&lt;command&gt; --help</code>, <code>-h</code>, the getting-started guide for <code>kakao</code> alone, <code>help --json</code> and the "similar commands" suggestion for an unknown command from it. The router learns the command names from this table too. Pure functions: they create or change nothing and do not operate KakaoTalk.</td><td>✅ Component (connected)</td></tr>
 <tr><td><code>Paths.ps1</code></td><td>Works out the kit version, whether it runs as administrator, and the data folder location (<code>%LOCALAPPDATA%\KakaoKit</code>). It does not create the folder.</td><td>✅</td></tr>
 <tr><td><code>Manifest.ps1</code></td><td>Writes the category names of what the kit newly created to <code>manifest.json</code> (no paths, no room names). Things that were already there are not written, and the work goes on if writing fails. The <code>uninstall</code> preview and removal read this list.</td><td>✅ Parts (connected)</td></tr>
 <tr><td><code>Uninstall.ps1</code></td><td>The <code>kakao uninstall</code> preview. After checking that the data folder may be handled, it counts as targets only files that match both a listed category and a kit file name. It does not follow links. This part deletes and writes nothing.</td><td>✅ Parts (connected)</td></tr>
@@ -978,6 +1172,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 <div class="table-wrap"><table>
 <thead><tr><th>Period</th><th>Main flow</th></tr></thead>
 <tbody>
+<tr><td>2026-12-16</td><td>Added hierarchical help and a getting-started guide (pre-release <code>v1.5.0</code>, to be published after the merge): <code>kakao</code> alone prints the guide with exit code 0; <code>kakao help</code>, <code>&lt;command&gt; --help</code>, <code>-h</code> and sub-command help show a one-line description of every option, usage, examples and whether consent is needed (exempt from consent, no log or file), and <code>help --json</code> gives the same table for AIs. An unknown command suggests similar commands and exits 1. <code>kakao --version</code> equals <code>version</code>, and <code>version</code> now says it does not check for a new version (<code>updateCheck: manual</code>). The command list lives in one place, <code>Help.ps1</code>. Guards, the send approval, <code>config</code> and <code>LICENSE</code> are unchanged. Details in the <a href="CHANGELOG.md">CHANGELOG</a>.</td></tr>
 <tr><td>2026-12-16</td><td>Added exit codes 5 to 8, error codes and the <code>status</code> contract (pre-release <code>v1.4.0</code>, published 2026-12-16): the jobs of exit code 1 are split (5 consent needed, 6 no permission for the room, 7 only a person may do it; 8 is reserved). Every stop key now has its <code>code</code>, exit code, <code>retry</code> and <code>next</code> in one table, <code>ErrorCodes.ps1</code>; the JSON gained <code>code</code>, <code>next</code>, <code>needsHuman</code>, <code>retry</code> and <code>retryable</code> (eleven fields); and with <code>--json</code> only one line goes to standard output. A command stopped before consent writes zero log lines and makes no <code>logs</code> or <code>manifest.json</code>. <code>status</code> gained consent, send allowed, data folder and PATH information and <code>sendLocked</code> is corrected. Guards, the send approval, <code>config</code> and <code>LICENSE</code> were only tightened and not changed. Details in the <a href="CHANGELOG.md">CHANGELOG</a>.</td></tr>
 <tr><td>2026-12-16</td><td>Added global registration <code>kakao path</code> (pre-release <code>v1.3.0</code>, published 2026-12-16): it adds and removes one line of your account's PATH so that typing just <code>kakao</code> works from any folder (<code>kakao path status [--json]</code>, and the person-only <code>path add --human</code> and <code>path remove --human</code>, <code>설치.bat</code> and <code>되돌리기.bat</code>). The original PATH value is kept under <code>HKCU\Software\KakaoKit</code>, and removal takes out only the one line that is exactly the folder the kit works out now, not whatever the record says (the record is only a check; registration identifier, lock, re-check just before writing, step-by-step restore on failure, with PATH restored only by compare-then-replace). Added item 6 "등록 상태" (registration state) to the menu's "More" screen and one PATH note line to the removal preview, and corrected the "does not register PATH" wording in the guide. The kit version went to <code>1.3.0</code>, the version regular expressions that were hard-coded in the tests are now built in one place (only one test writes the number), and the sentence that explains the version number on screen no longer contains a number. Nothing was run against this PC's real PATH or registry; only test-only fake keys were used. Number of tests 999 -&gt; 1073</td></tr>
 <tr><td>2026-12-15</td><td>Documentation and tests only (code behavior and kit version 1.2.1 unchanged): fixed the stale wording in row 3 of the exit code table ("<code>send</code> while the approval switch is off in the code") to match the current product, and fixed the CHANGELOG heading form to <code>시험판 게시됨</code> (published) / <code>시험판 병합 뒤 게시 예정</code> (to be published after the merge). Four README checks were added (the CHANGELOG heading form, separate published and candidate checks, the exit code table equals the code, and the declared test count in the guide header equals the real count), and the two "latest pre-release" sentences are now each checked exactly once per language. Tests 995 → 999</td></tr>
@@ -1939,7 +2134,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <thead><tr><th>Test file</th><th>Count</th><th>What it checks</th></tr></thead>
 <tbody>
 <tr><td><code>Bootstrap.Tests.ps1</code></td><td>47</td><td>Rules against Korean text corruption (BOM, line ends), no administrator request and no writing to Program Files or HKLM, Korean messages and the data folder location, the rule that fixes the error setting, <code>시작.bat</code> working with special characters in the folder name, <code>.gitignore</code> entries, behaviour of <code>version</code>, <code>help</code> and of an unknown command, the help list never drifting from the real commands, computing the data folder on a drive that does not exist, which paths run special characters in an argument and which do not, the exit code not being hidden by an <code>errorlevel</code> environment variable, missing launcher dependencies and preservation of version and menu exit codes, that <code>설치.bat</code> and <code>되돌리기.bat</code> first call <code>kakao consent --human</code> (they never type the consent answer for you) and only then <code>kakao path add/remove --human</code>, never reach path when consent is refused or cannot be confirmed, and pass the exit code through, that run with the real <code>kakao</code> and connected input they stop with 7 and make nothing, and that only one test writes the version number</td></tr>
-<tr><td><code>Cli.Tests.ps1</code></td><td>19</td><td>Runs the command line in an isolated copy. Checks missing components, hidden error details, type-only logging, logging failures, no new logs on <code>help</code> and <code>menu</code> load failures, existing log preservation for <code>help</code>, rejected export paths, loading without running, and exit codes 0–4 including an uncertain send using a test double. Also checks JSON on startup failure., standard input before and after consent, damaged settings, the send guards that still stop after approval, and pipe timeout, <code>path</code> routing, usage errors and <code>path status --json</code></td></tr>
+<tr><td><code>Cli.Tests.ps1</code></td><td>21</td><td>Runs the command line in an isolated copy. Checks missing components, hidden error details, type-only logging, logging failures, no new logs on <code>help</code> and <code>menu</code> load failures, existing log preservation for <code>help</code>, rejected export paths, loading without running, and exit codes 0–4 including an uncertain send using a test double. Also checks JSON on startup failure., standard input before and after consent, damaged settings, the send guards that still stop after approval, and pipe timeout, <code>path</code> routing, usage errors and <code>path status --json</code></td></tr>
+<tr><td><code>Help.Tests.ps1</code></td><td>26</td><td>The help table and screens (temporary folders only; no contact with KakaoTalk or the real settings): the command list, the router and the consumers use one table, the letter-case rules, the consent-exempt list, the options on screen, the real argument parsing (known options are accepted, an unknown option is exit code 1) and the options of <code>help --json</code> agree and no option has an empty description, options in usage and examples are real options, the <code>--json</code> judgement, consent-needed and person-only marks, request parsing and "similar commands" (closest first, at most 3), control characters removed from echoed input, the original Messages text (full list, getting-started guide, per-command screens, JSON data), and in the real command line <code>--help</code> and <code>-h</code> of every command exit 0 with no consent and no file, <code>kakao</code> alone, <code>--version</code> equals <code>version</code>, unknown command and topic errors exit 1 with no log, and <code>help --json</code></td></tr>
 <tr><td><code>Config.Tests.ps1</code></td><td>40</td><td>Allowed list, permissions, only a person may change, consent, strange hand-edited settings (including hiding the path on damaged-config errors), per-room <code>noDraft</code> (draft-free) mark, saving still works when another program holds the file for a moment, the refusal message for human-only work does not point to <code>시작.bat</code></td></tr>
 <tr><td><code>Consent.Tests.ps1</code></td><td>26</td><td>Hidden paths on damaged settings for no-consent commands (<code>status</code>, <code>rooms list</code>, <code>consent</code>) and misspelled options, rejection of invalid options after consent, Menu consent, arguments, redirected input, hidden settings paths and preservation of existing logs when <code>menu</code> lacks consent, which commands need consent (letter case ignored; a command or sub-command outside the exempt list needs consent by default; looking (<code>uninstall</code> preview, <code>path status</code>) is exempt, changing (<code>uninstall --human</code>, <code>path add</code>, <code>path remove</code>, <code>rooms add</code>, <code>rooms remove</code>, <code>rooms set</code>) needs consent), stopping before the command without consent (closed even when the settings are damaged), <code>kakao consent</code> (state only, records only the exact answer, does not ask again once given, refused without a keyboard), source safety check, the real <code>kakao.cmd</code> before and after consent, notice line 4 names every key of the allowed-key table, a consent sentence mixed with invisible characters is refused (surrounding spaces are allowed)</td></tr>
 <tr><td><code>Log.Tests.ps1</code></td><td>18</td><td>Records without message text, the stop-reason code (fixed codes only, no text or paths), tidying the record file, error report (room names hidden, lines of a different shape left out)</td></tr>
@@ -1972,7 +2168,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <tr><td><code>InfoCommands.Tests.ps1</code></td><td>53</td><td>The <code>rooms</code>, <code>read</code>, <code>search</code> and <code>status</code> command layer (temporary folder, synthetic data and simulated installation states): <code>rooms list</code> (when empty; a value that is not a real true counts as no), changes to the allowed list refused without <code>--human</code> or with redirected input and changing nothing, <code>add</code> (AI permissions off, the note, a duplicate refused, errors in kind, name and argument count), <code>remove</code>, <code>set</code> (lower-case on/off only), sub-command errors, <code>read</code> (person and AI permission, <code>--since</code> with a fixed clock, 13 option errors, no export gives exit code 3, control characters removed, no text in the records), <code>search</code> (letter for letter, the AI permission range, word length and option errors, no word in the records), <code>status</code> (full and read-only mode, not installed, sending locked, arguments refused, no config file created), and running <code>kakao.cmd</code> in a new process, <code>--json</code> writes only the one-line envelope to standard output (standard error empty), a person-only command with <code>--json</code> gives 7, the new <code>status</code> fields (consent, send allowed, data folder, PATH, call name) and the eleven fields in order. Checks JSON arrays, chat warnings, error privacy, consent, invalid options, and ordinary output.</td></tr>
 <tr><td><code>Verify.Tests.ps1</code></td><td>17</td><td>The judgement for confirming a sent message (a pure function that does not touch KakaoTalk, the clipboard, keys or files): finding the same text at or after the send minute inside one list (an old message or a different text is unknown; only line-ending style and trailing spaces are ignored; a room where the sender cannot be told apart is always unknown; the number of matches is returned), and <strong>comparing the list before sending with the list after</strong>: true only when the earlier part is unchanged and one message with the sent text was appended at the end; always false without the earlier list; false when nothing was sent (an old identical text from the same minute, a fake header line inside an old message), when the earlier part changed (deleted, re-ordered, different text, sender or time), when there are zero or two or more new messages, when the new one is not the sent text, is too old or is not last; odd items never throw and give false</td></tr>
 <tr><td><code>Sim.Tests.ps1</code></td><td>12</td><td>Compressed simulation: 425 scenes with fake windows, processes and export files (normal, login states, covered window and click wait (including the input-box check after the room is opened), delays, errors, files, restarts, sending in the fake world only). Zero calls to real input functions, expected exit codes, and a check of logs and output for the room name and chat markers (screen messages and the log column that show the room name by design are excluded). Also confirms that the guards still stop sending when the product Ready value (true after approval) is put in, without calling the real provider</td></tr>
-<tr><td><strong>Total</strong></td><td><strong>1114</strong></td><td></td></tr>
+<tr><td><strong>Total</strong></td><td><strong>1142</strong></td><td></td></tr>
 </tbody></table></div>
 <h3>Building the guide html</h3>
 <p>The sources of the guide are <code>README.md</code> and <code>README.en.md</code>. The html is made with the tool below and must not be edited by hand.</p>

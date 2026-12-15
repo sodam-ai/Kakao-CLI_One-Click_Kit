@@ -154,7 +154,11 @@ Describe 'ErrorCodes: 소스 훑기 (표와 코드가 어긋나지 않는다)' {
             $script:SrcText['PathRegistry.ps1'].Contains("'" + $k + "'") | Should Be $true
         }
         # 라우터가 예외 없이 돌려주는 종료 코드는 표의 값과 같다(오류 키별로 하나씩).
-        (Get-KitErrorInfo -Key 'error.noCommand').Exit | Should Be 1
+        # 명령 없이 `kakao` 만 부르는 것은 오류가 아니라 입문 안내(종료 0)라 표에 행이 없다. 모르는 도움말 주제·하위 명령은 사용법 오류 1 이다.
+        (Get-KitErrorInfo -Key 'error.noCommand') | Should Be $null
+        (Get-KitErrorInfo -Key 'help.unknownTopic').Exit | Should Be 1
+        (Get-KitErrorInfo -Key 'help.unknownSub').Exit | Should Be 1
+        (Get-KitErrorInfo -Key 'help.extraArgs').Exit | Should Be 1
         (Get-KitErrorInfo -Key 'error.unknownCommand').Exit | Should Be 1
         (Get-KitErrorInfo -Key 'export.pathNotAscii').Exit | Should Be 3
         (Get-KitErrorInfo -Key 'error.humanNeedsConsole').Exit | Should Be 7
@@ -447,15 +451,17 @@ Describe 'ErrorCodes: 동의 면제·필요 목록 (새 명령은 기본이 동�
 }
 
 Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번째로 맞는 것이 이긴다)' {
-    It '1 command shape: no command, an unknown command and an unknown command with --json are exit 1 before consent, with no file or folder made' {
+    It '1 command shape: an unknown command (also with --json) and a bad help or version call are exit 1 before consent, with no file or folder made; a bare kakao is the intro (exit 0, no file)' {
         Use-TempHome {
             $before = Get-HomeSnapshot
-            foreach ($row in @(@(), @('bogus'), @('bogus', '--json'), @('version', 'extra'), @('help', 'extra'))) {
+            foreach ($row in @(@('bogus'), @('bogus', '--json'), @('version', 'extra'), @('help', 'extra'), @('help', 'rooms', 'nosuch'), @('--version', 'extra'))) {
                 $r = Invoke-RealCli $row
                 $r.Exit | Should Be 1
                 Get-HomeSnapshot | Should BeExactly $before
             }
             $before | Should BeExactly 'absent'
+            (Invoke-RealCli @()).Exit | Should Be 0
+            Get-HomeSnapshot | Should BeExactly $before
         }
     }
 

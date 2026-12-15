@@ -7,7 +7,7 @@ function Invoke-CliFixture {
     $dir = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
     $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
     Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
-    foreach ($name in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
+    foreach ($name in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Help', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
                       'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand', 'PathRegistry') {
         $target = Join-Path $lib.FullName ($name + '.ps1')
         if ($name -eq 'SendCommand') {
@@ -19,7 +19,7 @@ function Invoke-CliFixture {
         elseif ($Parts.ContainsKey($name)) {
             if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
         }
-        elseif ($name -in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest') {
+        elseif ($name -in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Help', 'Log', 'Manifest') {
             Copy-Item -LiteralPath (Join-Path $kitLibDir ($name + '.ps1')) -Destination $target
         }
         else { [IO.File]::WriteAllText($target, '', [Text.Encoding]::UTF8) }
@@ -152,9 +152,9 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
-    It 'help와 menu는 경로 또는 동의 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
-        foreach ($missing in 'Paths', 'Consent') {
-            foreach ($cmd in 'help', 'MeNu') {
+    It 'help·--help·-h와 menu는 경로·동의·도움말 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
+        foreach ($missing in 'Paths', 'Consent', 'Help') {
+            foreach ($cmd in 'help', 'MeNu', '--help', '-h') {
                 Use-TempHome {
                     $r = Invoke-CliFixture $cmd @{$missing = $null}
                     Assert-CliStopped $r
@@ -325,6 +325,38 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $r = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
             $r.Code | Should Be 1
             ($r.Out | ConvertFrom-Json).error | Should Match 'kakao path status \[--json\]'
+        }
+    }
+}
+
+Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·파일이 필요 없다' {
+    It '모든 명령의 --help 와 -h 는 동의 없이 종료 0 이고 데이터 폴더도 기록도 만들지 않는다' {
+        Use-TempHome {
+            foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'login', 'update', 'help') {
+                foreach ($flag in '--help', '-h') {
+                    $r = Invoke-CliFixture ($name + ' ' + $flag)
+                    $r.Code | Should Be 0
+                    $r.Err | Should BeNullOrEmpty
+                    $r.Out | Should Not BeNullOrEmpty
+                    $r.Out | Should Not Match '예상하지 못한 오류|동의가 필요'
+                }
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'kakao 단독은 입문 안내와 종료 0 이고, --version 은 version 과 같은 출력·종료이며 둘 다 파일을 만들지 않는다' {
+        Use-TempHome {
+            $bare = Invoke-CliFixture ''
+            $bare.Code | Should Be 0
+            $bare.Out | Should Match 'kakao help'
+            $v = Invoke-CliFixture 'version'
+            $alias = Invoke-CliFixture '--version'
+            $alias.Code | Should Be $v.Code
+            $alias.Out | Should Be $v.Out
+            $alias.Out | Should Match 'updateCheck|새 버전|kakao update'
+            (Invoke-CliFixture 'version --json').Out | Should Be (Invoke-CliFixture '--version --json').Out
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }
     }
 }

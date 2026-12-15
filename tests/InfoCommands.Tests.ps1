@@ -1,6 +1,6 @@
 ﻿# rooms / read / search / status 명령 계층. 카카오톡을 건드리지 않는다: 임시 폴더(KAKAO_KIT_HOME)와 합성 자료, 가짜 설치 정보만 쓴다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Config', 'Log', 'Parse', 'Export', 'Search', 'Status', 'Verify', 'Send', 'InfoCommands')
+$libs = @('Config', 'Log', 'Parse', 'Export', 'Search', 'Status', 'Verify', 'Send', 'InfoCommands', 'Help')
 . (Join-Path $here '_Load.ps1')
 
 $sample = Join-Path $here 'fixtures\export-sample.txt'   # 방 "테스트방", 메시지 4개(2026-10-21 00:05 ~ 2026-10-22 23:59)
@@ -28,9 +28,15 @@ Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
             @('read', $script:UsageRead, 'read'),
             @('search', $script:UsageSearch, 'search')
         )) {
-            foreach ($text in $entry[1], (Get-Msg -Key ('help.' + $entry[0]))) {
+            # 사용법 상수와 명령 표의 사용법(kakao help 가 보이는 것) 둘 다 같은 규칙이다.
+            $cmd = Find-KitHelpCommand -Name $entry[0]
+            foreach ($text in $entry[1], (@($cmd.Usage) -join "`n")) {
                 $text | Should Match ($entry[2] + '.* \[--json\]')
                 $text | Should Not Match '(add|remove|set) .*\[--json\]'
+            }
+            foreach ($sub in $cmd.Subs) {
+                $joined = @($sub.Usage) -join ' '
+                if ($sub.Name -ceq 'list') { $joined | Should Match '\[--json\]' } else { $joined | Should Not Match '--json' }
             }
         }
     }
@@ -454,8 +460,10 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
     It 'version --json은 동의 없이 키트 버전만 반환하고 데이터 폴더를 만들지 않는다' {
         Use-TempHome {
             $d = (Read-InfoJson 'version --json').data
-            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion'
+            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion,updateCheck'
             $d.kitVersion | Should Be (Get-KitVersion)
+            # 새 버전 확인은 하지 않는다(네트워크 0): 사람이 kakao update 안내대로 직접 확인한다.
+            $d.updateCheck | Should BeExactly 'manual'
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }
     }
@@ -684,7 +692,8 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         Use-TempHome {
             $v = Invoke-RealInfoCli 'version'
             $v.ExitCode | Should Be 0
-            $v.Out.Trim() | Should Be (Get-Msg -Key 'version.banner' -FormatArgs @(Get-KitVersion))
+            $v.Out.Trim() -split "`r?`n" | Select-Object -First 1 | Should Be (Get-Msg -Key 'version.banner' -FormatArgs @(Get-KitVersion))
+            $v.Out | Should Match ([regex]::Escape((Get-Msg -Key 'version.updateCheck')))
             $s = Invoke-RealInfoCli 'status'
             $s.ExitCode | Should Be 0
             $s.Out | Should Match ([regex]::Escape((Get-Msg -Key 'report.kit' -FormatArgs @(Get-KitVersion))))

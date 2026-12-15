@@ -545,11 +545,14 @@ Describe 'SendCommand: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    It 'kakao version still works and the no-command help names send without the old lock note' {
+    It 'kakao version still works and the help overview names send without the old lock note (a bare kakao is the intro, exit 0)' {
         (Invoke-RealCli 'version').ExitCode | Should Be 0
         $r = Invoke-RealCli ''
-        $r.ExitCode | Should Be 1
-        $r.Out | Should Match 'send \(보내기\)'
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Match 'kakao help'
+        $r = Invoke-RealCli 'help'
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Match '(?m)^  send\s+메시지 보내기'
         $r.Out | Should Not Match '잠겨 있음'
     }
 }
