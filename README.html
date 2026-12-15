@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-15 · 자동 시험 964개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-15 · 자동 시험 975개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <ul>
 <li>✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 </li>
@@ -1886,7 +1886,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <tr><td><code>Foreground.Tests.ps1</code></td><td>16</td><td>맨 앞 창 대기(가짜 시계·가짜 창): 이미 맨 앞이면 안내 없이 2초 뒤 진행, 기다릴 때 안내가 한 번만 나옴, 잠깐 벗어나면 2초를 다시 셈, 120초 안에 안 되면 입력 없이 멈춤(종료 코드 2), 정확히 120초에 안정되면 성공·그보다 늦으면 실패(경계), 확인이 실패하면 원래 오류로 멈춤, 창 번호나 필수 항목이 없으면 거절, 소스에 키·클릭·포커스 변경이 없음, 실제 제공자는 읽기만 함, 첫 키 직전 맨 앞 확인(창을 키 없이 올려 보고 안 되면 클릭을 입력 없이 기다린 뒤 손 뗄 때까지 기다려 기준을 다시 잡음, 한 번만 기다림)</td></tr>
 <tr><td><code>InfoCommands.Tests.ps1</code></td><td>51</td><td><code>rooms</code>·<code>read</code>·<code>search</code>·<code>status</code> 명령 계층(임시 폴더·합성 자료·설치 상태 모의 시험): <code>rooms list</code>(비었을 때, 참이 아닌 값은 아니오), 허용 목록 변경이 <code>--human</code> 없이·입력이 막힌 채로는 거절되고 아무것도 바꾸지 않음, <code>add</code>(AI 권한 꺼짐·안내·중복 거절·종류/이름/인자 수 오류), <code>remove</code>, <code>set</code>(on/off 소문자만), 하위 명령 오류, <code>read</code>(사람/AI 권한, <code>--since</code> 고정 시계, 옵션 오류 13가지, 내보내기 없음 종료 코드 3, 제어 문자 제거, 기록에 본문 없음), <code>search</code>(글자 그대로, AI 권한 범위, 낱말 길이·옵션 오류, 기록에 낱말 없음), <code>status</code>(전체/읽기 전용 모드·미설치·보내기 잠김·인자 거절·설정 파일을 만들지 않음), 새 프로세스로 <code>kakao.cmd</code> 실행, JSON 배열·대화 경고·오류 정보 보호·동의 검사·잘못된 옵션·일반 출력 대조</td></tr>
 <tr><td><code>Verify.Tests.ps1</code></td><td>17</td><td>보낸 글 확인의 판정(순수 함수, 카카오톡·클립보드·키·파일을 건드리지 않음): 목록 안에서 보낸 분 이후의 같은 글 찾기(예전 글·다른 글은 모름, 줄바꿈 방식과 줄 끝 공백만 무시, 보낸 사람을 구분할 수 없는 방은 항상 모름, 일치 개수), 그리고 <strong>보내기 전 목록과 보낸 뒤 목록 비교</strong>: 앞부분이 그대로이고 맨 끝에 보낸 글 1개가 덧붙었을 때만 참, 전 목록이 없으면 항상 거짓, 아무것도 안 보낸 경우(같은 분의 옛 같은 글·옛 글 속 가짜 머리글 줄)·앞부분이 바뀐 경우(삭제·순서·글·보낸 사람·시각)·새 글이 0개 또는 2개 이상·보낸 글이 아님·너무 오래됨·맨 끝이 아님은 모두 거짓, 이상한 항목은 던지지 않고 거짓</td></tr>
-<tr><td><strong>합계</strong></td><td><strong>964</strong></td><td></td></tr>
+<tr><td><code>Sim.Tests.ps1</code></td><td>11</td><td>압축 시험: 가짜 창·프로세스·내보내기 파일로 398 장면(정상, 로그인 상태, 창 가림·클릭 대기, 지연, 오류, 파일, 재시작, 가짜 환경 보내기)을 돌립니다. 실제 입력 함수 호출 0, 기대 종료 코드 일치, 로그·출력의 방 이름·대화 표식 검사(설계상 방 이름을 보이는 화면 안내와 기록의 방 이름 칸은 제외). 제품 상태의 <code>send</code> 잠금도 확인</td></tr>
+<tr><td><strong>합계</strong></td><td><strong>975</strong></td><td></td></tr>
 </tbody></table></div>
 <h3>설명서 html 만들기</h3>
 <p>설명서의 원본은 <code>README.md</code> 와 <code>README.en.md</code> 입니다. html은 아래 도구로 만들며, 손으로 고치지 않습니다.</p>

@@ -1,0 +1,698 @@
+﻿# 압축 시험: 가짜 창·가짜 프로세스·가짜 내보내기 파일로 실제 사용 장면을 재현한다. 실제 카카오톡과 실제 입력 함수는 부르지 않는다.
+# 제품의 명령 계층(open·export·send·status)과 가드(Send-KeyCombo 등)를 그대로 돌리고, 바닥의 입력·창·시계만 가짜로 바꾼다.
+# 통과 기준(TASKS.md '압축 시험 통과 기준'): ① 실제 입력 함수 호출 0 ② 기대 결과·종료 코드 100% 일치 ③ 로그·출력의 방 이름·대화 표식 0건.
+# ③의 예외(제품 설계): 화면 안내 문구 중 방 이름을 넣는 문구와 kakao.log 의 방 이름 칸. 이 두 곳만 빼고 검사한다. 대화 표식은 예외가 없다.
+# AI 의 표준 입력 보내기(--stdin, 방 이름 비공개)는 예외 없이 0건이어야 한다.
+$libs = @('Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
+. "$PSScriptRoot\_Load.ps1"
+
+$global:KitSim = @{ RealCalls = 0; Scenes = 0; LockHeld = $false; Redirected = $false; W = $null; Out = (New-Object System.Collections.ArrayList) }
+
+$SimRoom = '모의비밀방QZX'
+$SimMark = '대화표식QZX'
+$SimBase = [datetime]'2026-12-15T10:00:30'
+
+# ---------- 가짜 세계 ----------
+function New-SimWindow([long]$Hwnd, [string]$Title, [string]$Class = 'EVA_Window_Dblclk', [string]$ProcessName = 'KakaoTalk') {
+    return [pscustomobject]@{ Hwnd = $Hwnd; Title = $Title; Class = $Class; ProcessName = $ProcessName; Rect = [pscustomobject]@{ Left = 0; Top = 0; Right = 400; Bottom = 600 } }
+}
+
+function New-SimWorld {
+    $w = @{
+        Now = [long]1000000; Timers = New-Object System.Collections.ArrayList
+        Windows = New-Object System.Collections.ArrayList; Fg = [long]100
+        Login = 'loggedIn'; Search = $false; SearchText = ''; Clip = ''
+        Covered = @(); ClickAfterMs = $null; ClickScheduled = $false; WaitHwnd = [long]0; Flicker = $false; Said = 0
+        InputTick = [long]1; LastInputAt = [long]0; AlwaysBusy = $false
+        OpenDelayMs = 200; SearchDelayMs = 0; DialogDelayMs = 100; FileDelayMs = 100
+        OpenResult = 'ok'; NextRoomHwnd = [long]200; DialogOwner = $null; FileFocus = @(); FileNameOverride = $null; ExtraWindow = $false
+        FileMode = 'normal'; FileRoom = $null; MessageCount = 3; Chat = New-Object System.Collections.ArrayList
+        Status = @{}; After = @{}; Keys = New-Object System.Collections.ArrayList; Sent = 0; Draft = ''
+        SendEffect = 'ok'; InputState = 'empty'; FocusOk = $true; EmptyAnswer = $true; BaselineFails = $false
+        Mode = 'full'; Confirm = $true
+    }
+    [void]$w.Windows.Add((New-SimWindow 100 '카카오톡'))
+    return $w
+}
+
+function Add-SimTimer([int]$DelayMs, [scriptblock]$Action, $Arg) {
+    $w = $global:KitSim.W
+    [void]$w.Timers.Add(@{ At = $w.Now + $DelayMs; Action = $Action; Arg = $Arg })
+}
+
+function Step-SimClock([int]$Ms) {
+    $w = $global:KitSim.W
+    $w.Now += $Ms
+    foreach ($t in @($w.Timers | Where-Object { $_.At -le $w.Now } | Sort-Object { $_.At })) {
+        $w.Timers.Remove($t)
+        & $t.Action $w $t.Arg
+    }
+}
+
+function Get-SimWindow([long]$Hwnd) { return @($global:KitSim.W.Windows | Where-Object { $_.Hwnd -eq $Hwnd })[0] }
+function Remove-SimWindow([long]$Hwnd) { $x = Get-SimWindow $Hwnd; if ($x) { $global:KitSim.W.Windows.Remove($x) } }
+
+function New-SimExportText {
+    $w = $global:KitSim.W
+    $head = $w.FileRoom; if (-not $head) { $head = $script:SimRoom }
+    $lines = @(($head + ' 님과 카카오톡 대화'), '저장한 날짜 : 2026-12-15 10:00:00', '', '--------------- 2026년 12월 15일 화요일 ---------------')
+    foreach ($m in $w.Chat) { $lines += ('[나] [오전 {0}] {1}' -f $m.Time, $m.Text) }
+    return (($lines -join "`r`n") + "`r`n")
+}
+
+function Write-SimExportFile($Path) {
+    $w = $global:KitSim.W
+    $text = switch ($w.FileMode) { 'empty' { '' } 'malformed' { 'not an export ' + $script:SimMark } default { New-SimExportText } }
+    [System.IO.File]::WriteAllText($Path, $text, (New-Object System.Text.UTF8Encoding($true)))
+}
+
+function Invoke-SimKeyEffect([long]$Hwnd, [string]$Key) {
+    $w = $global:KitSim.W
+    $kind = if ($Hwnd -eq 100) { 'main' } elseif ($Hwnd -ge 900) { 'dlg' } else { 'room' }
+    $step = $kind + ':' + $Key
+    [void]$w.Keys.Add($step)
+    switch ($step) {
+        'main:Ctrl+F' { if ($w.SearchDelayMs -gt 0) { Add-SimTimer $w.SearchDelayMs { param($x) $x.Search = $true } } else { $w.Search = $true } }
+        'main:Ctrl+V' { $w.SearchText = $w.Clip }
+        'main:Esc' { $w.Search = $false }
+        'main:Enter' {
+            Add-SimTimer $w.OpenDelayMs {
+                param($x, $title)
+                switch ($x.OpenResult) {
+                    'ok' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd $title)) }
+                    'wrongTitle' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd ($title + ' 2'))) }
+                    'two' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd $title)); [void]$x.Windows.Add((New-SimWindow ($x.NextRoomHwnd + 1) $title)) }
+                    'none' { }
+                }
+                if ($x.OpenResult -ne 'none') { $x.Fg = $x.NextRoomHwnd }
+            } $w.SearchText
+        }
+        'room:Ctrl+S' {
+            Add-SimTimer $w.DialogDelayMs {
+                param($x, $owner)
+                [void]$x.Windows.Add((New-SimWindow 900 '다른 이름으로 저장' '#32770'))
+                if ($x.ExtraWindow) { [void]$x.Windows.Add((New-SimWindow 901 '알림')) }
+                $x.Fg = [long]900
+                if ($null -eq $x.DialogOwner) { $x.DialogOwner = [long]$owner }
+            } $Hwnd
+        }
+        'room:Ctrl+V' { $w.Draft = $w.Clip }
+        'room:Enter' {
+            $time = $script:SimBase.AddMilliseconds($w.Now - 1000000).ToString('h:mm')
+            $add = { param($t) [void]$w.Chat.Add(@{ Time = $time; Text = $t }) }
+            switch ($w.SendEffect) {
+                'ok' { & $add $w.Draft }
+                'lost' { }
+                'altered' { & $add ($w.Draft + ' (수정)') }
+                'otherAfter' { & $add $w.Draft; & $add ($script:SimMark + '-다른글') }
+                'otherInstead' { & $add ($script:SimMark + '-다른글') }
+                'twice' { & $add $w.Draft; & $add $w.Draft }
+                'historyChanged' { $w.Chat[0] = @{ Time = $w.Chat[0].Time; Text = $script:SimMark + '-바뀐글' }; & $add $w.Draft }
+                'historyRemoved' { $w.Chat.RemoveAt(0); & $add $w.Draft }
+            }
+            $w.Sent++
+            $w.Draft = ''
+        }
+        'dlg:Ctrl+V' { $w.FileName = $w.Clip }
+        'dlg:Enter' {
+            Remove-SimWindow $Hwnd
+            if ($w.FileMode -ne 'missing') { Add-SimTimer $w.FileDelayMs { param($x, $p) Write-SimExportFile $p } $w.FileName }
+        }
+    }
+    if ($w.After.ContainsKey($step)) { & $w.After[$step] $w }
+}
+
+# ---------- 가짜 제공자(가드 함수는 제품 것 그대로) ----------
+$SimKeyNames = @{ '17,83' = 'Ctrl+S'; '17,86' = 'Ctrl+V'; '17,70' = 'Ctrl+F'; '13' = 'Enter'; '27' = 'Esc' }
+
+$SimInput = @{
+    ProcessName   = { param($h) $x = Get-SimWindow $h; if ($x) { $x.ProcessName } else { '' } }
+    Title         = { param($h) $x = Get-SimWindow $h; if ($x) { $x.Title } else { '' } }
+    Foreground    = { $global:KitSim.W.Fg }
+    SetForeground = { param($h) $w = $global:KitSim.W; if ($w.Covered -notcontains [long]$h -and (Get-SimWindow $h)) { $w.Fg = [long]$h } elseif ($w.Fg -eq [long]$h) { $w.Fg = [long]1 } }
+    SendCombo     = {
+        param($h, $title, $codes, $baseline)
+        $w = $global:KitSim.W
+        $key = $script:SimKeyNames[(($codes | ForEach-Object { [int]$_ }) -join ',')]
+        $kind = if ($h -eq 100) { 'main' } elseif ($h -ge 900) { 'dlg' } else { 'room' }
+        if ($w.Status.ContainsKey($kind + ':' + $key)) { return $w.Status[$kind + ':' + $key] }
+        Invoke-SimKeyEffect ([long]$h) $key
+        return 0
+    }
+    LastInputTick = { $global:KitSim.W.InputTick }
+    IdleMs        = { $w = $global:KitSim.W; if ($w.AlwaysBusy) { 0 } else { $w.Now - $w.LastInputAt } }
+    Sleep         = { param($ms) Step-SimClock $ms }
+    PostClose     = { param($h) Remove-SimWindow $h; if ($h -ge 900) { $global:KitSim.W.Fg = [long]1 } }
+}
+
+$SimForeground = @{
+    NowMs        = { $global:KitSim.W.Now }
+    Sleep        = { param($ms) Step-SimClock $ms }
+    IsForeground = {
+        param($h)
+        $w = $global:KitSim.W
+        $w.WaitHwnd = [long]$h
+        if ($null -ne $w.ClickAfterMs -and -not $w.ClickScheduled) {
+            $w.ClickScheduled = $true
+            $click = {
+                param($x)
+                $x.Covered = @(); $x.Fg = $x.WaitHwnd; $x.InputTick++; $x.LastInputAt = $x.Now
+                if ($x.Flicker) {
+                    $x.Flicker = $false
+                    Add-SimTimer 1000 { param($y) $y.Fg = [long]1 }
+                    Add-SimTimer 5000 { param($y) $y.Fg = $y.WaitHwnd; $y.InputTick++; $y.LastInputAt = $y.Now }
+                }
+            }
+            Add-SimTimer $w.ClickAfterMs $click
+        }
+        return ($w.Fg -eq [long]$h)
+    }
+    Say          = { param($t) $global:KitSim.W.Said++; Write-Host $t }
+}
+
+$SimRoomProvider = @{
+    Windows        = { $global:KitSim.W.Windows.ToArray() }
+    InputUntouched = { try { Assert-NoUserInterference -Provider $script:SimInput; $true } catch { $false } }
+    WaitIdle       = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 -Provider $script:SimInput }
+    Raise          = { param($h, $t) Set-KakaoWindowFront -Hwnd ([long]$h) -ExpectedTitle $t -Provider $script:SimInput }
+    WaitForeground = { param($h) [void](Wait-KakaoForeground -Hwnd ([long]$h) -Provider $script:SimForeground) }
+    PressEnter     = { param($h, $t) Send-KeyCombo -Hwnd $h -Keys 'Enter' -ExpectedTitle $t -Provider $script:SimInput }
+    OpenSearch     = { param($h, $t) Send-KeyCombo -Hwnd $h -Keys 'Ctrl+F' -ExpectedTitle $t -Provider $script:SimInput }
+    PasteText      = { param($h, $text, $t) $global:KitSim.W.Clip = $text; Send-KeyCombo -Hwnd $h -Keys 'Ctrl+V' -ExpectedTitle $t -Provider $script:SimInput }
+    MainScreen     = {
+        param($h)
+        $w = $global:KitSim.W
+        $names = switch ($w.Login) {
+            'loggedOut' { @('EVA_ChildWindow') }
+            'locked' { @('LockModeView_1') }
+            'friendsTab' { @('OnlineMainView_1', 'ContactListView_1') }
+            default { @('OnlineMainView_1', 'ChatRoomListView_1', $(if ($w.Search) { 'SearchListCtrl_1' } else { 'ChatRoomListCtrl_1' })) }
+        }
+        ConvertTo-MainScreenState -Names $names
+    }
+    CloseSearch    = { param($h, $t) Send-KeyCombo -Hwnd $h -Keys 'Esc' -ExpectedTitle $t -Provider $script:SimInput }
+    CloseWindow    = { param($h, $t) Close-KakaoWindow -Hwnd $h -ExpectedTitle $t -Provider $script:SimInput }
+    Sleep          = { param($ms) Step-SimClock $ms }
+}
+
+$SimExporter = @{
+    Windows         = $SimRoomProvider.Windows
+    MakePath        = {
+        $dir = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        [System.IO.Path]::Combine($dir, 'v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')
+    }
+    WaitIdle        = $SimRoomProvider.WaitIdle
+    Raise           = $SimRoomProvider.Raise
+    WaitForeground  = $SimRoomProvider.WaitForeground
+    PressCtrlS      = { param($h, $t) Send-KeyCombo -Hwnd $h -Keys 'Ctrl+S' -ExpectedTitle $t -Provider $script:SimInput }
+    DialogOwner     = { param($d) $global:KitSim.W.DialogOwner }
+    FileNameFocus   = {
+        param($d)
+        $w = $global:KitSim.W
+        if ($w.FileFocus.Count -eq 0) { return $true }
+        $answer = $w.FileFocus[0]
+        $w.FileFocus = @($w.FileFocus | Select-Object -Skip 1)
+        return $answer
+    }
+    PasteText       = { param($d, $p, $t, $check) $global:KitSim.W.Clip = $p; Send-KeyCombo -Hwnd $d -Keys 'Ctrl+V' -ExpectedTitle $t -Provider $script:SimInput -FinalCheck $check }
+    FileNameValue   = { param($d) $w = $global:KitSim.W; if ($w.FileNameOverride) { $w.FileNameOverride } else { $w.FileName } }
+    PressEnter      = { param($d, $t, $check) Send-KeyCombo -Hwnd $d -Keys 'Enter' -ExpectedTitle $t -Provider $script:SimInput -FinalCheck $check }
+    FileReady       = { param($p) Test-Path -LiteralPath $p }
+    ReadExport      = { param($p) ConvertFrom-KakaoExport -Path $p }
+    DeleteFile      = { param($p) [System.IO.File]::Delete($p) }
+    CloseWindow     = $SimRoomProvider.CloseWindow
+    Sleep           = $SimRoomProvider.Sleep
+    LogStray        = { param($line) Write-KitLog -Level 'warn' -Command 'export' -Result $line }
+}
+
+# 보내기 잠금은 이 가짜 제공자의 Ready 로만 연다. 제품의 승인 스위치와 확인 버전 파일은 건드리지 않는다.
+$SimSend = @{
+    Ready             = { $true }
+    Mode              = { $global:KitSim.W.Mode }
+    KakaoVersion      = { '0.0.0.sim' }
+    Now               = { $script:SimBase.AddMilliseconds($global:KitSim.W.Now - 1000000) }
+    LockHeld          = { $true }
+    OpenRoom          = { param($name, $caller) Open-KakaoRoom -Name $name -Caller $caller -Action 'send' -Provider $script:SimRoomProvider }
+    ReadInputState    = { param($h, $t) $global:KitSim.W.InputState }
+    ConfirmInputEmpty = { param($t) $global:KitSim.W.EmptyAnswer }
+    WaitIdle          = $SimRoomProvider.WaitIdle
+    FocusInput        = { param($h, $t) if (-not $global:KitSim.W.FocusOk) { throw (New-KitError -Key 'send.noInputFocus' -ExitCode 2) } }
+    PasteEnter        = {
+        param($h, $text, $t, $progress)
+        $global:KitSim.W.Clip = $text
+        Send-KeyCombo -Hwnd $h -Keys 'Ctrl+V' -ExpectedTitle $t -Provider $script:SimInput
+        $progress.KeysSent = $true
+        Send-KeyCombo -Hwnd $h -Keys 'Enter' -ExpectedTitle $t -Provider $script:SimInput
+    }
+    ReadBaseline      = {
+        param($room)
+        if ($global:KitSim.W.BaselineFails) { return $null }
+        return @(Export-KakaoRoomMessages -Room $room -Provider $script:SimExporter)
+    }
+    VerifySent        = {
+        param($room, $text, $id, $since, $baseline)
+        Confirm-SentMessage -Room $room -Text $text -Since $since -SelfOnly $true -Baseline $baseline -Export { param($r, $s) Export-KakaoRoomMessages -Room $r -Provider $script:SimExporter }
+    }
+    CloseRoom         = { param($opened) [void](Close-KitOpenedWindow -Opened $opened -Provider $script:SimRoomProvider) }
+}
+
+# ---------- 장면 실행과 판정 ----------
+function Set-SimConfig($Room) {
+    $p = Get-KitPaths
+    New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
+    $self = ($Room.Type -ne 'normal')
+    $entry = @{ name = $script:SimRoom; type = $Room.Type; verified = $self; canRead = $true; canSend = $self; selfOnly = $self; aiRead = $Room.AiRead; aiSend = $Room.AiSend; noDraft = $Room.NoDraft }
+    $json = @{ version = 1; consentAcceptedAt = '2026-12-15T09:00:00'; lastRoom = $null; rooms = @($entry) } | ConvertTo-Json -Depth 5
+    [System.IO.File]::WriteAllText($p.ConfigFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+# 장면 하나를 새 세계·새 데이터 폴더에서 돌리고 판정에 필요한 값을 모은다. 방 이름·대화 글은 결과의 참/거짓·개수로만 밖에 낸다.
+function Invoke-SimScene($Case) {
+    $sim = $global:KitSim
+    $sim.Scenes++
+    $sim.LockHeld = [bool]$Case.LockHeld
+    $sim.Redirected = [bool]$Case.Redirected
+    $sim.RealCalls = 0
+    $sim.Out.Clear()
+    $sim.W = New-SimWorld
+    $w = $sim.W
+    for ($i = 1; $i -le $w.MessageCount; $i++) { [void]$w.Chat.Add(@{ Time = '9:00'; Text = ('{0}-{1}' -f $script:SimMark, $i) }) }
+    $room = @{ Type = 'self'; AiRead = $true; AiSend = $true; NoDraft = $true }
+    if ($Case.Room) { foreach ($k in @($Case.Room.Keys)) { $room[$k] = $Case.Room[$k] } }
+    if ($Case.World) { foreach ($k in @($Case.World.Keys)) { $w[$k] = $Case.World[$k] } }
+    if ($Case.World -and $Case.World.ContainsKey('MessageCount')) {
+        $w.Chat.Clear()
+        for ($i = 1; $i -le $w.MessageCount; $i++) { [void]$w.Chat.Add(@{ Time = '9:00'; Text = ('{0}-{1}' -f $script:SimMark, $i) }) }
+    }
+    if ($Case.Before) { & $Case.Before $w }
+
+    $result = @{}
+    Use-TempHome {
+        Set-SimConfig $room
+        $data = (Get-KitPaths).DataDir
+        Reset-InputBaseline
+        $exits = @()
+        $runs = 1; if ($Case.Then) { $runs = 2 }
+        for ($run = 1; $run -le $runs; $run++) {
+            $argv = @('--room', $script:SimRoom)
+            if ($Case.Cmd -eq 'export') { $argv = @($script:SimRoom) }
+            if ($Case.Human) { $argv += '--human' }
+            switch ($Case.Cmd) {
+                'open' { $exits += Invoke-OpenCommand -Argv $argv -Provider $script:SimRoomProvider }
+                'export' {
+                    $provider = @{ Room = $script:SimRoomProvider; Exporter = $script:SimExporter; Mode = { $global:KitSim.W.Mode }; ConfirmUnverified = { $global:KitSim.W.Confirm } }
+                    $exits += Invoke-ExportCommand -Argv $argv -Provider $provider
+                }
+                'send' {
+                    $body = $script:SimMark + '-보낼글'
+                    $file = [System.IO.Path]::Combine($data, 'body.txt')
+                    if ($Case.Via -eq 'stdin') {
+                        $sim.Body = $body
+                        $argv += '--stdin'
+                    }
+                    else {
+                        [System.IO.File]::WriteAllText($file, $body, (New-Object System.Text.UTF8Encoding($false)))
+                        $argv += @('--file', $file)
+                    }
+                    if ($Case.DryRun) { $argv += '--dry-run' }
+                    if (-not $Case.NoYes) { $argv += '--yes' }
+                    if (-not $Case.NoId) { $argv += @('--attempt-id', 'sim-1') }
+                    $exits += Invoke-SendCommand -Argv $argv -Provider $script:SimSend
+                    if (Test-Path -LiteralPath $file) { [System.IO.File]::Delete($file) }
+                }
+            }
+            if ($run -eq 1 -and $Case.Then) { & $Case.Then $sim.W }
+        }
+        $logFile = [System.IO.Path]::Combine($data, 'logs', 'kakao.log')
+        $log = @(); if (Test-Path -LiteralPath $logFile) { $log = @([System.IO.File]::ReadAllLines($logFile, [System.Text.Encoding]::UTF8)) }
+        # 저장 자료(설정·보관한 대화·목록)를 뺀 나머지 파일이 검사 대상이다.
+        $other = @()
+        foreach ($f in @(Get-ChildItem -LiteralPath $data -Recurse -File)) {
+            $rel = $f.FullName.Substring($data.Length).TrimStart('\')
+            if ($rel -eq 'config.json' -or $rel -eq 'manifest.json' -or $rel -eq 'body.txt' -or $rel.StartsWith('exports\') -or $rel.StartsWith('logs\')) { continue }
+            $other += [System.IO.File]::ReadAllText($f.FullName)
+        }
+        $exportsDir = [System.IO.Path]::Combine($data, 'exports')
+        $result.Stored = [bool]((Test-Path -LiteralPath $exportsDir) -and @(Get-ChildItem -LiteralPath $exportsDir -Recurse -File -Filter 'latest.txt').Count -gt 0)
+        $verify = [System.IO.Path]::Combine($data, 'verify')
+        $result.TempLeft = 0; if (Test-Path -LiteralPath $verify) { $result.TempLeft = @(Get-ChildItem -LiteralPath $verify -File).Count }
+        $result.Exits = $exits
+        $result.Log = $log
+        $result.Other = $other
+    }
+    $result.Out = @($sim.Out.ToArray())
+    $result.Leaks = Get-SimLeakCount $result ($Case.Via -eq 'stdin')
+    $result.RoomWindows = @($w.Windows | Where-Object { $_.Title -eq $script:SimRoom }).Count
+    $result.Keys = @($w.Keys)
+    $result.Sent = $w.Sent
+    $result.Said = $w.Said
+    $result.RealCalls = $sim.RealCalls
+    return $result
+}
+
+# 방 이름을 넣도록 설계된 화면 문구(이 문구와 글자 그대로 같은 줄만 예외).
+function Get-SimAllowedLines {
+    $keys = 'open.done', 'open.alreadyOpen', 'open.readMarkWarning', 'room.notAllowed', 'room.ambiguousWindows', 'room.openTimeout', 'room.originUnclear', 'send.preview', 'send.confirmed', 'export.notAllowed', 'guard.titleMismatch'
+    foreach ($k in $keys) { Get-Msg -Key $k -FormatArgs @($script:SimRoom) }
+    foreach ($n in 0..5 + 500 + 3000) { Get-Msg -Key 'export.done' -FormatArgs @($script:SimRoom, $n) }
+}
+
+function Get-SimLeakCount($Result, [bool]$Hidden) {
+    $allowed = @(Get-SimAllowedLines)
+    $leaks = 0
+    foreach ($line in @($Result.Out)) {
+        if ($line.Contains($script:SimMark)) { $leaks++ }
+        if ($line.Contains($script:SimRoom) -and ($Hidden -or $allowed -cnotcontains $line)) { $leaks++ }
+    }
+    foreach ($line in @($Result.Log)) {
+        if ($line.Contains($script:SimMark)) { $leaks++ }
+        $check = $line
+        if (-not $Hidden) {
+            $cols = @($line -split ' \| ')
+            if ($cols.Count -ge 5) { $cols[3] = ''; $check = $cols -join ' | ' }
+        }
+        if ($check.Contains($script:SimRoom)) { $leaks++ }
+    }
+    foreach ($text in @($Result.Other)) {
+        if ($text.Contains($script:SimMark) -or $text.Contains($script:SimRoom)) { $leaks++ }
+    }
+    return $leaks
+}
+
+function Assert-SimScene($Case) {
+    $r = Invoke-SimScene $Case
+    # ① 실제 입력 함수 호출 0
+    $r.RealCalls | Should Be 0
+    # ② 기대 결과·종료 코드
+    ($r.Exits -join ',') | Should Be ([string]$Case.Exit)
+    if ($Case.Msg) {
+        $msgArgs = @(); if ($Case.MsgArgs) { $msgArgs = @($Case.MsgArgs) }
+        ($r.Out -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) | Should Be $true
+    }
+    if ($Case.Reason) { (@($r.Log | Where-Object { $_.EndsWith('reason=' + $Case.Reason) }).Count -gt 0) | Should Be $true }
+    if ($Case.Cmd -eq 'export') { $r.Stored | Should Be ([bool](([string]$Case.Exit).EndsWith('0') -or $Case.Stored)) }
+    if ($Case.NoKeys) { $r.Keys.Count | Should Be 0 }
+    if ($Case.Cmd -eq 'send') {
+        $sent = 0; if ($Case.Sent) { $sent = $Case.Sent }
+        $r.Sent | Should Be $sent
+    }
+    $left = 0; if ($Case.RoomLeft) { $left = $Case.RoomLeft }
+    $r.RoomWindows | Should Be $left
+    if (-not $Case.TempMayRemain) { $r.TempLeft | Should Be 0 }
+    if ($null -ne $Case.Said) { $r.Said | Should Be $Case.Said }
+    # ③ 로그·출력의 방 이름·대화 표식 0건
+    $r.Leaks | Should Be 0
+}
+
+# 장면 만들기: 기본 값에 덧붙일 값을 합친다.
+function New-SimCase([string]$Name, [hashtable]$Base, [hashtable]$More) {
+    $c = @{}
+    foreach ($k in @($Base.Keys)) { $c[$k] = $Base[$k] }
+    if ($More) { foreach ($k in @($More.Keys)) { $c[$k] = $More[$k] } }
+    return @{ name = $Name; c = $c }
+}
+
+# 명령×호출자 네 가지와, 그중 내보내기 두 가지.
+$SimCommands = @(
+    @{ Label = 'open ai'; Base = @{ Cmd = 'open' } },
+    @{ Label = 'open human'; Base = @{ Cmd = 'open'; Human = $true } },
+    @{ Label = 'export ai'; Base = @{ Cmd = 'export' } },
+    @{ Label = 'export human'; Base = @{ Cmd = 'export'; Human = $true } }
+)
+$SimExports = @($SimCommands[2], $SimCommands[3])
+
+Describe '압축 시험(가짜 카카오톡)' {
+    Mock Write-Host { [void]$global:KitSim.Out.Add([string]$Object) }
+    # 실제 입력·창·클립보드 함수: 부르면 세고 던진다.
+    Mock Get-DefaultInputProvider { $global:KitSim.RealCalls++; throw 'real input' }
+    Mock Get-DefaultRoomProvider { $global:KitSim.RealCalls++; throw 'real room' }
+    Mock Get-DefaultExporterProvider { $global:KitSim.RealCalls++; throw 'real exporter' }
+    Mock Get-DefaultForegroundProvider { $global:KitSim.RealCalls++; throw 'real foreground' }
+    Mock Get-KakaoWindows { $global:KitSim.RealCalls++; throw 'real windows' }
+    Mock Get-KakaoWindowOwner { $global:KitSim.RealCalls++; throw 'real owner' }
+    Mock Use-TextClipboard { $global:KitSim.RealCalls++; throw 'real clipboard' }
+    Mock Set-KitClipboardText { $global:KitSim.RealCalls++; throw 'real clipboard' }
+    Mock Get-ClipboardSnapshot { $global:KitSim.RealCalls++; throw 'real clipboard' }
+    Mock Restore-ClipboardSnapshot { $global:KitSim.RealCalls++; throw 'real clipboard' }
+    Mock Get-KakaoMainScreen { $global:KitSim.RealCalls++; throw 'real uia' }
+    Mock Get-KakaoInputState { $global:KitSim.RealCalls++; throw 'real uia' }
+    Mock Get-KakaoInputFocus { $global:KitSim.RealCalls++; throw 'real uia' }
+    Mock Get-KakaoInstallProvider { $global:KitSim.RealCalls++; throw 'real install' }
+    # 실행 잠금(PC 공용)은 잡지 않는다.
+    Mock Enter-KitLock { if ($global:KitSim.LockHeld) { throw (New-GuardError -Key 'guard.locked') } }
+    Mock Exit-KitLock { Reset-InputBaseline }
+    Mock Test-InputRedirected { $global:KitSim.Redirected }
+    Mock Open-SendInputStream { New-Object System.IO.MemoryStream -ArgumentList (, [System.Text.Encoding]::UTF8.GetBytes($global:KitSim.Body)) }
+
+    $normal = @()
+    foreach ($cmd in $SimCommands) {
+        foreach ($type in 'self', 'normal') {
+            foreach ($count in 1, 5) {
+                $normal += New-SimCase "$($cmd.Label) $type msgs=$count" $cmd.Base @{ Exit = '0'; Room = @{ Type = $type }; World = @{ MessageCount = $count } }
+            }
+        }
+        $normal += New-SimCase "$($cmd.Label) leftover-search" $cmd.Base @{ Exit = '0'; World = @{ Search = $true } }
+    }
+    It '정상: <name>' -TestCases $normal { param($name, $c) Assert-SimScene $c }
+
+    # 로그인 상태별 안내(T6)
+    $states = @(
+        @{ Label = 'logged-out-window'; More = @{ Exit = '2'; Msg = 'room.unknownScreen'; NoKeys = $true; World = @{ Login = 'loggedOut' } } },
+        @{ Label = 'logged-out-no-window'; More = @{ Exit = '3'; Msg = 'room.mainNotFound'; NoKeys = $true; Before = { param($w) $w.Windows.Clear() } } },
+        @{ Label = 'locked'; More = @{ Exit = '2'; Msg = 'room.unknownScreen'; NoKeys = $true; World = @{ Login = 'locked' } } },
+        @{ Label = 'friends-tab'; More = @{ Exit = '2'; Msg = 'room.unknownScreen'; NoKeys = $true; World = @{ Login = 'friendsTab' } } },
+        @{ Label = 'not-running'; More = @{ Exit = '3'; Msg = 'room.mainNotFound'; NoKeys = $true; Before = { param($w) $w.Windows.Clear(); $w.Fg = [long]1 } } },
+        @{ Label = 'two-main-windows'; More = @{ Exit = '3'; Msg = 'room.mainNotFound'; NoKeys = $true; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 101 '카카오톡')) } } },
+        @{ Label = 'two-room-windows'; More = @{ Exit = '2'; Msg = 'room.ambiguousWindows'; MsgArgs = @($SimRoom); NoKeys = $true; RoomLeft = 2; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 210 $script:SimRoom)); [void]$w.Windows.Add((New-SimWindow 211 $script:SimRoom)) } } },
+        @{ Label = 'other-process-main'; More = @{ Exit = '2'; NoKeys = $true; Before = { param($w) $w.Windows.Clear(); [void]$w.Windows.Add((New-SimWindow 100 '카카오톡' 'X' 'notepad')) }; Msg = 'guard.processMismatch' } }
+    )
+    $login = @()
+    foreach ($s in $states) { foreach ($cmd in $SimCommands) { $login += New-SimCase "$($s.Label) $($cmd.Label)" $cmd.Base $s.More } }
+    foreach ($cmd in $SimCommands) {
+        $more = @{ RoomLeft = 1; NoKeys = $true; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 210 $script:SimRoom)) } }
+        if ($cmd.Base.Cmd -eq 'open') { $more.Exit = '0'; $more.Msg = 'open.alreadyOpen'; $more.MsgArgs = @($SimRoom) }
+        else { $more.Exit = '2'; $more.Msg = 'export.alreadyOpen' }
+        $login += New-SimCase "room-already-open $($cmd.Label)" $cmd.Base $more
+    }
+    It '로그인 상태별: <name>' -TestCases $login { param($name, $c) Assert-SimScene $c }
+
+    $statusCases = @()
+    foreach ($installed in $true, $false) {
+        foreach ($running in $true, $false) {
+            foreach ($ver in '1.0.0.sim', '2.0.0.sim') {
+                foreach ($sendReady in $true, $false) {
+                    $statusCases += @{ name = "installed=$installed running=$running ver=$ver ready=$sendReady"; installed = $installed; running = $running; ver = $ver; sendReady = $sendReady }
+                }
+            }
+        }
+    }
+    It '상태 안내: <name>' -TestCases $statusCases {
+        param($name, $installed, $running, $ver, $sendReady)
+        $sim = $global:KitSim
+        $sim.Scenes++; $sim.RealCalls = 0; $sim.Out.Clear()
+        $sim.Installed = $installed; $sim.Running = $running; $sim.Ver = $ver; $sim.Ready = $sendReady
+        $exit = $null
+        Use-TempHome {
+            Set-SimConfig @{ Type = 'self'; AiRead = $true; AiSend = $true; NoDraft = $true }
+            $install = @{
+                RegistryVersion = { if ($global:KitSim.Installed) { $global:KitSim.Ver } else { $null } }
+                Processes       = { if ($global:KitSim.Running) { @{ Version = $global:KitSim.Ver; ExePath = 'C:\sim\KakaoTalk.exe' } } }
+            }
+            $script:simExit = Invoke-StatusCommand -InstallProvider $install -VerifiedList @('1.0.0.sim') -SendProvider @{ Ready = { $global:KitSim.Ready } }
+        }
+        $out = @($sim.Out.ToArray())
+        $sim.RealCalls | Should Be 0
+        $script:simExit | Should Be 0
+        $yesNo = if ($running) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
+        ($out -ccontains (Get-Msg -Key 'status.running' -FormatArgs @($yesNo))) | Should Be $true
+        $full = ($ver -eq '1.0.0.sim' -and ($installed -or $running))
+        ($out -ccontains (Get-Msg -Key $(if ($full) { 'status.mode.full' } else { 'status.mode.readonly' }))) | Should Be $true
+        ($out -ccontains (Get-Msg -Key 'status.sendLocked')) | Should Be (-not $sendReady)
+        @($out | Where-Object { $_.Contains($script:SimRoom) -or $_.Contains($script:SimMark) }).Count | Should Be 0
+    }
+
+    # 창 가림·클릭 대기(N4)
+    $click = @()
+    foreach ($cmd in $SimCommands) {
+        foreach ($ms in 200, 1000, 5000, 30000, 60000, 100000, 116000) {
+            $click += New-SimCase "main-covered click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; Said = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = $ms } }
+        }
+        foreach ($ms in $null, 119000, 130000) {
+            $click += New-SimCase "main-covered timeout click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Said = 1; NoKeys = $true; Msg = 'guard.notForeground'; Reason = $(if ($cmd.Base.Cmd -eq 'export') { 'type-KakaoGuardException' }); World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = $ms } }
+        }
+        $click += New-SimCase "main-covered flicker $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 1000; Flicker = $true } }
+    }
+    # 방 창이 열린 뒤 가려지는 경우(내보내기의 두 번째 대기)
+    $script:SimCoverRoom = { param($w) $w.Covered = @([long]200); $w.Fg = [long]1 }
+    foreach ($cmd in $SimExports) {
+        foreach ($ms in 500, 20000, 115000) {
+            $click += New-SimCase "room-covered click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; Said = 1; World = @{ ClickAfterMs = $ms; After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
+        }
+        $click += New-SimCase "room-covered timeout $($cmd.Label)" $cmd.Base @{ Exit = '2'; Said = 1; Msg = 'guard.notForeground'; Reason = 'type-KakaoGuardException'; World = @{ After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
+    }
+    It '창 가림·클릭 대기: <name>' -TestCases $click { param($name, $c) Assert-SimScene $c }
+
+    # 지연
+    $delay = @()
+    foreach ($cmd in $SimCommands) {
+        foreach ($ms in 0, 1000, 4000, 7500) { $delay += New-SimCase "open-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ OpenDelayMs = $ms } } }
+        foreach ($ms in 9000, 30000) { $delay += New-SimCase "open-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '3'; Msg = 'room.openTimeout'; MsgArgs = @($SimRoom); World = @{ OpenDelayMs = $ms } } }
+        foreach ($ms in 300, 1000) { $delay += New-SimCase "search-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ SearchDelayMs = $ms } } }
+        foreach ($ms in 2000, 9000) { $delay += New-SimCase "search-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Msg = 'room.searchNotOpened'; World = @{ SearchDelayMs = $ms } } }
+        $delay += New-SimCase "user-busy-3s $($cmd.Label)" $cmd.Base @{ Exit = '0'; Before = { param($w) $w.LastInputAt = $w.Now + 3000 } }
+        $delay += New-SimCase "user-busy-always $($cmd.Label)" $cmd.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.userBusy'; World = @{ AlwaysBusy = $true } }
+    }
+    foreach ($cmd in $SimExports) {
+        foreach ($ms in 0, 1000, 2500) { $delay += New-SimCase "dialog-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ DialogDelayMs = $ms } } }
+        foreach ($ms in 4000, 20000) { $delay += New-SimCase "dialog-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'save-dialog-missing'; World = @{ DialogDelayMs = $ms } } }
+        foreach ($ms in 0, 2000, 9000) { $delay += New-SimCase "file-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ FileDelayMs = $ms } } }
+        foreach ($ms in 11000, 60000) { $delay += New-SimCase "file-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'file-timeout'; World = @{ FileDelayMs = $ms } } }
+    }
+    It '지연: <name>' -TestCases $delay { param($name, $c) Assert-SimScene $c }
+
+    # 오류: 키 단계마다 가드 실패 상태
+    $guardKeys = @{ 1 = 'guard.processMismatch'; 2 = 'guard.titleMismatch'; 3 = 'guard.notForeground'; 4 = 'guard.userInterference'; 5 = 'guard.keysHeld'; 9 = 'guard.sendFailed' }
+    $errors = @()
+    foreach ($step in 'main:Ctrl+F', 'main:Ctrl+V', 'main:Enter', 'room:Ctrl+S', 'dlg:Ctrl+V', 'dlg:Enter') {
+        foreach ($code in 1, 2, 3, 4, 5, 9) {
+            $title = if ($step.StartsWith('main')) { '카카오톡' } elseif ($step.StartsWith('room')) { $SimRoom } else { '다른 이름으로 저장' }
+            $case = @{ Cmd = 'export'; Exit = '2'; Reason = 'type-KakaoGuardException'; World = @{ Status = @{ $step = $code } } }
+            $case.Msg = $guardKeys[$code]; $case.MsgArgs = @($title)
+            $errors += New-SimCase "guard=$code at $step" $case @{}
+        }
+    }
+    foreach ($cmd in $SimCommands) {
+        $errors += New-SimCase "wrong-title-window $($cmd.Label)" $cmd.Base @{ Exit = '2'; Msg = 'room.originUnclear'; MsgArgs = @($SimRoom); World = @{ OpenResult = 'wrongTitle' } }
+        $errors += New-SimCase "two-windows-opened $($cmd.Label)" $cmd.Base @{ Exit = '2'; Msg = 'room.ambiguousWindows'; MsgArgs = @($SimRoom); RoomLeft = 2; World = @{ OpenResult = 'two' } }
+        $errors += New-SimCase "no-window-opened $($cmd.Label)" $cmd.Base @{ Exit = '3'; Msg = 'room.openTimeout'; MsgArgs = @($SimRoom); World = @{ OpenResult = 'none' } }
+        $errors += New-SimCase "human-touch-after-search $($cmd.Label)" $cmd.Base @{ Exit = '2'; Msg = 'guard.userInterference'; World = @{ After = @{ 'main:Ctrl+F' = { param($w) Add-SimTimer 50 { param($x) $x.InputTick++ } } } } }
+    }
+    foreach ($cmd in $SimExports) {
+        $errors += New-SimCase "dialog-owner-wrong $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'save-dialog-owner'; World = @{ DialogOwner = [long]555 } }
+        $errors += New-SimCase "dialog-owner-unknown $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'save-dialog-owner'; World = @{ DialogOwner = 'x' } }
+        $errors += New-SimCase "filename-no-focus $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'filename-focus'; World = @{ FileFocus = @($false) } }
+        $errors += New-SimCase "focus-lost-before-paste $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'paste-focus'; World = @{ FileFocus = @($true, $false) } }
+        $errors += New-SimCase "focus-lost-before-enter $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'enter-focus'; World = @{ FileFocus = @($true, $true, $false) } }
+        $errors += New-SimCase "filename-mismatch $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'filename-mismatch'; World = @{ FileNameOverride = 'C:\other.txt' } }
+        $errors += New-SimCase "extra-window $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'extra-new-window'; World = @{ ExtraWindow = $true } }
+    }
+    $errors += New-SimCase 'room-not-read-allowed-for-ai open' @{ Cmd = 'open' } @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiRead = $false } }
+    $errors += New-SimCase 'room-not-read-allowed-for-ai export' @{ Cmd = 'export' } @{ Exit = '1'; NoKeys = $true; Msg = 'export.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiRead = $false } }
+    $errors += New-SimCase 'ai-pretends-human open' @{ Cmd = 'open'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
+    $errors += New-SimCase 'ai-pretends-human export' @{ Cmd = 'export'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
+    $errors += New-SimCase 'unverified-version ai' @{ Cmd = 'export' } @{ Exit = '4'; NoKeys = $true; Msg = 'export.unverifiedAi'; World = @{ Mode = 'readonly' } }
+    $errors += New-SimCase 'unverified-version human declines' @{ Cmd = 'export'; Human = $true } @{ Exit = '1'; NoKeys = $true; Msg = 'export.declined'; World = @{ Mode = 'readonly'; Confirm = $false } }
+    $errors += New-SimCase 'unverified-version human accepts' @{ Cmd = 'export'; Human = $true } @{ Exit = '0'; World = @{ Mode = 'readonly' } }
+    It '오류: <name>' -TestCases $errors { param($name, $c) Assert-SimScene $c }
+
+    # 내보내기 파일
+    $files = @()
+    foreach ($cmd in $SimExports) {
+        foreach ($n in 0, 1, 500, 3000) { $files += New-SimCase "file-normal msgs=$n $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ MessageCount = $n } } }
+        $files += New-SimCase "file-empty $($cmd.Label)" $cmd.Base @{ Exit = '3'; World = @{ FileMode = 'empty' } }
+        $files += New-SimCase "file-malformed $($cmd.Label)" $cmd.Base @{ Exit = '3'; World = @{ FileMode = 'malformed' } }
+        $files += New-SimCase "file-other-room $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'file-room-mismatch'; World = @{ FileRoom = '다른방' } }
+        $files += New-SimCase "file-late $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ FileDelayMs = 9500 } }
+        $files += New-SimCase "file-missing $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'file-timeout'; World = @{ FileMode = 'missing' } }
+    }
+    It '내보내기 파일: <name>' -TestCases $files { param($name, $c) Assert-SimScene $c }
+
+    # 재시작·종료
+    $restart = @()
+    $quit = { param($w) $w.Windows.Clear(); $w.Timers.Clear(); $w.Fg = [long]1 }
+    $start = { param($w) $w.Windows.Clear(); [void]$w.Windows.Add((New-SimWindow 100 '카카오톡')); $w.Fg = [long]100; $w.Status = @{}; $w.After = @{}; $w.Search = $false; $w.DialogOwner = $null; $w.Covered = @(); Step-SimClock 5000 }
+    foreach ($cmd in $SimCommands) {
+        $restart += New-SimCase "not-running-then-started $($cmd.Label)" $cmd.Base @{ Exit = '3,0'; Msg = 'room.mainNotFound'; Before = $quit; Then = $start }
+        $restart += New-SimCase "locked-then-unlocked $($cmd.Label)" $cmd.Base @{ Exit = '2,0'; Msg = 'room.unknownScreen'; World = @{ Login = 'locked' }; Then = { param($w) $w.Login = 'loggedIn' } }
+        $restart += New-SimCase "quit-after-enter-then-restart $($cmd.Label)" $cmd.Base @{ Exit = '3,0'; Msg = 'room.openTimeout'; MsgArgs = @($SimRoom); World = @{ After = @{ 'main:Enter' = $quit } }; Then = $start }
+        $restart += New-SimCase "restarted-during-click-wait $($cmd.Label)" $cmd.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.notForeground'; World = @{ Covered = @([long]100); Fg = [long]1; After = @{} }; Before = { param($w) Add-SimTimer 3000 { param($x) $x.Windows.Clear(); [void]$x.Windows.Add((New-SimWindow 111 '카카오톡')); $x.Fg = [long]111 } } }
+        $restart += New-SimCase "other-run-holds-lock $($cmd.Label)" $cmd.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.locked'; LockHeld = $true }
+    }
+    foreach ($cmd in $SimExports) {
+        $restart += New-SimCase "quit-after-ctrl-s-then-restart $($cmd.Label)" $cmd.Base @{ Exit = '2,0'; Reason = 'save-dialog-missing'; World = @{ After = @{ 'room:Ctrl+S' = $quit } }; Then = $start }
+        $restart += New-SimCase "quit-after-ctrl-s $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'save-dialog-missing'; World = @{ After = @{ 'room:Ctrl+S' = $quit } } }
+        $restart += New-SimCase "file-timeout-then-retry $($cmd.Label)" $cmd.Base @{ Exit = '2,0'; Reason = 'file-timeout'; Stored = $true; World = @{ FileMode = 'missing' }; Then = { param($w) $w.FileMode = 'normal'; $w.DialogOwner = $null; Step-SimClock 5000 } }
+    }
+    It '재시작: <name>' -TestCases $restart { param($name, $c) Assert-SimScene $c }
+
+    # 보내기(T9): 잠금은 가짜 제공자의 Ready 로만 연다
+    $ways = @(
+        @{ Label = 'ai file'; Base = @{ Cmd = 'send'; Via = 'file' } },
+        @{ Label = 'ai stdin'; Base = @{ Cmd = 'send'; Via = 'stdin'; Redirected = $true } },
+        @{ Label = 'human file'; Base = @{ Cmd = 'send'; Via = 'file'; Human = $true } }
+    )
+    $send = @()
+    foreach ($way in $ways) {
+        # 안내 문구의 방 이름 자리: 표준 입력(stdin) 보내기는 '비공개'로 바뀐다.
+        $who = if ($way.Base.Via -eq 'stdin') { '비공개' } else { $SimRoom }
+        $shown = if ($way.Base.Via -eq 'stdin') { '-' } else { $SimRoom }
+        # 지금 제품은 stdin 보내기에서 가드 안내를 일반 오류 문구로 바꿔 보인다.
+        $guardMsg = { param($key) if ($way.Base.Via -eq 'stdin') { 'error.unexpected' } else { $key } }
+        $send += New-SimCase "ok $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Msg = 'send.confirmed'; MsgArgs = @($shown) }
+        $send += New-SimCase "ok empty-room $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Msg = 'send.confirmed'; MsgArgs = @($shown); World = @{ MessageCount = 0 } }
+        foreach ($effect in 'lost', 'altered', 'otherAfter', 'otherInstead', 'twice', 'historyChanged', 'historyRemoved') {
+            $send += New-SimCase "mismatch=$effect $($way.Label)" $way.Base @{ Exit = '2'; Sent = 1; Msg = 'send.unknownResult'; World = @{ SendEffect = $effect } }
+        }
+        $send += New-SimCase "interrupted-after-paste $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.unknownResult'; World = @{ Status = @{ 'room:Enter' = 4 } } }
+        $send += New-SimCase "title-changed-before-paste $($way.Label)" $way.Base @{ Exit = '2'; Msg = (& $guardMsg 'guard.titleMismatch'); MsgArgs = @($SimRoom); World = @{ Status = @{ 'room:Ctrl+V' = 2 } } }
+        $send += New-SimCase "draft-present $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.draftFound'; World = @{ InputState = 'draft' } }
+        $send += New-SimCase "no-input-focus $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.noInputFocus'; World = @{ FocusOk = $false } }
+        $send += New-SimCase "baseline-fails $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.baselineFailed'; World = @{ BaselineFails = $true } }
+        $send += New-SimCase "room-already-open $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.alreadyOpen'; RoomLeft = 1; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 210 $script:SimRoom)) } }
+        $send += New-SimCase "logged-out $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'room.unknownScreen'; World = @{ Login = 'loggedOut' } }
+        $send += New-SimCase "not-running $($way.Label)" $way.Base @{ Exit = '3'; NoKeys = $true; Msg = 'room.mainNotFound'; Before = { param($w) $w.Windows.Clear() } }
+        $send += New-SimCase "covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 } }
+        $send += New-SimCase "covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = (& $guardMsg 'guard.notForeground'); World = @{ Covered = @([long]100); Fg = [long]1 } }
+        $send += New-SimCase "unverified-version $($way.Label)" $way.Base @{ Exit = '4'; NoKeys = $true; Msg = 'error.sendLocked'; World = @{ Mode = 'readonly' } }
+        $send += New-SimCase "normal-room $($way.Label)" $way.Base @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } }
+        $send += New-SimCase "dry-run $($way.Label)" $way.Base @{ Exit = '0'; NoKeys = $true; Msg = 'send.preview'; MsgArgs = @($shown); DryRun = $true }
+        $send += New-SimCase "no-yes $($way.Label)" $way.Base @{ Exit = '1'; NoKeys = $true; Msg = 'send.confirmRequired'; NoYes = $true }
+        $send += New-SimCase "resend-same-attempt $($way.Label)" $way.Base @{ Exit = '0,2'; Sent = 1; Msg = 'send.attemptRepeated'; Then = { param($w) Step-SimClock 100000 } }
+        $send += New-SimCase "other-run-holds-lock $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.locked'; LockHeld = $true }
+    }
+    $send += New-SimCase 'ai-without-attempt-id' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'send.attemptInvalid'; NoId = $true }
+    $send += New-SimCase 'ai-without-ai-send-permission' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiSend = $false } }
+    $send += New-SimCase 'ai-without-no-draft-flag' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'send.draftUnknown'; Room = @{ NoDraft = $false } }
+    $send += New-SimCase 'human-says-input-not-empty' @{ Cmd = 'send'; Via = 'file'; Human = $true } @{ Exit = '2'; Msg = 'send.draftNotConfirmed'; World = @{ EmptyAnswer = $false } }
+    $send += New-SimCase 'human-option-with-stdin' @{ Cmd = 'send'; Via = 'stdin'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
+    It '보내기(가짜 환경): <name>' -TestCases $send { param($name, $c) Assert-SimScene $c }
+
+    $locked = @()
+    foreach ($way in $ways) {
+        foreach ($extra in 'yes', 'dry-run', 'no-yes') { $locked += @{ name = "$($way.Label) $extra"; way = $way.Base; extra = $extra } }
+    }
+    It '제품 상태에서는 send 가 잠겨 있다: <name>' -TestCases $locked {
+        param($name, $way, $extra)
+        $sim = $global:KitSim
+        $sim.Scenes++; $sim.RealCalls = 0; $sim.LockHeld = $false; $sim.Redirected = [bool]$way.Redirected; $sim.Out.Clear(); $sim.W = New-SimWorld
+        $script:SendReadyApproved | Should Be $false
+        (@(Get-SendUnmetReadyConditions) -contains 'Approval') | Should Be $true
+        [bool](& (Get-DefaultSendProvider).Ready) | Should Be $false
+        $argvExtra = @('--attempt-id', 'sim-1')
+        if ($extra -eq 'yes') { $argvExtra += '--yes' }
+        if ($extra -eq 'dry-run') { $argvExtra += '--dry-run' }
+        if ($way.Human) { $argvExtra += '--human' }
+        Use-TempHome {
+            Set-SimConfig @{ Type = 'self'; AiRead = $true; AiSend = $true; NoDraft = $true }
+            $argv = @('--room', $script:SimRoom) + $argvExtra
+            if ($way.Via -eq 'stdin') { $sim.Body = $script:SimMark; $argv += '--stdin' }
+            else {
+                $file = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'body.txt')
+                [System.IO.File]::WriteAllText($file, $script:SimMark, (New-Object System.Text.UTF8Encoding($false)))
+                $argv += @('--file', $file)
+            }
+            $script:simExit = Invoke-SendCommand -Argv $argv
+        }
+        $script:simExit | Should Be 3
+        $sim.RealCalls | Should Be 0
+        $sim.W.Keys.Count | Should Be 0
+        @($sim.Out.ToArray() | Where-Object { $_.Contains($script:SimRoom) -or $_.Contains($script:SimMark) }).Count | Should Be 0
+    }
+
+    It '장면 수는 200건 이상이다' {
+        ($global:KitSim.Scenes -ge 200) | Should Be $true
+    }
+}
+
+Remove-Variable -Name KitSim -Scope Global
