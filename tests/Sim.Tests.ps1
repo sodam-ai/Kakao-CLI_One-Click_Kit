@@ -5,6 +5,8 @@
 # AI 의 표준 입력 보내기(--stdin, 방 이름 비공개)는 예외 없이 0건이어야 한다.
 $libs = @('Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
 . "$PSScriptRoot\_Load.ps1"
+# 로그인·잠금 화면의 구조 이름은 가정값이다(한곳에 모아 둔 파일).
+. "$PSScriptRoot\fixtures\AssumedScreens.ps1"
 
 # 전역 KitSim 에 원래 값이 있으면 보관했다가, 시험이 예외로 멈춰도 파일 끝의 finally 에서 되돌린다.
 $SimHadGlobal = Test-Path -LiteralPath 'variable:global:KitSim'
@@ -188,8 +190,8 @@ $SimRoomProvider = @{
         param($h)
         $w = $global:KitSim.W
         $names = switch ($w.Login) {
-            'loggedOut' { @('EVA_ChildWindow') }
-            'locked' { @('LockModeView_1') }
+            'loggedOut' { $script:AssumedScreenNames.loggedOut }
+            'locked' { $script:AssumedScreenNames.locked }
             'friendsTab' { @('OnlineMainView_1', 'ContactListView_1') }
             default { @('OnlineMainView_1', 'ChatRoomListView_1', $(if ($w.Search) { 'SearchListCtrl_1' } else { 'ChatRoomListCtrl_1' })) }
         }
@@ -327,7 +329,19 @@ function Invoke-SimScene($Case) {
                     if (Test-Path -LiteralPath $file) { [System.IO.File]::Delete($file) }
                 }
             }
-            if ($run -eq 1 -and $Case.Then) { & $Case.Then $sim.W }
+            if ($run -eq 1 -and $Case.Then) {
+                & $Case.Then $sim.W
+                # 재시도 직전 값: 두 번째 호출이 실제로 한 일만 따로 센다.
+                $base = @{ Opened = $sim.W.RoomOpened; Closed = $sim.W.RoomClosed; Enter = @($sim.W.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count; Out = $sim.Out.Count }
+            }
+        }
+        if ($Case.Then) {
+            $result.Retry = @{
+                Opened = $sim.W.RoomOpened - $base.Opened
+                Closed = $sim.W.RoomClosed - $base.Closed
+                Enter  = @($sim.W.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count - $base.Enter
+                Out    = @($sim.Out.ToArray() | Select-Object -Skip $base.Out)
+            }
         }
         $files = Read-SimArtifacts
         $exportsDir = [System.IO.Path]::Combine($data, 'exports')
@@ -422,6 +436,13 @@ function Assert-SimScene($Case) {
             ('{0},{1}' -f $r.Opened, $r.Closed) | Should Be ('{0},{0}' -f $once)
             @($r.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count | Should Be $once
             if ($Case.Cmd -eq 'open' -and $once -eq 1) { ($r.Out -ccontains (Get-Msg -Key 'open.done' -FormatArgs @($script:SimRoom))) | Should Be $true }
+        }
+        # 다시 시도해 성공하는 장면: 두 번째 호출만 보고 방을 한 번 열고 닫았는지(Enter 1번)와 완료 안내를 확인한다.
+        if ($Case.Then -and ([string]$Case.Exit).EndsWith(',0')) {
+            ('{0},{1},{2}' -f $r.Retry.Opened, $r.Retry.Closed, $r.Retry.Enter) | Should Be '1,1,1'
+            $done = 'open.done'; $doneArgs = @($script:SimRoom)
+            if ($Case.Cmd -eq 'export') { $done = 'export.done'; $doneArgs = @($script:SimRoom, 3) }
+            (@($r.Retry.Out) -ccontains (Get-Msg -Key $done -FormatArgs $doneArgs)) | Should Be $true
         }
     }
     $left = 0; if ($Case.RoomLeft) { $left = $Case.RoomLeft }
@@ -550,7 +571,7 @@ Describe '압축 시험(가짜 카카오톡)' {
             $click += New-SimCase "main-covered click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; Said = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = $ms } }
         }
         foreach ($ms in $null, 119000, 130000) {
-            $click += New-SimCase "main-covered timeout click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Said = 1; NoKeys = $true; Msg = 'guard.notForeground'; Reason = $(if ($cmd.Base.Cmd -eq 'export') { 'type-KakaoGuardException' }); World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = $ms } }
+            $click += New-SimCase "main-covered timeout click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Said = 1; NoKeys = $true; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = $ms } }
         }
         $click += New-SimCase "main-covered flicker $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 1000; Flicker = $true } }
     }
@@ -560,7 +581,7 @@ Describe '압축 시험(가짜 카카오톡)' {
         foreach ($ms in 500, 20000, 115000) {
             $click += New-SimCase "room-covered click=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; Said = 1; World = @{ ClickAfterMs = $ms; After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
         }
-        $click += New-SimCase "room-covered timeout $($cmd.Label)" $cmd.Base @{ Exit = '2'; Said = 1; Msg = 'guard.notForeground'; Reason = 'type-KakaoGuardException'; World = @{ After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
+        $click += New-SimCase "room-covered timeout $($cmd.Label)" $cmd.Base @{ Exit = '2'; Said = 1; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
     }
     It '창 가림·클릭 대기: <name>' -TestCases $click { param($name, $c) Assert-SimScene $c }
 
@@ -588,7 +609,7 @@ Describe '압축 시험(가짜 카카오톡)' {
     foreach ($step in 'main:Ctrl+F', 'main:Ctrl+V', 'main:Enter', 'room:Ctrl+S', 'dlg:Ctrl+V', 'dlg:Enter') {
         foreach ($code in 1, 2, 3, 4, 5, 9) {
             $title = if ($step.StartsWith('main')) { '카카오톡' } elseif ($step.StartsWith('room')) { $SimRoom } else { '다른 이름으로 저장' }
-            $case = @{ Cmd = 'export'; Exit = '2'; Reason = 'type-KakaoGuardException'; World = @{ Status = @{ $step = $code } } }
+            $case = @{ Cmd = 'export'; Exit = '2'; Reason = $guardKeys[$code]; World = @{ Status = @{ $step = $code } } }
             $case.Msg = $guardKeys[$code]; $case.MsgArgs = @($title)
             $errors += New-SimCase "guard=$code at $step" $case @{}
         }
@@ -637,7 +658,7 @@ Describe '압축 시험(가짜 카카오톡)' {
         $restart += New-SimCase "not-running-then-started $($cmd.Label)" $cmd.Base @{ Exit = '3,0'; Msg = 'room.mainNotFound'; Before = $quit; Then = $start }
         $restart += New-SimCase "locked-then-unlocked $($cmd.Label)" $cmd.Base @{ Exit = '2,0'; Msg = 'room.unknownScreen'; World = @{ Login = 'locked' }; Then = { param($w) $w.Login = 'loggedIn' } }
         $restart += New-SimCase "quit-after-enter-then-restart $($cmd.Label)" $cmd.Base @{ Exit = '3,0'; Msg = 'room.openTimeout'; MsgArgs = @($SimRoom); World = @{ After = @{ 'main:Enter' = $quit } }; Then = $start }
-        $restart += New-SimCase "restarted-during-click-wait $($cmd.Label)" $cmd.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.notForeground'; World = @{ Covered = @([long]100); Fg = [long]1; After = @{} }; Before = { param($w) Add-SimTimer 3000 { param($x) $x.Windows.Clear(); [void]$x.Windows.Add((New-SimWindow 111 '카카오톡')); $x.Fg = [long]111 } } }
+        $restart += New-SimCase "restarted-during-click-wait $($cmd.Label)" $cmd.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.clickWaitTimeout'; World = @{ Covered = @([long]100); Fg = [long]1; After = @{} }; Before = { param($w) Add-SimTimer 3000 { param($x) $x.Windows.Clear(); [void]$x.Windows.Add((New-SimWindow 111 '카카오톡')); $x.Fg = [long]111 } } }
         $restart += New-SimCase "other-run-holds-lock $($cmd.Label)" $cmd.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.locked'; LockHeld = $true }
     }
     foreach ($cmd in $SimExports) {
@@ -658,15 +679,16 @@ Describe '압축 시험(가짜 카카오톡)' {
         # 안내 문구의 방 이름 자리: 표준 입력(stdin) 보내기는 '비공개'로 바뀐다.
         $who = if ($way.Base.Via -eq 'stdin') { '비공개' } else { $SimRoom }
         $shown = if ($way.Base.Via -eq 'stdin') { '-' } else { $SimRoom }
-        # 지금 제품은 stdin 보내기에서 가드 안내를 일반 오류 문구로 바꿔 보인다.
-        $guardMsg = { param($key) if ($way.Base.Via -eq 'stdin') { 'error.unexpected' } else { $key } }
         $send += New-SimCase "ok $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Msg = 'send.confirmed'; MsgArgs = @($shown) }
         $send += New-SimCase "ok empty-room $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Msg = 'send.confirmed'; MsgArgs = @($shown); World = @{ MessageCount = 0 } }
         foreach ($effect in 'lost', 'altered', 'otherAfter', 'otherInstead', 'twice', 'historyChanged', 'historyRemoved') {
             $send += New-SimCase "mismatch=$effect $($way.Label)" $way.Base @{ Exit = '2'; Sent = 1; Msg = 'send.unknownResult'; World = @{ SendEffect = $effect } }
         }
         $send += New-SimCase "interrupted-after-paste $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.unknownResult'; World = @{ Status = @{ 'room:Enter' = 4 } } }
-        $send += New-SimCase "title-changed-before-paste $($way.Label)" $way.Base @{ Exit = '2'; Msg = (& $guardMsg 'guard.titleMismatch'); MsgArgs = @($SimRoom); World = @{ Status = @{ 'room:Ctrl+V' = 2 } } }
+        # 붙여넣기 직전의 가드 실패: 표준 입력 보내기도 원인별 문구를 보인다.
+        foreach ($code in 1, 2, 3, 4, 5, 9) {
+            $send += New-SimCase "guard=$code before-paste $($way.Label)" $way.Base @{ Exit = '2'; Msg = $guardKeys[$code]; MsgArgs = @($who); Reason = $guardKeys[$code]; World = @{ Status = @{ 'room:Ctrl+V' = $code } } }
+        }
         $send += New-SimCase "draft-present $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.draftFound'; World = @{ InputState = 'draft' } }
         $send += New-SimCase "no-input-focus $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.noInputFocus'; World = @{ FocusOk = $false } }
         $send += New-SimCase "baseline-fails $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.baselineFailed'; World = @{ BaselineFails = $true } }
@@ -674,7 +696,7 @@ Describe '압축 시험(가짜 카카오톡)' {
         $send += New-SimCase "logged-out $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'room.unknownScreen'; World = @{ Login = 'loggedOut' } }
         $send += New-SimCase "not-running $($way.Label)" $way.Base @{ Exit = '3'; NoKeys = $true; Msg = 'room.mainNotFound'; Before = { param($w) $w.Windows.Clear() } }
         $send += New-SimCase "covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 } }
-        $send += New-SimCase "covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = (& $guardMsg 'guard.notForeground'); World = @{ Covered = @([long]100); Fg = [long]1 } }
+        $send += New-SimCase "covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ Covered = @([long]100); Fg = [long]1 } }
         $send += New-SimCase "unverified-version $($way.Label)" $way.Base @{ Exit = '4'; NoKeys = $true; Msg = 'error.sendLocked'; World = @{ Mode = 'readonly' } }
         $send += New-SimCase "normal-room $($way.Label)" $way.Base @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } }
         $send += New-SimCase "dry-run $($way.Label)" $way.Base @{ Exit = '0'; NoKeys = $true; Msg = 'send.preview'; MsgArgs = @($shown); DryRun = $true }
@@ -722,7 +744,7 @@ Describe '압축 시험(가짜 카카오톡)' {
         $out = @($sim.Out.ToArray())
         # 잠금 사유: 화면의 '아직 열리지 않았다' 안내와 기록의 종료 코드 3 한 줄.
         ($out -ccontains (Get-Msg -Key 'send.notReady')) | Should Be $true
-        @($script:simFiles.Log | Where-Object { $_.EndsWith('stopped exit=3') }).Count | Should Be 1
+        @($script:simFiles.Log | Where-Object { $_.EndsWith('stopped exit=3 reason=send.notReady') }).Count | Should Be 1
         # 화면·기록·그 밖의 파일 어디에도 방 이름·대화 표식이 없다(예외 없음).
         Get-SimLeakCount @{ Out = $out; Log = $script:simFiles.Log; Other = $script:simFiles.Other } $true | Should Be 0
     }

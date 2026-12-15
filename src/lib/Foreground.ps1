@@ -46,7 +46,8 @@ function Wait-KakaoForeground {
                 & $Provider.Say (Get-Msg -Key 'wait.clickKakao' -FormatArgs @([int]($script:ForegroundMaxWaitMs / 1000)))
             }
         }
-        if (($now - $start) -ge $script:ForegroundMaxWaitMs) { throw (New-GuardError -Key 'guard.notForeground') }
+        # 시간 초과는 "맨 앞이 아님"과 다른 코드를 쓴다: 기록과 안내에서 클릭을 기다리다 멈춘 것인지 구별한다.
+        if (($now - $start) -ge $script:ForegroundMaxWaitMs) { throw (New-GuardError -Key 'guard.clickWaitTimeout') }
         & $Provider.Sleep $script:ForegroundPollMs
     }
 }

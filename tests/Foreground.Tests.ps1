@@ -51,6 +51,7 @@ Describe 'Foreground: 카카오톡이 맨 앞이 될 때까지 입력 0 으로 �
         $e = Get-ThrownError { Wait-KakaoForeground -Hwnd 20 -Provider $f.Provider }
         $e.GetType().Name | Should Be 'KakaoGuardException'
         $e.ExitCode | Should Be 2
+        $e.Data['kitReason'] | Should Be 'guard.clickWaitTimeout'
         ($f.Ms -ge 120000) | Should Be $true
         ($f.Ms -lt 120500) | Should Be $true
         $f.Said | Should Be 1

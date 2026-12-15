@@ -131,6 +131,12 @@ Describe 'InputProbe: 메인 창 화면 판정 (읽기만, 이름 뒤의 번호�
         ConvertTo-MainScreenState -Names @('OnlineMainView_0x0', 'ChatRoomListView', 'ChatRoomListCtrl') | Should Be 'other'
     }
 
+    It 'says unknown for the assumed login and lock screen structures, so nothing is typed there (assumed values, not read from the real app)' {
+        . (Join-Path $here 'fixtures\AssumedScreens.ps1')
+        (@($AssumedScreenNames.Keys | Sort-Object) -join ',') | Should Be 'locked,loggedOut'
+        foreach ($screen in $AssumedScreenNames.Keys) { ConvertTo-MainScreenState -Names $AssumedScreenNames[$screen] | Should Be 'unknown' }
+    }
+
     It 'never throws and answers unknown for handles that are not a window' {
         foreach ($h in 0, -5, 999999999) { Get-KakaoMainScreen -Hwnd $h | Should Be 'unknown' }
     }
