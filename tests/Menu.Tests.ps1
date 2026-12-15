@@ -172,7 +172,7 @@ Describe '번호 메뉴 명령 연결' {
     It '더 보기에서 실제 버전과 도움말을 표시한다' {
         Use-TempHome {
             Set-TestConsent
-            (Invoke-TestMenu @(7,1)).Text | Should Match '카카오톡 키트 1\.0\.0'
+            (Invoke-TestMenu @(7,1)).Text | Should Match '카카오톡 키트 1\.1\.0'
             (Invoke-TestMenu @(7,3)).Text | Should Match '카카오톡 키트 사용법'
         }
     }

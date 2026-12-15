@@ -5,11 +5,11 @@
 
 > **Current status: under development. This is not yet a finished tool for everyday use.**
 >
-> - **What works now:** showing the version, help and status, giving consent, managing the allowed rooms, opening an allowed room only to check its window title and close it (`kakao open`, checked only a few times on the real KakaoTalk), and reading and searching kept chats (`read` and `search` were tested only with synthetic fake chat files). `kakao export`, which saves a chat, was run by a person on the real KakaoTalk (26.10.0.5364) in a test room with only the owner in it and **succeeded three times** (2026-12-05, 12-08 and 12-09). Repeat stability, long chats and other rooms were not checked, and because this version is not on the tested list only a person (`--human`) can run it.
+> - **What works now:** showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`), `--json` output on the lookup commands, `uninstall` that removes only what the kit created (removal tested only in temporary folders), guidance text for `login` and `update`, opening an allowed room only to check its window title and close it (`kakao open`, checked only a few times on the real KakaoTalk), and reading and searching kept chats (`read` and `search` were tested only with synthetic fake chat files). `kakao export`, which saves a chat, was run by a person on the real KakaoTalk (26.10.0.5364) in a test room with only the owner in it and **succeeded three times** (2026-12-05, 12-08 and 12-09). Repeat stability, long chats and other rooms were not checked, and because this version is not on the tested list only a person (`--human`) can run it.
 > - **Limitations** Sending is locked. Export is unavailable from the menu.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](#legal).
 
-Document date: 2026-12-15 · 977 declared automated tests (more cases actually run, [Chapter 18](#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-15 · kit version 1.1.0 (pre-release, [what changed](CHANGELOG.md)) · 977 declared automated tests (the full run on 2026-12-15 actually ran 1386, [Chapter 18](#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
 - In this document `kakao` is shorthand. You actually type `.\kakao.cmd`. The reason is in [Chapter 6](#run).
@@ -19,7 +19,7 @@ Document date: 2026-12-15 · 977 declared automated tests (more cases actually r
 
 | What you may wonder | Answer |
 |---|---|
-| Commands you can use now | `version`, `help`, `status`, `consent`, `rooms`, `menu`, `open`, `export`, `read`, `search`, `send`, `login` and `update` are connected (`login` and `update` only show a notice). Of these, `menu`, `open`, `export`, `send`, `read`, `search` and `rooms add/remove/set` run only after a person has agreed with `kakao consent --human`. Even though they are connected, `send` is locked, `export` has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and `read` and `search` only read files kept by `export` (Chapter 8). |
+| Commands you can use now | `version`, `help`, `status`, `consent`, `rooms`, `menu`, `open`, `export`, `read`, `search`, `send`, `login`, `update` and `uninstall` are connected (`login` and `update` only show a notice, and the removal of `uninstall` was tested only in temporary folders). Of these, `menu`, `open`, `export`, `send`, `read`, `search` and `rooms add/remove/set` run only after a person has agreed with `kakao consent --human`. Even though they are connected, `send` is locked, `export` has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and `read` and `search` only read files kept by `export` (Chapter 8). |
 | Sending messages, reading chats | **Not recommended for everyday use yet.** Sending is locked on purpose, and `export`, which saves chats, has been tested with fake parts and has succeeded three times on the real KakaoTalk, nothing more (Chapter 2). |
 | Setup and preparation | Copy the folder and you are done. No installer, no sign-up, no administrator rights and no internet are needed (Chapters 3-4). |
 | Who uses it | As the owner decided, it is used **for personal use only**. It is tested only with your own account, on your own computer, in a room where you are alone, and it is not published, distributed or sold (Chapter 17). |
@@ -192,7 +192,7 @@ If you received the folder directly by USB or as a compressed file, install it w
 
 ### How to update
 
-There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The `v1.0.0` pre-release under Releases on GitHub was updated on 2026-12-14 (with hidden room names in the error report and a change that closes no window and stops when a new window with a non-empty title different from the target room is detected after Enter, untitled windows excluded; 793 tests). Changes made to `main` after that are not in it until it is updated again; the base commit written in the release description shows what it contains.
+There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.1.0` (2026-12-15). The base commit written in its release description shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean).
 
 ### How to uninstall
 
@@ -212,7 +212,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.0.0
+카카오톡 키트 1.1.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -220,9 +220,9 @@ First check that the kit displays its version. Without prior consent, the kit ex
 
 4. If the menu opens, press `0` on its main screen. At the last prompt, press any key to close the window.
 
-The `1.0.0` on screen is just a number inside the code; it does not mean development is finished. If it does not look like the above, see [Chapter 15](#troubleshooting).
+The `1.1.0` on screen is just a number inside the code (a pre-release); it does not mean development is finished. If it does not look like the above, see [Chapter 15](#troubleshooting).
 
-To do the same check with a command: click the address bar at the top of File Explorer, type `cmd` and press Enter; a black window opens in that folder. Type `.\kakao.cmd version` there and press Enter, and `카카오톡 키트 1.0.0` (KakaoTalk Kit 1.0.0) appears.
+To do the same check with a command: click the address bar at the top of File Explorer, type `cmd` and press Enter; a black window opens in that folder. Type `.\kakao.cmd version` there and press Enter, and `카카오톡 키트 1.1.0` (KakaoTalk Kit 1.1.0) appears.
 
 ### If you are new to computers (5 basic actions)
 
@@ -315,7 +315,7 @@ How to check: in cmd type `echo %errorlevel%`, in PowerShell type `$LASTEXITCODE
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.0.0` (exit code 0).
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.1.0` (exit code 0).
 - Double-click `시작.bat` to see the version, followed by the menu or instructions for giving consent.
 - Typing only `.\kakao.cmd` with no command prints `명령이 없습니다. 지금 쓸 수 있는 명령: version (버전 보기), status (점검), rooms (허용 방 관리), open (방 열기 확인), export (대화 저장), read (대화 읽기), search (대화 찾기), send (보내기, 지금은 잠겨 있음), consent (사용 동의), menu (번호 선택), uninstall (제거 미리보기), login (로그인 안내), update (업데이트 안내), help (도움말). 자세한 설명은 kakao help` ("There is no command. Commands you can use now: version (show the version), status (check), rooms (manage allowed rooms), open (check opening a room), export (save a chat), read (read a chat), search (search a chat), send (send; locked for now), consent (give consent to use), menu (select an item), uninstall (preview a removal), login (login notice), update (update notice), help. For details: kakao help.") (exit code 1).
 - Typing an unknown command prints `알 수 없는 명령입니다: <what you typed>  (지금 쓸 수 있는 명령: version, status, rooms, open, export, read, search, send, consent, menu, uninstall, login, update, help. 자세한 설명은 kakao help)` ("Unknown command: ... (commands you can use now: version, status, rooms, open, export, read, search, send, consent, menu, uninstall, login, update, help. For details: kakao help)") (exit code 1).
@@ -483,7 +483,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 
 | Command | Status | What it does | Step |
 |---|---|---|---|
-| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.0.0`. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |
+| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.1.0`. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |
 | `kakao help` | ✅ Available | Shows the commands you can use. Does not touch KakaoTalk, the settings or the records. Adding any word after it is exit code 1. | 11 |
 | `kakao open --room <room> [--human]` | ✅ Command connected (checked once for real) | Opens a room that is word for word on the allowed list, checks that the window title is exactly the room name, and closes the window if the kit opened it (a window that was already open is left alone). It writes and sends nothing and moves only within the allowed keys (`Ctrl+F`, `Ctrl+V`, `Enter`, and `Esc` only to close the search in the main window). Without `--human` it is treated as an AI and refused when the room's AI-reading switch is off. Through this command it passed once in real KakaoTalk on 2026-11-15 (one test room, open → check title → close, exit code 0, the window list was the same as at the start afterwards). It was one run only, so repeat stability, 150% scaling, other tabs and ordinary rooms are unconfirmed. It does not run without consent to use (`kakao consent`). | 7 |
 | `kakao consent [--human]` | ✅ Available (automated tests pass; a consent record was found on the development PC, and the record does not say who typed it) | Without options it only shows the consent state. With `--human`, a person at the keyboard reads the five notice lines and records consent only by typing `동의합니다` exactly (any other input is refused, and automated execution is refused). Without consent, `open`, `send`, `export`, `read`, `search`, `menu` and `rooms add/remove/set` stop before running with exit code 1, while `version`, `help`, `status`, `rooms list`, `consent`, `uninstall`, `login` and `update` work without consent. It does not operate KakaoTalk. | 12 |
@@ -597,7 +597,7 @@ Double-click 시작.bat
   -> call kakao.cmd version
        -> powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -> the router (Invoke-KakaoCommand) recognises 'version'
-            -> prints "카카오톡 키트 1.0.0", exit code 0
+            -> prints "카카오톡 키트 1.1.0", exit code 0
   -> on success, run kakao.cmd menu
        -> show the menu after consent or explain how to give consent
   -> print "Press any key to close" (in Korean) and wait
@@ -814,6 +814,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 (kit folder)
 ├─ README.md / README.html          Korean guide
 ├─ README.en.md / README.en.html    English guide (this document)
+├─ CHANGELOG.md                     What changed in each version, in plain words (in Korean)
 ├─ AGENTS.md                        Safety, testing and commit rules for AI agents
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
@@ -843,6 +844,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 |---|---|---|
 | Guide (Korean) | [README.md](README.md) | The Korean guide. Its html version is README.html in the same folder. |
 | Guide (English, this document) | [README.en.md](README.en.md) | The English guide. The html with the same content is README.en.html. |
+| Change record | [CHANGELOG.md](CHANGELOG.md) | What changed in each version, in plain words (in Korean, newest first). A shorter summary than Chapter 14 of this guide. |
 | AI agent instructions | [AGENTS.md](AGENTS.md) | Safety rules and testing and commit procedures for AI agents to read before editing the kit (in Korean). |
 | License | [LICENSE](LICENSE) | Full text of the Apache License 2.0 (owner: SoDam AI Studio) |
 | Design document | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | What is built and why, safety rules, decisions made (written in Korean; preserved record) |
@@ -876,6 +878,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 | Period | Main flow |
 |---|---|
+| 2026-12-15 | Preparing the pre-release `v1.1.0`: the kit version number went from `1.0.0` to `1.1.0` (so `kakao version` shows `카카오톡 키트 1.1.0`), a new `CHANGELOG.md` tells in plain words what changed in each version, and the release notes in this guide were revised. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. Apart from the number, behavior is the same. Declared tests stay at 977 |
 | 2026-12-15 | Tests and documentation only (product code unchanged): the compressed simulation gained 6 scenes for the click wait in the input-box check after the room is opened (it goes on after a click, and stops with no input if there is none within 120 seconds; scenes 413 → 419), test file paths now use `Path.Combine`, and the documentation says plainly that the click wait means "2 seconds in a row in front within 120 seconds". Declared tests stay at 977 |
 | 2026-12-15 | When a stop comes from a safety check, the log of `export`, `send` and `open` now carries a per-cause code (for example `reason=guard.clickWaitTimeout`), running out of the click wait has its own message, and AI sending from standard input shows the message for the cause instead of the general error. `open` started writing a log line when it stops. Fake-part tests only. Tests 975 → 977 |
 | 2026-12-15 | Added `kakao update` and connected item 2 of the menu's "More" screen: it only tells you how to change to a new version (`시작.bat` in the new folder, or `git pull` if you got it with git). It does not download, run, update itself or check for the latest version. `help` no longer has an "in preparation" line. There is nothing to check on the real app. Tests 960 → 964 |
@@ -1814,7 +1817,7 @@ There is **no** build step that compiles or bundles. The script files are run as
 - Branches: nothing is pushed straight to the default branch `main`; work goes from a working branch through a pull request (PR).
 - What is not uploaded: session records, checkpoints (`CHECKPOINT.md`), development-tool folders (`.remember`, `.sodam-re`, `.sodam-agent` and others) and secret values (`.env`, key files) are excluded by `.gitignore`.
 - Line-ending rules: `.gitattributes` fixes `.bat` and `.cmd` to CRLF and the other text files to LF. This is so that the tests give the same result whatever the git settings of the receiving PC are.
-- Release: on 2026-11-15, one **pre-release `v1.0.0`** was created in the private repository (at the user's request). It is a snapshot for the owner's own use on this PC and is not distribution to others. On 2026-11-16, 2026-11-29, 2026-12-11 (twice: daytime and evening), 2026-12-13 and 2026-12-14 the tag `v1.0.0` was moved to the `main` of that time and the description was rewritten (the number shown by `kakao version` stays `1.0.0`). Because the tag was moved, a repository copied earlier needs `git fetch --tags --force` to match. A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
+- Release: the current pre-release is `v1.1.0` (2026-12-15). It is a pre-release in the private repository, a snapshot for the owner's own use on this PC and not distribution to others. The base commit written in the release description shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished.
 
 ### Development rules (enforced by the automated tests)
 
