@@ -28,7 +28,7 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
         }
     }
 
-    It 'does not ask for consent for the commands on the fixed exempt list: version, help, status, consent itself, login, update, uninstall, rooms list, path status|add|remove (and an empty call)' {
+    It 'does not ask for consent for the commands on the fixed exempt list: version, help, status, consent itself, login, update, uninstall (preview), rooms list, path status (and an empty call)' {
         foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('login'), @('update'), @('uninstall'), @('uninstall', '--json'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('path', 'status'), @('path', 'status', '--json'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $false
         }
