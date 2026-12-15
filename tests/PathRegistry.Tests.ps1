@@ -57,9 +57,19 @@ function Set-FakeRawValue($Settings, [string]$Name, $Value, [string]$Kind) {
     finally { $handle.Dispose() }
 }
 
+# 가짜 PATH 에 감싼 함수를 거치지 않고 직접 쓴다("다른 프로그램이 바꿨다"를 흉내 낼 때 쓴다). 시험 전용 키가 아니면 거절한다.
+function Set-FakePathRaw($Settings, [string]$Value, [string]$Kind = 'ExpandString') {
+    if ($Settings.EnvironmentKey -notmatch '\AHKCU:\\Software\\KakaoKitTest-[0-9a-f]{32}\\Env\z') { throw '시험 전용 키가 아닙니다' }
+    $handle = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey((Get-KitRegistrySubKey -Path $Settings.EnvironmentKey))
+    try { $handle.SetValue('Path', $Value, [Microsoft.Win32.RegistryValueKind]$Kind) }
+    finally { $handle.Dispose() }
+}
+
 # 실패 주입: 'Write:이름' 또는 'Remove:이름'(그 이름의 쓰기·지우기를 모두 실패시킴), 'Write:이름@2'(그 이름의 두 번째 호출만 실패)를 준다.
+# 'WriteThen:이름'(@N 도 가능)은 실제로 쓴 뒤에 실패시킨다("쓰기는 됐는데 오류가 났다"). 실패가 일어나는 순간 Hook(있으면)을 부른다("그 사이에 다른 프로그램이 바꿨다").
 # 실제 쓰기·지우기 함수를 이 호출 동안만 감싼다(시험 전용 키에만 쓰이는 시험에서만 쓴다). 준비와 확인은 이 호출 밖에서 한다.
-function Invoke-WithRegistryFaults([string[]]$Specs, [scriptblock]$Run) {
+function Invoke-WithRegistryFaults([string[]]$Specs, [scriptblock]$Run, [scriptblock]$Hook = $null) {
+    $script:faultHook = $Hook
     $script:faultSpecs = $Specs
     $script:faultCalls = @{}
     $script:faultOrigWrite = ${function:Write-KitRegistryValue}
@@ -72,12 +82,23 @@ function Invoke-WithRegistryFaults([string[]]$Specs, [scriptblock]$Run) {
     }
     function Write-KitRegistryValue {
         param([string]$Key, [string]$Name, [AllowEmptyString()][string]$Value, [string]$Kind = 'String')
-        if (Test-FaultNow 'Write' $Name) { throw 'injected write fault' }
+        if (Test-FaultNow 'Write' $Name) {
+            if ($null -ne $script:faultHook) { & $script:faultHook }
+            throw 'injected write fault'
+        }
+        if (Test-FaultNow 'WriteThen' $Name) {
+            & $script:faultOrigWrite -Key $Key -Name $Name -Value $Value -Kind $Kind
+            if ($null -ne $script:faultHook) { & $script:faultHook }
+            throw 'injected write-then fault'
+        }
         & $script:faultOrigWrite -Key $Key -Name $Name -Value $Value -Kind $Kind
     }
     function Remove-KitRegistryValue {
         param([string]$Key, [string]$Name)
-        if (Test-FaultNow 'Remove' $Name) { throw 'injected remove fault' }
+        if (Test-FaultNow 'Remove' $Name) {
+            if ($null -ne $script:faultHook) { & $script:faultHook }
+            throw 'injected remove fault'
+        }
         & $script:faultOrigRemove -Key $Key -Name $Name
     }
     & $Run
@@ -471,6 +492,59 @@ Describe '전역 등록(PATH): 등록과 해제' {
         }
     }
 
+    It '기록은 확인용일 뿐이다: 식별자가 그대로여도 기록의 PathEntry 가 키트가 지금 계산한 폴더와 다르거나 원래 값 보관에 그 폴더가 이미 들어 있으면 그 줄을 지우지 않고 path.remove.changed 로 멈춘다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            $breakers = @(
+                { param($x) Write-KitRegistryValue -Key $x.RecordKey -Name 'PathEntry' -Value 'C:\Tools' },
+                { param($x) Write-KitRegistryValue -Key $x.RecordKey -Name 'PathEntry' -Value ($x.Folder + '\sub') },
+                { param($x) Write-KitRegistryValue -Key $x.RecordKey -Name 'PathEntry' -Value $x.Folder.ToUpperInvariant() },
+                { param($x) Write-KitRegistryValue -Key $x.RecordKey -Name 'PathOriginalValue' -Value ('C:\Tools;' + $x.Folder) }
+            )
+            $done = 0
+            foreach ($break in $breakers) {
+                Set-FakePath $s 'C:\Tools'
+                [void](Add-KitPathEntry -Settings $s)
+                $id = (Get-FakeRecord $s 'PathRegistrationId').Value
+                & $break $s
+                $before = Get-FakePath $s
+                $recordBefore = (Get-FakeRecord $s 'PathEntry').Value
+                $broadcasts = $c.Count
+                $e = Get-ThrownError { Remove-KitPathEntry -Settings $s }
+                [string]$e.Data['kitReason'] | Should Be 'path.remove.changed'
+                (Get-FakePath $s).Value | Should BeExactly $before.Value
+                (Get-FakePath $s).Kind | Should Be $before.Kind
+                (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $recordBefore
+                (Get-FakeRecord $s 'PathRegistrationId').Value | Should Be $id
+                (Get-FakeRecord $s 'PathRemovedAt').Exists | Should Be $false
+                $c.Count | Should Be $broadcasts
+                Remove-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry'
+                $done++
+            }
+            $done | Should Be 4
+        }
+    }
+
+    It 'PATH 에 사람이 넣은 C:\Tools 가 있고 기록의 PathEntry 가 C:\Tools 로 바뀌어도(식별자는 그대로) 키트는 그 줄을 지우지 않는다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            Set-FakePath $s 'C:\Tools;C:\Mine'
+            [void](Add-KitPathEntry -Settings $s)
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry' -Value 'C:\Tools'
+            $before = (Get-FakePath $s).Value
+            $e = Get-ThrownError { Remove-KitPathEntry -Settings $s }
+            [string]$e.Data['kitReason'] | Should Be 'path.remove.changed'
+            (Get-FakePath $s).Value | Should BeExactly $before
+            $before | Should BeExactly ('C:\Tools;C:\Mine;' + $s.Folder)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 3
+            $r.Text | Should Be (Get-Msg -Key 'path.remove.changed')
+            $r.Prompts | Should Be 0
+            (Get-FakePath $s).Value | Should BeExactly $before
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly 'C:\Tools'
+        }
+    }
+
     It '등록할 때마다 새 등록 식별자(GUID)를 적고, 해제하면 식별자와 더한 폴더 기록을 지운다' {
         Use-FakePathRegistry {
             param($s)
@@ -558,6 +632,94 @@ Describe '전역 등록(PATH): 등록과 해제' {
             $c.Count | Should Be 0
             (Add-KitPathEntry -Settings $s) | Should Be 'added'
             (Get-KitPathState -Settings $s).State | Should Be 'registered'
+        }
+    }
+
+    It '등록 중 PATH 쓰기가 반영된 뒤 오류가 나면 PATH 를 처음 값·종류로 되돌리고 기록도 되돌리며 path.failed 로 멈춘다(PATH 에 키트 줄이 남지 않는다)' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            Set-FakePath $s 'C:\Tools;%SystemRoot%\system32' 'ExpandString'
+            $e = Invoke-WithRegistryFaults @('WriteThen:Path@1') { Get-ThrownError { Add-KitPathEntry -Settings $s } }
+            [string]$e.Data['kitReason'] | Should Be 'path.failed'
+            (Get-FakePath $s).Value | Should BeExactly 'C:\Tools;%SystemRoot%\system32'
+            (Get-FakePath $s).Kind | Should Be 'ExpandString'
+            (Get-FakeRecord $s 'PathEntry').Exists | Should Be $false
+            (Get-FakeRecord $s 'PathRegistrationId').Exists | Should Be $false
+            (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+            $c.Count | Should Be 0
+            Remove-KitRegistryValue -Key $s.EnvironmentKey -Name 'Path'
+            $e = Invoke-WithRegistryFaults @('WriteThen:Path@1') { Get-ThrownError { Add-KitPathEntry -Settings $s } }
+            [string]$e.Data['kitReason'] | Should Be 'path.failed'
+            (Get-FakePath $s).Exists | Should Be $false
+        }
+    }
+
+    It '등록 중 실패했을 때 그 사이에 다른 프로그램이 PATH 의 값이나 종류를 바꿨다면 PATH 를 건드리지 않고 path.partial 로 멈추며 기록은 그대로 둔다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            $others = @(
+                @{ Value = 'C:\Other;C:\Tools'; Kind = 'ExpandString' },
+                @{ Value = 'C:\Tools;' + 'X'; Kind = 'String' }
+            )
+            foreach ($other in $others) {
+                foreach ($n in 'PathEntry', 'PathRegistrationId', 'PathOriginalKind', 'PathOriginalValue', 'RegisteredAt', 'KitVersion') { Remove-KitRegistryValue -Key $s.RecordKey -Name $n }
+                Set-FakePath $s 'C:\Tools' 'ExpandString'
+                $script:otherChange = $other
+                $e = Invoke-WithRegistryFaults @('WriteThen:Path@1') { Get-ThrownError { Add-KitPathEntry -Settings $s } } -Hook { Set-FakePathRaw $s $script:otherChange.Value $script:otherChange.Kind }
+                [string]$e.Data['kitReason'] | Should Be 'path.partial'
+                (Get-FakePath $s).Value | Should BeExactly $other.Value
+                (Get-FakePath $s).Kind | Should Be $other.Kind
+                (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
+                $c.Count | Should Be 0
+            }
+            $e = Invoke-WithRegistryFaults @('Write:Path@1') { Get-ThrownError { Add-KitPathEntry -Settings $s } } -Hook { Set-FakePathRaw $s 'C:\Changed' 'ExpandString' }
+            [string]$e.Data['kitReason'] | Should Be 'path.partial'
+            (Get-FakePath $s).Value | Should BeExactly 'C:\Changed'
+        }
+    }
+
+    It '해제 중 PATH 쓰기가 반영된 뒤 오류가 나면 PATH 를 처음 값·종류로 되돌리고 기록도 되돌리며 path.failed 로 멈춘다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            Set-FakePath $s 'C:\Tools;%SystemRoot%\system32' 'ExpandString'
+            [void](Add-KitPathEntry -Settings $s)
+            Set-FakePath $s ((Get-FakePath $s).Value + ';C:\After') 'ExpandString'
+            $before = Get-FakePath $s
+            $broadcasts = $c.Count
+            $e = Invoke-WithRegistryFaults @('WriteThen:Path@1') { Get-ThrownError { Remove-KitPathEntry -Settings $s } }
+            [string]$e.Data['kitReason'] | Should Be 'path.failed'
+            (Get-FakePath $s).Value | Should BeExactly $before.Value
+            (Get-FakePath $s).Kind | Should Be 'ExpandString'
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
+            (Get-FakeRecord $s 'PathRemovedAt').Exists | Should Be $false
+            $c.Count | Should Be $broadcasts
+            (Remove-KitPathEntry -Settings $s) | Should Be 'removed'
+        }
+    }
+
+    It '해제 중 실패했을 때 그 사이에 다른 프로그램이 PATH 의 값이나 종류를 바꿨다면 PATH 를 건드리지 않고 path.partial 로 멈추고 기록은 처음 모습으로 두어 다시 해제할 수 있다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            Set-FakePath $s 'C:\Tools'
+            [void](Add-KitPathEntry -Settings $s)
+            $id = (Get-FakeRecord $s 'PathRegistrationId').Value
+            $broadcasts = $c.Count
+            $others = @(
+                @{ Value = 'C:\Tools;C:\Theirs'; Kind = 'ExpandString' },
+                @{ Value = 'C:\Tools'; Kind = 'String' }
+            )
+            foreach ($other in $others) {
+                $script:otherChange = $other
+                $e = Invoke-WithRegistryFaults @('Remove:PathEntry@1') { Get-ThrownError { Remove-KitPathEntry -Settings $s } } -Hook { Set-FakePathRaw $s $script:otherChange.Value $script:otherChange.Kind }
+                [string]$e.Data['kitReason'] | Should Be 'path.partial'
+                (Get-FakePath $s).Value | Should BeExactly $other.Value
+                (Get-FakePath $s).Kind | Should Be $other.Kind
+                (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
+                (Get-FakeRecord $s 'PathRegistrationId').Value | Should BeExactly $id
+                (Get-FakeRecord $s 'PathRemovedAt').Exists | Should Be $false
+                $c.Count | Should Be $broadcasts
+                Set-FakePath $s ('C:\Tools;' + $s.Folder) 'ExpandString'
+            }
         }
     }
 

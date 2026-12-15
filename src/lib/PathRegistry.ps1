@@ -3,10 +3,12 @@
 #   그래서 시험은 시험 전용 키를 넘기고, 시험에서 실제 PATH 에는 쓰지도 읽지도 않는다.
 # - HKCU 밖(컴퓨터 전체 설정)은 거절한다. 환경 변수를 한 번에 바꾸는 시스템 명령은 쓰지 않는다(값이 잘리거나 %변수%가 풀려 버린다).
 # - PATH 값은 원래 종류(REG_EXPAND_SZ 등)와 %변수% 그대로 읽고 쓴다. 더하기 전에 원래 값을 키트 전용 키에 보관한다.
-# - 뺄 때는 키트가 등록 때 적은 글자(PathEntry)와 글자 그대로 같은 한 줄만 뺀다. 같은 폴더의 다른 표기(%변수%·대소문자·끝 역슬래시)나 나중에 사람이 넣은 줄은 건드리지 않는다.
-#   기록이 손상됐거나, 같은 글자가 둘 이상이거나, 닮은 줄만 있어 어느 것이 키트 것인지 모르면 아무것도 바꾸지 않고 멈춘다.
+# - 뺄 때 지울 대상은 기록에 적힌 글자가 아니라 키트가 지금 계산한 자기 폴더(Settings.Folder) 한 줄이다. 기록(PathEntry·식별자·원래 값 보관)은 그 폴더와 글자 그대로 맞을 때만 확인용으로 쓴다.
+#   같은 글자 한 줄만 뺀다. 같은 폴더의 다른 표기(%변수%·대소문자·끝 역슬래시)나 나중에 사람이 넣은 줄은 건드리지 않는다.
+#   기록이 손상됐거나 폴더와 다르거나, 같은 글자가 둘 이상이거나, 닮은 줄만 있어 어느 것이 키트 것인지 모르면 아무것도 바꾸지 않고 멈춘다.
 # - 등록마다 식별자(PathRegistrationId)를 적고, 해제는 확인 질문 전에 읽은 식별자·PATH 값·종류를 잠금 안에서 쓰기 직전에 다시 읽어 대조한다(다르면 멈춤).
-# - 여러 단계 중 하나가 실패하면 이미 바꾼 것을 단계별로 되돌린다. 되돌리기까지 실패하면 path.partial 로 알린다(보장 범위는 설명서 참고).
+# - 여러 단계 중 하나가 실패하면 이미 바꾼 것을 단계별로 되돌린다. PATH 는 '비교 후 교체'로만 되돌린다: 지금 값이 키트가 방금 쓴 값과 글자·종류까지 같을 때만 쓰고,
+#   다르면(다른 프로그램이 그 사이에 바꿈) PATH 를 건드리지 않는다. 되돌리기까지 실패하면 path.partial 로 알린다(보장 범위는 설명서 참고).
 # - 상태는 경로를 밖으로 내지 않는다(registered / notRegistered / stale / unrecorded 네 가지 이름만).
 
 # 실제로 쓰는 레지스트리 위치. 이 두 줄 밖에는 실제 위치를 적지 않는다(시험이 소스를 훑어 확인한다).
@@ -191,7 +193,24 @@ function Restore-KitRecordSnapshot {
     return $ok
 }
 
-# 해제에 쓸 키트 기록을 읽고 검사한다. Status: none(PathEntry 가 없음) | corrupt(있지만 믿을 수 없음) | valid(Entry, Id, OriginalKind, OriginalValue 포함).
+# PATH 를 '비교 후 교체'로만 되돌린다. 지금 값이 처음 값(Original)이면 'unchanged'(쓸 것 없음), 키트가 방금 쓴 값(Written)이면 처음 값으로 되돌리고 'restored',
+# 둘 다 아니면(다른 프로그램이 바꿨다) 건드리지 않고 'foreign', 읽거나 쓰다 실패하면 'failed'. 값은 있는지·종류·글자까지 그대로 비교한다.
+# 비교와 쓰기 사이는 잠글 수 없다: 그 짧은 틈에 다른 프로그램이 바꾸는 것까지는 막지 못한다(설명서 참고).
+function Restore-KitPathValue {
+    param([Parameter(Mandatory)][hashtable]$Settings, [Parameter(Mandatory)][hashtable]$Written, [Parameter(Mandatory)][hashtable]$Original)
+    try {
+        $now = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+        if (Test-KitSameRegistryValue -A $now -B $Original) { return 'unchanged' }
+        if (-not (Test-KitSameRegistryValue -A $now -B $Written)) { return 'foreign' }
+        if ([bool]$Original.Exists) { Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value ([string]$Original.Value) -Kind ([string]$Original.Kind) }
+        else { Remove-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' }
+        return 'restored'
+    }
+    catch { return 'failed' }
+}
+
+# 해제에 쓸 키트 기록을 읽고 검사한다. Status: none(PathEntry 가 없음) | corrupt(있지만 믿을 수 없음) | mismatch(형식은 맞지만 키트가 지금 계산한 폴더와 다르거나 원래 값 보관에 그 폴더가 이미 들어 있음) | valid(Entry, Id, OriginalKind, OriginalValue 포함).
+# 기록은 확인용이다. 지울 줄은 기록이 아니라 Settings.Folder 로 정하므로, 기록이 그 폴더와 글자 그대로 같지 않으면 믿지 않는다.
 function Read-KitPathRecord {
     param([Parameter(Mandatory)][hashtable]$Settings)
     $ErrorActionPreference = 'Stop'
@@ -205,6 +224,11 @@ function Read-KitPathRecord {
         $originalKind.Exists -and $originalKind.Kind -ceq 'String' -and $originalKind.Value -is [string] -and ([string]$originalKind.Value) -cin 'String', 'ExpandString', 'absent' -and
         $originalValue.Exists -and $originalValue.Kind -ceq 'String' -and $originalValue.Value -is [string]
     if (-not $valid) { return @{ Status = 'corrupt' } }
+    $target = [string]$Settings.Folder
+    if (-not (Test-KitPathEntryText -Text $target) -or -not [string]::Equals([string]$entry.Value, $target, [System.StringComparison]::Ordinal)) { return @{ Status = 'mismatch' } }
+    foreach ($part in @(Split-KitPathValue ([string]$originalValue.Value))) {
+        if ([string]::Equals($part, $target, [System.StringComparison]::Ordinal)) { return @{ Status = 'mismatch' } }
+    }
     return @{ Status = 'valid'; Entry = [string]$entry.Value; Id = [string]$id.Value; OriginalKind = [string]$originalKind.Value; OriginalValue = [string]$originalValue.Value }
 }
 
@@ -226,6 +250,7 @@ function Add-KitPathEntry {
 
         $record = $Settings.RecordKey
         $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names @('PathOriginalValue', 'PathOriginalKind', 'RegisteredAt', 'KitVersion', 'PathRegistrationId', 'PathEntry')
+        $pathAttempted = $false
         try {
             Write-KitRegistryValue -Key $record -Name 'PathOriginalValue' -Value $text
             Write-KitRegistryValue -Key $record -Name 'PathOriginalKind' -Value $(if ($current.Exists) { [string]$current.Kind } else { 'absent' })
@@ -233,11 +258,16 @@ function Add-KitPathEntry {
             Write-KitRegistryValue -Key $record -Name 'KitVersion' -Value (Get-KitVersion)
             Write-KitRegistryValue -Key $record -Name 'PathRegistrationId' -Value ([guid]::NewGuid().ToString('D'))
             Write-KitRegistryValue -Key $record -Name 'PathEntry' -Value ([string]$Settings.Folder)
+            $pathAttempted = $true
             Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value $new -Kind $kind
         }
         catch {
-            $restored = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot
-            throw (New-KitError -Key $(if ($restored) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
+            # PATH 는 쓰기를 시도했을 때만 '비교 후 교체'로 되돌린다. 되돌리지 못하면(다른 프로그램이 바꿈·쓰기 실패) PATH 에 키트 줄이 남아 있을 수 있으므로 기록도 그대로 둔다(상태가 어긋나지 않게).
+            $pathResult = 'untouched'
+            if ($pathAttempted) { $pathResult = Restore-KitPathValue -Settings $Settings -Written @{ Exists = $true; Value = $new; Kind = $kind } -Original $current }
+            $clean = $pathResult -in 'untouched', 'unchanged', 'restored'
+            if ($clean) { $clean = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot }
+            throw (New-KitError -Key $(if ($clean) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
         }
         return 'added'
     }
@@ -245,7 +275,7 @@ function Add-KitPathEntry {
     return $result
 }
 
-# 해제: 'removed' | 'none'. 키트가 등록 때 적은 글자(PathEntry)와 글자 그대로 같은 한 줄 한 건만 뺀다. 그 폴더의 다른 표기·나중에 사람이 넣은 줄은 그대로 둔다.
+# 해제: 'removed' | 'none'. 지울 줄은 키트가 지금 계산한 자기 폴더(Settings.Folder)와 글자 그대로 같은 한 줄 한 건뿐이다. 기록(PathEntry)은 확인용이라 그 폴더와 같을 때만 믿는다. 다른 표기·나중에 사람이 넣은 줄은 그대로 둔다.
 # -Expected(해제 확인 질문 전에 읽은 { Id, Path })를 주면 잠금 안에서 식별자와 PATH(있는지·종류·값)를 다시 읽어 대조하고, 하나라도 다르면 아무것도 바꾸지 않고 path.remove.changed 로 멈춘다.
 # 기록이 손상됐거나, 같은 글자가 둘 이상이거나, 닮은 줄만 있어 키트 것을 가려낼 수 없을 때도 같은 이유로 멈춘다. 단계가 실패하면 이미 바꾼 것을 되돌린다(되돌리지 못하면 path.partial).
 function Remove-KitPathEntry {
@@ -258,6 +288,8 @@ function Remove-KitPathEntry {
             return 'none'
         }
         if ($rec.Status -ne 'valid') { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
+        $target = [string]$Settings.Folder
+        if (-not [string]::Equals($target, [string]$rec.Entry, [System.StringComparison]::Ordinal)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
         if ($null -ne $Expected -and -not [string]::Equals([string]$rec.Id, [string]$Expected.Id, [System.StringComparison]::Ordinal)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
         $current = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
         if ($current.Exists -and $current.Kind -notin 'String', 'ExpandString') { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
@@ -265,37 +297,41 @@ function Remove-KitPathEntry {
 
         $text = if ($current.Exists) { [string]$current.Value } else { '' }
         $parts = @(Split-KitPathValue $text)
-        $entryKey = ConvertTo-KitPathKey $rec.Entry
+        $entryKey = ConvertTo-KitPathKey $target
         $exact = New-Object System.Collections.Generic.List[int]
         $similar = 0
         for ($i = 0; $i -lt $parts.Count; $i++) {
-            if ([string]::Equals($parts[$i], $rec.Entry, [System.StringComparison]::Ordinal)) { $exact.Add($i) }
+            if ([string]::Equals($parts[$i], $target, [System.StringComparison]::Ordinal)) { $exact.Add($i) }
             elseif ($entryKey -ne '' -and (ConvertTo-KitPathKey $parts[$i]) -eq $entryKey) { $similar++ }
         }
         if ($exact.Count -gt 1 -or ($exact.Count -eq 0 -and $similar -gt 0)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
 
         $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names @('PathEntry', 'PathRegistrationId', 'PathRemovedAt')
-        $pathWritten = $false
+        $pathAttempted = $false
+        $written = @{ Exists = $false; Value = $null; Kind = '' }
         try {
             if ($exact.Count -eq 1) {
                 $kept = New-Object System.Collections.Generic.List[string]
                 for ($i = 0; $i -lt $parts.Count; $i++) { if ($i -ne $exact[0]) { $kept.Add([string]$parts[$i]) } }
                 $new = $kept -join ';'
+                $pathAttempted = $true
                 if ($new.Trim().Length -eq 0 -and $rec.OriginalKind -ceq 'absent') { Remove-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' }
-                else { Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value $new -Kind ([string]$current.Kind) }
-                $pathWritten = $true
+                else {
+                    $written = @{ Exists = $true; Value = $new; Kind = [string]$current.Kind }
+                    Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value $new -Kind ([string]$current.Kind)
+                }
             }
             Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathRemovedAt' -Value ([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))
             Remove-KitRegistryValue -Key $Settings.RecordKey -Name 'PathRegistrationId'
             Remove-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry'
         }
         catch {
-            $restored = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot
-            if ($pathWritten) {
-                try { Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value $text -Kind ([string]$current.Kind) }
-                catch { $restored = $false }
-            }
-            throw (New-KitError -Key $(if ($restored) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
+            # PATH 는 쓰기를 시도했을 때만 '비교 후 교체'로 되돌린다(다른 프로그램이 그 사이에 바꿨다면 건드리지 않고 path.partial). 기록은 항상 처음 모습으로 되돌려, 다시 해제하면 정리되게 한다.
+            $pathResult = 'untouched'
+            if ($pathAttempted) { $pathResult = Restore-KitPathValue -Settings $Settings -Written $written -Original $current }
+            $recordOk = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot
+            $clean = $recordOk -and ($pathResult -in 'untouched', 'unchanged', 'restored')
+            throw (New-KitError -Key $(if ($clean) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
         }
         if ($exact.Count -eq 1) { return 'removed' }
         return 'none'
