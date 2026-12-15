@@ -159,9 +159,9 @@ function Invoke-KakaoCommand {
         try { $dataDirOk = Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir) } catch { }
         if (-not $dataDirOk) { return (Write-KitFailure -Key 'export.pathNotAscii') }
     }
-    # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(PR 04 에서 추가) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
-    # → 4 동의 없음 5(기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
-    # 3 은 명령 이름과 하위 명령 이름만 보고 7 로 막는다(그 호출의 옵션이 틀렸어도 7 이다: AI 에게 "사람에게 넘기라"고 먼저 말해 주는 쪽이 정직하다).
+    # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(`help` 는 이미 있고 동의 면제, 계층 도움말은 PR 04) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
+    # → 4 동의 없음 5(면제 목록에 없는 명령만. 조회만 하는 명령은 면제, 기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
+    # 3 은 rooms 만 명령 이름과 하위 명령 이름만 보고 7 로 막는다(그 호출의 옵션이 틀렸어도 7 이다: AI 에게 "사람에게 넘기라"고 먼저 말해 주는 쪽이 정직하다). path·uninstall·consent 는 낱말 모양이 틀리면 1 이 먼저다.
     $json = Test-InfoJsonRequest -Argv $Argv
     if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitFailure -Key 'error.unknownCommand' -FormatArgs @($Argv[0])) }
     if ($Argv -ccontains '--json') {
@@ -298,7 +298,7 @@ function Invoke-KakaoCommand {
             }
         }
         'path' {
-            # 전역 kakao 등록(PATH). status 는 읽기만 한다. add·remove 는 사람이 --human 과 확인 낱말로만 하고, 기록을 남기지 않고 설정 파일을 읽지 않는다.
+            # 전역 kakao 등록(PATH). status 는 읽기만 하고 동의 면제다. add·remove 는 바꾸는 명령이라 동의 확인(게이트가 설정을 읽음) 뒤에, 사람이 --human 과 확인 낱말로만 한다. 이 명령 자체는 기록을 남기지 않고 설정 파일을 읽지 않는다.
             $shape = Get-PathArgShape -Argv $Argv
             $status = $shape.Status
             $change = $shape.Change
@@ -318,7 +318,7 @@ function Invoke-KakaoCommand {
             return (Invoke-PathCommand -Argv @($Argv | Select-Object -Skip 1))
         }
         'uninstall' {
-            # 기본은 미리보기(읽기만). --human 은 사람이 키보드로 확인한 뒤에만 지운다. 둘 다 기록을 남기지 않고 설정 파일을 읽지 않는다.
+            # 기본은 미리보기(읽기만, 동의 면제, 설정 파일 미열람). --human 은 바꾸는 호출이라 동의 확인 뒤에, 사람이 키보드로 확인한 뒤에만 지운다. 이 명령 자체는 기록을 남기지 않는다.
             $run = $Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human'
             if ($Argv.Count -ne 1 -and -not $run) { return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao uninstall [--json] | kakao uninstall --human')) }
             foreach ($name in 'Errors', 'Manifest', 'Uninstall') {
