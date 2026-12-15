@@ -101,10 +101,12 @@ Describe 'UninstallRun: 확인과 삭제' {
                 }
             }
             (Get-TestSnapshot) | Should BeExactly $before
-            foreach ($mark in $hidden) {
+            # 삭제 낱말: 앞·가운데·뒤 어디에 섞여도 보관 대화는 남고, 일반 키트 파일은 제거 확인대로 지운다.
+            foreach ($answer in (Get-HiddenCharAnswers '삭제')) {
                 New-TestData
-                (Invoke-TestRun -Answers @('제거', ('삭' + $mark + '제'))).Code | Should Be 0
+                (Invoke-TestRun -Answers @('제거', $answer)).Code | Should Be 0
                 foreach ($name in $exportFiles) { Test-DataFile $name | Should Be $true }
+                foreach ($name in $kitFiles) { Test-DataFile $name | Should Be $false }
             }
         }
     }

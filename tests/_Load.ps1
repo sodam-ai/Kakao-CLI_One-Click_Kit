@@ -62,6 +62,16 @@ function Start-BriefFileHold([string]$Path, [int]$Milliseconds) {
     [KitTestBriefHold]::CloseLater($hold, $Milliseconds)
 }
 
+# 화면에 보이지 않는 글자를 낱말 앞·가운데·뒤에 끼운 답들(확인 낱말 시험 공용).
+function Get-HiddenCharAnswers([string]$Word) {
+    foreach ($code in 0x00AD, 0x200B, 0x200C, 0x200D, 0x200E, 0x2060, 0xFEFF, 0x0000, 0x034F) {
+        $mark = [string][char]$code
+        $mark + $Word
+        if ($Word.Length -gt 1) { $Word.Insert(1, $mark) }
+        $Word + $mark
+    }
+}
+
 # 본문이 던진 예외 객체를 돌려준다(던지지 않으면 $null).
 function Get-ThrownError([scriptblock]$Body) {
     try { & $Body } catch { return $_.Exception }

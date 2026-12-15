@@ -1235,6 +1235,21 @@ Describe 'Send: 입력란이 비었다는 확인 (4번 시험: 닫았다 열어�
         $p.ContainsKey('WaitIdle') | Should Be $true
         $p.ContainsKey('NoDraftRoom') | Should Be $false
     }
+
+    It 'the real question takes only the exact y or Y: an invisible character makes it no' {
+        function Test-InputRedirected { return $false }
+        $ask = (Get-DefaultSendProvider).ConfirmInputEmpty
+        foreach ($case in @(@('y', $true), @('Y', $true), @('n', $false), @('', $false), @(' y', $false))) {
+            $script:answer = $case[0]
+            function Read-Host { param($Prompt) $script:answer }
+            (& $ask '테스트방') | Should Be $case[1]
+        }
+        foreach ($answer in @(Get-HiddenCharAnswers 'y') + @(Get-HiddenCharAnswers 'Y')) {
+            $script:answer = $answer
+            function Read-Host { param($Prompt) $script:answer }
+            (& $ask '테스트방') | Should Be $false
+        }
+    }
 }
 
 Describe 'Send: 입력란을 읽어서 초안이 보이면 멈춘다 (UI 자동화, 읽기만)' {

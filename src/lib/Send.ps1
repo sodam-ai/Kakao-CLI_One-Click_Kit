@@ -112,7 +112,7 @@ function Get-DefaultSendProvider {
         ConfirmInputEmpty = { param($title)
             Assert-HumanPath -Human
             $answer = Read-Host (Get-Msg -Key 'send.askEmpty' -FormatArgs @($title))
-            return ([string]$answer -ceq 'y' -or [string]$answer -ceq 'Y') }
+            return (Test-KitTypedWord $answer 'y', 'Y') }
         # 사람에게 물은 뒤에는 키보드 사용 기준이 어긋나므로(답을 친 것이 "사람 손"으로 잡힌다) 다시 손이 떨어질 때까지 기다려 기준을 잡는다.
         WaitIdle   = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
         # 클릭 없이 입력란 포커스를 읽어 확인한다(Confirm-InputFocus). 확인되지 않으면 입력 0 으로 멈춘다.

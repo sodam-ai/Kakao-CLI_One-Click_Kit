@@ -1,6 +1,17 @@
-﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치.
+﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
 function Get-KitVersion { '1.0.0' }
+
+# 사람이 확인하려고 친 답이 정해진 낱말과 글자 번호까지 같은가. 확인 낱말은 모두 이 함수로 본다:
+# -ceq 는 소프트 하이픈·0폭 비연결자(U+200C)처럼 안 보이는 글자를 무시한다. 글자가 아닌 값($null 등)은 아니오다.
+function Test-KitTypedWord {
+    param([AllowNull()]$Answer, [string[]]$Word)
+    if ($Answer -isnot [string]) { return $false }
+    foreach ($expected in $Word) {
+        if ([string]::Equals($Answer, $expected, [System.StringComparison]::Ordinal)) { return $true }
+    }
+    return $false
+}
 
 function Test-KitElevated {
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
