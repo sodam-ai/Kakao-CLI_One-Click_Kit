@@ -75,7 +75,7 @@ function Invoke-ConsentCommand {
         }
         Write-Host (Get-Msg -Key 'consent.prompt')
         $answer = if ($null -ne $Provider -and $Provider.ContainsKey('ReadAnswer')) { & $Provider.ReadAnswer } else { Read-Host }
-        if ($answer -is [string] -and $answer.Trim() -ceq '동의합니다') {
+        if ($answer -is [string] -and (Test-KitTypedWord $answer.Trim() '동의합니다')) {
             Set-KitConsent -Human
             Write-Host (Get-Msg -Key 'consent.accepted')
             Write-KitLog -Level 'info' -Command 'consent' -Result 'accepted'

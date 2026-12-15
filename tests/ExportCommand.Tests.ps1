@@ -476,6 +476,16 @@ Describe 'ExportCommand: 실제 확인 질문' {
             $f.Calls.Count | Should Be 0
         }
     }
+
+    It 'the real question treats y or Y with an invisible character as no' {
+        function Test-InputRedirected { return $false }
+        $ask = (Get-DefaultExportCommandProvider).ConfirmUnverified
+        foreach ($answer in @(Get-HiddenCharAnswers 'y') + @(Get-HiddenCharAnswers 'Y')) {
+            $script:answer = $answer
+            function Read-Host { param($Prompt) $script:answer }
+            (& $ask) | Should Be $false
+        }
+    }
 }
 
 Describe 'ExportCommand: 읽기·방 제거 안내와 동의' {

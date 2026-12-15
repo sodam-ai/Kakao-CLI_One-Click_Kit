@@ -205,6 +205,18 @@ Describe '번호 메뉴 명령 연결' {
         }
     }
 
+    It '변경 확인 낱말에 안 보이는 글자가 섞이면 저장하지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','normal','변경')).Exit | Should Be 0
+            $hash = (Get-FileHash (Get-KitPaths).ConfigFile).Hash
+            foreach ($answer in (Get-HiddenCharAnswers '변경')) {
+                (Invoke-TestMenu @(5,3) @('가상',$answer)).Exit | Should Be 1
+            }
+            (Get-FileHash (Get-KitPaths).ConfigFile).Hash | Should Be $hash
+        }
+    }
+
     It '권한을 한 방에만 적용하고 삭제해도 보관 파일과 다른 방은 남긴다' {
         Use-TempHome {
             Set-TestConsent

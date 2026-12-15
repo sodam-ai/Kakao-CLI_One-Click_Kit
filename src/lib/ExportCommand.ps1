@@ -49,7 +49,7 @@ function Get-DefaultExportCommandProvider {
         ConfirmUnverified = {
             Assert-HumanPath -Human
             $answer = Read-Host (Get-Msg -Key 'export.unverifiedAsk')
-            return ([string]$answer -ceq 'y' -or [string]$answer -ceq 'Y') }
+            return (Test-KitTypedWord $answer 'y', 'Y') }
     }
 }
 

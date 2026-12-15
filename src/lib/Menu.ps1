@@ -69,7 +69,7 @@ function Invoke-MenuAction([string]$Action) {
             }
             default { throw (New-KitError -Key 'menu.invalid') }
         }
-        if ((Read-Host (Get-Msg -Key 'menu.confirm')) -cne '변경') {
+        if (-not (Test-KitTypedWord (Read-Host (Get-Msg -Key 'menu.confirm')) '변경')) {
             Write-Host (Get-Msg -Key 'menu.cancelled')
             return 1
         }

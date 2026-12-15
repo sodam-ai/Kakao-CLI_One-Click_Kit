@@ -117,6 +117,19 @@ Describe 'Consent: kakao consent (동의 확인과 받기)' {
         }
     }
 
+    It 'an answer with an invisible character is not consent, while surrounding spaces are still allowed' {
+        Use-TempHome {
+            foreach ($answer in (Get-HiddenCharAnswers '동의합니다')) {
+                $a = New-AnswerProvider $answer
+                (Invoke-Consent @('--human') $a.Provider).Exit | Should Be 1
+                Test-KitConsent | Should Be $false
+            }
+            $a = New-AnswerProvider '  동의합니다 '
+            (Invoke-Consent @('--human') $a.Provider).Exit | Should Be 0
+            Test-KitConsent | Should Be $true
+        }
+    }
+
     It 'when consent already exists it does not ask again and changes nothing' {
         Use-TempHome {
             Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @() })
