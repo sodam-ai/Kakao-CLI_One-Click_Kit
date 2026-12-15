@@ -75,8 +75,9 @@ function New-TestData {
     foreach ($name in 'memo.txt', 'logs\kakao.log.4', 'logs\note.log', 'state\other.json', 'verify\mine.txt', "exports\$room-$hex\memo.txt",
         "exports\$room-$otherHex\latest.txt", "exports\$room-$hex\sub\latest.txt", 'Config.json.bak') { New-TestFile $name }
 }
-$targetCount = 11
-$keptCount = 10
+$targetCount = 7
+# 목록에 파일 단위 기록이 없는 임시 파일(.tmp) 4개도 남길 파일이다.
+$keptCount = 14
 
 Describe 'Uninstall: 미리보기가 세는 것' {
     It 'says there is no data folder and does not make one' {
@@ -128,7 +129,7 @@ Describe 'Uninstall: 미리보기가 세는 것' {
             $p = Get-KitUninstallPreview
             $p.manifest | Should Be 'ok'
             $p.dataDirCreatedByKit | Should Be $true
-            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'config=2,logs=2,send-state=2,verify=1,exports=4'
+            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'config=1,logs=2,send-state=1,verify=1,exports=2'
             (Get-TestItem $p 'exports').folders | Should Be 1
             $p.keptFiles | Should Be $keptCount
         }
@@ -189,7 +190,7 @@ Describe 'Uninstall: 명령' {
             $r = Invoke-UninstallCli
             $r.Code | Should Be 0
             foreach ($key in 'uninstall.title', 'uninstall.manifestOk', 'uninstall.targets', 'uninstall.next') { $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true }
-            $r.Out.Contains((Get-Msg -Key 'uninstall.item.exports' -FormatArgs @(1, 4))) | Should Be $true
+            $r.Out.Contains((Get-Msg -Key 'uninstall.item.exports' -FormatArgs @(1, 2))) | Should Be $true
             $r.Out.Contains((Get-Msg -Key 'uninstall.kept' -FormatArgs @($keptCount))) | Should Be $true
             $r.Out | Should Not Match ([regex]::Escape((Get-KitPaths).DataDir))
             $r.Out | Should Not Match "$room|$hex|[A-Za-z]:\\"

@@ -119,6 +119,34 @@ Describe 'UninstallRun: 확인과 삭제' {
         }
     }
 
+    It 'keeps every room folder that shares a hash, even when the original one is empty' {
+        Use-OutsideTempHome {
+            foreach ($copied in 'latest.txt.tmp', 'latest.txt') {
+                New-TestData
+                foreach ($name in $exportFiles) { [System.IO.File]::Delete((Join-Path (Get-KitPaths).DataDir $name)) }
+                New-TestFile "exports\copy_$room-$hex\$copied"
+                $p = Get-KitUninstallPreview
+                (@($p.items | Where-Object { $_.item -ceq 'exports' })[0]).files | Should Be 0
+                (Invoke-TestRun -Answers @('제거', '삭제')).Code | Should Be 0
+                Test-DataFile "exports\copy_$room-$hex\$copied" | Should Be $true
+                Test-DataFile "exports\$room-$hex" | Should Be $true
+                [System.IO.File]::Delete((Join-Path (Get-KitPaths).DataDir "exports\copy_$room-$hex\$copied"))
+            }
+        }
+    }
+
+    It 'deletes no temporary file, because the manifest does not record single files' {
+        Use-OutsideTempHome {
+            New-TestData
+            $temps = 'config.json.tmp', 'state\send-state.json.tmp', "exports\$room-$hex\latest.txt.tmp", "exports\$room-$hex\snapshot-20261215-101011.txt.tmp"
+            foreach ($name in $temps) { New-TestFile $name 'not ours' }
+            $r = Invoke-TestRun -Answers @('제거', '삭제')
+            $r.Code | Should Be 0
+            (Test-Says $r 'uninstall.deleted' @(6)) | Should Be $true
+            foreach ($name in $temps) { [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).DataDir $name)) | Should BeExactly 'not ours' }
+        }
+    }
+
     It 'cancels everything when the question about saved conversations gets no answer at all' {
         Use-OutsideTempHome {
             New-TestData
@@ -133,7 +161,8 @@ Describe 'UninstallRun: 확인과 삭제' {
     It 'removes the data folder it created when nothing else is left, and a second run finds nothing and writes no log' {
         Use-OutsideTempHome {
             New-TestData
-            [void][System.IO.Directory]::CreateDirectory((Join-Path (Get-KitPaths).DataDir "exports\빈방-$hex"))
+            Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex", 'export:abcdefabcdef')
+            [void][System.IO.Directory]::CreateDirectory((Join-Path (Get-KitPaths).DataDir 'exports\빈방-abcdefabcdef'))
             (Invoke-TestRun -Answers @('제거', '삭제')).Code | Should Be 0
             Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
             $again = Invoke-TestRun
@@ -251,12 +280,14 @@ Describe 'UninstallRun: 실패하면 지우지 않는다' {
     It 'stops when an empty room folder or a manifest item appears while the questions are being asked' {
         Use-OutsideTempHome {
             New-TestData
-            $empty = "exports\빈방-$hex"
+            $items = 'config', 'logs', 'send-state', 'verify', "export:$hex", 'export:abcdefabcdef'
+            Save-TestManifest $items
+            $empty = 'exports\빈방-abcdefabcdef'
             $r = Invoke-TestRun -Answers @('제거', '삭제') -OnAsk { param($n) if ($n -eq 2) { [void][System.IO.Directory]::CreateDirectory((Join-Path (Get-KitPaths).DataDir $empty)) } }
             $r.Code | Should Be 2
             (Test-Says $r 'uninstall.changed') | Should Be $true
             Test-DataFile $empty | Should Be $true
-            $r = Invoke-TestRun -Answers @('제거', '삭제') -OnAsk { param($n) if ($n -eq 2) { Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex", 'export:abcdefabcdef') } }
+            $r = Invoke-TestRun -Answers @('제거', '삭제') -OnAsk { param($n) if ($n -eq 2) { Save-TestManifest ($items + 'export:fedcbafedcba') } }
             $r.Code | Should Be 2
             (Test-Says $r 'uninstall.changed') | Should Be $true
             foreach ($name in $kitFiles + $exportFiles + 'manifest.json', $empty) { Test-DataFile $name | Should Be $true }
@@ -403,6 +434,40 @@ Describe 'UninstallRun: 실제 경로와 카카오톡 폴더' {
                 & icacls.exe $child /remove:d $me | Out-Null
             }
             (Resolve-KitRealPath $child) | Should Not BeNullOrEmpty
+        }
+    }
+
+    It 'stops with exit 3 when the data folder itself cannot be read, and with 0 only when it is really missing' {
+        Use-OutsideTempHome {
+            New-TestData
+            $before = Get-TestSnapshot
+            $data = $env:KAKAO_KIT_HOME
+            $parent = Split-Path -Parent $data
+            $me = '*' + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            try {
+                & icacls.exe $data /deny ($me + ':(RA)') | Out-Null
+                & icacls.exe $parent /deny ($me + ':(RD)') | Out-Null
+                [System.IO.Directory]::Exists($data) | Should Be $false
+                $run = Invoke-TestRun -Answers @('제거', '삭제')
+                $run.Code | Should Be 3
+                $run.Asked | Should Be 0
+                (Test-Says $run 'uninstall.runFailed') | Should Be $true
+                $preview = @(Invoke-UninstallCommand 6>&1)
+                @($preview | Where-Object { $_ -is [int] })[0] | Should Be 3
+                ($preview -join "`n").Contains((Get-Msg -Key 'uninstall.failed')) | Should Be $true
+            }
+            finally {
+                & icacls.exe $parent /remove:d $me | Out-Null
+                & icacls.exe $data /remove:d $me | Out-Null
+            }
+            (Get-TestSnapshot) | Should BeExactly $before
+            try {
+                $env:KAKAO_KIT_HOME = Join-Path $parent 'no\such\home'
+                $run = Invoke-TestRun
+                $run.Code | Should Be 0
+                (Test-Says $run 'uninstall.noFolder') | Should Be $true
+            }
+            finally { $env:KAKAO_KIT_HOME = $data }
         }
     }
 

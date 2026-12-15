@@ -1,17 +1,18 @@
 ﻿# 제거 미리보기(kakao uninstall). 아무것도 지우거나 만들거나 바꾸지 않는다(기록 파일 포함. 그래서 Log.ps1 을 부르지 않는다).
 # 실제 지우기(--human)는 UninstallRun.ps1 이 여기의 목록을 받아서 한다.
 # 지울 대상 = 만든 것 목록(manifest.json)에 적힌 분류이면서 아래에 고정한 키트 파일 이름인 것. 그 밖은 모두 남긴다.
+# 임시 파일(.tmp)은 목록에 파일 단위 기록이 없어 누가 만들었는지 확인할 수 없으므로 지우지 않는다.
 # 방 폴더 이름·해시·전체 경로는 결과에 넣지 않는다(개수와 데이터 폴더 기준의 고정 이름만).
 
 # 데이터 폴더 기준의 상대 경로에 대소문자까지 맞아야 한다. 차례가 화면에 보여 주는 차례다.
 $script:KitUninstallItems = @(
-    @{ Item = 'config'; Path = 'config.json'; Rule = '\Aconfig\.json(?:\.tmp)?\z' }
+    @{ Item = 'config'; Path = 'config.json'; Rule = '\Aconfig\.json\z' }
     @{ Item = 'logs'; Path = 'logs'; Rule = '\Alogs\\kakao\.log(?:\.[123])?\z' }
-    @{ Item = 'send-state'; Path = 'state\send-state.json'; Rule = '\Astate\\send-state\.json(?:\.tmp)?\z' }
+    @{ Item = 'send-state'; Path = 'state\send-state.json'; Rule = '\Astate\\send-state\.json\z' }
     @{ Item = 'verify'; Path = 'verify'; Rule = '\Averify\\v[0-9a-f]{12}\.txt\z' }
 )
 # 내보내기 방 폴더 이름은 "정리한 방 이름(30자까지)-해시 12자리"다(Export.ps1 의 Get-ExportRoomDir).
-$script:KitUninstallExportRule = '\Aexports\\(?<folder>[\p{L}\p{N}_-]{1,30}-(?<hash>[0-9a-f]{12}))\\(?:latest\.txt|snapshot-[0-9]{8}-[0-9]{6}\.txt)(?:\.tmp)?\z'
+$script:KitUninstallExportRule = '\Aexports\\(?<folder>[\p{L}\p{N}_-]{1,30}-(?<hash>[0-9a-f]{12}))\\(?:latest\.txt|snapshot-[0-9]{8}-[0-9]{6}\.txt)\z'
 
 # Protected: 이 폴더와 같거나, 안에 있거나, 이 폴더를 품는 데이터 폴더는 거절한다.
 # Exact: 이 폴더와 같거나 이 폴더를 품으면 거절한다(그 안의 폴더는 괜찮다. 기본 데이터 폴더가 LOCALAPPDATA 안이다).
@@ -94,7 +95,11 @@ function Get-KitUninstallInventory {
     $rules = Get-KitUninstallFolderRules
     if (-not (Test-KitUninstallFolder -Path $paths.DataDir @rules)) { throw (New-KitError -Key 'uninstall.unsafeFolder' -ExitCode 3) }
 
-    $exists = [System.IO.Directory]::Exists($paths.DataDir)
+    # 없는 것이 확실할 때(윈도우 오류 2·3)만 "없음"이다. 접근 거부처럼 알 수 없는 오류는 그대로 던져 종료 3 으로 멈춘다.
+    $exists = $true
+    try { [void][System.IO.File]::GetAttributes($paths.DataDir) }
+    catch [System.IO.FileNotFoundException] { $exists = $false }
+    catch [System.IO.DirectoryNotFoundException] { $exists = $false }
     $files = @()
     $state = 'missing'
     $manifest = [pscustomobject]@{ CreatedDataDir = $false; Items = @() }
@@ -110,17 +115,12 @@ function Get-KitUninstallInventory {
     }
 
     $found = @{}
-    $exportFolders = @{}
+    $exportFiles = @{}
     foreach ($file in $files) {
         foreach ($rule in $script:KitUninstallItems) {
             if ($file -cmatch $rule.Rule) { $found[$rule.Item] = @($found[$rule.Item]) + $file }
         }
-        if ($file -cmatch $script:KitUninstallExportRule) {
-            $hash = $Matches['hash']
-            $folder = $Matches['folder']
-            if (-not $exportFolders.ContainsKey($hash)) { $exportFolders[$hash] = @{} }
-            $exportFolders[$hash][$folder] = @($exportFolders[$hash][$folder]) + $file
-        }
+        if ($file -cmatch $script:KitUninstallExportRule) { $exportFiles[$Matches['folder']] = @($exportFiles[$Matches['folder']]) + $file }
     }
 
     $items = @()
@@ -136,25 +136,27 @@ function Get-KitUninstallInventory {
     # 손으로 고친 목록에 같은 항목이 두 번 있어도 한 번만 센다(두 번 세면 남길 파일 수가 음수가 된다).
     $recorded = @($manifest.Items | Where-Object { $_ -clike 'export:*' } | Select-Object -Unique)
     if ($recorded.Count -gt 0) {
+        # 같은 해시로 끝나는 방 폴더를 비어 있는 것까지 먼저 모두 센다. 둘 이상이면 어느 것이 키트 것인지 알 수 없어 파일도 폴더도 모두 남긴다.
+        $sameHash = @{}
+        $exportsDir = [System.IO.Path]::Combine($paths.DataDir, 'exports')
+        if ([System.IO.Directory]::Exists($exportsDir)) {
+            foreach ($dir in (New-Object System.IO.DirectoryInfo($exportsDir)).GetDirectories()) {
+                if ($dir.Name -match '-([0-9a-f]{12})\z') { $sameHash[$Matches[1]] = @($sameHash[$Matches[1]] | Where-Object { $_ }) + $dir.Name }
+            }
+        }
         $folders = 0
         foreach ($entry in $recorded) {
-            $hash = $entry.Substring(7)
-            # 같은 해시로 끝나는 폴더가 둘 이상이면 어느 것이 키트 것인지 알 수 없어 모두 남긴다.
-            if (-not $exportFolders.ContainsKey($hash) -or $exportFolders[$hash].Count -ne 1) { continue }
-            $folders++
-            foreach ($name in @($exportFolders[$hash].Keys)) {
-                $roomFolders += 'exports\' + $name
-                $exportTargets += @($exportFolders[$hash][$name] | Where-Object { $_ })
+            $dirs = @($sameHash[$entry.Substring(7)] | Where-Object { $_ })
+            if ($dirs.Count -ne 1 -or $dirs[0] -cnotmatch '\A[\p{L}\p{N}_-]{1,30}-[0-9a-f]{12}\z') { continue }
+            # 파일이 없는 방 폴더도 비어 있으면 실행 때 지울 수 있게 넣는다.
+            $roomFolders += 'exports\' + $dirs[0]
+            $own = @($exportFiles[$dirs[0]] | Where-Object { $_ })
+            if ($own.Count -gt 0) {
+                $folders++
+                $exportTargets += $own
             }
         }
         $items += [pscustomobject]@{ item = 'exports'; path = 'exports'; files = $exportTargets.Count; folders = $folders }
-    }
-    # 실행 때 파일이 없는 방 폴더도 비어 있으면 지울 수 있게, 목록에 적힌 해시의 빈 폴더를 덧붙인다.
-    $exportsDir = [System.IO.Path]::Combine($paths.DataDir, 'exports')
-    if ($recorded.Count -gt 0 -and [System.IO.Directory]::Exists($exportsDir)) {
-        foreach ($dir in (New-Object System.IO.DirectoryInfo($exportsDir)).GetDirectories()) {
-            if ($dir.Name -cmatch '\A[\p{L}\p{N}_-]{1,30}-([0-9a-f]{12})\z' -and $recorded -ccontains ('export:' + $Matches[1])) { $roomFolders += 'exports\' + $dir.Name }
-        }
     }
     # 목록 파일은 남길 파일로 세지 않는다. 목록의 임시 파일(manifest.json.tmp 등)은 누가 만들었는지 확인할 수 없어 지우지 않고 남길 파일로 센다.
     $manifestFiles = @($files | Where-Object { $_ -ceq 'manifest.json' })
