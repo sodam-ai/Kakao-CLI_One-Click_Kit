@@ -29,9 +29,20 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
     }
 
     It 'does not ask for consent for the commands on the fixed exempt list: version, help, status, consent itself, login, update, uninstall, rooms list, path status|add|remove (and an empty call)' {
-        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('login'), @('update'), @('uninstall'), @('uninstall', '--human'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('path', 'status'), @('path', 'add', '--human'), @('path', 'remove', '--human'))) {
+        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('login'), @('update'), @('uninstall'), @('uninstall', '--json'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('path', 'status'), @('path', 'status', '--json'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $false
         }
+    }
+
+    It 'separates a look from a change: uninstall --human and path add|remove need consent (with or without --human, any letter case), while the uninstall preview and path status stay exempt (plan 2-7)' {
+        foreach ($argv in @(@('uninstall', '--human'), @('UNINSTALL', '--human'), @('path', 'add'), @('path', 'add', '--human'), @('path', 'remove'), @('path', 'remove', '--human'), @('PATH', 'ADD', '--human'), @('Path', 'Remove', '--human'))) {
+            (Test-ConsentRequiredFor -Argv $argv) | Should Be $true
+        }
+        foreach ($argv in @(@('uninstall'), @('uninstall', '--json'), @('path', 'status'), @('path', 'status', '--json'))) {
+            (Test-ConsentRequiredFor -Argv $argv) | Should Be $false
+        }
+        # 면제 목록에는 조회만 있다: 변경 이름이 한 줄도 들어 있지 않다.
+        foreach ($c in $script:ConsentExemptCommands) { $c | Should Not Match '\b(add|remove|set)\b|--human' }
     }
 
     It 'asks for consent by default: a command, a bare rooms or path, or a subcommand that is not on the exempt list is required (AI decision V, plan 2-7)' {

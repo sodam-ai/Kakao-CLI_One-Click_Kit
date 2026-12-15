@@ -112,6 +112,20 @@ function Get-PathArgShape {
     return @{ Status = $status; Change = $change; Human = $human; Valid = ($status -or $human -or ($change -and $Argv.Count -eq 2)) }
 }
 
+# uninstall·consent 의 인자 모양: 명령 하나만이거나 --human 하나만 더 붙은 것(--json 은 뗀 뒤).
+function Test-HumanFlagShape {
+    param([string[]]$Argv = @())
+    return ($Argv.Count -eq 1 -or ($Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human'))
+}
+
+# 틀린 사람 전용 호출의 사용법 한 줄(고정 글자만. 입력은 되풀이하지 않는다).
+function Get-HumanShapeUsage {
+    param([string[]]$Argv = @())
+    if ($Argv[0] -ieq 'path') { return 'kakao path status [--json] | kakao path add --human | kakao path remove --human' }
+    if ($Argv[0] -ieq 'consent') { return 'kakao consent | kakao consent --human' }
+    return 'kakao uninstall [--json] | kakao uninstall --human'
+}
+
 # 판정 1(명령 모양): 동의 확인보다 먼저, 동의가 필요한 명령의 옵션·인자가 틀렸는지 본다. 틀렸으면 사용법 오류(종료 1)의 예외를, 맞으면 $null 을 돌려준다.
 # 명령별 해석 함수(ConvertFrom-*Argv)를 그대로 쓰므로 실행할 때와 같은 규칙이다. 아무 파일도 읽거나 만들지 않는다. Argv 는 --json 을 뗀 것이다.
 function Get-CommandShapeFailure {
@@ -151,6 +165,12 @@ function Invoke-KakaoCommand {
     $json = Test-InfoJsonRequest -Argv $Argv
     if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitFailure -Key 'error.unknownCommand' -FormatArgs @($Argv[0])) }
     if ($Argv -ccontains '--json') {
+        # 사람 전용 호출도 낱말 모양이 틀리면 사용법 오류 1 이 먼저다(모르는 옵션 검사가 3 보다 앞). rooms 는 이름만 보고 7 이다(계획서: 방 이름이 없는 rooms add --json 도 7).
+        $noJson = @($Argv | Where-Object { $_ -cne '--json' })
+        $humanShapeBad = $false
+        if ($Argv[0] -ieq 'path') { $humanShapeBad = -not (Get-PathArgShape -Argv $noJson).Valid }
+        elseif ($Argv[0] -ieq 'uninstall' -or $Argv[0] -ieq 'consent') { $humanShapeBad = -not (Test-HumanFlagShape -Argv $noJson) }
+        if ($humanShapeBad) { return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json) }
         $humanNext = Get-HumanOnlyNext -Argv $Argv
         if ($null -ne $humanNext) { return (Write-KitFailure -Key 'error.humanOnly' -Json -Next $humanNext) }
     }
@@ -166,7 +186,11 @@ function Invoke-KakaoCommand {
     }
     # path 의 모양도 동의 확인보다 먼저 본다(없는 하위 명령·남는 인자는 사용법 오류 1. 파일·레지스트리는 열지 않는다).
     if ($Argv[0] -ieq 'path' -and -not (Get-PathArgShape -Argv $Argv).Valid) {
-        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao path status [--json] | kakao path add --human | kakao path remove --human'))
+        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json:$json)
+    }
+    # uninstall 도 같다: --human 이 붙은 제거 실행은 동의가 필요하므로 모양이 틀린 호출(uninstall --human --bogus)은 동의 확인보다 먼저 1 이다.
+    if ($Argv[0] -ieq 'uninstall' -and -not (Test-HumanFlagShape -Argv $Argv)) {
+        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json:$json)
     }
     # 사용 동의 게이트: 면제 목록에 없는 명령(기본)은 동의가 없으면 여기서 멈춘다(동의 확인 자체는 읽기만 한다).
     # 게이트 앞에서 그 명령의 옵션 모양을 먼저 본다: 틀린 호출은 동의를 묻지 않고 종료 1(기록·폴더 0)이다.

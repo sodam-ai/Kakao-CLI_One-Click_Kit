@@ -178,6 +178,7 @@ Describe 'ErrorCodes: 소스 훑기 (표와 코드가 어긋나지 않는다)' {
                     $near = ($lines[$i..([Math]::Min($i + 2, $lines.Count - 1))] -join "`n")
                     if ($near -match 'return\s+[1-9]') { $chunk = $line }
                 }
+                elseif ($line -match "Write-KitNextHint\s+-Key\s+'[A-Za-z0-9_.]+'" -or $line -match '\$message\s*=\s*Get-Msg\s+-Key\s+') { $chunk = $line }
                 if ($null -eq $chunk) { continue }
                 foreach ($m in [regex]::Matches($chunk, "'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)'")) {
                     $k = $m.Groups[1].Value
@@ -191,7 +192,11 @@ Describe 'ErrorCodes: 소스 훑기 (표와 코드가 어긋나지 않는다)' {
         $missing = @($found.Keys | Where-Object { $null -eq (Get-KitErrorInfo -Key $_) } | ForEach-Object { $_ + ' at ' + $found[$_] } | Sort-Object)
         ($missing -join ', ') | Should BeNullOrEmpty
         # 이 훑기가 실제로 동적 키를 잡는지 몇 개를 본다(메뉴·path·제거가 고르는 키).
-        foreach ($k in 'uninstall.failed', 'uninstall.runFailed', 'menu.failed', 'path.cancelled', 'uninstall.cancelled') { $found.ContainsKey($k) | Should Be $true }
+        foreach ($k in 'uninstall.failed', 'uninstall.runFailed', 'menu.failed', 'path.cancelled', 'uninstall.cancelled', 'send.unknownResult') { $found.ContainsKey($k) | Should Be $true }
+        # 실행 때 고르는 키 16개(재작업에서 표에 더한 줄)는 훑기로 모두 잡혀야 한다(하나라도 빠지면 훑기가 못 보는 동적 키가 있다는 뜻).
+        foreach ($k in 'consent.argInvalid', 'consent.declined', 'menu.cancelled', 'path.cancelled', 'path.state.stale', 'uninstall.cancelled', 'menu.noExport', 'menu.error', 'menu.failed', 'uninstall.failed', 'uninstall.runFailed', 'uninstall.restored', 'uninstall.changed', 'uninstall.partial', 'uninstall.leftover', 'send.unknownResult') {
+            if (-not $found.ContainsKey($k)) { throw ('the run-time key scan does not see: ' + $k) }
+        }
     }
 
     It 'every table key is used somewhere in the source (no dead rows) and every source stop key has a message' {
@@ -237,6 +242,38 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
             $row.Next.Length | Should BeLessThan 80
         }
         foreach ($row in $script:KitErrorTable.Values) { $row.Next -ne 'kakao send' | Should Be $true }
+    }
+}
+
+Describe 'ErrorCodes: 보낸 결과를 모르거나 반복일 때 사람 안내 (고정 문구)' {
+    It 'the send result unknown, repeated, too late or failed rows say exactly 카카오톡에서 직접 확인 in the table and print it as the one 다음 line (and never repeat it when the message has it)' {
+        $fixed = '카카오톡에서 직접 확인'
+        foreach ($k in 'send.unknownResult', 'send.attemptRepeated', 'send.sameTextRecent', 'send.enterTooLate', 'guard.sendFailed') {
+            $info = Get-KitErrorInfo -Key $k
+            $info.Next | Should BeExactly $fixed
+            $info.Human | Should BeExactly 'human'
+            $info.Retry | Should BeExactly 'never'
+            (Get-KitNextLine -Key $k -Message '') | Should BeExactly ('다음: ' + $fixed)
+            $lines = @(& { Write-KitNextHint -Key $k -Message '' } 6>&1 | ForEach-Object { [string]$_ })
+            $lines.Count | Should Be 1
+            $lines[0] | Should BeExactly ('다음: ' + $fixed)
+            # 메시지에 이미 같은 안내가 있으면 되풀이하지 않는다.
+            (Get-KitNextLine -Key $k -Message ('x ' + $fixed + ' y')) | Should Be $null
+        }
+        # 표에 안내가 없는 줄(-)과 표에 없는 키는 아무것도 내지 않는다.
+        $none = @(& { Write-KitNextHint -Key 'uninstall.unsafeFolder' -Message '' } 6>&1)
+        $none.Count | Should Be 0
+        $none = @(& { Write-KitNextHint -Key 'no.such.key' -Message '' } 6>&1)
+        $none.Count | Should Be 0
+    }
+
+    It 'the send command prints that line for an unknown result and for every stop, taken from the table key (source check of the two places that print it)' {
+        $cmd = $script:SrcText['SendCommand.ps1']
+        $cmd.Contains('default { Write-Host $res.Message; Write-KitNextHint -Key ''send.unknownResult'' -Message $res.Message; return 2 }') | Should Be $true
+        $cmd.Contains('Write-KitNextHint -Key ([string]$_.Exception.Data[''kitReason''])') | Should Be $true
+        # 결과 객체의 안내 문구(unknown)도 같은 키다: 문구가 바뀌어 표와 어긋나지 않는다.
+        $script:SrcText['Send.ps1'].Contains('if ($Status -ceq ''unknown'') { $message = Get-Msg -Key ''send.unknownResult'' }') | Should Be $true
+        (Get-KitErrorInfo -Key 'send.unknownResult').Exit | Should Be 2
     }
 }
 
@@ -391,7 +428,7 @@ Describe 'ErrorCodes: 동의 면제·필요 목록 (새 명령은 기본이 동�
         $first = @(($script:ConsentRequiredCommands + $script:ConsentExemptCommands) | ForEach-Object { $_.Split(' ')[0] } | Sort-Object -Unique)
         foreach ($n in $names) { ($n -in $first) | Should Be $true }
         # 방 명령과 path 는 하위 명령으로 나뉜다: 두 목록이 모든 하위 명령을 한 번씩 갖는다.
-        foreach ($s in 'rooms list', 'rooms add', 'rooms remove', 'rooms set', 'path status', 'path add', 'path remove') {
+        foreach ($s in 'rooms list', 'rooms add', 'rooms remove', 'rooms set', 'path status', 'path add', 'path remove', 'uninstall', 'uninstall --human') {
             (@($script:ConsentRequiredCommands + $script:ConsentExemptCommands) -contains $s) | Should Be $true
         }
     }
@@ -426,14 +463,15 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
         Use-TempHome {
             $rows = @(@('menu', '--bogus'), @('menu', 'x'), @('read'), @('read', 'x', '--bogus'), @('read', 'x', '--since'), @('search'), @('search', 'x', '--bogus'),
                 @('open'), @('open', '--room'), @('export'), @('export', 'a', 'b'), @('send'), @('send', '--room', 'x'), @('send', '--text', 'hi'), @('send', '--room', 'x', '--file'),
-                @('rooms'), @('rooms', 'foo'), @('rooms', 'add', 'x'), @('rooms', 'set', 'x', 'aiRead'), @('path', 'foo'), @('path', 'status', 'extra'))
+                @('rooms'), @('rooms', 'foo'), @('rooms', 'add', 'x'), @('rooms', 'set', 'x', 'aiRead'), @('path', 'foo'), @('path', 'status', 'extra'),
+                @('path', 'add', '--bogus'), @('path', 'remove', '--human', 'extra'), @('uninstall', '--human', '--bogus'), @('uninstall', '--bogus'))
             foreach ($row in $rows) {
                 $r = Invoke-RealCli $row
                 if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
                 $r.Out | Should Not Match '사용 동의가 필요합니다'
                 Get-HomeSnapshot | Should BeExactly 'absent'
             }
-            foreach ($row in @(@('read', 'x', '--bogus', '--json'), @('search', '--json', 'x'), @('read', '--json', 'x', '--since'))) {
+            foreach ($row in @(@('read', 'x', '--bogus', '--json'), @('search', '--json', 'x'), @('read', '--json', 'x', '--since'), @('path', 'add', '--bogus', '--json'), @('path', 'remove', '--human', '--bogus', '--json'), @('path', 'foo', '--json'))) {
                 $r = Invoke-RealCli $row
                 $r.Exit | Should Be 1
                 $o = Read-OneJson $r
@@ -446,13 +484,13 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
 
     It '1 command options: the same wrong options are still exit 1 after consent, and a right option set still reaches the consent check (exit 5) before it' {
         Use-ConsentedHome {
-            foreach ($row in @(@('menu', '--bogus'), @('read', 'x', '--bogus'), @('open'), @('send', '--room', 'x'), @('rooms', 'foo'))) {
+            foreach ($row in @(@('menu', '--bogus'), @('read', 'x', '--bogus'), @('open'), @('send', '--room', 'x'), @('rooms', 'foo'), @('path', 'add', '--bogus'), @('uninstall', '--human', '--bogus'))) {
                 $r = Invoke-RealCli $row
                 if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
             }
         }
         Use-TempHome {
-            foreach ($row in @(@('menu'), @('read', 'x'), @('open', '--room', 'x'), @('export', 'x'), @('send', '--room', 'x', '--stdin'), @('rooms', 'add', 'x', '--type', 'normal'))) {
+            foreach ($row in @(@('menu'), @('read', 'x'), @('open', '--room', 'x'), @('export', 'x'), @('send', '--room', 'x', '--stdin'), @('rooms', 'add', 'x', '--type', 'normal'), @('path', 'add', '--human'), @('uninstall', '--human'))) {
                 $r = Invoke-RealCli $row
                 if ($r.Exit -ne 5) { throw ('expected exit 5 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
             }
@@ -478,6 +516,28 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
         }
     }
 
+    It '3 human-only with --json: a wrong option or argument is exit 1 (usage.invalid) before the human-only 7, with and without consent, and nothing is made' {
+        $rows = @(@('path', 'add', '--bogus', '--json'), @('path', 'remove', '--bogus', '--json'), @('path', 'add', '--human', 'extra', '--json'), @('path', 'foo', '--json'),
+            @('uninstall', '--human', '--bogus', '--json'), @('uninstall', '--bogus', '--human', '--json'), @('consent', '--human', '--bogus', '--json'))
+        Use-TempHome {
+            foreach ($row in $rows) {
+                $r = Invoke-RealCli $row
+                if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
+                (Read-OneJson $r).code | Should BeExactly 'usage.invalid'
+                Get-HomeSnapshot | Should BeExactly 'absent'
+            }
+        }
+        Use-ConsentedHome {
+            $before = Get-HomeSnapshot
+            foreach ($row in $rows) {
+                $r = Invoke-RealCli $row
+                if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
+                (Read-OneJson $r).code | Should BeExactly 'usage.invalid'
+                Get-HomeSnapshot | Should BeExactly $before
+            }
+        }
+    }
+
     It '3 human-only with --json is the same exit 7 after consent, and it changes nothing: no log line, no logs folder, no manifest, config untouched' {
         Use-ConsentedHome {
             $before = Get-HomeSnapshot
@@ -495,7 +555,7 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
 
     It '4 a command that needs consent is exit 5 without consent, in words and in JSON, and writes no log line and makes no logs folder, manifest or data folder' {
         Use-TempHome {
-            foreach ($row in @(@('read', 'x'), @('read', 'x', '--json'), @('search', 'x'), @('search', 'x', '--json'), @('open', '--room', 'x'), @('export', 'x'), @('send', '--room', 'x', '--stdin'), @('menu'), @('rooms', 'add', 'x', '--type', 'normal'), @('rooms', 'remove', 'x'), @('rooms', 'set', 'x', 'aiRead', 'on'))) {
+            foreach ($row in @(@('read', 'x'), @('read', 'x', '--json'), @('search', 'x'), @('search', 'x', '--json'), @('open', '--room', 'x'), @('export', 'x'), @('send', '--room', 'x', '--stdin'), @('menu'), @('rooms', 'add', 'x', '--type', 'normal'), @('rooms', 'remove', 'x'), @('rooms', 'set', 'x', 'aiRead', 'on'), @('path', 'add'), @('path', 'add', '--human'), @('path', 'remove', '--human'), @('uninstall', '--human'))) {
                 $r = Invoke-RealCli $row
                 if ($r.Exit -ne 5) { throw ('expected exit 5 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
                 if ($row -contains '--json') {

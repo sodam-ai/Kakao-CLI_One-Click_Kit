@@ -341,6 +341,8 @@ Describe 'UninstallRun: 실패하면 지우지 않는다' {
     It 'the real command refuses redirected input or output and --json together with --human' {
         Use-OutsideTempHome {
             New-TestData
+            # 제거 실행은 변경이라 동의가 먼저 필요하다(§2-7): 동의가 있는 설정을 놓아 두고 그 뒤의 사람 확인 거절(7)을 본다.
+            Set-TestConsent
             $before = Get-TestSnapshot
             foreach ($case in @(@('--human', 'error.humanNeedsConsole'), @('--human --json', ''), @('--json --human', ''))) {
                 $psi = New-Object System.Diagnostics.ProcessStartInfo

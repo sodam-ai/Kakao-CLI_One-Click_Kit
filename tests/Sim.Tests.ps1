@@ -3,7 +3,7 @@
 # 통과 기준(TASKS.md '압축 시험 통과 기준'): ① 실제 입력 함수 호출 0 ② 기대 결과·종료 코드 100% 일치 ③ 로그·출력의 방 이름·대화 표식 0건.
 # ③의 예외(제품 설계): 화면 안내 문구 중 방 이름을 넣는 문구와 kakao.log 의 방 이름 칸. 이 두 곳만 빼고 검사한다. 대화 표식은 예외가 없다.
 # AI 의 표준 입력 보내기(--stdin, 방 이름 비공개)는 예외 없이 0건이어야 한다.
-$libs = @('Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
+$libs = @('ErrorCodes', 'Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
 . ([System.IO.Path]::Combine($PSScriptRoot, '_Load.ps1'))
 # 로그인·잠금 화면의 구조 이름은 가정값이다(한곳에 모아 둔 파일).
 . ([System.IO.Path]::Combine($PSScriptRoot, 'fixtures', 'AssumedScreens.ps1'))
@@ -429,6 +429,8 @@ function Assert-SimScene($Case) {
     if ($Case.Msg) {
         $msgArgs = @(); if ($Case.MsgArgs) { $msgArgs = @($Case.MsgArgs) }
         ($r.Out -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) | Should Be $true
+        # 보낸 결과를 모르거나 같은 시도 번호를 반복한 경우, 사람 화면에는 고정 안내 한 줄이 더 나온다(카카오톡에서 직접 확인).
+        if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡에서 직접 확인' }).Count) | Should Be 1 }
     }
     if ($Case.Reason) { (@($r.Log | Where-Object { $_.EndsWith('reason=' + $Case.Reason) }).Count -gt 0) | Should Be $true }
     if ($Case.Cmd -eq 'export') { $r.Stored | Should Be ([bool](([string]$Case.Exit).EndsWith('0') -or $Case.Stored)) }

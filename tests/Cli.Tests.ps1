@@ -247,19 +247,27 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
     }
 
     # 전역 등록(PATH): 라우터가 하위 명령을 어떻게 나눠 주는지만 본다. 부품은 가짜이고 실제 레지스트리는 열지 않는다.
-    It 'path 는 동의 없이도 가짜 부품으로 넘어가고 add·remove 는 --human 이 있을 때만 부품에 닿는다' {
+    It 'path status 는 동의 없이도 가짜 부품으로 넘어가고 add·remove 는 동의가 있고 --human 이 있을 때만 부품에 닿는다' {
         Use-TempHome {
             $stub = 'function Invoke-PathCommand { param([string[]]$Argv) Write-Host (''ARGV='' + ($Argv -join ''|'')); return 5 }'
+            $consented = 'function Assert-KitReady {}'
             $r = Invoke-CliFixture 'path status' @{PathRegistry = $stub}
             $r.Code | Should Be 5
             $r.Out | Should Be 'ARGV=status'
-            $r = Invoke-CliFixture 'path add --human' @{PathRegistry = $stub}
+            $r = Invoke-CliFixture 'path add --human' @{PathRegistry = $stub; Config = $consented}
             $r.Code | Should Be 5
             $r.Out | Should Be 'ARGV=add|--human'
-            $r = Invoke-CliFixture 'path remove --human' @{PathRegistry = $stub}
+            $r = Invoke-CliFixture 'path remove --human' @{PathRegistry = $stub; Config = $consented}
             $r.Out | Should Be 'ARGV=remove|--human'
+            # 동의가 없으면(변경이라 면제가 아니다) 부품에 닿기 전에 멈춘다.
+            $reach = 'function Invoke-PathCommand { param([string[]]$Argv) Write-Host (''ARGV='' + ($Argv -join ''|'')); return 0 }'
+            foreach ($words in 'path add --human', 'path remove --human') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $reach}
+                $r.Code | Should Not Be 0
+                $r.Out | Should Not Match 'ARGV='
+            }
             foreach ($words in 'path add', 'path remove') {
-                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub; Config = $consented}
                 $r.Code | Should Be 7
                 (($r.Out -split '\r?\n')[0]) | Should Be (Get-Msg -Key 'error.humanOnly')
             }

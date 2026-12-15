@@ -168,4 +168,3 @@ function Get-KitNextLine {
     if (-not [string]::IsNullOrEmpty($Message) -and $Message.Contains($info.Next)) { return $null }
     return (Get-Msg -Key 'error.next' -FormatArgs @($info.Next))
 }
-
