@@ -8,16 +8,32 @@ echo.
 echo   카카오톡 키트 (Kakao Kit) - 전역 등록 해제
 echo.
 echo   설치.bat 이 더한 PATH 한 줄만 뺍니다. 다른 항목과 설정, 보관한 대화는 그대로입니다.
-echo   아래에서 안내하는 낱말을 직접 입력해야 진행됩니다.
+echo   아직 사용 동의를 하지 않았다면 동의가 먼저 필요합니다.
+echo   아래에서 안내하는 낱말과 동의 문장은 직접 입력해야 진행됩니다.
 echo.
 rem call "%~dp0kakao.cmd" 처럼 경로를 call 에 넘기면 폴더 이름의 ^ 와 % 가 한 번 더 해석되어 조용히 실패한다.
 rem 그래서 이 폴더로 들어간 뒤 특수 글자가 없는 상대 경로(.\kakao.cmd)를 부른다.
 rem PATH 를 직접 바꾸지 않는다. 바꾸는 일과 확인 질문은 모두 kakao path 가 한다(사람이 낱말을 직접 입력해야 진행된다).
+rem 사용 동의도 이 파일이 대신 입력하지 않는다: kakao consent --human 을 그대로 부르면 사람이 키보드로 직접 답한다(이미 동의했다면 묻지 않고 0 으로 끝난다).
+rem 동의 답을 미리 넣거나(echo·파이프·리디렉션) --human 을 빼는 일은 하지 않는다.
 pushd "%~dp0" 2>nul || goto :failed
 if not exist ".\kakao.cmd" goto :failed_popd
+echo   먼저 사용 동의를 확인합니다. 처음 한 번만 직접 답하면 되고, 이미 동의하셨다면 묻지 않고 넘어갑니다.
+echo.
+call .\kakao.cmd consent --human
+set "kitExit=%errorlevel%"
+if not "%kitExit%"=="0" goto :declined
+echo.
 call .\kakao.cmd path remove --human
 set "kitExit=%errorlevel%"
 popd
+goto :done
+
+:declined
+popd
+echo.
+echo   동의하지 않아 되돌리기를 마치지 않았어요. 다시 하려면 되돌리기.bat 을 실행하세요.
+echo   PATH 는 바꾸지 않았습니다. 동의 문장은 직접 키보드로 입력해야 합니다.
 goto :done
 
 :failed_popd
