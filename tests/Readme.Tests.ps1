@@ -49,20 +49,29 @@ function Get-CandidateStatus([string]$Text, [string]$Lang) {
     if ($c.Count -eq 1 -and $n.Count -eq 0) { return [pscustomobject]@{ Kind = 'candidate'; Version = $c[0].Groups[1].Value } }
     return [pscustomobject]@{ Kind = 'invalid'; Version = '' }
 }
-# 본문에서 "게시했다" 류 표현이 게시된 가장 높은 버전보다 높은 번호에 붙은 문장을 모은다(예정·아직·않음 같은 말이 있는 문장은 후보판 설명이라 뺀다).
-# 번호는 X.Y.Z 세 마디만 본다(카카오톡 버전 26.10.0.5364 같은 네 마디는 제외).
-function Get-FalsePublishedClaims([string]$Body, [version]$Published) {
-    $said = '게시(?:했|됐|돼|되었|되어|된|하였)|올렸|올라가|올라와|올라갔|공개했|배포했|출시|\b(?:has|have|had) been (?:published|released)|\b(?:was|were|is|are) (?:published|released)|\bpublished (?:as|on)\b|\bis out\b|\bwent live\b|\bshipped\b'
-    $hedge = '예정|아직|않|없|준비|\bwill\b|\bto be\b|\bnot\b|\bno\b|\byet\b'
-    $claims = @()
-    foreach ($sentence in [regex]::Split($Body, '(?<=[.!?。])\s+|\r?\n')) {
-        if (-not [regex]::IsMatch($sentence, $said)) { continue }
-        if ([regex]::IsMatch($sentence, $hedge)) { continue }
-        foreach ($m in [regex]::Matches($sentence, '(?<!\d)(?<!\d\.)v?(\d+\.\d+\.\d+)(?!\d)(?!\.\d)')) {
-            if ([version]$m.Groups[1].Value -gt $Published) { $claims += $sentence.Trim(); break }
-        }
+# 머리말의 고정 후보판 문구(Get-CandidateStatus 가 읽는 것과 같은 글자).
+function Get-CandidatePhrase([string]$Version, [string]$Lang) {
+    if ($Lang -eq 'ko') { return ('후보판 v' + $Version + ' 은 병합 뒤 게시 예정(아직 게시 안 됨)') }
+    return ('candidate v' + $Version + ' is to be published after the merge (not published yet)')
+}
+# 설명서에 나오는 다른 프로그램의 3마디 번호(키트 버전이 아님): Windows 빌드, Pester, 검사 도구. 새로 생기면 시험이 실패하므로 사람이 확인해 이 목록에 더한다.
+$otherProgramVersions = @('10.0.26300', '3.4.0', '1.24.0')
+# 게시된 가장 높은 버전보다 높은 X.Y.Z 번호(vX.Y.Z 든 X.Y.Z 든)가 나온 자리를 모은다. 문장 뜻은 보지 않는다.
+# 후보판이 있으면($Candidate) 고정 후보판 문구 한 곳(첫 번째)만 빼고 센다. 카카오톡 버전처럼 4마디 번호와 위 목록의 다른 프로그램 번호는 제외.
+function Get-HigherVersionMentions([string]$Text, [version]$Published, [string]$Candidate, [string]$Lang) {
+    $t = $Text
+    if ($Candidate) {
+        $phrase = Get-CandidatePhrase $Candidate $Lang
+        $i = $t.IndexOf($phrase, [System.StringComparison]::Ordinal)
+        if ($i -ge 0) { $t = $t.Remove($i, $phrase.Length) }
     }
-    return @($claims)
+    $found = @()
+    foreach ($m in [regex]::Matches($t, '(?<!\d)(?<!\d\.)(\d+\.\d+\.\d+)(?!\d)(?!\.\d)')) {
+        $token = $m.Groups[1].Value
+        if ($otherProgramVersions -contains $token) { continue }
+        if ([version]$token -gt $Published) { $found += $token }
+    }
+    return @($found)
 }
 # 후보판 항목("병합 뒤 게시 예정")이 말하는 선언 시험 수들(게시된 항목은 게시 당시 수치를 그대로 두므로 보지 않는다).
 function Get-CandidateDeclaredCounts([string]$Text) {
@@ -438,34 +447,59 @@ Describe 'README: 내용이 실제와 같다' {
         (Get-CandidateStatus '후보판 없음(키트 버전 1.2.1 은 이미 게시됨)' 'en').Kind | Should Be 'invalid'
     }
 
-    # K-075 PR 01 재작업: 최신판 두 문장 말고 다른 표현("v1.3.0 시험판을 게시했습니다", "v1.3.0 has been published")으로도 게시된 번호보다 높은 번호를 게시됐다고 쓰면 안 된다.
-    It 'the guide never describes a version newer than the published one as published, in any wording (counter-examples in both languages)' {
+    # K-075 PR 01 재작업 2: 게시된 가장 높은 버전보다 높은 키트 버전 번호는 설명서(한·영, md·html)에서 "고정 후보판 문구" 한 곳에만 나올 수 있다.
+    # 문장 뜻(게시했다·예정·아니다 …)은 보지 않는다: 그 밖 어디든 나오면 실패. 후보판이 없으면 높은 번호는 0곳. 반례의 번호는 게시판에서 만든다($higher).
+    It 'a version number higher than the published one appears in the guide (md and html, both languages) only inside the fixed candidate sentence, wherever else it is' {
         $published = Get-PublishedVersion (Read-Utf8 $changelogPath)
         $published | Should Not BeNullOrEmpty
-        $bodies = @{}
+        $kit = [version](Get-KitVersion)
+        $texts = @{}
         foreach ($d in $docs.Values) {
-            $body = (@((Read-Utf8 $d.Md) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })) -join "`n"
-            $bodies[$d.Lang] = $body
-            @(Get-FalsePublishedClaims $body $published).Count | Should Be 0
+            $cand = if ($kit -gt $published) { $kit.ToString() } else { '' }
+            foreach ($path in @($d.Md, $d.Html)) { @(Get-HigherVersionMentions (Read-Utf8 $path) $published $cand $d.Lang).Count | Should Be 0 }
+            $texts[$d.Lang] = Read-Utf8 $d.Md
         }
-        # 반례: 진짜 설명서 본문에 높은 번호를 "게시" 표현으로 덧붙이면 잡혀야 한다.
-        $higher = ('{0}.{1}.{2}' -f ($published.Major + 1), 0, 0)
-        @(Get-FalsePublishedClaims ($bodies['ko'] + "`n본문에서 v$higher 시험판을 게시했습니다.") $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims ($bodies['en'] + "`nIn the text v$higher has been published.") $published).Count | Should Be 1
-        # 반례(한국어): 여러 표현.
-        @(Get-FalsePublishedClaims 'v1.3.0 시험판을 게시했습니다.' $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims '`v1.3.0` 은 GitHub 에 올라와 있습니다.' $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims 'v1.2.1 과 v1.3.0 시험판을 모두 공개했습니다.' $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims 'v1.3.0 은 병합 뒤 게시 예정입니다.' $published).Count | Should Be 0
-        @(Get-FalsePublishedClaims 'v1.3.0 은 아직 게시하지 않았습니다.' $published).Count | Should Be 0
-        @(Get-FalsePublishedClaims 'v1.2.1 시험판을 게시했습니다.' $published).Count | Should Be 0
+        $p = $published.ToString()
+        $H = ('{0}.{1}.0' -f $published.Major, ($published.Minor + 1))
+        $H2 = ('{0}.{1}.0' -f $published.Major, ($published.Minor + 2))
+        $koPhrase = Get-CandidatePhrase $H 'ko'; $enPhrase = Get-CandidatePhrase $H 'en'
+        # 진짜 설명서 본문 뒤에 높은 번호를 덧붙이면(어떤 문장이든) 잡힌다. 고정 문구는 후보판일 때만 한 번 통과한다.
+        @(Get-HigherVersionMentions ($texts['ko'] + "`n본문에서 v${H} 시험판을 게시했습니다.") $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions ($texts['en'] + "`nIn the text v${H} has been published.") $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions ($texts['ko'] + "`n" + $koPhrase) $published $H 'ko').Count | Should Be 0
+        @(Get-HigherVersionMentions ($texts['en'] + "`n" + $enPhrase) $published $H 'en').Count | Should Be 0
+        # 반례(한국어). 검증자가 든 문장들 포함: 게시했지만…, 시험판 게시됨, 게시됐으며 vH 는 후보판입니다.
+        @(Get-HigherVersionMentions "v${H} 시험판을 게시했습니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} 시험판을 게시했지만 자동 업데이트는 없습니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} 시험판 게시됨" $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} 은 게시됐으며 v${H} 는 후보판입니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} 은 게시됐으며 v${H} 는 후보판입니다." $published $H 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} 은 게시됐으며 $koPhrase" $published $H 'ko').Count | Should Be 0
+        @(Get-HigherVersionMentions ('`v' + $H + '` 은 GitHub 에 올라와 있습니다.') $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} 과 v${H} 시험판을 모두 공개했습니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "${H} 시험판을 배포했습니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} 은 병합 뒤 게시 예정입니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} 은 아직 게시하지 않았습니다." $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} 시험판을 게시했습니다." $published '' 'ko').Count | Should Be 0
+        # 고정 문구 자체의 규칙: 후보판이 없으면 문구도 안 되고, 두 번째 문구·다른 번호의 문구도 안 된다.
+        @(Get-HigherVersionMentions $koPhrase $published $H 'ko').Count | Should Be 0
+        @(Get-HigherVersionMentions $koPhrase $published '' 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions ($koPhrase + "`n" + $koPhrase) $published $H 'ko').Count | Should Be 1
+        @(Get-HigherVersionMentions (Get-CandidatePhrase $H2 'ko') $published $H 'ko').Count | Should Be 1
         # 반례(영어).
-        @(Get-FalsePublishedClaims 'v1.3.0 has been published.' $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims 'The pre-release 1.3.0 was released today.' $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims 'Release v1.3.0 is out now' $published).Count | Should Be 1
-        @(Get-FalsePublishedClaims 'candidate v1.3.0 is to be published after the merge (not published yet)' $published).Count | Should Be 0
-        @(Get-FalsePublishedClaims 'v1.2.1 has been published.' $published).Count | Should Be 0
-        @(Get-FalsePublishedClaims 'KakaoTalk 26.10.0.5364 was released.' $published).Count | Should Be 0
+        @(Get-HigherVersionMentions "v${H} has been published." $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} has been published, but automatic updates are not available." $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} pre-release published" $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} has been published and v${H} is the candidate." $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} has been published and $enPhrase" $published $H 'en').Count | Should Be 0
+        @(Get-HigherVersionMentions "The pre-release ${H} was released today." $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "Release v${H} is out now" $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${H} is to be published after the merge." $published '' 'en').Count | Should Be 1
+        @(Get-HigherVersionMentions "v${p} has been published." $published '' 'en').Count | Should Be 0
+        @(Get-HigherVersionMentions $enPhrase $published '' 'en').Count | Should Be 1
+        # 다른 번호 모양: 카카오톡 4마디 번호와 다른 프로그램 번호(목록)는 높아 보여도 센 자리가 아니다.
+        @(Get-HigherVersionMentions 'KakaoTalk 26.10.0.5364 was released.' $published '' 'en').Count | Should Be 0
+        @(Get-HigherVersionMentions 'Windows 10.0.26300, Pester 3.4.0 and 1.24.0' $published '' 'en').Count | Should Be 0
     }
 
     # K-075 PR 01 (A5): 종료 코드 표의 번호 모음은 코드가 실제로 돌려주는 번호 모음과 같아야 한다.
