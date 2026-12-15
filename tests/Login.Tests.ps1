@@ -38,16 +38,18 @@ Describe 'Login: 안내만 하는 login 명령' {
     }
 
     It '프로그램을 실행하지 않고 아무것도 입력받지 않는다' {
-        . (Join-Path $kitRoot 'src\kakao.ps1')
-        function Start-Process { throw 'login 이 프로그램을 실행했습니다' }
-        function Invoke-Item { throw 'login 이 항목을 열었습니다' }
-        function Read-Host { throw 'login 이 입력을 받았습니다' }
-        @(Invoke-KakaoCommand -Argv @('login') 6>&1)[-1] | Should Be 0
-        # 함수 가짜로 잡히지 않는 직접 실행(.NET·호출 연산자)은 login 분기의 원문으로 확인한다.
-        $router = [IO.File]::ReadAllText((Join-Path $kitRoot 'src\kakao.ps1'), [Text.Encoding]::UTF8)
-        $branch = [regex]::Match($router, "(?s)\n        'login' \{(.*?)\n        \}").Groups[1].Value
-        $branch | Should Match 'login\.guide'
-        $branch | Should Not Match 'Process|Invoke-|Read-|SecureString|Credential|&|\. \('
+        Use-TempHome {
+            . (Join-Path $kitRoot 'src\kakao.ps1')
+            function Start-Process { throw 'login 이 프로그램을 실행했습니다' }
+            function Invoke-Item { throw 'login 이 항목을 열었습니다' }
+            function Read-Host { throw 'login 이 입력을 받았습니다' }
+            @(Invoke-KakaoCommand -Argv @('login') 6>&1)[-1] | Should Be 0
+            # 함수 가짜로 잡히지 않는 직접 실행(.NET·호출 연산자)은 login 분기의 원문으로 확인한다.
+            $router = [IO.File]::ReadAllText((Join-Path $kitRoot 'src\kakao.ps1'), [Text.Encoding]::UTF8)
+            $branch = [regex]::Match($router, "(?s)\n        'login' \{(.*?)\n        \}").Groups[1].Value
+            $branch | Should Match 'login\.guide'
+            $branch | Should Not Match 'Process|Invoke-|Read-|SecureString|Credential|&|\. \('
+        }
     }
 
     It '문구 사전을 불러오지 못해도 login 은 기록 파일을 만들지 않고 종료 3으로 끝난다' {
