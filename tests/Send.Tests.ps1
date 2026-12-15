@@ -559,6 +559,31 @@ Describe 'Send: 결과는 확인됨·불명 둘 중 하나이고 자동 재시�
         }
     }
 
+    It 'a stop after the attempt number is saved is marked kitAfterAttempt (even for room.notAllowed from the permission recheck); a rejection before the save is not marked' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            # 번호를 저장한 뒤 방 권한이 바뀌어 방을 열 때 거절되는 경우(원래 같은 키가 저장 전에는 retry same 이다).
+            $f = New-FakeSendProvider
+            $f.OpenThrows = (New-KitError -Key 'room.notAllowed' -FormatArgs @('테스트방') -ExitCode 6)
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.ExitCode | Should Be 6
+            [string]$e.Data['kitReason'] | Should BeExactly 'room.notAllowed'
+            $e.Data['kitAfterAttempt'] | Should Be $true
+            (Test-Path -LiteralPath (Get-StateFilePath)) | Should Be $true
+            # 저장 전에 거절되는 것(준비 안 됨·허용 목록 밖의 방·확인 없음)은 표시가 없다.
+            Remove-Item -LiteralPath (Get-StateFilePath) -Force
+            $f = New-FakeSendProvider
+            $f.Ready = $false
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '테스트방' -Text 'hi' -Yes -Provider $f.Provider }
+            $e.Data.Contains('kitAfterAttempt') | Should Be $false
+            $f = New-FakeSendProvider
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'human' -Room '없는방' -Text 'hi' -Yes -Provider $f.Provider }
+            [string]$e.Data['kitReason'] | Should BeExactly 'room.notAllowed'
+            $e.Data.Contains('kitAfterAttempt') | Should Be $false
+            (Test-Path -LiteralPath (Get-StateFilePath)) | Should Be $false
+        }
+    }
+
     It 'closes the window the kit opened after sending, and a failure to close does not change the result (it becomes a warning)' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))

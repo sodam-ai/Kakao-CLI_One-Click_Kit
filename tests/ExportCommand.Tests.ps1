@@ -534,7 +534,7 @@ Describe 'ExportCommand: 라우터와 소스 규칙' {
 $ErrorActionPreference = 'Stop'
 $lib = '__LIB__'
 $names = '__NAMES__' -split ','
-foreach ($n in @('Messages.ko', 'Paths') + $names) { . (Join-Path $lib ($n + '.ps1')) }
+foreach ($n in @('Messages.ko', 'Paths', 'ErrorCodes') + $names) { . (Join-Path $lib ($n + '.ps1')) }
 $all = @{}
 foreach ($f in (Get-ChildItem -LiteralPath $lib -Filter '*.ps1')) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)

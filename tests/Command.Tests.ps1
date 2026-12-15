@@ -621,7 +621,7 @@ Describe 'SendCommand: 보낸 글 확인용 내보내기 연결 (Z3, 승인 뒤�
 $ErrorActionPreference = 'Stop'
 $lib = '__LIB__'
 $names = '__NAMES__' -split ','
-foreach ($n in @('Messages.ko', 'Paths') + $names) { . (Join-Path $lib ($n + '.ps1')) }
+foreach ($n in @('Messages.ko', 'Paths', 'ErrorCodes') + $names) { . (Join-Path $lib ($n + '.ps1')) }
 $all = @{}
 foreach ($f in (Get-ChildItem -LiteralPath $lib -Filter '*.ps1')) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)

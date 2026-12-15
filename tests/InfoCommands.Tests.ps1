@@ -527,7 +527,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $r = Invoke-RealInfoCli 'read K26_A'
             $r.ExitCode | Should Be 5
             $r.Out.Trim() | Should Be (Get-Msg -Key 'error.consentRequired')
-            foreach ($cmd in 'read K26_A --json', 'search --json K30_BAD') {
+            foreach ($cmd in 'read K26_A --json', 'search K30_BAD --json') {
                 $o = Read-InfoJson $cmd 5
                 $o.error | Should Be (Get-Msg -Key 'error.consentRequired')
                 $o.code | Should BeExactly 'consent.required'

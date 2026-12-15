@@ -173,7 +173,7 @@ Describe 'OpenCommand: 라우터가 필요한 부품을 빠짐없이 불러온�
 $ErrorActionPreference = 'Stop'
 $lib = '__LIB__'
 $names = '__NAMES__' -split ','
-foreach ($n in @('Messages.ko', 'Paths') + $names) { . (Join-Path $lib ($n + '.ps1')) }
+foreach ($n in @('Messages.ko', 'Paths', 'ErrorCodes') + $names) { . (Join-Path $lib ($n + '.ps1')) }
 $all = @{}
 foreach ($f in (Get-ChildItem -LiteralPath $lib -Filter '*.ps1')) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)

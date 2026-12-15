@@ -374,6 +374,7 @@ function Invoke-UninstallRunCommand {
         $reason = [string]$_.Exception.Data['kitReason']
         $key = if ($reason -in 'uninstall.unsafeFolder', 'uninstall.unverified', 'uninstall.kakaoUnverified', 'uninstall.notOwned', 'uninstall.aliasPath') { $reason } else { 'uninstall.runFailed' }
         Write-Host (Get-Msg -Key $key)
+        Write-KitNextHint -Key $key -Message (Get-Msg -Key $key)
         return 3
     }
     finally {

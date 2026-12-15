@@ -160,6 +160,40 @@ Describe 'ErrorCodes: 소스 훑기 (표와 코드가 어긋나지 않는다)' {
         (Get-KitErrorInfo -Key 'error.humanNeedsConsole').Exit | Should Be 7
     }
 
+    # 실행 중에 고르는 키(변수·목록·switch)와, 문구를 보여 준 바로 뒤 0 이 아닌 값을 돌려주는 곳도 모두 표에 있어야 한다.
+    # 멈춤이 아닌 안내 문구(help·update·미리보기·확인됨·덮은 방 안내)는 빼고 훑는다.
+    It 'every message key picked at run time (a $key or $reason variable, a key list, a switch that picks a key, a message shown right before a non-zero return) is in the table too' {
+        $found = @{}
+        foreach ($name in $script:SrcText.Keys) {
+            $lines = $script:SrcText[$name].Split("`n")
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                $line = $lines[$i]
+                if ($line.TrimStart().StartsWith('#')) { continue }
+                $chunk = $null
+                if ($line -match '\$(key|reason)\s*=' -or $line -match '\$(key|reason)\s+-c?in\s') {
+                    $chunk = $line
+                    if ($line -match '=\s*switch\b') { $chunk = ($lines[$i..([Math]::Min($i + 6, $lines.Count - 1))] -join "`n") }
+                }
+                elseif ($line -match "Write-Host\s+\(Get-Msg\s+-Key\s+'[A-Za-z0-9_.]+'") {
+                    $near = ($lines[$i..([Math]::Min($i + 2, $lines.Count - 1))] -join "`n")
+                    if ($near -match 'return\s+[1-9]') { $chunk = $line }
+                }
+                if ($null -eq $chunk) { continue }
+                foreach ($m in [regex]::Matches($chunk, "'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)'")) {
+                    $k = $m.Groups[1].Value
+                    if (-not $script:KitMessages.ContainsKey($k)) { continue }
+                    if ($k -match '\A(help|update)\.' -or $k -in 'send.preview', 'send.confirmed', 'room.hint.covered') { continue }
+                    $found[$k] = ($name + ':' + ($i + 1))
+                }
+            }
+        }
+        $found.Count | Should BeGreaterThan 30
+        $missing = @($found.Keys | Where-Object { $null -eq (Get-KitErrorInfo -Key $_) } | ForEach-Object { $_ + ' at ' + $found[$_] } | Sort-Object)
+        ($missing -join ', ') | Should BeNullOrEmpty
+        # 이 훑기가 실제로 동적 키를 잡는지 몇 개를 본다(메뉴·path·제거가 고르는 키).
+        foreach ($k in 'uninstall.failed', 'uninstall.runFailed', 'menu.failed', 'path.cancelled', 'uninstall.cancelled') { $found.ContainsKey($k) | Should Be $true }
+    }
+
     It 'every table key is used somewhere in the source (no dead rows) and every source stop key has a message' {
         foreach ($k in $script:KitErrorTable.Keys) {
             $hit = @($script:SrcText.Keys | Where-Object { $script:SrcText[$_].Contains("'" + $k + "'") })
@@ -196,12 +230,74 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
     It 'next is one short line that never holds a send command, --yes, an attempt option, a path or a room name' {
         foreach ($row in $script:KitErrorTable.Values) {
             if ($null -eq $row.Next) { continue }
-            $row.Next | Should Match '\Akakao [a-z]'
+            # 다음 안내는 "kakao 명령" 한 줄이거나, 사람이 카카오톡에서 직접 확인하라는 고정 한 줄이다(보낸 결과를 모를 때).
+            if ($row.Next -cne '카카오톡에서 직접 확인') { $row.Next | Should Match '\Akakao [a-z]' }
             $row.Next | Should Not Match '[\r\n]'
             $row.Next | Should Not Match 'kakao send|--yes|-AttemptId|--attempt|[A-Za-z]:\\|K26_'
             $row.Next.Length | Should BeLessThan 80
         }
         foreach ($row in $script:KitErrorTable.Values) { $row.Next -ne 'kakao send' | Should Be $true }
+    }
+}
+
+Describe 'ErrorCodes: 단계별 retry (보낼 시도 번호를 저장한 뒤는 키가 같아도 언제나 never)' {
+    function Get-StageEnvelope([scriptblock]$Inner) {
+        $sw = New-Object System.IO.StringWriter
+        $old = [Console]::Out
+        [Console]::SetOut($sw)
+        try { [void](& $Inner) }
+        finally { [Console]::SetOut($old) }
+        return ($sw.ToString().Trim() | ConvertFrom-Json)
+    }
+
+    It 'Get-KitErrorInfo -AfterAttempt turns every same row into never and changes nothing else; without it the row is unchanged' {
+        foreach ($row in $script:KitErrorTable.Values) {
+            $after = Get-KitErrorInfo -Key $row.Key -AfterAttempt
+            $after.Retry | Should BeExactly 'never'
+            $after.Exit | Should Be $row.Exit
+            $after.Code | Should BeExactly $row.Code
+            [string]$after.Next | Should BeExactly ([string]$row.Next)
+            [string]$after.Human | Should BeExactly ([string]$row.Human)
+        }
+        foreach ($k in $script:SameKeys) {
+            (Get-KitErrorInfo -Key $k).Retry | Should BeExactly 'same'
+            (Get-KitErrorInfo -Key $k -AfterAttempt).Retry | Should BeExactly 'never'
+        }
+        (Get-KitErrorInfo -Key 'no.such.key' -AfterAttempt) | Should Be $null
+    }
+
+    It 'room.notAllowed is retry same before the attempt number is saved and never after it (permission changed after the save), in the JSON envelope too' {
+        . (Join-Path $kitRoot 'src\kakao.ps1')
+        $before = Get-StageEnvelope { Write-KitFailure -Key 'room.notAllowed' -FormatArgs @('x') -Json }
+        $before.exitCode | Should Be 6
+        $before.retry | Should BeExactly 'same'
+        $before.retryable | Should Be $true
+        $after = Get-StageEnvelope { Write-KitFailure -Key 'room.notAllowed' -FormatArgs @('x') -Json -AfterAttempt }
+        $after.exitCode | Should Be 6
+        $after.code | Should BeExactly 'permission.denied'
+        $after.retry | Should BeExactly 'never'
+        $after.retryable | Should Be $false
+        # 예외가 "저장 뒤" 표시를 달고 오면 오류 봉투 만들기(Write-InfoJsonError)가 그대로 따른다.
+        Use-TempHome {
+            $e = New-KitError -Key 'room.notAllowed' -FormatArgs @('x') -ExitCode 6
+            $plain = Get-StageEnvelope { Write-InfoJsonError -Name 'send' -Exception $e }
+            $plain.retry | Should BeExactly 'same'
+            $e.Data['kitAfterAttempt'] = $true
+            $marked = Get-StageEnvelope { Write-InfoJsonError -Name 'send' -Exception $e }
+            $marked.retry | Should BeExactly 'never'
+            $marked.retryable | Should Be $false
+            ($marked.error -match 'x') | Should Be $false
+        }
+    }
+
+    It 'the router passes the marker on: only Send.ps1 sets it, only after the attempt number save starts' {
+        $send = $script:SrcText['Send.ps1']
+        $send | Should Match "kitAfterAttempt'\]\s*=\s*\`$true"
+        ([regex]::Matches($send, "kitAfterAttempt'\]\s*=")).Count | Should Be 1
+        $iSave = $send.IndexOf('$attemptSaved = $true')
+        $iSave | Should BeGreaterThan 0
+        # 표시를 켜는 줄이 첫 Save-SendState 호출보다 앞에 있다(저장이 도중에 실패해도 번호가 쓰였을 수 있다).
+        ($iSave -lt $send.IndexOf('Save-SendState -LastAttemptUtc')) | Should Be $true
     }
 }
 
@@ -267,7 +363,10 @@ Describe 'ErrorCodes: JSON 봉투 계약 (schemaVersion 1)' {
         $code = @($all | Where-Object { $_ -is [int] })
         $text = @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
         $code[0] | Should Be 7
-        ($text -join '') | Should Be (Get-Msg -Key 'error.humanOnly')
+        $text[0] | Should Be (Get-Msg -Key 'error.humanOnly')
+        # 사람 화면에는 다음에 할 일 한 줄이 더 붙는다(표의 고정 글자).
+        $text[1] | Should Be (Get-Msg -Key 'error.next' -FormatArgs @('kakao help'))
+        @($text).Count | Should Be 2
     }
 }
 
@@ -277,7 +376,8 @@ Describe 'ErrorCodes: 동의 면제·필요 목록 (새 명령은 기본이 동�
         foreach ($c in $script:ConsentRequiredCommands) { (Test-ConsentRequiredFor -Argv @($c.Split(' '))) | Should Be $true }
         foreach ($c in $script:ConsentExemptCommands) { (Test-ConsentRequiredFor -Argv @($c.Split(' '))) | Should Be $false }
         (Test-ConsentRequiredFor -Argv @()) | Should Be $false
-        (Test-ConsentRequiredFor -Argv @('some-new-command')) | Should Be $false
+        # 새 명령·새 하위 명령은 기본이 "동의 필요"다(AI 결정 V, 계획서 2-7).
+        (Test-ConsentRequiredFor -Argv @('some-new-command')) | Should Be $true
     }
 
     It 'every command the router handles is in exactly one of the two lists (by its first word), so a new command cannot be added without choosing' {
@@ -322,6 +422,43 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
         }
     }
 
+    It '1 command options: a wrong option or argument is exit 1 before consent (in words and in JSON), not exit 5, and nothing is made' {
+        Use-TempHome {
+            $rows = @(@('menu', '--bogus'), @('menu', 'x'), @('read'), @('read', 'x', '--bogus'), @('read', 'x', '--since'), @('search'), @('search', 'x', '--bogus'),
+                @('open'), @('open', '--room'), @('export'), @('export', 'a', 'b'), @('send'), @('send', '--room', 'x'), @('send', '--text', 'hi'), @('send', '--room', 'x', '--file'),
+                @('rooms'), @('rooms', 'foo'), @('rooms', 'add', 'x'), @('rooms', 'set', 'x', 'aiRead'), @('path', 'foo'), @('path', 'status', 'extra'))
+            foreach ($row in $rows) {
+                $r = Invoke-RealCli $row
+                if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
+                $r.Out | Should Not Match '사용 동의가 필요합니다'
+                Get-HomeSnapshot | Should BeExactly 'absent'
+            }
+            foreach ($row in @(@('read', 'x', '--bogus', '--json'), @('search', '--json', 'x'), @('read', '--json', 'x', '--since'))) {
+                $r = Invoke-RealCli $row
+                $r.Exit | Should Be 1
+                $o = Read-OneJson $r
+                $o.code | Should BeExactly 'usage.invalid'
+                $o.retryable | Should Be $false
+                Get-HomeSnapshot | Should BeExactly 'absent'
+            }
+        }
+    }
+
+    It '1 command options: the same wrong options are still exit 1 after consent, and a right option set still reaches the consent check (exit 5) before it' {
+        Use-ConsentedHome {
+            foreach ($row in @(@('menu', '--bogus'), @('read', 'x', '--bogus'), @('open'), @('send', '--room', 'x'), @('rooms', 'foo'))) {
+                $r = Invoke-RealCli $row
+                if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
+            }
+        }
+        Use-TempHome {
+            foreach ($row in @(@('menu'), @('read', 'x'), @('open', '--room', 'x'), @('export', 'x'), @('send', '--room', 'x', '--stdin'), @('rooms', 'add', 'x', '--type', 'normal'))) {
+                $r = Invoke-RealCli $row
+                if ($r.Exit -ne 5) { throw ('expected exit 5 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
+            }
+        }
+    }
+
     It '3 human-only with --json is exit 7 before the consent check: code human.required, needsHuman human, data null, and nothing is made (no consent)' {
         Use-TempHome {
             foreach ($row in @(@('rooms', 'add', 'x', '--type', 'normal', '--json'), @('rooms', 'remove', 'x', '--json'), @('rooms', 'set', 'x', 'aiRead', 'on', '--json'), @('rooms', 'add', '--json'),
@@ -358,7 +495,7 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
 
     It '4 a command that needs consent is exit 5 without consent, in words and in JSON, and writes no log line and makes no logs folder, manifest or data folder' {
         Use-TempHome {
-            foreach ($row in @(@('read', 'x'), @('read', 'x', '--json'), @('search', 'x'), @('search', 'x', '--json'), @('open', '--room', 'x'), @('export', '--room', 'x'), @('send', '--room', 'x'), @('menu'), @('rooms', 'add', 'x', '--type', 'normal'), @('rooms', 'remove', 'x'), @('rooms', 'set', 'x', 'aiRead', 'on'))) {
+            foreach ($row in @(@('read', 'x'), @('read', 'x', '--json'), @('search', 'x'), @('search', 'x', '--json'), @('open', '--room', 'x'), @('export', 'x'), @('send', '--room', 'x', '--stdin'), @('menu'), @('rooms', 'add', 'x', '--type', 'normal'), @('rooms', 'remove', 'x'), @('rooms', 'set', 'x', 'aiRead', 'on'))) {
                 $r = Invoke-RealCli $row
                 if ($r.Exit -ne 5) { throw ('expected exit 5 for: ' + ($row -join ' ') + ' but got ' + $r.Exit) }
                 if ($row -contains '--json') {
@@ -380,7 +517,7 @@ Describe 'ErrorCodes: 판정 순서 표 (새 프로세스, 순서대로 첫 번�
             New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
             [System.IO.File]::WriteAllText($p.ConfigFile, '{"version":1,"consentAcceptedAt":null,"lastRoom":null,"rooms":[]}', (New-Object System.Text.UTF8Encoding($false)))
             $before = Get-HomeSnapshot
-            foreach ($row in @(@('read', 'x'), @('read', 'x', '--json'), @('rooms', 'add', 'x', '--type', 'normal'), @('send', '--room', 'x'))) {
+            foreach ($row in @(@('read', 'x'), @('read', 'x', '--json'), @('rooms', 'add', 'x', '--type', 'normal'), @('send', '--room', 'x', '--stdin'))) {
                 (Invoke-RealCli $row).Exit | Should Be 5
                 Get-HomeSnapshot | Should BeExactly $before
             }

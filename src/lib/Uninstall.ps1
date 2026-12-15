@@ -209,8 +209,9 @@ function Invoke-UninstallCommand {
     catch {
         # 시스템 오류 원문에는 경로가 들어갈 수 있어 고정 문구만 보여 준다.
         $key = if ($_.Exception.Data['kitReason'] -eq 'uninstall.unsafeFolder') { 'uninstall.unsafeFolder' } else { 'uninstall.failed' }
-        if ($Json) { return (Write-InfoJson -Code 3 -Notice (Get-Msg -Key $key)) }
+        if ($Json) { return (Write-InfoJson -Code 3 -Notice (Get-Msg -Key $key) -Key $key) }
         Write-Host (Get-Msg -Key $key)
+        Write-KitNextHint -Key $key -Message (Get-Msg -Key $key)
         return 3
     }
     if ($Json) { return (Write-InfoJson -Code 0 -Data $preview) }

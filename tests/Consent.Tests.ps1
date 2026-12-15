@@ -28,9 +28,15 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
         }
     }
 
-    It 'does not ask for consent for version, help, status, consent itself, rooms list, a bare rooms and unknown commands' {
-        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('rooms'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('nope'))) {
+    It 'does not ask for consent for the commands on the fixed exempt list: version, help, status, consent itself, login, update, uninstall, rooms list, path status|add|remove (and an empty call)' {
+        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('login'), @('update'), @('uninstall'), @('uninstall', '--human'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('path', 'status'), @('path', 'add', '--human'), @('path', 'remove', '--human'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $false
+        }
+    }
+
+    It 'asks for consent by default: a command, a bare rooms or path, or a subcommand that is not on the exempt list is required (AI decision V, plan 2-7)' {
+        foreach ($argv in @(@('nope'), @('rooms'), @('rooms', 'foo'), @('path'), @('path', 'foo'), @('menu'), @('newcommand', 'x'))) {
+            (Test-ConsentRequiredFor -Argv $argv) | Should Be $true
         }
     }
 }
@@ -208,11 +214,19 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             [IO.File]::WriteAllText($paths.ConfigFile, '{')
             $notice = Get-Msg -Key 'error.configCorrupt' -FormatArgs @('비공개')
             # 실패할 때에도 실제 설정 경로 대신 합성 시험 인자만 표시한다.
+            # 옵션이 틀린 호출은 동의 확인보다 먼저 사용법 오류(1)로 멈춘다(설정을 읽지 않으므로 손상된 설정과 겹쳐도 같다).
             $failed = foreach ($c in 'send --room x --STDIN', 'Send --room x --StDin', 'read x --JSON',
                     'search x --Json', 'open --ROOM x', 'export x --HUMAN', 'rooms add x --TYPE open',
                     'rooms remove x --HUMAN', 'rooms set x aiRead on --HuMaN') {
                 $r = Invoke-RealConsentCli $c
-                if ($r.ExitCode -ne 3 -or $r.Err -or $r.Out.Trim() -cne $notice) { $c }
+                if ($r.ExitCode -ne 1 -or $r.Err -or $r.Out -match 'config\.json|[A-Za-z]:\\') { $c }
+            }
+            ($failed -join ', ') | Should BeNullOrEmpty
+            Test-Path -LiteralPath $paths.LogsDir | Should Be $false
+            # 바르게 쓴 호출은 동의 확인에서 설정 손상을 만나 경로 없이 종료 3 이다.
+            $failed = foreach ($c in 'send --room x --stdin', 'read x', 'search x', 'open --room x', 'export x', 'rooms add x --type open --human') {
+                $r = Invoke-RealConsentCli $c
+                if ($r.ExitCode -ne 3 -or $r.Err -or (($r.Out.Trim() -split '\r?\n')[0].Trim()) -cne $notice) { $c }
             }
             ($failed -join ', ') | Should BeNullOrEmpty
             [IO.File]::ReadAllText($paths.ConfigFile) | Should Be '{'
@@ -238,7 +252,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
                     $r = Invoke-RealConsentCli $c
                     $r.ExitCode | Should Be 3
                     $r.Err | Should BeNullOrEmpty
-                    $r.Out.Trim() | Should BeExactly $notice
+                    (($r.Out.Trim() -split '\r?\n')[0].Trim()) | Should BeExactly $notice
                     ($r.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
                 }
                 Test-Path -LiteralPath $paths.LogsDir | Should Be $false
@@ -246,14 +260,14 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
                 $rList = Invoke-RealConsentCli 'rooms list'
                 $rList.ExitCode | Should Be 3
                 $rList.Err | Should BeNullOrEmpty
-                $rList.Out.Trim() | Should BeExactly $notice
+                (($rList.Out.Trim() -split '\r?\n')[0].Trim()) | Should BeExactly $notice
                 ($rList.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
 
                 $rStatus = Invoke-RealConsentCli 'status'
                 $rStatus.ExitCode | Should Be 3
                 $rStatus.Err | Should BeNullOrEmpty
                 $lines = @($rStatus.Out -split '\r?\n' | Where-Object { $_.Trim().Length -gt 0 })
-                $lines[-1].Trim() | Should BeExactly $notice
+                ($lines | ForEach-Object { $_.Trim() }) -contains $notice | Should Be $true
                 ($rStatus.Out -match '키트 버전:') | Should Be $true
                 ($rStatus.Out -match 'config\.json|[A-Za-z]:\\') | Should Be $false
 
@@ -382,7 +396,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
 
     It 'before consent: open, export, send, read, search and rooms add stop with exit 5 and the consent message; version, help, status, rooms list and consent still work' {
         Use-TempHome {
-            foreach ($c in 'open --room x', 'export x','send --room x --text hi --dry-run', 'read x', 'search x', 'rooms add x --type open --human') {
+            foreach ($c in 'open --room x', 'export x','send --room x --stdin --dry-run', 'read x', 'search x', 'rooms add x --type open --human') {
                 $r = Invoke-RealConsentCli $c
                 $r.ExitCode | Should Be 5
                 $r.Out | Should Match '사용 동의가 필요합니다'

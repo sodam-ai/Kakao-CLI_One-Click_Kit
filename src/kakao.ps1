@@ -15,10 +15,10 @@ function Test-InfoJsonRequest {
 #       needsHuman(null|consent|human|focusKakao|approval)·retry(same|never)·retryable(retry 가 same 이고 needsHuman 이 null 일 때만 true).
 # 오류 열쇠(-Key)는 src\lib\ErrorCodes.ps1 표에서 찾는다. 표에 없으면 retry 는 never 다. 방 이름·경로·대화 글은 어느 필드에도 넣지 않는다.
 function Write-InfoJson {
-    param([int]$Code, $Data, [string]$Notice, [string[]]$Warnings = @(), [string]$Key, [string]$Next, [string]$Human)
+    param([int]$Code, $Data, [string]$Notice, [string[]]$Warnings = @(), [string]$Key, [string]$Next, [string]$Human, [switch]$AfterAttempt)
     $ok = ($Code -eq 0)
     $info = $null
-    if (-not $ok -and $Key -and (Get-Command Get-KitErrorInfo -ErrorAction SilentlyContinue)) { $info = Get-KitErrorInfo -Key $Key }
+    if (-not $ok -and $Key -and (Get-Command Get-KitErrorInfo -ErrorAction SilentlyContinue)) { $info = Get-KitErrorInfo -Key $Key -AfterAttempt:$AfterAttempt }
     $codeName = 'ok'
     $retry = 'never'
     $needsHuman = $null
@@ -57,17 +57,22 @@ function Write-KitFailure {
         [AllowNull()][string]$Message,
         [int]$Exit = -1,
         [string[]]$Warnings = @(),
-        [string]$Next
+        [string]$Next,
+        [switch]$AfterAttempt
     )
-    $info = Get-KitErrorInfo -Key $Key
+    $info = Get-KitErrorInfo -Key $Key -AfterAttempt:$AfterAttempt
     $code = if ($Exit -ge 0) { $Exit } elseif ($null -ne $info) { $info.Exit } else { 1 }
     $text = if ($PSBoundParameters.ContainsKey('Message')) { $Message } else { Get-Msg -Key $Key -FormatArgs $FormatArgs }
     if ($Json) {
         $p = @{ Code = $code; Notice = $text; Warnings = $Warnings; Key = $Key }
         if ($PSBoundParameters.ContainsKey('Next')) { $p.Next = $Next }
+        if ($AfterAttempt) { $p.AfterAttempt = $true }
         return (Write-InfoJson @p)
     }
     Write-Host $text
+    # 사람 화면: 표에 다음에 할 일이 있으면 한 줄을 덧붙인다(문구에 이미 들어 있으면 덧붙이지 않는다).
+    $nextLine = if ($PSBoundParameters.ContainsKey('Next')) { Get-Msg -Key 'error.next' -FormatArgs @($Next) } else { Get-KitNextLine -Key $Key -Message $text }
+    if ($nextLine) { Write-Host $nextLine }
     return $code
 }
 
@@ -86,7 +91,48 @@ function Write-InfoJsonError {
         }
         default { Get-Msg -Key 'error.unexpectedInfo' }
     }
-    return (Write-KitFailure -Key $reason -Json -Message $notice -Exit $code -Warnings @(Get-KitWarnings))
+    return (Write-KitFailure -Key $reason -Json -Message $notice -Exit $code -Warnings @(Get-KitWarnings) -AfterAttempt:([bool]$Exception.Data['kitAfterAttempt']))
+}
+
+# 라우터가 아는 명령 이름인가(아래 switch 와 같은 대소문자 규칙: rooms·read·search·status 는 소문자만).
+function Test-KnownCommandName {
+    param([string[]]$Argv = @())
+    if ($Argv.Count -eq 0) { return $false }
+    $c = [string]$Argv[0]
+    return (($c -in 'version', 'help', 'login', 'update', 'menu', 'consent', 'open', 'export', 'send', 'path', 'uninstall') -or ($c -cin 'rooms', 'read', 'search', 'status'))
+}
+
+# path 의 인자 모양(아무것도 읽거나 바꾸지 않는다). Valid 가 거짓이면 사용법 오류다.
+function Get-PathArgShape {
+    param([string[]]$Argv = @())
+    $sub = if ($Argv.Count -ge 2) { [string]$Argv[1] } else { '' }
+    $status = $sub -ceq 'status' -and $Argv.Count -eq 2
+    $change = $sub -cin 'add', 'remove'
+    $human = $change -and $Argv.Count -eq 3 -and ([string]$Argv[2]) -ceq '--human'
+    return @{ Status = $status; Change = $change; Human = $human; Valid = ($status -or $human -or ($change -and $Argv.Count -eq 2)) }
+}
+
+# 판정 1(명령 모양): 동의 확인보다 먼저, 동의가 필요한 명령의 옵션·인자가 틀렸는지 본다. 틀렸으면 사용법 오류(종료 1)의 예외를, 맞으면 $null 을 돌려준다.
+# 명령별 해석 함수(ConvertFrom-*Argv)를 그대로 쓰므로 실행할 때와 같은 규칙이다. 아무 파일도 읽거나 만들지 않는다. Argv 는 --json 을 뗀 것이다.
+function Get-CommandShapeFailure {
+    param([string[]]$Argv = @())
+    $ErrorActionPreference = 'Stop'
+    $cmd = [string]$Argv[0]
+    $rest = @($Argv | Select-Object -Skip 1)
+    try {
+        if ($cmd -ieq 'menu') { if ($Argv.Count -ne 1) { throw (New-KitError -Key 'menu.usage') } }
+        elseif ($cmd -ieq 'open') { [void](ConvertFrom-OpenArgv -Argv $rest) }
+        elseif ($cmd -ieq 'export') { [void](ConvertFrom-ExportArgv -Argv $rest) }
+        elseif ($cmd -ieq 'send') { [void](ConvertFrom-SendArgv -Argv $rest) }
+        elseif ($cmd -ceq 'rooms') { [void](ConvertFrom-RoomsArgv -Argv $rest -Json $false) }
+        elseif ($cmd -ceq 'read') { [void](ConvertFrom-ReadArgv -Argv $rest) }
+        elseif ($cmd -ceq 'search') { [void](ConvertFrom-SearchArgv -Argv $rest) }
+    }
+    catch [KakaoKitException] {
+        if ($_.Exception.ExitCode -eq 1) { return $_.Exception }
+        throw
+    }
+    return $null
 }
 
 function Invoke-KakaoCommand {
@@ -99,22 +145,16 @@ function Invoke-KakaoCommand {
         try { $dataDirOk = Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir) } catch { }
         if (-not $dataDirOk) { return (Write-KitFailure -Key 'export.pathNotAscii') }
     }
-    # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(없는 명령·옵션은 사용법 오류 1) → 2 도움말 → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
+    # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(PR 04 에서 추가) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
     # → 4 동의 없음 5(기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
+    # 3 은 명령 이름과 하위 명령 이름만 보고 7 로 막는다(그 호출의 옵션이 틀렸어도 7 이다: AI 에게 "사람에게 넘기라"고 먼저 말해 주는 쪽이 정직하다).
     $json = Test-InfoJsonRequest -Argv $Argv
+    if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitFailure -Key 'error.unknownCommand' -FormatArgs @($Argv[0])) }
     if ($Argv -ccontains '--json') {
         $humanNext = Get-HumanOnlyNext -Argv $Argv
         if ($null -ne $humanNext) { return (Write-KitFailure -Key 'error.humanOnly' -Json -Next $humanNext) }
     }
-    # 사용 동의 게이트: 카카오톡을 건드리거나 대화를 읽는 명령은 동의가 없으면 여기서 멈춘다(동의 확인 자체는 읽기만 한다).
-    if (Test-ConsentRequiredFor -Argv $Argv) {
-        foreach ($name in 'Errors', 'Config', 'Log') {
-            . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
-        }
-        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu') -Json:$json
-        if ($null -ne $gate) { return [int]$gate }
-    }
-    # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다.
+    # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다(이것도 명령 모양이라 동의 확인보다 먼저 본다).
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
         $pathJson = $Argv[0] -ceq 'path'
@@ -123,6 +163,33 @@ function Invoke-KakaoCommand {
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
         }
         $Argv = $Argv[0..($Argv.Count - 2)]
+    }
+    # path 의 모양도 동의 확인보다 먼저 본다(없는 하위 명령·남는 인자는 사용법 오류 1. 파일·레지스트리는 열지 않는다).
+    if ($Argv[0] -ieq 'path' -and -not (Get-PathArgShape -Argv $Argv).Valid) {
+        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao path status [--json] | kakao path add --human | kakao path remove --human'))
+    }
+    # 사용 동의 게이트: 면제 목록에 없는 명령(기본)은 동의가 없으면 여기서 멈춘다(동의 확인 자체는 읽기만 한다).
+    # 게이트 앞에서 그 명령의 옵션 모양을 먼저 본다: 틀린 호출은 동의를 묻지 않고 종료 1(기록·폴더 0)이다.
+    if (Test-ConsentRequiredFor -Argv $Argv) {
+        foreach ($name in 'Errors', 'Config', 'Log') {
+            . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+        }
+        $shapeLib = switch -Regex ([string]$Argv[0]) {
+            '\Aopen\z' { 'OpenCommand'; break }
+            '\Aexport\z' { 'ExportCommand'; break }
+            '\Asend\z' { 'SendCommand'; break }
+            '\A(rooms|read|search)\z' { 'InfoCommands'; break }
+        }
+        if ($null -ne $shapeLib) { . (Join-Path $PSScriptRoot ('lib\' + $shapeLib + '.ps1')) }
+        $shape = Get-CommandShapeFailure -Argv $Argv
+        if ($null -ne $shape) {
+            $reason = [string]$shape.Data['kitReason']
+            if (-not $json) { return (Write-KitFailure -Key $reason -Message $shape.Message -Exit 1) }
+            $notice = if ($reason -ceq 'cmd.argInvalid') { Get-Msg -Key $reason -FormatArgs @('kakao help') } else { Get-Msg -Key $reason }
+            return (Write-KitFailure -Key $reason -Json -Message $notice -Exit 1)
+        }
+        $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu') -Json:$json
+        if ($null -ne $gate) { return [int]$gate }
     }
     switch ($Argv[0]) {
         'version' {
@@ -208,11 +275,11 @@ function Invoke-KakaoCommand {
         }
         'path' {
             # 전역 kakao 등록(PATH). status 는 읽기만 한다. add·remove 는 사람이 --human 과 확인 낱말로만 하고, 기록을 남기지 않고 설정 파일을 읽지 않는다.
-            $sub = if ($Argv.Count -ge 2) { [string]$Argv[1] } else { '' }
-            $status = $sub -ceq 'status' -and $Argv.Count -eq 2
-            $change = $sub -cin 'add', 'remove'
-            $human = $change -and $Argv.Count -eq 3 -and ([string]$Argv[2]) -ceq '--human'
-            if (-not ($status -or $human -or ($change -and $Argv.Count -eq 2))) {
+            $shape = Get-PathArgShape -Argv $Argv
+            $status = $shape.Status
+            $change = $shape.Change
+            $human = $shape.Human
+            if (-not $shape.Valid) {
                 return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao path status [--json] | kakao path add --human | kakao path remove --human'))
             }
             if ($change -and -not $human) { return (Write-KitFailure -Key 'error.humanOnly') }

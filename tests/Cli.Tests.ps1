@@ -10,7 +10,13 @@ function Invoke-CliFixture {
     foreach ($name in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
                       'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand', 'PathRegistry') {
         $target = Join-Path $lib.FullName ($name + '.ps1')
-        if ($Parts.ContainsKey($name)) {
+        if ($name -eq 'SendCommand') {
+            # 명령 모양(옵션) 판정은 진짜 해석 함수를 쓴다. 시험 부품은 그 뒤에 덧붙여 Invoke-SendCommand 만 가짜로 바꾼다.
+            $real = [IO.File]::ReadAllText((Join-Path $kitLibDir 'SendCommand.ps1'), [Text.Encoding]::UTF8)
+            $extra = if ($Parts.ContainsKey($name) -and $null -ne $Parts[$name]) { "`n" + $Parts[$name] } else { '' }
+            [IO.File]::WriteAllText($target, $real + $extra, [Text.Encoding]::UTF8)
+        }
+        elseif ($Parts.ContainsKey($name)) {
             if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
         }
         elseif ($name -in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest') {
@@ -222,7 +228,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
 
     It '가짜 보내기의 전송 상태 불명 안내와 종료 2를 보존하고 재호출하지 않는다' {
         Use-TempHome {
-            $r = Invoke-CliFixture 'send' @{Config = 'function Assert-KitReady {}'
+            $r = Invoke-CliFixture 'send --room x --stdin' @{Config = 'function Assert-KitReady {}'
                 SendCommand = 'function Invoke-SendCommand { Write-Host "전송 상태 불명"; return 2 }'}
             $r.Code | Should Be 2
             $r.Out | Should Be '전송 상태 불명'
@@ -255,7 +261,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             foreach ($words in 'path add', 'path remove') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
                 $r.Code | Should Be 7
-                $r.Out | Should Be (Get-Msg -Key 'error.humanOnly')
+                (($r.Out -split '\r?\n')[0]) | Should Be (Get-Msg -Key 'error.humanOnly')
             }
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }

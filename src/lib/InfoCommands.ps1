@@ -87,6 +87,7 @@ function Invoke-InfoGuarded {
         if ($Json) { return (Write-InfoJsonError -Name $Name -Exception $_.Exception) }
         Write-InfoWarnings
         Write-Host $_.Exception.Message
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
         # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록을 남기지 않는다(W15/A7).
         if ($_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $_.Exception.ExitCode) }
         return [int]$_.Exception.ExitCode
@@ -122,17 +123,78 @@ function Format-MessageLine {
     return ('[{0}] {1}: {2}' -f $ts, (ConvertTo-SafeDisplay $Message.Sender), (ConvertTo-SafeDisplay $Message.Text))
 }
 
+# rooms 의 인자 모양만 본다(아무것도 읽거나 바꾸지 않는다). 틀리면 사용법 오류(종료 1). 라우터가 동의 확인보다 먼저 부르고, 실행도 같은 함수로 해석한다.
+# 돌려주는 값: Sub(하위 명령), Options(ConvertFrom-InfoArgv 결과).
+function ConvertFrom-RoomsArgv {
+    param([string[]]$Argv = @(), [bool]$Json = $false)
+    $ErrorActionPreference = 'Stop'
+    $usage = $script:UsageRooms
+    if ($Argv.Count -eq 0 -or ($Json -and $Argv[0] -cne 'list')) { Stop-InfoUsage -Usage $usage }
+    $rest = @($Argv | Select-Object -Skip 1)
+    $sub = [string]$Argv[0]
+    switch -CaseSensitive ($sub) {
+        'list' {
+            $o = ConvertFrom-InfoArgv -Argv $rest -Usage $usage
+            if ($o.Positional.Count -ne 0) { Stop-InfoUsage -Usage $usage }
+        }
+        'add' {
+            $o = ConvertFrom-InfoArgv -Argv $rest -ValueOptions @('--type') -FlagOptions @('--self-only', '--human') -Usage $usage
+            if ($o.Positional.Count -ne 1 -or -not $o.Values.ContainsKey('--type')) { Stop-InfoUsage -Usage $usage }
+        }
+        'remove' {
+            $o = ConvertFrom-InfoArgv -Argv $rest -FlagOptions @('--human') -Usage $usage
+            if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
+        }
+        'set' {
+            $o = ConvertFrom-InfoArgv -Argv $rest -FlagOptions @('--human') -Usage $usage
+            if ($o.Positional.Count -ne 3 -or $o.Positional[2] -cnotin 'on', 'off') { Stop-InfoUsage -Usage $usage }
+        }
+        default { Stop-InfoUsage -Usage $usage }
+    }
+    return @{ Sub = $sub; Options = $o }
+}
+
+# read 의 인자를 해석한다(검사만). 값이 틀리면 사용법 오류(종료 1). 돌려주는 값: Room, Last($null 가능), Since($null 가능), Human.
+function ConvertFrom-ReadArgv {
+    param([string[]]$Argv = @())
+    $ErrorActionPreference = 'Stop'
+    $usage = $script:UsageRead
+    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--since', '--last') -FlagOptions @('--human') -Usage $usage
+    if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
+    $r = @{ Room = [string]$o.Positional[0]; Last = $null; Since = $null; Human = [bool]($o.Flags -ccontains '--human') }
+    if ($o.Values.ContainsKey('--last')) {
+        if ($o.Values['--last'] -cnotmatch '\A[1-9][0-9]{0,5}\z') { Stop-InfoUsage -Usage $usage }
+        $r.Last = [int]$o.Values['--last']
+    }
+    if ($o.Values.ContainsKey('--since')) {
+        $m = [regex]::Match($o.Values['--since'], '\A(?<n>[1-9][0-9]{0,3})(?<u>[dh])\z')
+        if (-not $m.Success) { Stop-InfoUsage -Usage $usage }
+        $n = [int]$m.Groups['n'].Value
+        $r.Since = if ($m.Groups['u'].Value -ceq 'd') { [timespan]::FromDays($n) } else { [timespan]::FromHours($n) }
+    }
+    return $r
+}
+
+# search 의 인자를 해석한다(검사만). 돌려주는 값: Keyword, Room($null 가능), Human.
+function ConvertFrom-SearchArgv {
+    param([string[]]$Argv = @())
+    $ErrorActionPreference = 'Stop'
+    $usage = $script:UsageSearch
+    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room') -FlagOptions @('--human') -Usage $usage
+    if ($o.Positional.Count -ne 1 -or ([string]$o.Positional[0]).Length -gt $script:SearchKeywordMax) { Stop-InfoUsage -Usage $usage }
+    $room = $null
+    if ($o.Values.ContainsKey('--room')) { $room = [string]$o.Values['--room'] }
+    return @{ Keyword = [string]$o.Positional[0]; Room = $room; Human = [bool]($o.Flags -ccontains '--human') }
+}
+
 function Invoke-RoomsCommand {
     param([string[]]$Argv = @(), [switch]$Json, [switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
     return (Invoke-InfoGuarded -Name 'rooms' -Json:$Json -ForMenu:$ForMenu -Body {
-            $usage = $script:UsageRooms
-            if ($Argv.Count -eq 0 -or ($Json -and $Argv[0] -cne 'list')) { Stop-InfoUsage -Usage $usage }
-            $rest = @($Argv | Select-Object -Skip 1)
-            switch -CaseSensitive ([string]$Argv[0]) {
+            $parsed = ConvertFrom-RoomsArgv -Argv $Argv -Json ([bool]$Json)
+            $o = $parsed.Options
+            switch -CaseSensitive ($parsed.Sub) {
                 'list' {
-                    $o = ConvertFrom-InfoArgv -Argv $rest -Usage $usage
-                    if ($o.Positional.Count -ne 0) { Stop-InfoUsage -Usage $usage }
                     $rooms = @(Get-ConfigRooms -Config (Get-KitConfig))
                     if ($Json) {
                         $items = @(foreach ($r in $rooms) {
@@ -158,8 +220,6 @@ function Invoke-RoomsCommand {
                     return 0
                 }
                 'add' {
-                    $o = ConvertFrom-InfoArgv -Argv $rest -ValueOptions @('--type') -FlagOptions @('--self-only', '--human') -Usage $usage
-                    if ($o.Positional.Count -ne 1 -or -not $o.Values.ContainsKey('--type')) { Stop-InfoUsage -Usage $usage }
                     Add-AllowedRoom -Name $o.Positional[0] -Type $o.Values['--type'] -SelfOnly ([bool]($o.Flags -ccontains '--self-only')) -Human:([bool]($o.Flags -ccontains '--human'))
                     if ($ForMenu) { Write-Host (Get-Msg -Key 'menu.changed') }
                     else { Write-Host (Get-Msg -Key 'rooms.added' -FormatArgs @(ConvertTo-SafeDisplay $o.Positional[0])) }
@@ -167,8 +227,6 @@ function Invoke-RoomsCommand {
                     return 0
                 }
                 'remove' {
-                    $o = ConvertFrom-InfoArgv -Argv $rest -FlagOptions @('--human') -Usage $usage
-                    if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
                     Remove-AllowedRoom -Name $o.Positional[0] -Human:([bool]($o.Flags -ccontains '--human'))
                     if ($ForMenu) { Write-Host (Get-Msg -Key 'menu.removed'); return 0 }
                     Write-Host (Get-Msg -Key 'rooms.removed' -FormatArgs @(ConvertTo-SafeDisplay $o.Positional[0]))
@@ -183,14 +241,11 @@ function Invoke-RoomsCommand {
                     return 0
                 }
                 'set' {
-                    $o = ConvertFrom-InfoArgv -Argv $rest -FlagOptions @('--human') -Usage $usage
-                    if ($o.Positional.Count -ne 3 -or $o.Positional[2] -cnotin 'on', 'off') { Stop-InfoUsage -Usage $usage }
                     Set-RoomPermission -Name $o.Positional[0] -Permission $o.Positional[1] -Value ($o.Positional[2] -ceq 'on') -Human:([bool]($o.Flags -ccontains '--human'))
                     if ($ForMenu) { Write-Host (Get-Msg -Key 'menu.changed') }
                     else { Write-Host (Get-Msg -Key 'rooms.permissionSet' -FormatArgs @(ConvertTo-SafeDisplay $o.Positional[0])) }
                     return 0
                 }
-                default { Stop-InfoUsage -Usage $usage }
             }
         })
 }
@@ -199,21 +254,11 @@ function Invoke-ReadCommand {
     param([string[]]$Argv = @(), [datetime]$Now = (Get-Date), [switch]$Json, [switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
     return (Invoke-InfoGuarded -Name 'read' -Json:$Json -ForMenu:$ForMenu -Body {
-            $usage = $script:UsageRead
-            $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--since', '--last') -FlagOptions @('--human') -Usage $usage
-            if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
-            $params = @{ Room = [string]$o.Positional[0]; Now = $Now }
-            if ($o.Values.ContainsKey('--last')) {
-                if ($o.Values['--last'] -cnotmatch '\A[1-9][0-9]{0,5}\z') { Stop-InfoUsage -Usage $usage }
-                $params.Last = [int]$o.Values['--last']
-            }
-            if ($o.Values.ContainsKey('--since')) {
-                $m = [regex]::Match($o.Values['--since'], '\A(?<n>[1-9][0-9]{0,3})(?<u>[dh])\z')
-                if (-not $m.Success) { Stop-InfoUsage -Usage $usage }
-                $n = [int]$m.Groups['n'].Value
-                $params.Since = if ($m.Groups['u'].Value -ceq 'd') { [timespan]::FromDays($n) } else { [timespan]::FromHours($n) }
-            }
-            $params.Caller = Resolve-InfoCaller -Human ([bool]($o.Flags -ccontains '--human'))
+            $r = ConvertFrom-ReadArgv -Argv $Argv
+            $params = @{ Room = $r.Room; Now = $Now }
+            if ($null -ne $r.Last) { $params.Last = $r.Last }
+            if ($null -ne $r.Since) { $params.Since = $r.Since }
+            $params.Caller = Resolve-InfoCaller -Human $r.Human
             $messages = @(Read-KakaoRoom @params)
             if ($Json) { return (Get-MessageJsonData -Messages $messages -Command 'read') }
             if ($messages.Count -eq 0) { Write-Host (Get-Msg -Key 'read.none') }
@@ -228,12 +273,10 @@ function Invoke-SearchCommand {
     param([string[]]$Argv = @(), [switch]$Json, [switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
     return (Invoke-InfoGuarded -Name 'search' -Json:$Json -ForMenu:$ForMenu -Body {
-            $usage = $script:UsageSearch
-            $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room') -FlagOptions @('--human') -Usage $usage
-            if ($o.Positional.Count -ne 1 -or ([string]$o.Positional[0]).Length -gt $script:SearchKeywordMax) { Stop-InfoUsage -Usage $usage }
-            $params = @{ Keyword = [string]$o.Positional[0] }
-            if ($o.Values.ContainsKey('--room')) { $params.Room = $o.Values['--room'] }
-            $params.Caller = Resolve-InfoCaller -Human ([bool]($o.Flags -ccontains '--human'))
+            $s = ConvertFrom-SearchArgv -Argv $Argv
+            $params = @{ Keyword = $s.Keyword }
+            if ($null -ne $s.Room) { $params.Room = $s.Room }
+            $params.Caller = Resolve-InfoCaller -Human $s.Human
             $found = @(Search-KakaoExports @params)
             if ($Json) { return (Get-MessageJsonData -Messages $found -Command 'search') }
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
