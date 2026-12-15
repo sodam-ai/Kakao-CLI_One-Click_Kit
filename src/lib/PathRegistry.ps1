@@ -80,52 +80,6 @@ function Remove-KitRegistryValue {
     finally { $handle.Dispose() }
 }
 
-# 키 이름(HKCU 아래)을 얕은 쪽부터 깊은 쪽까지 나눈다: Software\KakaoKit 이면 Software, Software\KakaoKit.
-function Get-KitRegistryKeyChain {
-    param([Parameter(Mandatory)][string]$Key)
-    $ErrorActionPreference = 'Stop'
-    $acc = ''
-    $chain = New-Object System.Collections.Generic.List[string]
-    foreach ($part in (Get-KitRegistrySubKey -Path $Key).Split('\')) {
-        $acc = if ($acc -eq '') { $part } else { $acc + '\' + $part }
-        $chain.Add($acc)
-    }
-    return @($chain)
-}
-
-# 키(와 그 위쪽 키)가 지금 있는지 적어 둔다(열기만 하고 만들지 않는다). 쓰기에서 키가 새로 생겼는지 가려내는 데 쓴다.
-function Get-KitRegistryKeyExistence {
-    param([Parameter(Mandatory)][string]$Key)
-    $ErrorActionPreference = 'Stop'
-    $map = @{}
-    foreach ($sub in @(Get-KitRegistryKeyChain -Key $Key)) {
-        $handle = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($sub, $false)
-        $map[$sub] = ($null -ne $handle)
-        if ($null -ne $handle) { $handle.Dispose() }
-    }
-    return $map
-}
-
-# 실패한 등록이 새로 만든 빈 키만 지운다: 이번 실행 전에 없던 키이고, 지우기 직전에 다시 열어 값도 하위 키도 없을 때만, 깊은 쪽부터 지운다. 이전부터 있던 키와 그 위쪽 키는 건드리지 않는다.
-# 하나라도 못 지우면 거기서 멈추고 $false(되돌리기를 돕는 일이라 본래 오류를 가리지 않는다).
-function Remove-KitCreatedEmptyKeys {
-    param([Parameter(Mandatory)][string]$Key, [Parameter(Mandatory)][hashtable]$Existed)
-    try {
-        $chain = @(Get-KitRegistryKeyChain -Key $Key)
-        [array]::Reverse($chain)
-        foreach ($sub in $chain) {
-            if ($Existed.ContainsKey($sub) -and [bool]$Existed[$sub]) { break }
-            $handle = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($sub, $false)
-            if ($null -eq $handle) { continue }
-            try { $empty = ($handle.ValueCount -eq 0 -and $handle.SubKeyCount -eq 0) } finally { $handle.Dispose() }
-            if (-not $empty) { break }
-            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey($sub, $false)
-        }
-        return $true
-    }
-    catch { return $false }
-}
-
 # PATH 한 줄을 비교용 글자로 바꾼다: 따옴표·끝의 \ 를 떼고 %변수% 를 풀며, 비교는 대소문자를 가리지 않는다.
 function ConvertTo-KitPathKey {
     param([AllowNull()][AllowEmptyString()][string]$Entry)
@@ -286,7 +240,7 @@ function Read-KitPathRecord {
 # 등록: 'added' | 'already' | 'stale'. 잠금 안에서 상태를 다시 읽고, 원래 값과 등록 기록(식별자 포함)을 키트 전용 키에 먼저 적은 뒤 PATH 를 바꾼다.
 # 어느 단계가 실패하면 적은 기록을 이전 모습으로 되돌린다(PATH 는 마지막 한 번만 쓰므로 그 앞에서 멈추면 PATH 는 그대로다).
 # PATH 를 쓰기 직전에 다시 읽어 처음 읽은 값과 다르면(그 사이 다른 프로그램이 바꿨다) PATH 는 건드리지 않고 기록만 되돌린 뒤 path.add.changed 로 멈춘다.
-# 실패하고 깨끗하게 되돌렸으면 이번에 새로 생긴 빈 키(없던 KakaoKit 키 등)도 지운다(이전부터 있던 키는 그대로).
+# 레지스트리 키는 어떤 경우에도 지우지 않는다(값만 비교한 뒤 되돌린다). 그래서 처음 등록이 실패하면 값은 처음 모습으로 돌아가도 빈 KakaoKit 키가 남을 수 있다(한계, 설명서에 적음).
 function Add-KitPathEntry {
     param([Parameter(Mandatory)][hashtable]$Settings)
     $ErrorActionPreference = 'Stop'
@@ -303,7 +257,6 @@ function Add-KitPathEntry {
 
         $record = $Settings.RecordKey
         $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names @('PathOriginalValue', 'PathOriginalKind', 'RegisteredAt', 'KitVersion', 'PathRegistrationId', 'PathEntry')
-        $keysBefore = @{ Record = (Get-KitRegistryKeyExistence -Key $record); Env = (Get-KitRegistryKeyExistence -Key $Settings.EnvironmentKey) }
         $pathAttempted = $false
         $concurrent = $false
         try {
@@ -325,11 +278,6 @@ function Add-KitPathEntry {
             if ($pathAttempted) { $pathResult = Restore-KitPathValue -Settings $Settings -Written @{ Exists = $true; Value = $new; Kind = $kind } -Original $current }
             $clean = $pathResult -in 'untouched', 'unchanged', 'restored'
             if ($clean) { $clean = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot }
-            # 깨끗하게 되돌렸다면 이번 등록이 새로 만든 빈 키(처음 등록 때의 KakaoKit 키 등)는 지운다. 되돌리지 못했으면 아무것도 더 건드리지 않는다.
-            if ($clean) {
-                [void](Remove-KitCreatedEmptyKeys -Key $record -Existed $keysBefore.Record)
-                [void](Remove-KitCreatedEmptyKeys -Key $Settings.EnvironmentKey -Existed $keysBefore.Env)
-            }
             $reason = if (-not $clean) { 'path.partial' } elseif ($concurrent) { 'path.add.changed' } else { 'path.failed' }
             throw (New-KitError -Key $reason -ExitCode 3)
         }
