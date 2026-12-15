@@ -122,6 +122,22 @@ Describe 'Uninstall: 미리보기가 세는 것' {
         }
     }
 
+    It 'reads data that a later version wrote (send-unresolved in the list and its state file) and lists that file' {
+        Use-OutsideTempHome {
+            New-TestData
+            New-TestFile 'state\send-unresolved.json' ('{"schemaVersion":1,"unresolved":[{"id":"try-001","room":"' + ('a' * 64) + '","at":"2026-12-16T00:00:00Z","mark":"' + ('0' * 32) + '"}]}')
+            Save-TestManifest @('config', 'logs', 'send-state', 'send-unresolved', 'verify', "export:$hex")
+            $p = Get-KitUninstallPreview
+            $p.manifest | Should Be 'ok'
+            (@($p.items | ForEach-Object { $_.item + '=' + $_.files }) -join ',') | Should Be 'config=1,logs=2,send-state=1,send-unresolved=1,verify=1,exports=2'
+            $p.keptFiles | Should Be $keptCount
+            Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
+            $q = Get-KitUninstallPreview
+            @($q.items | Where-Object { $_.item -ceq 'send-unresolved' }).Count | Should Be 0
+            $q.keptFiles | Should Be ($keptCount + 1)
+        }
+    }
+
     It 'counts every recorded category by the kit file names only' {
         Use-OutsideTempHome {
             New-TestData

@@ -30,12 +30,36 @@ Describe 'Update: 안내만 하는 update 명령' {
     It '뒤에 글자를 붙이면 사용법 오류이고 안내를 보여 주지 않으며 아무것도 만들지 않는다' {
         Use-TempHome {
             . (Join-Path $kitRoot 'src\kakao.ps1')
-            foreach ($extra in 'status', '--json', '--human', '--from', '') {
+            foreach ($extra in 'status', '--human', '--from', '') {
                 $r = @(Invoke-KakaoCommand -Argv @('update', $extra) 6>&1)
                 $r[-1] | Should Be 1
                 ($r -join "`n") | Should Match '사용법: kakao update'
                 ($r -join "`n") | Should Not Match 'git pull'
             }
+            Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+        }
+    }
+
+    It '--json 은 안내를 담은 JSON 한 줄이고, 그 밖의 말이 붙으면 usage.invalid 종료 1이며 아무것도 만들지 않는다' {
+        Use-TempHome {
+            . (Join-Path $kitRoot 'src\kakao.ps1')
+            $old = [Console]::Out
+            $buffer = New-Object IO.StringWriter
+            try {
+                [Console]::SetOut($buffer)
+                $code = @(Invoke-KakaoCommand -Argv @('update', '--json') 6>&1)
+                $bad = @(Invoke-KakaoCommand -Argv @('update', '--from', '--json') 6>&1)
+            }
+            finally { [Console]::SetOut($old) }
+            $code.Count | Should Be 1
+            $code[0] | Should Be 0
+            $bad[-1] | Should Be 1
+            $lines = @($buffer.ToString().Trim() -split "`r?`n")
+            $lines.Count | Should Be 2
+            $o = $lines[0] | ConvertFrom-Json
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'guide,git,keep,notice'
+            $o.data.git | Should Be (Get-Msg -Key 'update.git')
+            ($lines[1] | ConvertFrom-Json).code | Should BeExactly 'usage.invalid'
             Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
         }
     }

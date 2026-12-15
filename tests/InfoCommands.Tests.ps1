@@ -19,6 +19,14 @@ function Run-Info([scriptblock]$Body) {
     @{ Exit = $codes[$codes.Count - 1]; Out = $text }
 }
 function Get-LogText { $f = Join-Path (Get-KitPaths).LogsDir 'kakao.log'; if (Test-Path -LiteralPath $f) { [System.IO.File]::ReadAllText($f) } else { '' } }
+# 같은 날 1분 간격의 메시지 $Count 개를 보관한다(본문은 '낱말 001' ..). 검색 결과 상한 시험용.
+function Store-Many([int]$Count, [string]$Room = '테스트방') {
+    $lines = @(($Room + ' 님과 카카오톡 대화'), '저장한 날짜 : 2026-10-27 04:10:00', '', '--------------- 2026년 10월 21일 수요일 ---------------')
+    foreach ($i in 1..$Count) { $lines += '[나] [오전 {0}:{1:D2}] 낱말 {2:D3}' -f (1 + [math]::Floor(($i - 1) / 60)), (($i - 1) % 60), $i }
+    $p = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-many-' + [guid]::NewGuid().ToString('N') + '.txt')
+    [System.IO.File]::WriteAllText($p, (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+    try { Update-ExportStore -Room $Room -SourcePath $p -Now ([datetime]'2026-10-27T04:10:00') | Out-Null } finally { Remove-Item -LiteralPath $p -Force }
+}
 function Store-Sample([string]$Room = '테스트방') { Update-ExportStore -Room $Room -SourcePath $sample -Now ([datetime]'2026-10-27T04:10:00') | Out-Null }
 
 Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
@@ -256,6 +264,41 @@ Describe 'read: 보관된 내보내기에서 읽기 (카카오톡 조작 없음)
 }
 
 Describe 'search: 보관된 내보내기에서 낱말 찾기' {
+    It 'keeps only the newest matches up to --limit (default 20, at most 100), in their original order, and says when it cut' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-InfoRooms @((New-InfoRoom '테스트방'))
+            Store-Many 130
+            $cut = [regex]::Escape((Get-Msg -Key 'search.truncated' -FormatArgs @(20, 130, 100)))
+            $r = Run-Info { Invoke-SearchCommand -Argv @('낱말', '--human') }
+            $r.Exit | Should Be 0
+            @([regex]::Matches($r.Out, '낱말 \d{3}')).Count | Should Be 20
+            $r.Out | Should Match '(?s)낱말 111.*낱말 130'
+            $r.Out | Should Not Match '낱말 110'
+            $r.Out | Should Match $cut
+            $max = Run-Info { Invoke-SearchCommand -Argv @('낱말', '--limit', '100', '--human') }
+            @([regex]::Matches($max.Out, '낱말 \d{3}')).Count | Should Be 100
+            $max.Out | Should Not Match '낱말 030'
+            $one = Run-Info { Invoke-SearchCommand -Argv @('낱말', '--limit', '1', '--human') }
+            @([regex]::Matches($one.Out, '낱말 (\d{3})') | ForEach-Object { $_.Groups[1].Value }) -join ',' | Should Be '130'
+        }
+    }
+
+    It 'refuses a --limit of zero, below zero, above 100 or not a whole number (exit 1, the message names the cap, nothing is read)' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-InfoRooms @((New-InfoRoom '테스트방'))
+            Store-Sample
+            (Get-Msg -Key 'search.limitInvalid') | Should Match '100'
+            foreach ($value in '0', '-1', '101', '1000', '1.5', 'abc', '007') {
+                $r = Run-Info { Invoke-SearchCommand -Argv @('정오', '--limit', $value, '--human') }
+                $r.Exit | Should Be 1
+                $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'search.limitInvalid')))
+                $r.Out | Should Not Match '정오 직후'
+            }
+        }
+    }
+
     It 'finds a word as plain text in every room the caller may read, naming the room' {
         Use-TempHome {
             function Test-InputRedirected { return $false }
@@ -554,6 +597,32 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         Store-Sample
     }
 
+    It 'search --json 은 표준 출력 한 줄에 새 메시지 20개와 total·truncated 를 담고, --limit 은 100 까지만 받는다' {
+        Use-TempHome {
+            Set-JsonSample
+            Store-Many 130
+            $o = Read-InfoJson 'search 낱말 --json' 0 2
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'messages,total,truncated'
+            $o.data.messages.Count | Should Be 20
+            $o.data.total | Should Be 130
+            $o.data.truncated | Should Be $true
+            $o.data.messages[0].text | Should Be '낱말 111'
+            $o.data.messages[19].timestamp | Should Be '2026-10-21T03:09'
+            $o.warnings[0] | Should Be (Get-Msg -Key 'search.truncated' -FormatArgs @(20, 130, 100))
+            (Read-InfoJson 'search 낱말 --limit 100 --json' 0 2).data.messages.Count | Should Be 100
+            $all = Read-InfoJson 'search 낱말 --limit 3 --json' 0 2
+            (@($all.data.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 128,낱말 129,낱말 130'
+            foreach ($value in '0', '101') {
+                $bad = Read-InfoJson ('search 낱말 --limit ' + $value + ' --json') 1
+                $bad.code | Should BeExactly 'usage.invalid'
+                ($null -eq $bad.data) | Should Be $true
+                $bad.error | Should Be (Get-Msg -Key 'search.limitInvalid')
+            }
+            Get-LogText | Should Match 'count=20'
+            Get-LogText | Should Not Match '낱말|테스트방'
+        }
+    }
+
     It 'rooms list --json은 동의 없이 빈 배열을 반환하고 설정 파일을 만들지 않는다' {
         Use-TempHome {
             $d = (Read-InfoJson 'rooms list --json').data
@@ -585,7 +654,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $o.data.messages.Count | Should Be 2
             ($o.data.messages[0].PSObject.Properties.Name -join ',') | Should BeExactly 'timestamp,sender,text'
             $o.data.messages[0].text | Should Match '정오 직후\r?\n여러 줄'
-            $o.data.messages[1].timestamp | Should Be '2026-10-22 23:59'
+            $o.data.messages[1].timestamp | Should Be '2026-10-22T23:59'
             $o.data.messages[1].sender | Should Be '나'
             $o.data.messages[1].text | Should Match '😀 와 "따옴표"'
             Get-LogText | Should Not Match '테스트방|정오|따옴표|K30_'

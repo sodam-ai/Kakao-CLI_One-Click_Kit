@@ -66,6 +66,34 @@ function Start-BriefFileHold([string]$Path, [int]$Milliseconds) {
     [KitTestBriefHold]::CloseLater($hold, $Milliseconds)
 }
 
+# 데이터 폴더의 폴더·파일 목록과 파일 해시. 명령 전후를 대조해 "아무것도 만들거나 바꾸지 않았다"를 확인한다.
+function Get-TestHomeSnapshot {
+    if (-not (Test-Path -LiteralPath $env:KAKAO_KIT_HOME)) { return '(데이터 폴더 없음)' }
+    @(Get-ChildItem -LiteralPath $env:KAKAO_KIT_HOME -Recurse -Force | Sort-Object FullName | ForEach-Object {
+            if ($_.PSIsContainer) { $_.FullName } else { $_.FullName + '|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+        }) -join "`n"
+}
+# 기록 파일의 줄들. 파일이 없으면 빈 배열.
+function Get-TestLogLines {
+    $file = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+    if (-not (Test-Path -LiteralPath $file)) { return @() }
+    return @([System.IO.File]::ReadAllLines($file, [System.Text.Encoding]::UTF8))
+}
+# 새 프로세스로 라우터를 돌린다(동의 게이트는 라우터에 있다). KAKAO_KIT_HOME 은 이 프로세스의 것을 물려받는다.
+function Invoke-TestRouterProcess([string]$Words) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'powershell.exe'
+    $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $kitRoot 'src\kakao.ps1') + '" ' + $Words
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $p.StandardInput.Close()
+    $out = $p.StandardOutput.ReadToEnd(); $err = $p.StandardError.ReadToEnd()
+    $p.WaitForExit()
+    return @{ Exit = $p.ExitCode; Out = $out; Err = $err }
+}
+
 # 낱말처럼 보이지만 글자가 다른 답들(확인 낱말 시험 공용): 화면에 보이지 않는 글자를 앞·가운데·뒤에 끼운 것,
 # 한글 자모 분해형, 영문 전각(ｙ/Ｙ).
 function Get-HiddenCharAnswers([string]$Word) {

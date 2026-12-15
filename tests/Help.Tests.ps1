@@ -191,9 +191,9 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
     }
 
     It 'for every command and every subcommand on its own (path, consent, uninstall and rooms remove included, nothing pooled), the table options are exactly the options its real parser accepts, and every other option is refused' {
-        $value = @{ '--type' = 'normal'; '--since' = '7d'; '--last' = '5'; '--room' = '방'; '--file' = 'a.txt'; '--attempt-id' = 'a1' }
+        $value = @{ '--type' = 'normal'; '--since' = '7d'; '--last' = '5'; '--room' = '방'; '--file' = 'a.txt'; '--attempt-id' = 'a1'; '--limit' = '5' }
         # --json 은 라우터가 떼는 낱말이라 이 시험에서는 빼고(Test-InfoJsonRequest 시험이 따로 본다), 나머지 옵션 전부를 후보로 둔다.
-        $universe = @('--human', '--type', '--self-only', '--room', '--since', '--last', '--file', '--stdin', '--dry-run', '--yes', '--attempt-id')
+        $universe = @('--human', '--type', '--self-only', '--room', '--since', '--last', '--file', '--stdin', '--dry-run', '--yes', '--attempt-id', '--limit')
         $specs = @(
             @{ Path = 'version'; Process = $true; Variants = @(, @()) },
             @{ Path = 'status'; Process = $true; Variants = @(, @()) },
@@ -204,7 +204,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             @{ Path = 'open'; Process = $false; Variants = @(, @('--room', '방', '--human')) },
             @{ Path = 'export'; Process = $false; Variants = @(, @('방', '--human')) },
             @{ Path = 'read'; Process = $false; Variants = @(, @('방', '--since', '7d', '--last', '5', '--human')) },
-            @{ Path = 'search'; Process = $false; Variants = @(, @('낱말', '--room', '방', '--human')) },
+            @{ Path = 'search'; Process = $false; Variants = @(, @('낱말', '--room', '방', '--limit', '5', '--human')) },
             @{ Path = 'send'; Process = $false; Variants = @(@('--room', '방', '--file', 'a.txt', '--dry-run', '--yes', '--attempt-id', 'a1', '--human'), @('--room', '방', '--stdin', '--dry-run')) },
             @{ Path = 'consent'; Process = $false; Variants = @(, @('--human')) },
             @{ Path = 'uninstall'; Process = $false; Variants = @(, @('--human')) },
@@ -310,6 +310,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
         foreach ($c in 'version', 'Version', 'VERSION') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
         foreach ($c in 'help', 'Help', 'HELP') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
         foreach ($c in 'uninstall', 'Uninstall', 'UNINSTALL') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
+        foreach ($c in 'open', 'Open', 'export', 'Export', 'consent', 'Consent', 'login', 'Login', 'update', 'Update') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $true }
         foreach ($c in 'Status', 'STATUS', 'Read', 'Search') { (Test-InfoJsonRequest -Argv @($c, '--json')) | Should Be $false }
         (Test-InfoJsonRequest -Argv @('Rooms', 'list', '--json')) | Should Be $false
         (Test-InfoJsonRequest -Argv @('rooms', 'LIST', '--json')) | Should Be $false

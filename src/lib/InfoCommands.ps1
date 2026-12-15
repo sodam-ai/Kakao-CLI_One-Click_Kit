@@ -4,7 +4,10 @@
 
 $script:UsageRooms = 'kakao rooms list [--json] | add <방> --type open|self|normal [--self-only] --human | remove <방> --human | set <방> <aiRead|aiSend|canSend|noDraft> <on|off> --human'
 $script:UsageRead = 'kakao read <방> [--since 7d|12h] [--last N] [--human] [--json]'
-$script:UsageSearch = 'kakao search <낱말> [--room <방>] [--human] [--json]'
+$script:UsageSearch = 'kakao search <낱말> [--room <방>] [--limit N] [--human] [--json]'
+# search 결과 수 상한(--limit). 기본은 작게(AI 가 읽는 글을 줄인다), 상한을 넘기면 거절한다. 새 메시지부터 남긴다.
+$script:SearchLimitDefault = 20
+$script:SearchLimitMax = 100
 $script:UsageStatus = 'kakao status [--json]'
 $script:SearchKeywordMax = 200
 
@@ -106,7 +109,7 @@ function Get-MessageJsonData {
     if ($Messages.Count -gt 0) { Add-KitWarning -Warning (Get-Msg -Key 'read.untrustedNotice') }
     $items = @(foreach ($m in $Messages) {
         $item = [ordered]@{
-            timestamp = if ($null -ne $m.Timestamp) { ([datetime]$m.Timestamp).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) } else { $null }
+            timestamp = if ($null -ne $m.Timestamp) { ([datetime]$m.Timestamp).ToString('yyyy-MM-ddTHH:mm', [System.Globalization.CultureInfo]::InvariantCulture) } else { $null }
             sender = ConvertTo-SafeDisplay $m.Sender
             text = ConvertTo-SafeDisplay $m.Text
         }
@@ -115,6 +118,18 @@ function Get-MessageJsonData {
     })
     Write-KitLog -Level 'info' -Command $Command -Result ('count=' + $items.Count)
     return @{ messages = $items }
+}
+
+# 시각이 새 것부터 $Count 개를 고르되 원래 순서로 돌려준다(시각이 같으면 뒤에 있는 것이 새 것, 시각이 없으면 가장 오래된 것).
+function Select-NewestMessages {
+    param([object[]]$Messages, [int]$Count)
+    $ranked = for ($i = 0; $i -lt $Messages.Count; $i++) {
+        $t = $Messages[$i].Timestamp
+        [pscustomobject]@{ Index = $i; Ticks = if ($null -ne $t) { ([datetime]$t).Ticks } else { [long]-1 } }
+    }
+    $keep = @($ranked | Sort-Object -Property @{ Expression = 'Ticks'; Descending = $true }, @{ Expression = 'Index'; Descending = $true } |
+            Select-Object -First $Count | ForEach-Object { $_.Index } | Sort-Object)
+    return @(foreach ($i in $keep) { $Messages[$i] })
 }
 
 function Format-MessageLine {
@@ -180,11 +195,17 @@ function ConvertFrom-SearchArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
     $usage = $script:UsageSearch
-    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room') -FlagOptions @('--human') -Usage $usage
+    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room', '--limit') -FlagOptions @('--human') -Usage $usage
     if ($o.Positional.Count -ne 1 -or ([string]$o.Positional[0]).Length -gt $script:SearchKeywordMax) { Stop-InfoUsage -Usage $usage }
+    $limit = $script:SearchLimitDefault
+    if ($o.Values.ContainsKey('--limit')) {
+        $text = [string]$o.Values['--limit']
+        if ($text -cnotmatch '\A[1-9][0-9]{0,2}\z' -or [int]$text -gt $script:SearchLimitMax) { throw (New-KitError -Key 'search.limitInvalid' -ExitCode 1) }
+        $limit = [int]$text
+    }
     $room = $null
     if ($o.Values.ContainsKey('--room')) { $room = [string]$o.Values['--room'] }
-    return @{ Keyword = [string]$o.Positional[0]; Room = $room; Human = [bool]($o.Flags -ccontains '--human') }
+    return @{ Keyword = [string]$o.Positional[0]; Room = $room; Limit = $limit; Human = [bool]($o.Flags -ccontains '--human') }
 }
 
 function Invoke-RoomsCommand {
@@ -278,7 +299,16 @@ function Invoke-SearchCommand {
             if ($null -ne $s.Room) { $params.Room = $s.Room }
             $params.Caller = Resolve-InfoCaller -Human $s.Human
             $found = @(Search-KakaoExports @params)
-            if ($Json) { return (Get-MessageJsonData -Messages $found -Command 'search') }
+            $total = $found.Count
+            $truncated = $total -gt $s.Limit
+            if ($truncated) {
+                $found = @(Select-NewestMessages -Messages $found -Count $s.Limit)
+                [void](Add-KitWarning -Warning (Get-Msg -Key 'search.truncated' -FormatArgs @($found.Count, $total, $script:SearchLimitMax)))
+            }
+            if ($Json) {
+                $data = Get-MessageJsonData -Messages $found -Command 'search'
+                return [ordered]@{ messages = @($data.messages); total = [int]$total; truncated = [bool]$truncated }
+            }
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             foreach ($f in $found) {
