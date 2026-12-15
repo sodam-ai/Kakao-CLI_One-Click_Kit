@@ -92,13 +92,10 @@ Describe 'UninstallRun: 확인과 삭제' {
         Use-OutsideTempHome {
             New-TestData
             $before = Get-TestSnapshot
-            $hidden = 0x00AD, 0x200B, 0x200C, 0x200D, 0x200E, 0x2060, 0xFEFF, 0x0000 | ForEach-Object { [string][char]$_ }
-            foreach ($mark in $hidden) {
-                foreach ($answer in ($mark + '제거'), ('제' + $mark + '거'), ('제거' + $mark)) {
-                    $r = Invoke-TestRun -Answers @($answer, '삭제')
-                    $r.Code | Should Be 1
-                    $r.Asked | Should Be 1
-                }
+            foreach ($answer in (Get-HiddenCharAnswers '제거')) {
+                $r = Invoke-TestRun -Answers @($answer, '삭제')
+                $r.Code | Should Be 1
+                $r.Asked | Should Be 1
             }
             (Get-TestSnapshot) | Should BeExactly $before
             # 삭제 낱말: 앞·가운데·뒤 어디에 섞여도 보관 대화는 남고, 일반 키트 파일은 제거 확인대로 지운다.

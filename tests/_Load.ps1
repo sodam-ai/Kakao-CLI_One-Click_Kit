@@ -62,7 +62,8 @@ function Start-BriefFileHold([string]$Path, [int]$Milliseconds) {
     [KitTestBriefHold]::CloseLater($hold, $Milliseconds)
 }
 
-# 화면에 보이지 않는 글자를 낱말 앞·가운데·뒤에 끼운 답들(확인 낱말 시험 공용).
+# 낱말처럼 보이지만 글자가 다른 답들(확인 낱말 시험 공용): 화면에 보이지 않는 글자를 앞·가운데·뒤에 끼운 것,
+# 한글 자모 분해형, 영문 전각(ｙ/Ｙ).
 function Get-HiddenCharAnswers([string]$Word) {
     foreach ($code in 0x00AD, 0x200B, 0x200C, 0x200D, 0x200E, 0x2060, 0xFEFF, 0x0000, 0x034F) {
         $mark = [string][char]$code
@@ -70,6 +71,10 @@ function Get-HiddenCharAnswers([string]$Word) {
         if ($Word.Length -gt 1) { $Word.Insert(1, $mark) }
         $Word + $mark
     }
+    $decomposed = $Word.Normalize([Text.NormalizationForm]::FormD)
+    if (-not [string]::Equals($decomposed, $Word, [StringComparison]::Ordinal)) { $decomposed }
+    # 반각 영문·기호(! ~ ~)는 코드에 0xFEE0 을 더하면 전각 글자가 된다.
+    if ($Word -cmatch '^[!-~]+$') { -join ($Word.ToCharArray() | ForEach-Object { [char]([int]$_ + 0xFEE0) }) }
 }
 
 # 본문이 던진 예외 객체를 돌려준다(던지지 않으면 $null).
