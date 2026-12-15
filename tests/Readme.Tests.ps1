@@ -204,6 +204,51 @@ Describe 'README: 내용이 실제와 같다' {
         }
     }
 
+    # K-076: 출력 예시의 버전은 실제 키트 버전과 같아야 한다(예전 1.1.0 이 남았던 적이 있다). 과거를 적는 변경 이력 표의 줄(`| 날짜 |`)은 뺀다.
+    It 'every "카카오톡 키트 X.Y.Z" output example in the guide equals the real kit version' {
+        $version = Get-KitVersion
+        foreach ($d in $docs.Values) {
+            $lines = @((Read-Utf8 $d.Md) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })
+            $found = @($lines | ForEach-Object { [regex]::Matches($_, '(?:카카오톡 키트|KakaoTalk Kit) (\d+\.\d+\.\d+)') } | ForEach-Object { $_.Groups[1].Value })
+            $found.Count -ge 4 | Should Be $true
+            foreach ($f in $found) { $f | Should Be $version }
+        }
+    }
+
+    # K-076(K-073 검토 낮음 a·b): 현재 키트 버전을 "준비 중·미게시" 로 적으면 안 된다. 최근 시험판 안내(맨 위 기준일 아래 업데이트 절·18장 릴리스 줄)는 지금 버전을 가리켜야 한다.
+    # export 의 "AI 실행 미확인" 은 정식 CLI 경로(`kakao export` 직접 호출)로 한정해야 한다.
+    It 'does not call the current version "in preparation / unpublished", names it as the latest pre-release, and limits the "AI has not run export" notice to the official CLI path' {
+        $version = Get-KitVersion
+        $v = [regex]::Escape($version)
+        foreach ($d in $docs.Values) {
+            $text = Read-Utf8 $d.Md
+            $lines = @($text -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })
+            $body = $lines -join "`n"
+            # 현재 버전 바로 뒤(같은 문장 안)에 준비 중·미게시 류 말이 붙으면 안 된다.
+            $stale = '(?:v?' + $v + '`?)[^.\n|]{0,80}?(?:준비 중|미게시|아직 게시|게시하지 않|Release 로 내지 않|in preparation|not (?:been )?published|unpublished)'
+            ([regex]::IsMatch($body, $stale)) | Should Be $false
+            # 최근 시험판 안내가 지금 버전을 가리킨다(릴리스 소개 줄마다 정확히 한 번씩).
+            $latest = @()
+            if ($d.Lang -eq 'ko') {
+                $latest += @([regex]::Matches($body, 'Releases 에는 시험판 `v(\d+\.\d+\.\d+)`'))
+                $latest += @([regex]::Matches($body, '지금 게시된 가장 최근 시험판은 `v(\d+\.\d+\.\d+)`'))
+            } else {
+                $latest += @([regex]::Matches($body, 'Releases page on GitHub has the pre-release `v(\d+\.\d+\.\d+)`'))
+                $latest += @([regex]::Matches($body, 'the latest pre-release published now is `v(\d+\.\d+\.\d+)`'))
+            }
+            $latest.Count | Should Be 2
+            foreach ($m in $latest) { $m.Groups[1].Value | Should Be $version }
+            # export 줄: AI 실행 미확인은 정식 CLI 경로로 한정한다(옛 문구는 범위를 한정하지 않았다).
+            if ($d.Lang -eq 'ko') {
+                $body.Contains('AI 가 이 명령으로 돌려 본 기록은 없습니다') | Should Be $false
+                $body.Contains('정식 CLI 경로') | Should Be $true
+            } else {
+                $body.Contains('there is no record of an AI running this command') | Should Be $false
+                $body.Contains('official CLI path') | Should Be $true
+            }
+        }
+    }
+
     It 'marks as available (✅) exactly the commands the router really handles' {
         $router = Read-Utf8 (Join-Path $kitRoot 'src\kakao.ps1')
         $real = @([regex]::Matches($router, "(?m)^\s+'(\w+)'\s*\{") | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
