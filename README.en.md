@@ -9,7 +9,7 @@
 > - **Limitations** Sending is locked. Export is unavailable from the menu.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](#legal).
 
-Document date: 2026-12-15 · 975 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-15 · 975 declared automated tests (more cases actually run, [Chapter 18](#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
 - In this document `kakao` is shorthand. You actually type `.\kakao.cmd`. The reason is in [Chapter 6](#run).
@@ -1740,6 +1740,8 @@ The first line runs everything, the second runs only the `Config` tests. It uses
 **PCs whose user folder name is Korean:** The tests check the folders specified by `TMP` and `TEMP`, then Public Documents, then the kit's `tests` folder. They create a test folder in the first writable location on a local drive whose path uses only English letters, digits and symbols. The removal tests (`Uninstall.Tests.ps1`, `UninstallRun.Tests.ps1`), however, never use a place inside the kit, including its `tests` folder; folders that lead into the kit through a junction or an alias drive are also left out after checking their real location. After each test, they remove the folder or show a warning with its name if removal fails. If no location works, enter `mkdir C:\kktmp`, `set TEMP=C:\kktmp` and `set TMP=C:\kktmp` in that order in the same window and run the tests again. These settings apply only to that window. The data folder restrictions for the actual `export` command still apply (Chapter 15).
 
 ### Test counts (an automated test checks that this table equals the real counts)
+
+These are **declared test counts**: the test entries (`It`) written in the test files, with an entry that repeats over many values counted once. So the passed number on the last line of a full run is higher than this total. For example, `Sim.Tests.ps1` is listed as 11 but runs 398 scenes one by one.
 
 | Test file | Count | What it checks |
 |---|---|---|

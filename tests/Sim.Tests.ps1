@@ -6,6 +6,11 @@
 $libs = @('Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
 . "$PSScriptRoot\_Load.ps1"
 
+# 전역 KitSim 에 원래 값이 있으면 보관했다가, 시험이 예외로 멈춰도 파일 끝의 finally 에서 되돌린다.
+$SimHadGlobal = Test-Path -LiteralPath 'variable:global:KitSim'
+$SimOldGlobal = $null
+if ($SimHadGlobal) { $SimOldGlobal = $global:KitSim }
+try {
 $global:KitSim = @{ RealCalls = 0; Scenes = 0; LockHeld = $false; Redirected = $false; W = $null; Out = (New-Object System.Collections.ArrayList) }
 
 $SimRoom = '모의비밀방QZX'
@@ -29,7 +34,7 @@ function New-SimWorld {
         FileMode = 'normal'; FileRoom = $null; MessageCount = 3; Chat = New-Object System.Collections.ArrayList
         Status = @{}; After = @{}; Keys = New-Object System.Collections.ArrayList; Sent = 0; Draft = ''
         SendEffect = 'ok'; InputState = 'empty'; FocusOk = $true; EmptyAnswer = $true; BaselineFails = $false
-        Mode = 'full'; Confirm = $true
+        Mode = 'full'; Confirm = $true; RoomOpened = 0; RoomClosed = 0
     }
     [void]$w.Windows.Add((New-SimWindow 100 '카카오톡'))
     return $w
@@ -79,9 +84,9 @@ function Invoke-SimKeyEffect([long]$Hwnd, [string]$Key) {
             Add-SimTimer $w.OpenDelayMs {
                 param($x, $title)
                 switch ($x.OpenResult) {
-                    'ok' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd $title)) }
+                    'ok' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd $title)); $x.RoomOpened++ }
                     'wrongTitle' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd ($title + ' 2'))) }
-                    'two' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd $title)); [void]$x.Windows.Add((New-SimWindow ($x.NextRoomHwnd + 1) $title)) }
+                    'two' { [void]$x.Windows.Add((New-SimWindow $x.NextRoomHwnd $title)); [void]$x.Windows.Add((New-SimWindow ($x.NextRoomHwnd + 1) $title)); $x.RoomOpened += 2 }
                     'none' { }
                 }
                 if ($x.OpenResult -ne 'none') { $x.Fg = $x.NextRoomHwnd }
@@ -142,7 +147,7 @@ $SimInput = @{
     LastInputTick = { $global:KitSim.W.InputTick }
     IdleMs        = { $w = $global:KitSim.W; if ($w.AlwaysBusy) { 0 } else { $w.Now - $w.LastInputAt } }
     Sleep         = { param($ms) Step-SimClock $ms }
-    PostClose     = { param($h) Remove-SimWindow $h; if ($h -ge 900) { $global:KitSim.W.Fg = [long]1 } }
+    PostClose     = { param($h) $x = Get-SimWindow $h; if ($x -and $x.Title -ceq $script:SimRoom) { $global:KitSim.W.RoomClosed++ }; Remove-SimWindow $h; if ($h -ge 900) { $global:KitSim.W.Fg = [long]1 } }
 }
 
 $SimForeground = @{
@@ -324,22 +329,14 @@ function Invoke-SimScene($Case) {
             }
             if ($run -eq 1 -and $Case.Then) { & $Case.Then $sim.W }
         }
-        $logFile = [System.IO.Path]::Combine($data, 'logs', 'kakao.log')
-        $log = @(); if (Test-Path -LiteralPath $logFile) { $log = @([System.IO.File]::ReadAllLines($logFile, [System.Text.Encoding]::UTF8)) }
-        # 저장 자료(설정·보관한 대화·목록)를 뺀 나머지 파일이 검사 대상이다.
-        $other = @()
-        foreach ($f in @(Get-ChildItem -LiteralPath $data -Recurse -File)) {
-            $rel = $f.FullName.Substring($data.Length).TrimStart('\')
-            if ($rel -eq 'config.json' -or $rel -eq 'manifest.json' -or $rel -eq 'body.txt' -or $rel.StartsWith('exports\') -or $rel.StartsWith('logs\')) { continue }
-            $other += [System.IO.File]::ReadAllText($f.FullName)
-        }
+        $files = Read-SimArtifacts
         $exportsDir = [System.IO.Path]::Combine($data, 'exports')
         $result.Stored = [bool]((Test-Path -LiteralPath $exportsDir) -and @(Get-ChildItem -LiteralPath $exportsDir -Recurse -File -Filter 'latest.txt').Count -gt 0)
         $verify = [System.IO.Path]::Combine($data, 'verify')
         $result.TempLeft = 0; if (Test-Path -LiteralPath $verify) { $result.TempLeft = @(Get-ChildItem -LiteralPath $verify -File).Count }
         $result.Exits = $exits
-        $result.Log = $log
-        $result.Other = $other
+        $result.Log = $files.Log
+        $result.Other = $files.Other
     }
     $result.Out = @($sim.Out.ToArray())
     $result.Leaks = Get-SimLeakCount $result ($Case.Via -eq 'stdin')
@@ -347,8 +344,25 @@ function Invoke-SimScene($Case) {
     $result.Keys = @($w.Keys)
     $result.Sent = $w.Sent
     $result.Said = $w.Said
+    $result.Opened = $w.RoomOpened
+    $result.Closed = $w.RoomClosed
     $result.RealCalls = $sim.RealCalls
     return $result
+}
+
+# 임시 데이터 폴더를 지우기 전에 기록과 그 밖의 파일을 읽는다(Use-TempHome 안에서 부른다).
+# 저장 자료(설정·보관한 대화·목록)와 시험이 만든 본문 파일을 뺀 나머지 파일이 검사 대상이다.
+function Read-SimArtifacts {
+    $data = (Get-KitPaths).DataDir
+    $logFile = [System.IO.Path]::Combine($data, 'logs', 'kakao.log')
+    $log = @(); if (Test-Path -LiteralPath $logFile) { $log = @([System.IO.File]::ReadAllLines($logFile, [System.Text.Encoding]::UTF8)) }
+    $other = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath $data -Recurse -File)) {
+        $rel = $f.FullName.Substring($data.Length).TrimStart('\')
+        if ($rel -eq 'config.json' -or $rel -eq 'manifest.json' -or $rel -eq 'body.txt' -or $rel.StartsWith('exports\') -or $rel.StartsWith('logs\')) { continue }
+        $other += [System.IO.File]::ReadAllText($f.FullName)
+    }
+    return @{ Log = $log; Other = $other }
 }
 
 # 방 이름을 넣도록 설계된 화면 문구(이 문구와 글자 그대로 같은 줄만 예외).
@@ -397,6 +411,19 @@ function Assert-SimScene($Case) {
         $sent = 0; if ($Case.Sent) { $sent = $Case.Sent }
         $r.Sent | Should Be $sent
     }
+    else {
+        # 열기·내보내기는 아무것도 보내지 않는다: 전송 0, 방 창의 Enter·붙여넣기 0(내보내기의 저장 단축키만 허용).
+        $r.Sent | Should Be 0
+        $roomKeys = @(); if ($Case.Cmd -eq 'export') { $roomKeys = @('room:Ctrl+S') }
+        @($r.Keys | Where-Object { $_.StartsWith('room:') -and $roomKeys -cnotcontains $_ }).Count | Should Be 0
+        # 성공하면 방 창을 하나 열고 닫는다. 원래 열려 있던 방은 열지도 닫지도 않는다.
+        if (([string]$Case.Exit) -ceq '0') {
+            $once = 1; if ($Case.RoomLeft) { $once = 0 }
+            ('{0},{1}' -f $r.Opened, $r.Closed) | Should Be ('{0},{0}' -f $once)
+            @($r.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count | Should Be $once
+            if ($Case.Cmd -eq 'open' -and $once -eq 1) { ($r.Out -ccontains (Get-Msg -Key 'open.done' -FormatArgs @($script:SimRoom))) | Should Be $true }
+        }
+    }
     $left = 0; if ($Case.RoomLeft) { $left = $Case.RoomLeft }
     $r.RoomWindows | Should Be $left
     if (-not $Case.TempMayRemain) { $r.TempLeft | Should Be 0 }
@@ -439,6 +466,8 @@ Describe '압축 시험(가짜 카카오톡)' {
     Mock Get-KakaoInputState { $global:KitSim.RealCalls++; throw 'real uia' }
     Mock Get-KakaoInputFocus { $global:KitSim.RealCalls++; throw 'real uia' }
     Mock Get-KakaoInstallProvider { $global:KitSim.RealCalls++; throw 'real install' }
+    Mock Get-ExporterFileNameBox { $global:KitSim.RealCalls++; throw 'real uia' }
+    Mock Wait-ClipboardText { $global:KitSim.RealCalls++; throw 'real clipboard' }
     # 실행 잠금(PC 공용)은 잡지 않는다.
     Mock Enter-KitLock { if ($global:KitSim.LockHeld) { throw (New-GuardError -Key 'guard.locked') } }
     Mock Exit-KitLock { Reset-InputBaseline }
@@ -500,8 +529,11 @@ Describe '압축 시험(가짜 카카오톡)' {
                 Processes       = { if ($global:KitSim.Running) { @{ Version = $global:KitSim.Ver; ExePath = 'C:\sim\KakaoTalk.exe' } } }
             }
             $script:simExit = Invoke-StatusCommand -InstallProvider $install -VerifiedList @('1.0.0.sim') -SendProvider @{ Ready = { $global:KitSim.Ready } }
+            $script:simFiles = Read-SimArtifacts
         }
         $out = @($sim.Out.ToArray())
+        # 화면·기록·그 밖의 파일 어디에도 방 이름·대화 표식이 없다(예외 없음).
+        Get-SimLeakCount @{ Out = $out; Log = $script:simFiles.Log; Other = $script:simFiles.Other } $true | Should Be 0
         $sim.RealCalls | Should Be 0
         $script:simExit | Should Be 0
         $yesNo = if ($running) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
@@ -509,7 +541,6 @@ Describe '압축 시험(가짜 카카오톡)' {
         $full = ($ver -eq '1.0.0.sim' -and ($installed -or $running))
         ($out -ccontains (Get-Msg -Key $(if ($full) { 'status.mode.full' } else { 'status.mode.readonly' }))) | Should Be $true
         ($out -ccontains (Get-Msg -Key 'status.sendLocked')) | Should Be (-not $sendReady)
-        @($out | Where-Object { $_.Contains($script:SimRoom) -or $_.Contains($script:SimMark) }).Count | Should Be 0
     }
 
     # 창 가림·클릭 대기(N4)
@@ -683,11 +714,17 @@ Describe '압축 시험(가짜 카카오톡)' {
                 $argv += @('--file', $file)
             }
             $script:simExit = Invoke-SendCommand -Argv $argv
+            $script:simFiles = Read-SimArtifacts
         }
         $script:simExit | Should Be 3
         $sim.RealCalls | Should Be 0
         $sim.W.Keys.Count | Should Be 0
-        @($sim.Out.ToArray() | Where-Object { $_.Contains($script:SimRoom) -or $_.Contains($script:SimMark) }).Count | Should Be 0
+        $out = @($sim.Out.ToArray())
+        # 잠금 사유: 화면의 '아직 열리지 않았다' 안내와 기록의 종료 코드 3 한 줄.
+        ($out -ccontains (Get-Msg -Key 'send.notReady')) | Should Be $true
+        @($script:simFiles.Log | Where-Object { $_.EndsWith('stopped exit=3') }).Count | Should Be 1
+        # 화면·기록·그 밖의 파일 어디에도 방 이름·대화 표식이 없다(예외 없음).
+        Get-SimLeakCount @{ Out = $out; Log = $script:simFiles.Log; Other = $script:simFiles.Other } $true | Should Be 0
     }
 
     It '장면 수는 200건 이상이다' {
@@ -695,4 +732,8 @@ Describe '압축 시험(가짜 카카오톡)' {
     }
 }
 
-Remove-Variable -Name KitSim -Scope Global
+}
+finally {
+    if ($SimHadGlobal) { $global:KitSim = $SimOldGlobal }
+    else { Remove-Variable -Name KitSim -Scope Global -ErrorAction SilentlyContinue }
+}

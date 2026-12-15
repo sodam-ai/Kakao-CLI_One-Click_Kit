@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-15 · 자동 시험 975개 · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-15 · 선언된 자동 시험 975개(실제 실행 수는 더 많음, <a href="#dev">18장</a>) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <ul>
 <li>✅ = 지금 실제로 됩니다. ⏳ = 아직 안 됩니다(만들 예정).
 </li>
@@ -1852,6 +1852,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 </li></ol>
 <p><strong>사용자 폴더 이름이 한글인 PC:</strong> 시험은 <code>TMP</code>, <code>TEMP</code>에 지정한 폴더, 공용 문서 폴더, 키트의 <code>tests</code> 폴더 순으로 확인합니다. 내 PC에서 경로가 영문·숫자·기호로만 이루어지고 쓰기가 가능한 첫 위치에 시험용 폴더를 만듭니다. 단, 제거 시험(<code>Uninstall.Tests.ps1</code>, <code>UninstallRun.Tests.ps1</code>)은 <code>tests</code> 폴더를 비롯한 키트 안을 쓰지 않고, 연결 지점이나 별칭 드라이브로 키트 안을 가리키는 폴더도 실제 위치를 확인해 뺍니다. 시험이 끝나면 폴더를 지우고, 지우지 못하면 경고에 폴더 이름을 표시합니다. 쓸 수 있는 위치가 없으면 같은 검은 창에서 <code>mkdir C:\kktmp</code>, <code>set TEMP=C:\kktmp</code>, <code>set TMP=C:\kktmp</code>를 차례로 입력한 뒤 다시 시험하세요. 이 설정은 해당 창에서만 적용됩니다. 실제 <code>export</code>의 데이터 폴더 제한은 그대로입니다(15장).</p>
 <h3>시험 개수 (이 표는 자동 시험이 실제 개수와 같은지 검사합니다)</h3>
+<p>아래 개수는 <strong>선언된 시험 수</strong>입니다. 시험 파일에 적힌 시험 항목(<code>It</code>)을 세며, 값만 바꿔 여러 번 돌리는 항목은 1개로 셉니다. 그래서 전체 시험 마지막 줄의 <code>통과</code> 수는 이 합계보다 많습니다. 예를 들어 <code>Sim.Tests.ps1</code> 은 11개로 적히지만 장면 398개를 하나씩 실행합니다.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>시험 파일</th><th>개수</th><th>검사하는 것</th></tr></thead>
 <tbody>

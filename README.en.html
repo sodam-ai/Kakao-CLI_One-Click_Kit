@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>This is an unofficial tool.</strong> It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read <a href="#legal">Chapter 17, Law, Copyright and License</a>.
 </li></ul>
 </blockquote>
-<p>Document date: 2026-12-15 · 975 automated tests · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
+<p>Document date: 2026-12-15 · 975 declared automated tests (more cases actually run, <a href="#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
 <ul>
 <li>✅ = works right now. ⏳ = does not work yet (planned).
 </li>
@@ -1853,6 +1853,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 </li></ol>
 <p><strong>PCs whose user folder name is Korean:</strong> The tests check the folders specified by <code>TMP</code> and <code>TEMP</code>, then Public Documents, then the kit's <code>tests</code> folder. They create a test folder in the first writable location on a local drive whose path uses only English letters, digits and symbols. The removal tests (<code>Uninstall.Tests.ps1</code>, <code>UninstallRun.Tests.ps1</code>), however, never use a place inside the kit, including its <code>tests</code> folder; folders that lead into the kit through a junction or an alias drive are also left out after checking their real location. After each test, they remove the folder or show a warning with its name if removal fails. If no location works, enter <code>mkdir C:\kktmp</code>, <code>set TEMP=C:\kktmp</code> and <code>set TMP=C:\kktmp</code> in that order in the same window and run the tests again. These settings apply only to that window. The data folder restrictions for the actual <code>export</code> command still apply (Chapter 15).</p>
 <h3>Test counts (an automated test checks that this table equals the real counts)</h3>
+<p>These are <strong>declared test counts</strong>: the test entries (<code>It</code>) written in the test files, with an entry that repeats over many values counted once. So the passed number on the last line of a full run is higher than this total. For example, <code>Sim.Tests.ps1</code> is listed as 11 but runs 398 scenes one by one.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Test file</th><th>Count</th><th>What it checks</th></tr></thead>
 <tbody>
