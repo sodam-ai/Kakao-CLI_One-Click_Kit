@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.4.0 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.4.0'
-        (Get-KitVersionPattern) | Should BeExactly '1\.4\.0'
+    It 'Get-KitVersion is pinned to 1.5.0 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.5.0'
+        (Get-KitVersionPattern) | Should BeExactly '1\.5\.0'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -257,13 +257,16 @@ Describe 'Bootstrap: kakao.cmd' {
         $r.Out | Should Match '[가-힣]'
     }
 
-    # help 명령이 생겼으므로 "명령 없음"·"모르는 명령" 안내는 kakao help 를 가리킨다(예전에는 없는 명령을 가리키면 안내가 제자리를 돌아서 막아 두었다).
-    It 'no-command and unknown-command hints point to "kakao help" and still name the commands that work' {
-        foreach ($r in (Invoke-Cli @()), (Invoke-Cli @('nosuchcommand'))) {
-            $r.ExitCode | Should Be 1
-            $r.Out | Should Match 'kakao help'
-            $r.Out | Should Match 'version'
-        }
+    # help 명령이 생겼으므로 "모르는 명령" 안내는 kakao help 를 가리킨다. 명령 없이 `kakao` 만 부르면 오류가 아니라 입문 안내(종료 0)다(PR 04).
+    It 'the unknown-command hint points to "kakao help" and still names the commands that work; a bare kakao is the intro, exit 0, and also points to "kakao help"' {
+        $r = Invoke-Cli @('nosuchcommand')
+        $r.ExitCode | Should Be 1
+        $r.Out | Should Match 'kakao help'
+        $r.Out | Should Match 'version'
+        $r = Invoke-Cli @()
+        $r.ExitCode | Should Be 0
+        $r.Out | Should Match 'kakao help'
+        $r.Out | Should Match 'kakao consent --human'
     }
 
     It 'help prints the usage, exits 0, and shows every connected command with no "in preparation" line left' {
@@ -291,12 +294,15 @@ Describe 'Bootstrap: kakao.cmd' {
         ($listed -join ',') | Should Be ($real -join ',')
     }
 
-    It 'help takes no extra words: anything after it is a usage error (exit 1) and no usage text is printed' {
-        foreach ($extra in 'status', '--json', 'help') {
-            $r = Invoke-Cli @('help', $extra)
+    It 'help takes only a known command (and subcommand) and --json: anything else is a usage error (exit 1) and no overview is printed' {
+        foreach ($extra in @('nosuch'), @('--bogus'), @('status', 'extra'), @('rooms', 'nosuch'), @('a', 'b', 'c')) {
+            $r = Invoke-Cli (@('help') + $extra)
             $r.ExitCode | Should Be 1
             $r.Out | Should Match 'kakao help'
             $r.Out | Should Not Match '카카오톡 키트 사용법'
+        }
+        foreach ($ok in @('status'), @('--json'), @('help'), @('rooms', 'add')) {
+            (Invoke-Cli (@('help') + $ok)).ExitCode | Should Be 0
         }
     }
 }

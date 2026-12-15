@@ -5,8 +5,8 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
-    return $Argv[0] -in 'version', 'uninstall' -or $Argv[0] -cin 'status', 'read', 'search' -or
-        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ceq 'path' -and $Argv[1] -ceq 'status')
+    return $Argv[0] -in 'version', 'uninstall', 'help' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
+        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ieq 'path' -and $Argv[1] -ceq 'status')
 }
 
 # 결과 JSON 한 줄(봉투, schemaVersion 1). 호출자에게는 종료 코드만 돌려준다. 오류 원문이나 설정 객체는 직렬화하지 않는다.
@@ -42,7 +42,7 @@ function Write-InfoJson {
         retryable = ($retry -ceq 'same' -and $null -eq $needsHuman)
         warnings = $Warnings
     }
-    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $result -Depth 5 -Compress))
+    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $result -Depth 10 -Compress))
     return $Code
 }
 
@@ -98,8 +98,59 @@ function Write-InfoJsonError {
 function Test-KnownCommandName {
     param([string[]]$Argv = @())
     if ($Argv.Count -eq 0) { return $false }
-    $c = [string]$Argv[0]
-    return (($c -in 'version', 'help', 'login', 'update', 'menu', 'consent', 'open', 'export', 'send', 'path', 'uninstall') -or ($c -cin 'rooms', 'read', 'search', 'status'))
+    # 명령 이름의 단 하나의 출처는 src\lib\Help.ps1 의 명령 표다(대소문자 규칙·다른 이름 포함).
+    return ($null -ne (Find-KitHelpCommand -Name ([string]$Argv[0])))
+}
+
+# `kakao` 만 부를 때의 입문 안내: 읽기만 하고 종료 0. 설정·기록·파일을 만들거나 읽지 않고, 동의도 묻지 않는다.
+function Write-KitIntro {
+    foreach ($line in (Get-HelpIntroLines)) { Write-Host $line }
+    return 0
+}
+
+# 모르는 명령: 종료 1, 비슷한 명령(있으면)을 함께 알려 준다. 입력한 글자는 판정에만 쓰고 화면·JSON·기록 어디에도 되풀이하지 않는다(고정 후보 이름만 보인다).
+function Write-KitUnknownCommand {
+    param([string]$Name)
+    $text = Get-Msg -Key 'error.unknownCommand' -FormatArgs @(((Get-KitHelpCommandNames) -join ', '))
+    $similar = @(Get-KitSimilarCommands -Name $Name)
+    if ($similar.Count -gt 0) { $text += "`n" + (Get-Msg -Key 'error.didYouMean' -FormatArgs @(($similar -join ', '))) }
+    return (Write-KitFailure -Key 'error.unknownCommand' -Message $text)
+}
+
+# 도움말 요청(kakao help ..., kakao <명령> --help). 문구와 표만 보여 준다: 카카오톡·설정 파일·기록·레지스트리를 건드리지 않고, 동의 확인과 사람 전용 확인보다 먼저 처리한다.
+function Invoke-HelpRequest {
+    param($Request)
+    $json = [bool]$Request.Json
+    if ($Request.Bad) {
+        # 명령 --help 형: 그 명령에 없는 하위 명령·옵션이 함께 있으면 판정 1(명령 모양)이라 먼저 1 이다. 문구는 표의 고정 글자만 쓴다.
+        $badCmd = Find-KitHelpCommand -Name ([string]$Request.Topic[0])
+        if ($Request.Kind -ceq 'flag' -and $null -ne $badCmd) {
+            if ($Request.BadReason -ceq 'sub') {
+                $text = Get-Msg -Key 'help.unknownSub' -FormatArgs @([string]$badCmd.Name, (@($badCmd.Subs | ForEach-Object { [string]$_.Name }) -join ', '))
+                return (Write-KitFailure -Key 'help.unknownSub' -Message $text -Json:$json)
+            }
+            return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao help ' + [string]$badCmd.Name) -Json:$json)
+        }
+        return (Write-KitFailure -Key 'help.extraArgs' -Json:$json)
+    }
+    $res = Resolve-HelpTopic -Topic @($Request.Topic) -Strict:($Request.Kind -ceq 'help')
+    if (-not $res.Ok) {
+        if ($res.Error -ceq 'unknownTopic') {
+            $text = Get-Msg -Key 'help.unknownTopic'
+            $similar = @(Get-KitSimilarCommands -Name $res.Typed)
+            if ($similar.Count -gt 0) { $text += "`n" + (Get-Msg -Key 'error.didYouMean' -FormatArgs @(($similar -join ', '))) }
+            return (Write-KitFailure -Key 'help.unknownTopic' -Message $text -Json:$json)
+        }
+        if ($res.Error -ceq 'unknownSub') {
+            $text = Get-Msg -Key 'help.unknownSub' -FormatArgs @($res.Name, $res.SubNames)
+            return (Write-KitFailure -Key 'help.unknownSub' -Message $text -Json:$json)
+        }
+        return (Write-KitFailure -Key 'help.extraArgs' -Json:$json)
+    }
+    if ($json) { return (Write-InfoJson -Code 0 -Data (Get-HelpJsonData -Command $res.Command -Sub $res.Sub)) }
+    $lines = if ($null -eq $res.Command) { Get-HelpOverviewLines } else { Get-HelpTopicLines -Command $res.Command -Sub $res.Sub }
+    foreach ($line in $lines) { Write-Host $line }
+    return 0
 }
 
 # path 의 인자 모양(아무것도 읽거나 바꾸지 않는다). Valid 가 거짓이면 사용법 오류다.
@@ -152,18 +203,23 @@ function Get-CommandShapeFailure {
 function Invoke-KakaoCommand {
     param([string[]]$Argv = @())
 
-    if ($Argv.Count -eq 0) { return (Write-KitFailure -Key 'error.noCommand') }
+    # `kakao` 만: 입문 안내(종료 0, 파일·기록 0, 동의 면제). 도움말 요청(help·--help·-h·<명령> --help)은 동의 확인·사람 전용 확인·저장 위치 확인보다 먼저 처리한다(보기만 하므로 면제).
+    if ($Argv.Count -eq 0) { return (Write-KitIntro) }
+    $helpRequest = Get-HelpRequest -Argv $Argv
+    if ($helpRequest.Kind -cne 'none') { return (Invoke-HelpRequest -Request $helpRequest) }
+    # kakao --version 은 kakao version 의 다른 이름이다(같은 출력·같은 종료 코드·같은 면제).
+    if ($Argv[0] -ceq '--version') { $Argv = @('version') + @($Argv | Select-Object -Skip 1) }
     # 내보내기는 저장 위치부터 본다: 거절할 폴더라면 동의 확인(설정 읽기·기록 쓰기)보다 먼저 멈춘다. 확인하지 못해도 멈춘다.
     if ($Argv[0] -eq 'export') {
         $dataDirOk = $false
         try { $dataDirOk = Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir) } catch { }
         if (-not $dataDirOk) { return (Write-KitFailure -Key 'export.pathNotAscii') }
     }
-    # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(`help` 는 이미 있고 동의 면제, 계층 도움말은 PR 04) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
+    # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(--help·-h·help <명령>·--version 은 맨 앞에서 처리, 동의 면제) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
     # → 4 동의 없음 5(면제 목록에 없는 명령만. 조회만 하는 명령은 면제, 기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
     # 3 은 rooms 만 명령 이름과 하위 명령 이름만 보고 7 로 막는다(그 호출의 옵션이 틀렸어도 7 이다: AI 에게 "사람에게 넘기라"고 먼저 말해 주는 쪽이 정직하다). path·uninstall·consent 는 낱말 모양이 틀리면 1 이 먼저다.
     $json = Test-InfoJsonRequest -Argv $Argv
-    if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitFailure -Key 'error.unknownCommand' -FormatArgs @($Argv[0])) }
+    if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitUnknownCommand -Name ([string]$Argv[0])) }
     if ($Argv -ccontains '--json') {
         # 사람 전용 호출도 낱말 모양이 틀리면 사용법 오류 1 이 먼저다(모르는 옵션 검사가 3 보다 앞). rooms 는 이름만 보고 7 이다(계획서: 방 이름이 없는 rooms add --json 도 7).
         $noJson = @($Argv | Where-Object { $_ -cne '--json' })
@@ -177,7 +233,7 @@ function Invoke-KakaoCommand {
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다(이것도 명령 모양이라 동의 확인보다 먼저 본다).
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
-        $pathJson = $Argv[0] -ceq 'path'
+        $pathJson = $Argv[0] -ieq 'path'
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3)) {
             $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
@@ -216,18 +272,16 @@ function Invoke-KakaoCommand {
         if ($null -ne $gate) { return [int]$gate }
     }
     switch ($Argv[0]) {
+        'help' {
+            # 도움말 요청은 위에서 먼저 처리한다. 여기에 닿으면(방어용) 같은 처리로 보낸다: 라우터가 아는 명령 목록에 help 를 빼먹지 않게 한다.
+            return (Invoke-HelpRequest -Request (Get-HelpRequest -Argv $Argv))
+        }
         'version' {
-            if ($json) { return (Write-InfoJson -Code 0 -Data @{ kitVersion = Get-KitVersion }) }
+            # 새 버전이 나왔는지는 확인하지 않는다(네트워크 0). updateCheck 'manual' 은 "사람이 kakao update 안내대로 직접 확인"이라는 뜻이다.
+            if ($json) { return (Write-InfoJson -Code 0 -Data ([ordered]@{ kitVersion = Get-KitVersion; updateCheck = 'manual' })) }
             if ($Argv.Count -gt 1) { return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao version [--json]')) }
             Write-Host (Get-Msg -Key 'version.banner' -FormatArgs @(Get-KitVersion))
-            return 0
-        }
-        'help' {
-            # 문구만 보여 준다(카카오톡·설정 파일·기록을 건드리지 않는다). 뒤에 글자가 있으면 사용법 오류다.
-            if ($Argv.Count -gt 1) { return (Write-KitFailure -Key 'help.extraArgs') }
-            foreach ($key in 'help.title', 'help.version', 'help.status', 'help.rooms', 'help.open', 'help.export', 'help.read', 'help.search', 'help.send', 'help.consent', 'help.menu', 'help.uninstall', 'help.path', 'help.login', 'help.update', 'help.help') {
-                Write-Host (Get-Msg -Key $key)
-            }
+            Write-Host (Get-Msg -Key 'version.updateCheck')
             return 0
         }
         'login' {
@@ -330,13 +384,13 @@ function Invoke-KakaoCommand {
             }
             return (Invoke-UninstallRunCommand)
         }
-        default { return (Write-KitFailure -Key 'error.unknownCommand' -FormatArgs @($Argv[0])) }
+        default { return (Write-KitUnknownCommand -Name ([string]$Argv[0])) }
     }
 }
 
 # 점(.)으로 불러온 쪽은 오류를 직접 처리한다. 직접 실행할 때만 부품 로드와 명령 실행을 함께 보호한다.
 try {
-    foreach ($name in 'Paths.ps1', 'Messages.ko.ps1', 'ErrorCodes.ps1', 'Consent.ps1') {
+    foreach ($name in 'Paths.ps1', 'Messages.ko.ps1', 'ErrorCodes.ps1', 'Consent.ps1', 'Help.ps1') {
         . (Join-Path $PSScriptRoot ('lib\' + $name))
     }
     if ($MyInvocation.InvocationName -ne '.') { exit ([int](Invoke-KakaoCommand -Argv $args)) }
@@ -347,8 +401,14 @@ catch {
     # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
     $notice = '예상하지 못한 오류로 멈췄습니다.'
     # 도움말·메뉴·로그인 안내·업데이트 안내는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
-    if ($args[0] -in 'help', 'menu', 'login', 'update') {
-        Write-Host $notice
+    # `<명령> --help` 도 같다(send --help 처럼 부품이 많은 명령도 도움말만 보는 호출이라 기록 0). 도움말·--version 의 --json 은 평문이 아니라 JSON 한 줄 봉투(종료 3)로 낸다.
+    $viewOnly = ($args.Count -eq 0 -or $args[0] -in 'help', '--help', '-h', '--version', 'menu', 'login', 'update')
+    $helpFlag = $false
+    foreach ($a in $args) { if (([string]$a) -ceq '--help' -or ([string]$a) -ceq '-h') { $helpFlag = $true } }
+    if ($viewOnly -or $helpFlag) {
+        $viewJson = ($args -ccontains '--json') -and ($helpFlag -or $args[0] -in 'help', '--version')
+        if ($viewJson) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
+        else { Write-Host $notice }
         exit 3
     }
     # 제거 미리보기와 전역 등록(path)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).

@@ -6,12 +6,13 @@
 # 시험(ErrorCodes.Tests.ps1)이 두 목록이 겹치지 않고, 라우터의 모든 명령 이름을 빠짐없이 덮는지 본다.
 # 조회는 면제, 변경은 동의 필요(§2-7): rooms add|remove|set, path add|remove, uninstall --human 은 변경이라 동의가 필요하고, rooms list·path status·uninstall(미리보기)는 조회라 면제다.
 $script:ConsentRequiredCommands = @('open', 'export', 'send', 'read', 'search', 'menu', 'rooms add', 'rooms remove', 'rooms set', 'path add', 'path remove', 'uninstall --human')
-$script:ConsentExemptCommands = @('version', 'help', 'status', 'consent', 'login', 'update', 'uninstall', 'rooms list', 'path status')
+$script:ConsentExemptCommands = @('version', 'help', 'status', 'consent', 'login', 'update', 'uninstall', 'rooms list', 'path status', '--help', '-h', '--version')
 
 # 동의를 먼저 요구하는 명령인가. 기본은 "동의 필요"다(§2-7): 면제 목록에 이름이 있는 것만 면제이고, 등록되지 않은 명령·하위 명령은 모두 동의가 필요하다.
 # 명령 이름은 대소문자 구분 없이 본다(라우터가 대소문자를 구분하지 않으므로 더 엄격한 쪽).
 # 면제: version, help, status, consent(동의를 받는 명령 자신), login, update, uninstall(미리보기. --human 이 붙은 제거 실행은 변경이라 동의 필요), rooms list, path status. 인자가 아예 없으면 요구하지 않는다(안내가 먼저).
 # path add|remove 와 uninstall --human 은 PC 를 바꾸는 변경이라 면제가 아니다(조회와 변경을 나눈다).
+# --help·-h·--version 은 help·version 의 다른 이름이라 같은 "보기"로 면제한다(PR 04). 면제를 늘리는 것은 도움말·version 같은 보기뿐이다.
 # 명령 모양(없는 명령·옵션 틀림)은 라우터가 이 검사보다 먼저 본다: 모양이 틀린 호출은 동의를 묻지 않고 종료 1 이다.
 function Test-ConsentRequiredFor {
     param([string[]]$Argv = @())

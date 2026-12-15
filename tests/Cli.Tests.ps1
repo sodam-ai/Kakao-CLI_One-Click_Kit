@@ -7,7 +7,7 @@ function Invoke-CliFixture {
     $dir = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
     $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
     Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
-    foreach ($name in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
+    foreach ($name in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Help', 'Log', 'Manifest', 'Errors', 'Config', 'Win32', 'Guard', 'Clip',
                       'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand', 'PathRegistry') {
         $target = Join-Path $lib.FullName ($name + '.ps1')
         if ($name -eq 'SendCommand') {
@@ -19,7 +19,7 @@ function Invoke-CliFixture {
         elseif ($Parts.ContainsKey($name)) {
             if ($null -ne $Parts[$name]) { [IO.File]::WriteAllText($target, $Parts[$name], [Text.Encoding]::UTF8) }
         }
-        elseif ($name -in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Log', 'Manifest') {
+        elseif ($name -in 'Messages.ko', 'Paths', 'ErrorCodes', 'Consent', 'Help', 'Log', 'Manifest') {
             Copy-Item -LiteralPath (Join-Path $kitLibDir ($name + '.ps1')) -Destination $target
         }
         else { [IO.File]::WriteAllText($target, '', [Text.Encoding]::UTF8) }
@@ -152,15 +152,40 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
-    It 'help와 menu는 경로 또는 동의 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
-        foreach ($missing in 'Paths', 'Consent') {
-            foreach ($cmd in 'help', 'MeNu') {
+    It 'help·--help·-h와 menu는 경로·동의·도움말 부품이 없으면 고정 안내와 종료 3만 내고 기록을 만들지 않는다' {
+        foreach ($missing in 'Paths', 'Consent', 'Help') {
+            foreach ($cmd in 'help', 'MeNu', '--help', '-h') {
                 Use-TempHome {
                     $r = Invoke-CliFixture $cmd @{$missing = $null}
                     Assert-CliStopped $r
                     Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
                     $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
                 }
+            }
+        }
+    }
+
+    It '도움말 부품이 없으면 send --help 같은 접미 도움말도 고정 안내와 종료 3만 내고 기록·폴더를 만들지 않으며, help·--version 의 --json 은 JSON 한 줄이다' {
+        foreach ($cmd in 'send --help', 'send -h', 'rooms add --help', 'read K80_A -h', 'export --help', '--version', 'help', 'help rooms', 'rooms list -h --bogus') {
+            Use-TempHome {
+                $r = Invoke-CliFixture $cmd @{Help = $null}
+                Assert-CliStopped $r
+                $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            }
+        }
+        foreach ($cmd in 'help --json', '--version --json', 'send --help --json', 'rooms add -h --json', 'help rooms --json') {
+            Use-TempHome {
+                $r = Invoke-CliFixture $cmd @{Help = $null}
+                $r.Code | Should Be 3
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '^\{[^\r\n]+\}$'
+                $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
+                $obj = $r.Out | ConvertFrom-Json
+                $obj.ok | Should Be $false
+                $obj.exitCode | Should Be 3
+                $obj.error | Should Match '[가-힣]'
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
             }
         }
     }
@@ -310,6 +335,36 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         }
     }
 
+    It 'path 는 명령 이름의 대소문자와 관계없이 status --json 이 종료 0 의 한 줄 JSON 이고, 하위 명령의 대소문자 틀림은 지금처럼 사용법 오류(1)다' {
+        Use-TempHome {
+            $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) return [ordered]@{ state = ''registered''; registered = $true } }; function Invoke-PathCommand { Write-Host ''CALLED''; return 0 }'
+            foreach ($words in 'path status --json', 'Path status --json', 'PATH status --json', 'pAtH status --json') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $words + ' => ' + $r.Code | Should Be ($words + ' => 0')
+                $r.Err | Should BeNullOrEmpty
+                $r.Out | Should Match '\A\{[^\r\n]+\}\z'
+                $o = $r.Out | ConvertFrom-Json
+                $o.ok | Should Be $true
+                $o.data.state | Should Be 'registered'
+            }
+            # 남는 인자가 있는 JSON 호출은 이름의 대소문자와 관계없이 같은 JSON 오류(1)다.
+            $lower = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
+            $lower.Code | Should Be 1
+            foreach ($words in 'Path status extra --json', 'PATH status extra --json') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $r.Code | Should Be 1
+                $r.Out | Should Be $lower.Out
+                ($r.Out | ConvertFrom-Json).ok | Should Be $false
+            }
+            foreach ($words in 'path STATUS --json', 'Path Status --json', 'PATH STATUS') {
+                $r = Invoke-CliFixture $words @{PathRegistry = $stub}
+                $words + ' => ' + $r.Code | Should Be ($words + ' => 1')
+                $r.Out | Should Not Match 'CALLED'
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
     It 'path status --json 이 읽기에 실패하면 고정 문구와 종료 3 이고, 사용법이 틀리면 JSON 오류 1 이다' {
         Use-TempHome {
             $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) throw ''secret C:\\x\\y'' }'
@@ -325,6 +380,38 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $r = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
             $r.Code | Should Be 1
             ($r.Out | ConvertFrom-Json).error | Should Match 'kakao path status \[--json\]'
+        }
+    }
+}
+
+Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·파일이 필요 없다' {
+    It '모든 명령의 --help 와 -h 는 동의 없이 종료 0 이고 데이터 폴더도 기록도 만들지 않는다' {
+        Use-TempHome {
+            foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'login', 'update', 'help') {
+                foreach ($flag in '--help', '-h') {
+                    $r = Invoke-CliFixture ($name + ' ' + $flag)
+                    $r.Code | Should Be 0
+                    $r.Err | Should BeNullOrEmpty
+                    $r.Out | Should Not BeNullOrEmpty
+                    $r.Out | Should Not Match '예상하지 못한 오류|동의가 필요'
+                }
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'kakao 단독은 입문 안내와 종료 0 이고, --version 은 version 과 같은 출력·종료이며 둘 다 파일을 만들지 않는다' {
+        Use-TempHome {
+            $bare = Invoke-CliFixture ''
+            $bare.Code | Should Be 0
+            $bare.Out | Should Match 'kakao help'
+            $v = Invoke-CliFixture 'version'
+            $alias = Invoke-CliFixture '--version'
+            $alias.Code | Should Be $v.Code
+            $alias.Out | Should Be $v.Out
+            $alias.Out | Should Match 'updateCheck|새 버전|kakao update'
+            (Invoke-CliFixture 'version --json').Out | Should Be (Invoke-CliFixture '--version --json').Out
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }
     }
 }
