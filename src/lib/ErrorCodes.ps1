@@ -27,6 +27,7 @@ $script:KitErrorRows = @(
     'menu.console|human.needsKeyboard|7|never|human|kakao help'
     'export.optionInvalid|usage.invalid|1|never|-|kakao help'
     'search.keywordEmpty|usage.invalid|1|never|-|kakao help'
+    'search.limitInvalid|usage.invalid|1|never|-|kakao help'
     'export.declined|export.declined|1|never|-|-'
     'consent.argInvalid|usage.invalid|1|never|-|kakao help'
     'consent.declined|consent.declined|1|never|-|-'

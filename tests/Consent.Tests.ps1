@@ -453,3 +453,49 @@ Describe 'Consent: 안내 4번은 문지기가 허용하는 키를 빠짐없이 
         $notice | Should Match '메인 창'
     }
 }
+
+Describe 'Consent: consent status --json (조회만)' {
+    function Invoke-ConsentJson([string[]]$Argv) {
+        . (Join-Path $kitRoot 'src\kakao.ps1')
+        $old = [Console]::Out
+        $out = New-Object IO.StringWriter
+        try { [Console]::SetOut($out); $all = @(Invoke-KakaoCommand -Argv $Argv 6>&1) }
+        finally { [Console]::SetOut($old) }
+        @{ Exit = $all[-1]; Extra = $all.Count - 1; Out = $out.ToString().Trim(); Json = ($out.ToString() | ConvertFrom-Json) }
+    }
+
+    It 'says whether the user agreed and when (ISO-8601), with no room name, no log and no new file' {
+        Use-TempHome {
+            foreach ($argv in @(@('consent', '--json'), @('consent', 'status', '--json'))) {
+                $r = Invoke-ConsentJson $argv
+                $r.Exit | Should Be 0
+                $r.Extra | Should Be 0
+                ($r.Json.data.PSObject.Properties.Name -join ',') | Should BeExactly 'accepted,acceptedAt'
+                $r.Json.data.accepted | Should Be $false
+                ($null -eq $r.Json.data.acceptedAt) | Should Be $true
+                Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+            }
+            Set-TestConsent
+            $config = [IO.File]::ReadAllText((Get-KitPaths).ConfigFile)
+            $r = Invoke-ConsentJson @('consent', 'status', '--json')
+            $r.Json.data.accepted | Should Be $true
+            $r.Out | Should Match '"acceptedAt":"2026-11-20T09:00:00"'
+            [IO.File]::ReadAllText((Get-KitPaths).ConfigFile) | Should BeExactly $config
+            Test-Path -LiteralPath (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+
+    It 'refuses a wrong word (exit 1) and the human change (exit 7) as one JSON line, and changes nothing' {
+        Use-TempHome {
+            foreach ($row in @(@('consent', 'status', '--human', '--json'), @('consent', 'x', '--json'), @('consent', '--json', 'status'))) {
+                $r = Invoke-ConsentJson $row
+                $r.Exit | Should Be 1
+                $r.Json.code | Should BeExactly 'usage.invalid'
+            }
+            $r = Invoke-ConsentJson @('consent', '--human', '--json')
+            $r.Exit | Should Be 7
+            $r.Json.code | Should BeExactly 'human.required'
+            Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+        }
+    }
+}

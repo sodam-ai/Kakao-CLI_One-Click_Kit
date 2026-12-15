@@ -88,11 +88,22 @@ function Get-ConsentDateText {
 function Invoke-ConsentCommand {
     param(
         [string[]]$Argv = @(),
-        [AllowNull()][hashtable]$Provider
+        [AllowNull()][hashtable]$Provider,
+        [switch]$Json
     )
     $ErrorActionPreference = 'Stop'
     try {
-        if ($Argv.Count -eq 0) {
+        # 동의 상태 조회(`consent`·`consent status`). -Json 이면 상태만 담은 JSON 한 줄이다(기록·파일 0).
+        if ($Argv.Count -eq 0 -or ($Argv.Count -eq 1 -and ([string]$Argv[0]) -ceq 'status')) {
+            if ($Json) {
+                $accepted = [bool](Test-KitConsent)
+                $at = $null
+                if ($accepted) {
+                    $at = (Get-KitConfig).consentAcceptedAt
+                    if ($at -is [datetime]) { $at = $at.ToString('yyyy-MM-ddTHH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture) }
+                }
+                return (Write-InfoJson -Code 0 -Data ([ordered]@{ accepted = $accepted; acceptedAt = $at }))
+            }
             if (Test-KitConsent) { Write-Host (Get-Msg -Key 'consent.statusYes' -FormatArgs @(Get-ConsentDateText)) }
             else { Write-Host (Get-Msg -Key 'consent.statusNo') }
             return 0
@@ -121,11 +132,16 @@ function Invoke-ConsentCommand {
         return 1
     }
     catch [KakaoKitException] {
+        if ($Json) {
+            $safe = Get-KitSafeNotice -Exception $_.Exception
+            return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode))
+        }
         Write-Host $_.Exception.Message
         Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
         return [int]$_.Exception.ExitCode
     }
     catch {
+        if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3) }
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         return 3
     }

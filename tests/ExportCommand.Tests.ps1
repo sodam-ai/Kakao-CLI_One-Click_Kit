@@ -683,3 +683,90 @@ Describe 'ExportCommand: 거절할 데이터 폴더는 설정을 읽기 전에, 
         }
     }
 }
+
+# --json: 표준 출력·표준 오류를 따로 받는다. Write-InfoJson 은 라우터(kakao.ps1)에 있어 점(.)으로 불러온다.
+function Invoke-XJson([string[]]$Argv, [hashtable]$Provider) {
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    $oldOut = [Console]::Out; $oldErr = [Console]::Error
+    $out = New-Object IO.StringWriter; $err = New-Object IO.StringWriter
+    try { [Console]::SetOut($out); [Console]::SetError($err); $all = @(Invoke-ExportCommand -Argv $Argv -Provider $Provider -Json 6>&1) }
+    finally { [Console]::SetOut($oldOut); [Console]::SetError($oldErr) }
+    $lines = @($out.ToString().Trim() -split "`r?`n")
+    @{ Exit = $all[-1]; Extra = $all.Count - 1; Lines = $lines.Count; Out = $out.ToString(); Err = $err.ToString(); Json = ($lines[0] | ConvertFrom-Json) }
+}
+
+Describe 'ExportCommand: --json 결과' {
+    It 'prints one JSON line with the message count only; the hands-off notice goes to standard error and no room name or message text appears' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-XRooms @((New-XRoom 'normal' $true))
+            $f = New-FakeExportFlow
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Extra | Should Be 0
+            $r.Lines | Should Be 1
+            ($r.Json.data.PSObject.Properties.Name -join ',') | Should BeExactly 'stored,messageCount'
+            $r.Json.data.stored | Should Be $true
+            ($r.Json.data.messageCount -ge 1) | Should Be $true
+            (@($r.Json.warnings) -contains (Get-Msg -Key 'export.storedNotice')) | Should Be $true
+            (@($r.Json.warnings) -contains (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @('비공개'))) | Should Be $true
+            $r.Err.Contains((Get-Msg -Key 'export.handsOff')) | Should Be $true
+            ($r.Out + $r.Err) | Should Not Match '테스트방|정오'
+        }
+    }
+
+    It 'asks an unverified-version human on standard error only, and reports refusals and stops as one JSON line without room names' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-XRooms @((New-XRoom 'open' $false))
+            $f = New-FakeExportFlow
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 6
+            $r.Json.code | Should BeExactly 'permission.denied'
+            $r.Out | Should Not Match '테스트방'
+            (Get-XKeys $f).Count | Should Be 0
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.Mode = 'read-only'
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 4
+            $r.Json.code | Should BeExactly 'export.unverifiedAi'
+            $f = New-FakeExportFlow
+            $f.Mode = 'read-only'
+            $r = Invoke-XJson @('테스트방', '--human') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Lines | Should Be 1
+            $r.Err.Contains((Get-Msg -Key 'export.unverifiedWarn')) | Should Be $true
+            $f = New-FakeExportFlow
+            $f.DialogAppears = $false
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Json.code | Should BeExactly 'export.stopped'
+            $r.Lines | Should Be 1
+            $r.Out | Should Not Match '테스트방'
+            $f = New-FakeExportFlow
+            $f.AlreadyOpen = $true
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Json.code | Should BeExactly 'export.alreadyOpen'
+            $r.Out | Should Not Match '테스트방'
+        }
+    }
+
+    It 'the default question for an unverified version writes its text to standard error when --json is on, and reads with no prompt' {
+        $script:prompts = @('not-called')
+        function Test-InputRedirected { return $false }
+        function Read-Host { $script:prompts = @($args); return 'y' }
+        $oldErr = [Console]::Error
+        $err = New-Object IO.StringWriter
+        $script:KitNoticeToStderr = $true
+        try {
+            [Console]::SetError($err)
+            $answer = & (Get-DefaultExportCommandProvider).ConfirmUnverified
+        }
+        finally { [Console]::SetError($oldErr); $script:KitNoticeToStderr = $false }
+        $answer | Should Be $true
+        $script:prompts.Count | Should Be 0
+        $err.ToString().Contains((Get-Msg -Key 'export.unverifiedAsk')) | Should Be $true
+    }
+}

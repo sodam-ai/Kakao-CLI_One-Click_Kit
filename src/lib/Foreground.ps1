@@ -14,7 +14,7 @@ function Get-DefaultForegroundProvider {
         Sleep        = { param($ms) Start-Sleep -Milliseconds ([int]$ms) }
         # Guard 와 같은 읽기: 맨 앞 창의 최상위 창 번호. 네이티브 호출은 Win32.ps1 한 곳에만 둔다(시험이 강제).
         IsForeground = { param($hwnd) [long](& (Get-DefaultInputProvider).Foreground) -eq [long]$hwnd }
-        Say          = { param($text) Write-Host $text }
+        Say          = { param($text) Write-KitNotice -Text $text }
     }
 }
 

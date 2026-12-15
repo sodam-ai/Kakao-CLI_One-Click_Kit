@@ -258,3 +258,70 @@ Describe 'OpenCommand: 실행 잠금과 알 수 없는 오류' {
         $src | Should Not Match '(?i)ClickAt|Invoke-RelClick|SendInput|Remove-Item|0x1B|Ctrl\+A|Delete|Backspace'
     }
 }
+
+# --json: 표준 출력·표준 오류를 따로 받는다. Write-InfoJson 은 라우터(kakao.ps1)에 있어 점(.)으로 불러온다.
+function Invoke-OpenJson([string[]]$Argv, [hashtable]$Provider) {
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    $oldOut = [Console]::Out; $oldErr = [Console]::Error
+    $out = New-Object IO.StringWriter; $err = New-Object IO.StringWriter
+    try { [Console]::SetOut($out); [Console]::SetError($err); $all = @(Invoke-OpenCommand -Argv $Argv -Provider $Provider -Json 6>&1) }
+    finally { [Console]::SetOut($oldOut); [Console]::SetError($oldErr) }
+    $lines = @($out.ToString().Trim() -split "`r?`n")
+    @{ Exit = $all[-1]; Extra = $all.Count - 1; Lines = $lines.Count; Out = $out.ToString(); Err = $err.ToString(); Json = ($lines[0] | ConvertFrom-Json) }
+}
+
+Describe 'OpenCommand: --json 결과' {
+    It 'prints one JSON line with no room name: opened by the kit, checked, close requested; an ordinary room adds the read-mark warning with the name hidden' {
+        Use-TempHome {
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
+            $f = New-OpenFlow
+            $r = Invoke-OpenJson @('--room', '테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Extra | Should Be 0
+            $r.Lines | Should Be 1
+            $r.Err | Should BeNullOrEmpty
+            $r.Out | Should Not Match '테스트방'
+            ($r.Json.data.PSObject.Properties.Name -join ',') | Should BeExactly 'openedByKit,titleVerified,closeRequested'
+            $r.Json.data.openedByKit | Should Be $true
+            $r.Json.data.closeRequested | Should Be $true
+            @($r.Json.warnings).Count | Should Be 0
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'normal' $true))
+            $f2 = New-FakeOpenProvider
+            $f2.Queue.Enqueue(@($MainWin, (New-OWin 20 '테스트방')))
+            $r2 = Invoke-OpenJson @('--room', '테스트방') $f2.Provider
+            $r2.Json.data.openedByKit | Should Be $false
+            $r2.Json.data.closeRequested | Should Be $false
+            $r2.Json.warnings[0] | Should Be (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @('비공개'))
+            $r2.Out | Should Not Match '테스트방'
+        }
+    }
+
+    It 'reports a refusal, a wrong title, bad options and an unexpected error as one JSON line with the exit code, without room names or raw text' {
+        Use-TempHome {
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
+            $f = New-OpenFlow
+            $r = Invoke-OpenJson @('--room', '없는비밀방') $f.Provider
+            $r.Exit | Should Be 6
+            $r.Json.code | Should BeExactly 'permission.denied'
+            $r.Out | Should Not Match '없는비밀방'
+            (Get-OpenInputCalls $f).Count | Should Be 0
+            $g = New-FakeOpenProvider
+            foreach ($i in 1..3) { $g.Queue.Enqueue(@($MainWin)) }
+            $g.Queue.Enqueue(@($MainWin, (New-OWin 30 '테스트방 ')))
+            $r = Invoke-OpenJson @('--room', '테스트방') $g.Provider
+            $r.Exit | Should Be 2
+            $r.Json.ok | Should Be $false
+            $r.Lines | Should Be 1
+            $r.Out | Should Not Match '테스트방'
+            $r = Invoke-OpenJson @('--room') (New-OpenFlow).Provider
+            $r.Exit | Should Be 1
+            $r.Json.code | Should BeExactly 'usage.invalid'
+            $b = New-OpenFlow
+            $b.Boom = $true
+            $r = Invoke-OpenJson @('--room', '테스트방') $b.Provider
+            $r.Exit | Should Be 3
+            $r.Out | Should Not Match 'SECRET-RAW-ERROR'
+            $r.Extra | Should Be 0
+        }
+    }
+}

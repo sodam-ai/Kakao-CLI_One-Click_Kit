@@ -5,7 +5,7 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
-    return $Argv[0] -in 'version', 'uninstall', 'help' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
+    return $Argv[0] -in 'version', 'uninstall', 'help', 'open', 'export', 'consent', 'login', 'update' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
         ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ieq 'path' -and $Argv[1] -ceq 'status')
 }
 
@@ -85,7 +85,7 @@ function Write-InfoJsonError {
     $reason = [string]$Exception.Data['kitReason']
     $notice = switch ($reason) {
         'cmd.argInvalid' { Get-Msg -Key $reason -FormatArgs @('kakao help') }
-        { $_ -in 'error.humanNeedsConsole', 'error.consentRequired', 'search.keywordEmpty' } { Get-Msg -Key $reason }
+        { $_ -in 'error.humanNeedsConsole', 'error.consentRequired', 'search.keywordEmpty', 'search.limitInvalid' } { Get-Msg -Key $reason }
         { $_ -in 'export.notAllowed', 'export.noExport', 'error.configCorrupt', 'parse.fileNotFound', 'parse.notExport' } {
             Get-Msg -Key $reason -FormatArgs @('비공개')
         }
@@ -166,14 +166,16 @@ function Get-PathArgShape {
 # uninstall·consent 의 인자 모양: 명령 하나만이거나 --human 하나만 더 붙은 것(--json 은 뗀 뒤).
 function Test-HumanFlagShape {
     param([string[]]$Argv = @())
-    return ($Argv.Count -eq 1 -or ($Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human'))
+    # consent 는 `consent status`(동의 상태 조회)도 받는다.
+    $status = $Argv.Count -eq 2 -and $Argv[0] -ieq 'consent' -and ([string]$Argv[1]) -ceq 'status'
+    return ($Argv.Count -eq 1 -or ($Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human') -or $status)
 }
 
 # 틀린 사람 전용 호출의 사용법 한 줄(고정 글자만. 입력은 되풀이하지 않는다).
 function Get-HumanShapeUsage {
     param([string[]]$Argv = @())
     if ($Argv[0] -ieq 'path') { return 'kakao path status [--json] | kakao path add --human | kakao path remove --human' }
-    if ($Argv[0] -ieq 'consent') { return 'kakao consent | kakao consent --human' }
+    if ($Argv[0] -ieq 'consent') { return 'kakao consent [status] [--json] | kakao consent --human' }
     return 'kakao uninstall [--json] | kakao uninstall --human'
 }
 
@@ -213,7 +215,7 @@ function Invoke-KakaoCommand {
     if ($Argv[0] -eq 'export') {
         $dataDirOk = $false
         try { $dataDirOk = Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir) } catch { }
-        if (-not $dataDirOk) { return (Write-KitFailure -Key 'export.pathNotAscii') }
+        if (-not $dataDirOk) { return (Write-KitFailure -Key 'export.pathNotAscii' -Json:(Test-InfoJsonRequest -Argv $Argv)) }
     }
     # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(--help·-h·help <명령>·--version 은 맨 앞에서 처리, 동의 면제) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
     # → 4 동의 없음 5(면제 목록에 없는 명령만. 조회만 하는 명령은 면제, 기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
@@ -234,6 +236,11 @@ function Invoke-KakaoCommand {
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
         $pathJson = $Argv[0] -ieq 'path'
+        $guideJson = $Argv[0] -in 'login', 'update'
+        if ($guideJson -and ($Argv.Count -ne 2 -or -not '--json'.Equals($Argv[-1]))) {
+            return (Write-KitFailure -Key ($Argv[0].ToLowerInvariant() + '.usage') -Json)
+        }
+        # consent 는 `consent --json` 과 `consent status --json` 만 조회다.
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3)) {
             $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
@@ -287,6 +294,7 @@ function Invoke-KakaoCommand {
         'login' {
             # 안내 문구만 보여 준다. 카카오톡을 실행하지 않고, 비밀번호를 묻거나 받지 않고, 로그인 상태를 확인하지 않는다(파일·기록도 만들지 않는다).
             if ($Argv.Count -gt 1) { return (Write-KitFailure -Key 'login.usage') }
+            if ($json) { return (Write-InfoJson -Code 0 -Data ([ordered]@{ guide = Get-Msg -Key 'login.guide'; notice = Get-Msg -Key 'login.notice' })) }
             Write-Host (Get-Msg -Key 'login.guide')
             Write-Host (Get-Msg -Key 'login.notice')
             return 0
@@ -294,6 +302,7 @@ function Invoke-KakaoCommand {
         'update' {
             # 새 버전으로 바꾸는 방법만 보여 준다. 아무것도 내려받거나 실행하지 않고, 파일을 바꾸지 않고, 최신인지 확인하지 않는다(파일·기록도 만들지 않는다).
             if ($Argv.Count -gt 1) { return (Write-KitFailure -Key 'update.usage') }
+            if ($json) { return (Write-InfoJson -Code 0 -Data ([ordered]@{ guide = Get-Msg -Key 'update.guide'; git = Get-Msg -Key 'update.git'; keep = Get-Msg -Key 'update.keep'; notice = Get-Msg -Key 'update.notice' })) }
             foreach ($key in 'update.guide', 'update.git', 'update.keep', 'update.notice') {
                 Write-Host (Get-Msg -Key $key)
             }
@@ -312,21 +321,21 @@ function Invoke-KakaoCommand {
             foreach ($name in 'Errors', 'Config', 'Log') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
-            return (Invoke-ConsentCommand -Argv @($Argv | Select-Object -Skip 1))
+            return (Invoke-ConsentCommand -Argv @($Argv | Select-Object -Skip 1) -Json:$json)
         }
         'open' {
             # 방 열기에 필요한 부품은 이 명령일 때만 불러온다. 허용 목록에 있는 방을 열어 창 제목을 확인하고 닫는다(글을 쓰거나 보내지 않는다).
             foreach ($name in 'Errors', 'Win32', 'Guard', 'Config', 'Log', 'Clip', 'Status', 'Room', 'InputProbe', 'Foreground', 'OpenCommand') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
-            return (Invoke-OpenCommand -Argv @($Argv | Select-Object -Skip 1))
+            return (Invoke-OpenCommand -Json:$json -Argv @($Argv | Select-Object -Skip 1))
         }
         'export' {
             # 대화 내보내기에 필요한 부품은 이 명령일 때만 불러온다. 허용한 방을 열어 공식 대화 내보내기를 하고 보관한 뒤 닫는다(글을 쓰거나 보내지 않는다).
             foreach ($name in 'Errors', 'Win32', 'Guard', 'Config', 'Log', 'Clip', 'Status', 'Room', 'InputProbe', 'Foreground', 'Parse', 'Export', 'Exporter', 'ExportCommand') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
-            return (Invoke-ExportCommand -Argv @($Argv | Select-Object -Skip 1))
+            return (Invoke-ExportCommand -Json:$json -Argv @($Argv | Select-Object -Skip 1))
         }
         'send' {
             # 보내기에 필요한 부품은 이 명령일 때만 불러온다(version 등 다른 명령은 카카오톡 관련 부품을 건드리지 않는다).
@@ -406,7 +415,7 @@ catch {
     $helpFlag = $false
     foreach ($a in $args) { if (([string]$a) -ceq '--help' -or ([string]$a) -ceq '-h') { $helpFlag = $true } }
     if ($viewOnly -or $helpFlag) {
-        $viewJson = ($args -ccontains '--json') -and ($helpFlag -or $args[0] -in 'help', '--version')
+        $viewJson = ($args -ccontains '--json') -and ($helpFlag -or $args[0] -in 'help', '--version', 'login', 'update')
         if ($viewJson) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
         else { Write-Host $notice }
         exit 3

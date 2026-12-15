@@ -24,6 +24,15 @@ Describe 'Manifest: 새로 만든 것만 기록' {
         }
     }
 
+    It 'accepts the send-unresolved entry that a later version writes, and keeps it when a new item is added' {
+        Use-TempHome {
+            New-TestDataDir
+            [System.IO.File]::WriteAllText((Get-KitPaths).ManifestFile, '{"version":1,"createdDataDir":true,"items":["send-unresolved"]}')
+            Save-TestConfig
+            (@((Read-TestManifest).items) -join ',') | Should Be 'send-unresolved,config'
+        }
+    }
+
     It 'does not adopt a config file or log folder that was there before' {
         Use-TempHome {
             New-TestDataDir

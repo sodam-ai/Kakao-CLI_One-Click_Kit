@@ -136,6 +136,25 @@ Describe 'UninstallRun: 확인과 삭제' {
         }
     }
 
+    It 'removes the send-unresolved file only when the list names it' {
+        Use-OutsideTempHome {
+            New-TestData
+            New-TestFile 'state\send-unresolved.json' '{"schemaVersion":1,"unresolved":[]}'
+            Save-TestManifest @('config', 'logs', 'send-state', 'send-unresolved', 'verify', "export:$hex")
+            $r = Invoke-TestRun -Answers @('제거', '')
+            $r.Code | Should Be 0
+            Test-DataFile 'state\send-unresolved.json' | Should Be $false
+            (Test-Says $r 'uninstall.deleted' @(5)) | Should Be $true
+        }
+        Use-OutsideTempHome {
+            New-TestData
+            New-TestFile 'state\send-unresolved.json' '{"schemaVersion":1,"unresolved":[]}'
+            $r = Invoke-TestRun -Answers @('제거', '')
+            $r.Code | Should Be 0
+            Test-DataFile 'state\send-unresolved.json' | Should Be $true
+        }
+    }
+
     It 'removes the saved conversations only when asked with the exact word, and drops the manifest then' {
         Use-OutsideTempHome {
             New-TestData -WithUnknown

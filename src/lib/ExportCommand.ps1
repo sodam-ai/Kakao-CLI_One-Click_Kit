@@ -5,7 +5,7 @@
 # 이미 열려 있던 방 창에서는 내보내지 않는다(실물로 확인한 순서가 "키트가 연 창에서 내보내기"뿐이다).
 # 필요한 부품: Errors, Win32, Guard, Config, Log, Clip, Status, Room, InputProbe, Parse, Export, Exporter.
 
-$script:UsageExport = 'kakao export <방> [--human]'
+$script:UsageExport = 'kakao export <방> [--human] [--json]'
 
 # 인자를 해석한다. 방 이름 하나와 --human 만 받는다. 그 밖의 옵션(--out 포함)과 중복은 사용법 오류(종료 코드 1)다.
 function ConvertFrom-ExportArgv {
@@ -48,7 +48,12 @@ function Get-DefaultExportCommandProvider {
         Mode              = { Get-KitMode }
         ConfirmUnverified = {
             Assert-HumanPath -Human
-            $answer = Read-Host (Get-Msg -Key 'export.unverifiedAsk')
+            if ($script:KitNoticeToStderr) {
+                # --json: 물음도 표준 출력에 섞이지 않게 표준 오류로 낸 뒤 답만 읽는다.
+                Write-KitNotice -Text (Get-Msg -Key 'export.unverifiedAsk')
+                $answer = Read-Host
+            }
+            else { $answer = Read-Host (Get-Msg -Key 'export.unverifiedAsk') }
             return (Test-KitTypedWord $answer 'y', 'Y') }
     }
 }
@@ -58,7 +63,8 @@ function Get-DefaultExportCommandProvider {
 function Invoke-ExportCommand {
     param(
         [string[]]$Argv = @(),
-        [AllowNull()][hashtable]$Provider
+        [AllowNull()][hashtable]$Provider,
+        [switch]$Json
     )
     $ErrorActionPreference = 'Stop'
     Clear-KitWarnings
@@ -66,6 +72,9 @@ function Invoke-ExportCommand {
     $logRoom = '-'
     # 데이터 폴더가 확인되기 전에는 기록을 쓰지 않는다(기록 폴더가 그 폴더 아래에 있다).
     $logAllowed = $false
+    # -Json: 결과는 JSON 한 줄만. 사람이 그 자리에서 봐야 하는 안내는 표준 오류로, 나머지는 warnings 로 보낸다(방 이름 없음).
+    $notes = @()
+    $script:KitNoticeToStderr = [bool]$Json
     try {
         # 저장 위치부터 본다: 내보내기 부품은 영문 경로만 쓰고, 네트워크 폴더라면 인수·사람 확인·잠금보다 먼저,
         # 설정을 읽거나 기록을 쓰기 전에 멈춘다. (방을 연 뒤에야 거절되면 읽음 표시만 남는다.)
@@ -97,13 +106,16 @@ function Invoke-ExportCommand {
 
         if ([string](& $Provider.Mode) -cne 'full') {
             if ($caller -cne 'human') { throw (New-KitError -Key 'export.unverifiedAi' -ExitCode 4) }
-            Write-Host (Get-Msg -Key 'export.unverifiedWarn')
+            Write-KitNotice -Text (Get-Msg -Key 'export.unverifiedWarn')
             $answer = & $Provider.ConfirmUnverified
             if (-not ($answer -is [bool] -and $answer)) { throw (New-KitError -Key 'export.declined' -ExitCode 1) }
         }
 
-        if ([string]$room.type -ceq 'normal') { Write-Host (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @($logRoom)) }
-        Write-Host (Get-Msg -Key 'export.handsOff')
+        if ([string]$room.type -ceq 'normal') {
+            if ($Json) { $notes += Get-Msg -Key 'open.readMarkWarning' -FormatArgs @('비공개') }
+            else { Write-Host (Get-Msg -Key 'open.readMarkWarning' -FormatArgs @($logRoom)) }
+        }
+        Write-KitNotice -Text (Get-Msg -Key 'export.handsOff')
 
         # 지난 실행이 남긴 임시 파일(대화 내용)을 먼저 치운다. 실행 잠금을 잡은 상태다.
         Remove-LeftoverExportTemps
@@ -140,6 +152,10 @@ function Invoke-ExportCommand {
         }
 
         Write-KitLog -Level 'info' -Command 'export' -Room $logRoom -Result ('stored count=' + $messages.Count)
+        if ($Json) {
+            $data = [ordered]@{ stored = $true; messageCount = [int]$messages.Count }
+            return (Write-InfoJson -Code 0 -Data $data -Warnings (@($notes) + @(Get-KitWarnings) + @(Get-Msg -Key 'export.storedNotice')))
+        }
         Write-ExportWarnings
         Write-Host (Get-Msg -Key 'export.done' -FormatArgs @($logRoom, $messages.Count))
         Write-Host (Get-Msg -Key 'export.storedNotice')
@@ -147,6 +163,10 @@ function Invoke-ExportCommand {
     }
     catch [KakaoKitException] {
         if ($logAllowed) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
+        if ($Json) {
+            $safe = Get-KitSafeNotice -Exception $_.Exception
+            return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode) -Warnings (@($notes) + @(Get-KitWarnings)) -AfterAttempt:([bool]$_.Exception.Data['kitAfterAttempt']))
+        }
         Write-ExportWarnings
         Write-Host $_.Exception.Message
         Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
@@ -155,11 +175,13 @@ function Invoke-ExportCommand {
     catch {
         # 알 수 없는 오류: 원문(대화 내용이 섞였을 수 있음)을 화면에 내지 않는다.
         if ($logAllowed) { Write-KitLog -Level 'error' -Command 'export' -Room $logRoom -Result ('stopped exit=error ' + (Get-KitStopReason $_.Exception)) }
+        if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3 -Warnings (@($notes) + @(Get-KitWarnings))) }
         Write-ExportWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         return 3
     }
     finally {
+        $script:KitNoticeToStderr = $false
         if ($locked) { Exit-KitLock }
     }
 }

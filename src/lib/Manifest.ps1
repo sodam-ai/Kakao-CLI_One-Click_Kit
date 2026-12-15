@@ -2,7 +2,7 @@
 # 분류 이름만 적는다: 경로·방 이름·시각은 적지 않는다(내보내기 방 폴더는 이름 끝의 16진수 12자리만).
 # 전부터 있던 것은 적지 않는다. 적지 못해도 본 작업은 계속하고 경고만 남긴다(기록이 빠지면 제거가 덜 지우는 쪽이 된다).
 
-$script:KitManifestItemPattern = '\A(?:config|logs|send-state|verify|export:[0-9a-f]{12})\z'
+$script:KitManifestItemPattern = '\A(?:config|logs|send-state|send-unresolved|verify|export:[0-9a-f]{12})\z'
 $script:KitManifestLockWaitMs = 5000
 $script:KitManifestRetryDelaysMs = @(50, 100, 200)
 

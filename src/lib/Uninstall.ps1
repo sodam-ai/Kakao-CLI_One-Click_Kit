@@ -9,6 +9,8 @@ $script:KitUninstallItems = @(
     @{ Item = 'config'; Path = 'config.json'; Rule = '\Aconfig\.json\z' }
     @{ Item = 'logs'; Path = 'logs'; Rule = '\Alogs\\kakao\.log(?:\.[123])?\z' }
     @{ Item = 'send-state'; Path = 'state\send-state.json'; Rule = '\Astate\\send-state\.json\z' }
+    # 읽기 호환 먼저: 이 파일을 쓰는 코드는 다음 단계에 들어온다. 이 버전은 있으면 미리보기에 올리고 제거한다.
+    @{ Item = 'send-unresolved'; Path = 'state\send-unresolved.json'; Rule = '\Astate\\send-unresolved\.json\z' }
     @{ Item = 'verify'; Path = 'verify'; Rule = '\Averify\\v[0-9a-f]{12}\.txt\z' }
 )
 # 내보내기 방 폴더 이름은 "정리한 방 이름(30자까지)-해시 12자리"다(Export.ps1 의 Get-ExportRoomDir).
