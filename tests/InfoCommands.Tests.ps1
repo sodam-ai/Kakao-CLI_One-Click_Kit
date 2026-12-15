@@ -355,7 +355,7 @@ Describe 'status: 읽기만 하는 점검' {
             Set-InfoRooms @((New-InfoRoom 'a방' $true), (New-InfoRoom 'b방' $false))
             $r = Run-Info { Invoke-StatusCommand -Argv @() -InstallProvider (New-FakeInstall '26.9.0.5337' $true) -VerifiedList @('26.9.0.5337') -SendProvider (New-FakeSend $true) }
             $r.Exit | Should Be 0
-            $r.Out | Should Match '키트 버전: 1\.2\.0'
+            $r.Out | Should Match '키트 버전: 1\.2\.1'
             $r.Out | Should Match '카카오톡 버전: 26\.9\.0\.5337'
             $r.Out | Should Match '카카오톡 실행 중: 예'
             $r.Out | Should Match '보내기 모드: 전체'
@@ -683,7 +683,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $r.Out | Should Match '허용된 방이 없습니다'
             $s = Invoke-RealInfoCli 'status'
             $s.ExitCode | Should Be 0
-            $s.Out | Should Match '키트 버전: 1\.2\.0'
+            $s.Out | Should Match '키트 버전: 1\.2\.1'
             $s.Out | Should Not Match '실제 보내기는 아직 잠겨'
             foreach ($c in 'read', 'search', 'rooms', 'version extra', 'status extra') {
                 $x = Invoke-RealInfoCli $c

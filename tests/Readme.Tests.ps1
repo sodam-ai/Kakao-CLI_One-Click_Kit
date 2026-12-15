@@ -185,11 +185,22 @@ Describe 'README: 내용이 실제와 같다' {
     It 'shows the real kit version and the verified KakaoTalk version' {
         $version = Get-KitVersion
         $verified = @(Get-VerifiedKakaoVersions)
-        $verified.Count | Should Be 1
+        $verified.Count | Should BeGreaterThan 0
         foreach ($d in $docs.Values) {
             $text = Read-Utf8 $d.Md
             $text.Contains($version) | Should Be $true
-            $text.Contains($verified[0]) | Should Be $true
+            # 목록의 모든 버전이 문서에 나와야 한다(K-073: 26.9.0.5337 과 26.10.0.5364).
+            foreach ($v in $verified) { $text.Contains($v) | Should Be $true }
+            # 현재 안내 문구도 본다(K-073 검토): 맨 위 기준일 줄이 지금 키트 버전을 말하고, 전제 조건 표의 카카오톡 줄이 목록의 모든 버전을 적는다.
+            $head = (($text -split "`n") | Select-Object -First 14) -join "`n"
+            $head -match ('(키트 버전|kit version) ' + [regex]::Escape($version) + '[ (]') | Should Be $true
+            $row = @(($text -split "`n") | Where-Object { $_ -match '^\| (카카오톡 PC|KakaoTalk PC) \| (개발 전 조사|It was)' })
+            $row.Count | Should Be 1
+            foreach ($v in $verified) { $row[0].Contains($v) | Should Be $true }
+            # 목록이 바뀐 뒤에도 옛 안내가 남으면 안 된다: 목록에 하나뿐이라는 말, 이 PC 의 26.10 이 목록에 없다는 말, 지금 시험판이 1.1.0 이라는 말.
+            $stale = @('26\.9\.0\.5337 만 있', 'contains only 26\.9\.0\.5337', '\*\*only 26\.9\.0\.5337', '26\.10\.0\.5364 도 해당', '26\.10\.0\.5364 on this PC is also not on the list',
+                '시험 목록에 없는 버전이라 사람만', 'because this version is not on the tested list only a person', '지금의 시험판은 `v1\.1\.0`', 'the current pre-release is `v1\.1\.0`')
+            foreach ($pat in $stale) { ([regex]::IsMatch($text, $pat)) | Should Be $false }
         }
     }
 
