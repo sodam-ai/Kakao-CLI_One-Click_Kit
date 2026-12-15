@@ -132,7 +132,7 @@ Describe 'InputProbe: 메인 창 화면 판정 (읽기만, 이름 뒤의 번호�
     }
 
     It 'says unknown for the assumed login and lock screen structures, so nothing is typed there (assumed values, not read from the real app)' {
-        . (Join-Path $here 'fixtures\AssumedScreens.ps1')
+        . ([System.IO.Path]::Combine($here, 'fixtures', 'AssumedScreens.ps1'))
         (@($AssumedScreenNames.Keys | Sort-Object) -join ',') | Should Be 'locked,loggedOut'
         foreach ($screen in $AssumedScreenNames.Keys) { ConvertTo-MainScreenState -Names $AssumedScreenNames[$screen] | Should Be 'unknown' }
     }

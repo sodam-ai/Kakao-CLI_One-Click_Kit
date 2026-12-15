@@ -4,9 +4,9 @@
 # ③의 예외(제품 설계): 화면 안내 문구 중 방 이름을 넣는 문구와 kakao.log 의 방 이름 칸. 이 두 곳만 빼고 검사한다. 대화 표식은 예외가 없다.
 # AI 의 표준 입력 보내기(--stdin, 방 이름 비공개)는 예외 없이 0건이어야 한다.
 $libs = @('Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
-. "$PSScriptRoot\_Load.ps1"
+. ([System.IO.Path]::Combine($PSScriptRoot, '_Load.ps1'))
 # 로그인·잠금 화면의 구조 이름은 가정값이다(한곳에 모아 둔 파일).
-. "$PSScriptRoot\fixtures\AssumedScreens.ps1"
+. ([System.IO.Path]::Combine($PSScriptRoot, 'fixtures', 'AssumedScreens.ps1'))
 
 # 전역 KitSim 에 원래 값이 있으면 보관했다가, 시험이 예외로 멈춰도 파일 끝의 finally 에서 되돌린다.
 $SimHadGlobal = Test-Path -LiteralPath 'variable:global:KitSim'
@@ -29,7 +29,7 @@ function New-SimWorld {
         Now = [long]1000000; Timers = New-Object System.Collections.ArrayList
         Windows = New-Object System.Collections.ArrayList; Fg = [long]100
         Login = 'loggedIn'; Search = $false; SearchText = ''; Clip = ''
-        Covered = @(); ClickAfterMs = $null; ClickScheduled = $false; WaitHwnd = [long]0; Flicker = $false; Said = 0
+        Covered = @(); ClickAfterMs = $null; ClickScheduled = $false; WaitHwnd = [long]0; Flicker = $false; Said = 0; CoverAtFocus = $false
         InputTick = [long]1; LastInputAt = [long]0; AlwaysBusy = $false
         OpenDelayMs = 200; SearchDelayMs = 0; DialogDelayMs = 100; FileDelayMs = 100
         OpenResult = 'ok'; NextRoomHwnd = [long]200; DialogOwner = $null; FileFocus = @(); FileNameOverride = $null; ExtraWindow = $false
@@ -233,6 +233,17 @@ $SimExporter = @{
     LogStray        = { param($line) Write-KitLog -Level 'warn' -Command 'export' -Result $line }
 }
 
+# 입력란 포커스 확인용 가짜 제공자(Confirm-InputFocus 의 Provider): 창 올리기·맨 앞 대기·손 떼기는 방 제공자와 같고, 포커스와 시계만 가짜 세계에서 읽는다.
+$SimFocus = @{
+    # CoverAtFocus: 방이 다 열린 뒤 입력란 확인이 창을 올리려는 순간 방 창이 다른 창에 가려지는 장면(한 번만).
+    Raise          = { param($h, $t) $w = $global:KitSim.W; if ($w.CoverAtFocus) { $w.CoverAtFocus = $false; $w.Covered = @([long]$h); $w.Fg = [long]1 }; Set-KakaoWindowFront -Hwnd ([long]$h) -ExpectedTitle $t -Provider $script:SimInput }
+    WaitForeground = { param($h) [void](Wait-KakaoForeground -Hwnd ([long]$h) -Provider $script:SimForeground) }
+    WaitIdle       = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 -Provider $script:SimInput }
+    HasFocus       = { param($h) [bool]$global:KitSim.W.FocusOk }
+    NowMs          = { $global:KitSim.W.Now }
+    Sleep          = { param($ms) Step-SimClock $ms }
+}
+
 # 보내기 잠금은 이 가짜 제공자의 Ready 로만 연다. 제품의 승인 스위치와 확인 버전 파일은 건드리지 않는다.
 $SimSend = @{
     Ready             = { $true }
@@ -244,7 +255,8 @@ $SimSend = @{
     ReadInputState    = { param($h, $t) $global:KitSim.W.InputState }
     ConfirmInputEmpty = { param($t) $global:KitSim.W.EmptyAnswer }
     WaitIdle          = $SimRoomProvider.WaitIdle
-    FocusInput        = { param($h, $t) if (-not $global:KitSim.W.FocusOk) { throw (New-KitError -Key 'send.noInputFocus' -ExitCode 2) } }
+    # 제품의 입력란 확인(Confirm-InputFocus)을 가짜 창·시계·포커스로 그대로 돌린다: 방을 연 뒤 창이 가려지면 클릭을 기다리다 멈추는 길도 거친다.
+    FocusInput        = { param($h, $t) [void](Confirm-InputFocus -Hwnd ([long]$h) -Title $t -Provider $script:SimFocus) }
     PasteEnter        = {
         param($h, $text, $t, $progress)
         $global:KitSim.W.Clip = $text
@@ -421,6 +433,8 @@ function Assert-SimScene($Case) {
     if ($Case.Reason) { (@($r.Log | Where-Object { $_.EndsWith('reason=' + $Case.Reason) }).Count -gt 0) | Should Be $true }
     if ($Case.Cmd -eq 'export') { $r.Stored | Should Be ([bool](([string]$Case.Exit).EndsWith('0') -or $Case.Stored)) }
     if ($Case.NoKeys) { $r.Keys.Count | Should Be 0 }
+    # 방 창에 붙여넣기·Enter 가 하나도 가지 않았다(방을 열고 확인하느라 쓴 키는 따지지 않는다).
+    if ($Case.NoRoomKeys) { @($r.Keys | Where-Object { $_ -ceq 'room:Ctrl+V' -or $_ -ceq 'room:Enter' }).Count | Should Be 0 }
     if ($Case.Cmd -eq 'send') {
         $sent = 0; if ($Case.Sent) { $sent = $Case.Sent }
         $r.Sent | Should Be $sent
@@ -697,6 +711,9 @@ Describe '압축 시험(가짜 카카오톡)' {
         $send += New-SimCase "not-running $($way.Label)" $way.Base @{ Exit = '3'; NoKeys = $true; Msg = 'room.mainNotFound'; Before = { param($w) $w.Windows.Clear() } }
         $send += New-SimCase "covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 } }
         $send += New-SimCase "covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ Covered = @([long]100); Fg = [long]1 } }
+        # 방을 다 연 뒤 입력란 확인 단계에서 방 창이 가려지는 경우: 클릭하면 이어 가고, 끝내 안 하면 120초 뒤 입력 없이 멈춘다.
+        $send += New-SimCase "input-step-covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Said = 1; World = @{ CoverAtFocus = $true; ClickAfterMs = 3000 } }
+        $send += New-SimCase "input-step-covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoRoomKeys = $true; Said = 1; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ CoverAtFocus = $true } }
         $send += New-SimCase "unverified-version $($way.Label)" $way.Base @{ Exit = '4'; NoKeys = $true; Msg = 'error.sendLocked'; World = @{ Mode = 'readonly' } }
         $send += New-SimCase "normal-room $($way.Label)" $way.Base @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } }
         $send += New-SimCase "dry-run $($way.Label)" $way.Base @{ Exit = '0'; NoKeys = $true; Msg = 'send.preview'; MsgArgs = @($shown); DryRun = $true }
