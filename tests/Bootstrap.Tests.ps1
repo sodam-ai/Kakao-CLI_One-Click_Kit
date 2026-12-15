@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.3.0 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.3.0'
-        (Get-KitVersionPattern) | Should BeExactly '1\.3\.0'
+    It 'Get-KitVersion is pinned to 1.4.0 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.4.0'
+        (Get-KitVersionPattern) | Should BeExactly '1\.4\.0'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -207,7 +207,7 @@ Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 
         $r.Out | Should Match ('카카오톡 키트 ' + (Get-KitVersionPattern))
         $r.Out | Should Match '먼저 사용 동의가 필요합니다'
         $r.Out | Should Not Match '실행하지 못했습니다'
-        $r.ExitCode | Should Be 1
+        $r.ExitCode | Should Be 5
     }
 
     It 'shows the version banner in a plain folder (control: proves the test itself works)' { Assert-StartBatShowsBanner 'plain' }
@@ -306,14 +306,14 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
     # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(시작.bat, 앞으로의 메뉴)가 속는다.
     # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 시작.bat 만 진짜로 실행한다.
     # 변수는 자식 프로세스에만 넣는다(시험 프로세스의 환경은 건드리지 않는다).
-    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0') {
+    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0', [string]$ConsentCode = '0') {
         $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
         try {
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
             Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
             if ($Wrapper -in '설치.bat', '되돌리기.bat') { Copy-Item -LiteralPath (Join-Path $root $Wrapper) -Destination $dir }
-            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
+            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; if ($args[0] -eq "consent") { exit ([int]$env:KK_CONSENT_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
             $psi.Arguments = '/c ""' + (Join-Path $dir $Wrapper) + '""'
@@ -325,6 +325,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             $psi.CreateNoWindow = $true
             $psi.EnvironmentVariables['KK_STUB_CODE'] = $Code
             $psi.EnvironmentVariables['KK_MENU_CODE'] = $MenuCode
+            $psi.EnvironmentVariables['KK_CONSENT_CODE'] = $ConsentCode
             if ($ShadowErrorlevel) { $psi.EnvironmentVariables['errorlevel'] = $ShadowErrorlevel }
             $proc = [System.Diagnostics.Process]::Start($psi)
             $proc.StandardInput.Close()
@@ -404,24 +405,107 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         $r.Out | Should Not Match '실행하지 못했습니다'
     }
 
-    It '설치.bat 은 설명을 보인 뒤 kakao path add --human 만 한 번 부르고 마지막에 대기한다' {
+    It '설치.bat 은 설명을 보인 뒤 kakao consent --human 을 먼저 한 번, 이어서 kakao path add --human 을 한 번만 부르고 마지막에 대기한다' {
         $r = Invoke-WrapperWithStub '설치.bat' '0' ''
         $r.TimedOut | Should Be $false
         $r.ExitCode | Should Be 0
+        $r.Out | Should Match 'stub=consent,--human'
         $r.Out | Should Match 'stub=path,add,--human'
-        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 1
+        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
+        $r.Out.IndexOf('stub=consent,--human') | Should BeLessThan $r.Out.IndexOf('stub=path,add,--human')
         $r.Out | Should Match '관리자 권한은 필요 없고'
+        $r.Out | Should Match '처음 한 번은 사용 동의가 먼저 필요합니다'
         $r.Out | Should Match '아무 키나 누르면 닫힙니다'
-        $r.Out | Should Not Match '실행하지 못했습니다'
+        $r.Out | Should Not Match '실행하지 못했습니다|마치지 않았어요'
     }
-    It '되돌리기.bat 은 설명을 보인 뒤 kakao path remove --human 만 한 번 부른다' {
+    It '되돌리기.bat 은 설명을 보인 뒤 kakao consent --human 을 먼저 한 번, 이어서 kakao path remove --human 을 한 번만 부른다' {
         $r = Invoke-WrapperWithStub '되돌리기.bat' '0' ''
         $r.TimedOut | Should Be $false
         $r.ExitCode | Should Be 0
+        $r.Out | Should Match 'stub=consent,--human'
         $r.Out | Should Match 'stub=path,remove,--human'
-        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 1
+        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
+        $r.Out.IndexOf('stub=consent,--human') | Should BeLessThan $r.Out.IndexOf('stub=path,remove,--human')
         $r.Out | Should Match '다른 항목과 설정, 보관한 대화는 그대로입니다'
+        $r.Out | Should Match '아직 사용 동의를 하지 않았다면 동의가 먼저 필요합니다'
         $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+        $r.Out | Should Not Match '마치지 않았어요'
+    }
+    It '설치.bat 과 되돌리기.bat 은 동의가 거절되거나 확인되지 않으면 path 를 부르지 않고 쉬운 말로 알린 뒤 0 이 아닌 종료 코드(그대로)로 끝난다' {
+        foreach ($case in @(@('설치.bat', '설치', 'path,add'), @('되돌리기.bat', '되돌리기', 'path,remove'))) {
+            foreach ($code in '1', '3', '5', '7') {
+                foreach ($shadow in '', '0') {
+                    $r = Invoke-WrapperWithStub $case[0] '0' $shadow '0' $code
+                    $r.TimedOut | Should Be $false
+                    $r.ExitCode | Should Be ([int]$code)
+                    $r.Out | Should Match 'stub=consent,--human'
+                    $r.Out | Should Not Match ('stub=' + $case[2])
+                    ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 1
+                    $r.Out | Should Match ('동의하지 않아 ' + $case[1] + '를 마치지 않았어요')
+                    $r.Out | Should Match ('다시 하려면 ' + [regex]::Escape($case[0]) + ' 을 실행하세요')
+                    $r.Out | Should Match 'PATH 는 바꾸지 않았습니다'
+                    $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+                    $r.Out | Should Not Match '실행하지 못했습니다'
+                }
+            }
+        }
+    }
+    It '설치.bat 과 되돌리기.bat 은 동의 답을 대신 넣지 않는다 (동의는 kakao consent --human 이 사람 키보드에서 받는다)' {
+        foreach ($name in '설치.bat', '되돌리기.bat') {
+            $text = [System.IO.File]::ReadAllText((Join-Path $root $name))
+            $code = @($text -split "`r?`n" | Where-Object { $_ -notmatch '^\s*(rem\b|echo\b)' })
+            # kakao 를 부르는 곳은 consent --human 과 path add|remove --human 두 곳뿐이고, 둘 다 있는 그대로 부른다.
+            $calls = @($code | Where-Object { $_ -match '^\s*call ' })
+            $calls.Count | Should Be 2
+            @($calls | Where-Object { $_ -match '^\s*call \.\\kakao\.cmd consent --human\s*$' }).Count | Should Be 1
+            @($calls | Where-Object { $_ -match '^\s*call \.\\kakao\.cmd path (add|remove) --human\s*$' }).Count | Should Be 1
+            @($code | Where-Object { $_ -match 'consent' }).Count | Should Be 1
+            foreach ($line in $code) {
+                # 미리 넣은 답·확인 생략·입력 받기 흉내가 없고, 호출 줄에는 파이프·리디렉션이 없다.
+                ($line -match '동의합니다|(?i)\bset /p\b|--yes|--force|--accept|--consent|\bchoice\b') | Should Be $false
+            }
+            foreach ($line in $calls) { ($line -match '[|<>&]') | Should Be $false }
+            # 동의 문장은 설명(echo 줄) 어디에도 정답으로 적혀 있지 않다.
+            ($text -match '동의합니다') | Should Be $false
+            # 동의 단계가 path 단계보다 앞에 있다.
+            ($calls[0] -match 'consent --human') | Should Be $true
+            ($calls[1] -match 'path (add|remove) --human') | Should Be $true
+        }
+    }
+    It '진짜 kakao 로 동의 단계를 돌리면(입력 연결 상태, 격리 임시 폴더) 사람 키보드가 아니라서 7 로 멈추고 path 단계에 닿지 않으며 아무것도 만들지 않는다' {
+        foreach ($name in '설치.bat', '되돌리기.bat') {
+            $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-batreal-' + [guid]::NewGuid().ToString('N'))
+            $home2 = Join-Path $dir 'home'
+            try {
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+                Copy-Item -LiteralPath (Join-Path $root 'src') -Destination (Join-Path $dir 'src') -Recurse
+                Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
+                Copy-Item -LiteralPath (Join-Path $root $name) -Destination $dir
+                $psi = New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName = $env:ComSpec
+                $psi.Arguments = '/c ""' + (Join-Path $dir $name) + '""'
+                $psi.UseShellExecute = $false
+                $psi.RedirectStandardInput = $true
+                $psi.RedirectStandardOutput = $true
+                $psi.RedirectStandardError = $true
+                $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+                $psi.CreateNoWindow = $true
+                $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = $home2
+                $proc = [System.Diagnostics.Process]::Start($psi)
+                $proc.StandardInput.WriteLine('동의합니다')
+                $proc.StandardInput.Close()
+                $done = $proc.WaitForExit(60000)
+                if (-not $done) { $proc.Kill() }
+                $out = $proc.StandardOutput.ReadToEnd()
+                $done | Should Be $true
+                $proc.ExitCode | Should Be 7
+                $out | Should Match '동의하지 않아 (설치|되돌리기)를 마치지 않았어요'
+                $out | Should Not Match '이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다'
+                $out | Should Not Match '등록했습니다|등록을 풀었습니다|동의했습니다'
+                (Test-Path -LiteralPath $home2) | Should Be $false
+            }
+            finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+        }
     }
     It '설치.bat 과 되돌리기.bat 은 kakao 가 실패하면 그 종료 코드를 그대로 돌려주고 부모의 errorlevel 변수에 속지 않는다' {
         foreach ($wrapper in '설치.bat', '되돌리기.bat') {

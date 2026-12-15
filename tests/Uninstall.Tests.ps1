@@ -248,10 +248,16 @@ Describe 'Uninstall: 명령' {
 
     It 'rejects any other word or option and makes nothing' {
         Use-OutsideTempHome {
-            foreach ($words in 'now', '--Human', '--human extra', '--human --json', '--json --human', '--JSON', '--json extra', '--json --json', 'extra --json') {
+            foreach ($words in 'now', '--Human', '--human extra', '--JSON', '--json extra', '--json --json', 'extra --json') {
                 $r = Invoke-UninstallCli $words
                 $r.Code | Should Be 1
                 $r.Out.Contains('kakao uninstall [--json]') | Should Be $true
+            }
+            # K-075 PR 03: 사람 전용 작업(--human)에 --json 을 함께 쓰면 동의 확인보다 먼저 7(human.required)로 멈춘다(사용법 줄이 아니라 JSON 한 줄).
+            foreach ($words in '--human --json', '--json --human') {
+                $r = Invoke-UninstallCli $words
+                $r.Code | Should Be 7
+                $r.Out | Should Match '"code":"human\.required"'
             }
             Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
         }

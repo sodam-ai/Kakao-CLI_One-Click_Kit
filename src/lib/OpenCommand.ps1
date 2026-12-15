@@ -90,6 +90,7 @@ function Invoke-OpenCommand {
         Write-KitLog -Level 'warn' -Command 'open' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception))
         Write-OpenWarnings
         Write-Host $_.Exception.Message
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
         return [int]$_.Exception.ExitCode
     }
     catch {

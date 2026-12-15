@@ -139,7 +139,7 @@ function Invoke-SendCommand {
         switch ($res.Status) {
             'preview' { Write-Host (Get-Msg -Key 'send.preview' -FormatArgs @($res.Room)); return 0 }
             'confirmed' { Write-Host (Get-Msg -Key 'send.confirmed' -FormatArgs @($res.Room)); return 0 }
-            default { Write-Host $res.Message; return 2 }
+            default { Write-Host $res.Message; Write-KitNextHint -Key 'send.unknownResult' -Message $res.Message; return 2 }
         }
     }
     catch [KakaoKitException] {
@@ -151,6 +151,7 @@ function Invoke-SendCommand {
             else { Write-Host (Get-Msg -Key 'error.unexpected') }
         }
         else { Write-Host $_.Exception.Message }
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $(if ($o.Stdin) { '' } else { $_.Exception.Message })
         return [int]$_.Exception.ExitCode
     }
     catch {

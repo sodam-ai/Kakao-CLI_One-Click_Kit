@@ -402,7 +402,8 @@ Describe 'README: 내용이 실제와 같다' {
             foreach ($m in [regex]::Matches((Read-Utf8 $f), '(?<![\w-])(?:-ExitCode\s+|return\s+|exit\s+)(\d+)\b')) { $codes[[int]$m.Groups[1].Value] = $true }
         }
         $source = (@($codes.Keys | Sort-Object) -join ',')
-        $source | Should Be '0,1,2,3,4'
+        # K-075 PR 03: 5(동의 필요)·6(권한 없음)·7(사람 전용)이 더해졌다. 8(비대화 포커스 필요)은 예약이라 코드는 아직 쓰지 않고, 설명서 표에만 '예약' 줄로 있다.
+        $source | Should Be '0,1,2,3,4,5,6,7'
         foreach ($d in $docs.Values) {
             $plain = Remove-CodeBlocks (Read-Utf8 $d.Md)
             $head = if ($d.Lang -eq 'ko') { '### 종료 코드 (결과 번호)' } else { '### Exit codes (result numbers)' }
@@ -414,7 +415,10 @@ Describe 'README: 내용이 실제와 같다' {
             $rows = @([regex]::Matches($section, '(?m)^\| (\d+) \|'))
             $rows.Count | Should BeGreaterThan 0
             $documented = (@($rows | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object) -join ',')
-            $documented | Should Be $source
+            $documented | Should Be ($source + ',8')
+            $row8 = @($section -split "`n" | Where-Object { $_ -match '^\| 8 \|' })
+            $row8.Count | Should Be 1
+            $row8[0] | Should Match $(if ($d.Lang -eq 'ko') { '예약' } else { 'Reserved' })
             # 3번 줄: 지금 제품은 승인되어 있으므로 "코드에서 승인 값이 꺼진 send" 를 지금 나오는 경우처럼 앞세우면 안 된다.
             $row3 = @($section -split "`n" | Where-Object { $_ -match '^\| 3 \|' })
             $row3.Count | Should Be 1

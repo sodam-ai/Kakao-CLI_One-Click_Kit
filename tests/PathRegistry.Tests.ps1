@@ -1117,12 +1117,12 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
         }
     }
 
-    It '--human 없이 add·remove 는 사람만 할 수 있다는 안내와 종료 코드 1 이고 입력을 묻지도 바꾸지도 않는다' {
+    It '--human 없이 add·remove 는 사람만 할 수 있다는 안내와 종료 코드 7 이고 입력을 묻지도 바꾸지도 않는다' {
         Use-FakePathRegistry {
             param($s)
             foreach ($sub in 'add', 'remove') {
                 $r = Invoke-TestPathCommand @($sub) $s -Answers @('등록', '해제')
-                $r.Exit | Should Be 1
+                $r.Exit | Should Be 7
                 $r.Text | Should Be (Get-Msg -Key 'error.humanOnly')
                 $r.Prompts | Should Be 0
             }
@@ -1131,11 +1131,11 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
         }
     }
 
-    It '입력이나 출력이 다른 곳으로 연결된 자동 실행이면 --human 이어도 거절(1)하고 입력을 묻지 않는다' {
+    It '입력이나 출력이 다른 곳으로 연결된 자동 실행이면 --human 이어도 거절(7)하고 입력을 묻지 않는다' {
         Use-FakePathRegistry {
             param($s)
             $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -Console $false
-            $r.Exit | Should Be 1
+            $r.Exit | Should Be 7
             $r.Text | Should Be (Get-Msg -Key 'error.humanNeedsConsole')
             $r.Prompts | Should Be 0
             (Get-FakePath $s).Exists | Should Be $false

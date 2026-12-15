@@ -101,14 +101,14 @@ Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
             Set-XRooms @((New-XRoom 'open' $false))
             foreach ($name in '다른방', '테스트방') {
                 $f = New-FakeExportFlow
-                (Invoke-X @($name) $f.Provider).Exit | Should Be 1
+                (Invoke-X @($name) $f.Provider).Exit | Should Be 6
                 $f.Calls.Count | Should Be 0
             }
             # 허용하지 않은 방에는 시험 안 한 버전에서도 사람에게 버전 질문을 하지 않는다.
             function Test-InputRedirected { return $false }
             $f = New-FakeExportFlow
             $f.Mode = 'readonly'
-            (Invoke-X @('다른방', '--human') $f.Provider).Exit | Should Be 1
+            (Invoke-X @('다른방', '--human') $f.Provider).Exit | Should Be 6
             $f.Calls.Count | Should Be 0
         }
     }
@@ -468,11 +468,11 @@ Describe 'ExportCommand: 실제 확인 질문' {
         }
         (Get-Msg -Key 'export.unverifiedAsk').TrimEnd().EndsWith(':') | Should Be $false
         function Test-InputRedirected { return $true }
-        (Get-ThrownError { & $ask }).ExitCode | Should Be 1
+        (Get-ThrownError { & $ask }).ExitCode | Should Be 7
         Use-TempHome {
             Set-XRooms @((New-XRoom))
             $f = New-FakeExportFlow
-            (Invoke-X @('테스트방', '--human') $f.Provider).Exit | Should Be 1
+            (Invoke-X @('테스트방', '--human') $f.Provider).Exit | Should Be 7
             $f.Calls.Count | Should Be 0
         }
     }
@@ -534,7 +534,7 @@ Describe 'ExportCommand: 라우터와 소스 규칙' {
 $ErrorActionPreference = 'Stop'
 $lib = '__LIB__'
 $names = '__NAMES__' -split ','
-foreach ($n in @('Messages.ko', 'Paths') + $names) { . (Join-Path $lib ($n + '.ps1')) }
+foreach ($n in @('Messages.ko', 'Paths', 'ErrorCodes') + $names) { . (Join-Path $lib ($n + '.ps1')) }
 $all = @{}
 foreach ($f in (Get-ChildItem -LiteralPath $lib -Filter '*.ps1')) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
@@ -596,7 +596,7 @@ Describe 'ExportCommand: 멈춘 이유를 기록에 코드로 남긴다' {
             Set-XRooms @((New-XRoom 'open' $false))
             [void](Invoke-X @('다른방') (New-FakeExportFlow).Provider)
             $log = Get-XLog
-            $log | Should Match '\| warn \| export \| - \| stopped exit=1 reason=export\.notAllowed\r?\n'
+            $log | Should Match '\| warn \| export \| - \| stopped exit=6 reason=export\.notAllowed\r?\n'
             $log | Should Not Match '다른방'
         }
     }

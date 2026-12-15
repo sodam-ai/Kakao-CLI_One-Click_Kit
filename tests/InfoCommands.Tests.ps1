@@ -60,7 +60,7 @@ Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
             Set-InfoRooms @((New-InfoRoom '가방'))
             function Test-InputRedirected { return $false }
             foreach ($argv in @(@('add', '새방', '--type', 'open'), @('remove', '가방'), @('set', '가방', 'aiRead', 'on'))) {
-                (Run-Info { Invoke-RoomsCommand -Argv $argv }).Exit | Should Be 1
+                (Run-Info { Invoke-RoomsCommand -Argv $argv }).Exit | Should Be 7
             }
             (Get-InfoRooms).Count | Should Be 1
             (Get-InfoRooms)[0].aiRead | Should Be $false
@@ -72,7 +72,7 @@ Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
             Set-InfoRooms @((New-InfoRoom '가방'))
             function Test-InputRedirected { return $true }
             foreach ($argv in @(@('add', '새방', '--type', 'open', '--human'), @('remove', '가방', '--human'), @('set', '가방', 'aiRead', 'on', '--human'))) {
-                (Run-Info { Invoke-RoomsCommand -Argv $argv }).Exit | Should Be 1
+                (Run-Info { Invoke-RoomsCommand -Argv $argv }).Exit | Should Be 7
             }
             (Get-InfoRooms).Count | Should Be 1
         }
@@ -171,7 +171,7 @@ Describe 'read: 보관된 내보내기에서 읽기 (카카오톡 조작 없음)
             Set-InfoRooms @((New-InfoRoom '테스트방' $false))
             Store-Sample
             $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방') }
-            $r.Exit | Should Be 1
+            $r.Exit | Should Be 6
             $r.Out | Should Not Match '정오 직후'
             Set-InfoRooms @((New-InfoRoom '테스트방' $true))
             $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--last', '1') }
@@ -282,7 +282,7 @@ Describe 'search: 보관된 내보내기에서 낱말 찾기' {
             $r.Exit | Should Be 0
             $r.Out | Should Match '찾은 메시지가 없습니다'
             $r.Out | Should Not Match '정오 직후'
-            (Run-Info { Invoke-SearchCommand -Argv @('정오', '--room', '테스트방') }).Exit | Should Be 1
+            (Run-Info { Invoke-SearchCommand -Argv @('정오', '--room', '테스트방') }).Exit | Should Be 6
         }
     }
 
@@ -427,7 +427,12 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $r.Err | Should BeNullOrEmpty
             $r.ExitCode | Should Be $Code
             $r.Out | Should Match '\A\{[^\r\n]+\}\r?\n?\z'
-            ($obj.PSObject.Properties.Name -join ',') | Should BeExactly 'ok,exitCode,data,error,warnings'
+            ($obj.PSObject.Properties.Name -join ',') | Should BeExactly 'schemaVersion,ok,exitCode,code,data,error,next,needsHuman,retry,retryable,warnings'
+            $obj.schemaVersion | Should Be 1
+            ($obj.code -is [string] -and $obj.code -match '\A[a-z][A-Za-z]*(\.[A-Za-z]+)*\z') | Should Be $true
+            ($obj.code -ceq 'ok') | Should Be ($Code -eq 0)
+            $obj.retry | Should Match '\A(same|never)\z'
+            ($obj.retryable -is [bool]) | Should Be $true
             ($obj.ok -is [bool]) | Should Be $true
             $obj.ok | Should Be ($Code -eq 0)
             ($obj.exitCode -is [int] -or $obj.exitCode -is [long]) | Should Be $true
@@ -458,11 +463,18 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
     It 'status --json은 동의 전에도 허용된 필드와 보내기 잠금 여부(승인 뒤 거짓)만 반환한다' {
         Use-TempHome {
             $d = (Read-InfoJson 'status --json').data
-            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion,kakaoVersion,installed,running,mode,roomCount,sendLocked'
+            ($d.PSObject.Properties.Name -join ',') | Should BeExactly 'kitVersion,kakaoVersion,installed,running,mode,roomCount,consent,sendLocked,sendAllowed,dataDir,dataDirCustom,pathRegistered,callName'
             $d.kitVersion | Should Be (Get-KitVersion)
             $d.roomCount | Should Be 0
-            ($d.sendLocked -is [bool] -and -not $d.sendLocked) | Should Be $true
+            $d.consent | Should Be $false
             $d.mode | Should Match '^(full|readonly)$'
+            ($d.sendLocked -is [bool] -and $d.sendAllowed -is [bool]) | Should Be $true
+            $d.sendAllowed | Should Be (-not $d.sendLocked)
+            if ($d.mode -ceq 'readonly') { $d.sendLocked | Should Be $true }
+            $d.dataDirCustom | Should Be $true
+            $d.dataDir | Should BeExactly 'KAKAO_KIT_HOME 지정'
+            ($d.pathRegistered -is [bool]) | Should Be $true
+            $d.callName | Should Be $(if ($d.pathRegistered) { 'kakao' } else { '.\kakao.cmd' })
             Test-Path -LiteralPath (Get-KitPaths).ConfigFile | Should Be $false
         }
     }
@@ -472,7 +484,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             Set-InfoRooms @((New-InfoRoom 'K26_A' $true), (New-InfoRoom 'K26_B'))
             $o = Read-InfoJson 'status --json'
             $o.data.roomCount | Should Be 2
-            ($o | ConvertTo-Json) | Should Not Match 'K26_|aiRead|aiSend|consent'
+            ($o | ConvertTo-Json) | Should Not Match 'K26_|aiRead|aiSend|consentAcceptedAt'
         }
     }
 
@@ -513,11 +525,16 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
     It 'read 뒤의 --json은 동의 검사보다 먼저 처리하지 않는다' {
         Use-TempHome {
             $r = Invoke-RealInfoCli 'read K26_A'
-            $r.ExitCode | Should Be 1
+            $r.ExitCode | Should Be 5
             $r.Out.Trim() | Should Be (Get-Msg -Key 'error.consentRequired')
-            foreach ($cmd in 'read K26_A --json', 'search --json K30_BAD') {
-                (Read-InfoJson $cmd 1).error | Should Be (Get-Msg -Key 'error.consentRequired')
+            foreach ($cmd in 'read K26_A --json', 'search K30_BAD --json') {
+                $o = Read-InfoJson $cmd 5
+                $o.error | Should Be (Get-Msg -Key 'error.consentRequired')
+                $o.code | Should BeExactly 'consent.required'
+                $o.needsHuman | Should BeExactly 'consent'
+                $o.next | Should BeExactly 'kakao consent --human'
             }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }
     }
 
@@ -596,8 +613,8 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
     It '허용하지 않은 방은 읽기와 지정 검색 모두 중단하며 이름과 낱말을 숨긴다' {
         Use-TempHome {
             Set-JsonSample
-            [void](Read-InfoJson 'read K30_DENIED --json' 1)
-            [void](Read-InfoJson 'search K30_TERM --room K30_DENIED --json' 1)
+            [void](Read-InfoJson 'read K30_DENIED --json' 6)
+            [void](Read-InfoJson 'search K30_TERM --room K30_DENIED --json' 6)
             Get-LogText | Should Not Match 'K30_'
         }
     }
@@ -605,7 +622,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
     It '입력을 돌려 넣은 --human은 JSON에서도 거절한다' {
         Use-TempHome {
             Set-JsonSample
-            (Read-InfoJson 'read K30_DENIED --human --json' 1).error | Should Be (Get-Msg -Key 'error.humanNeedsConsole')
+            (Read-InfoJson 'read K30_DENIED --human --json' 7).error | Should Be (Get-Msg -Key 'error.humanNeedsConsole')
         }
     }
 
@@ -644,8 +661,8 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
                 [void](Read-InfoJson $cmd 1)
             }
             $r = Invoke-RealInfoCli 'rooms remove 테스트방 --human --json'
-            $r.ExitCode | Should Be 1
-            $r.Out | Should Match '사용법'
+            $r.ExitCode | Should Be 7
+            ($r.Out | ConvertFrom-Json).code | Should BeExactly 'human.required'
             (Get-InfoRooms).Count | Should Be 2
         }
     }
@@ -692,7 +709,27 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
                 if ($c -eq 'version extra') { $x.Out | Should Match 'kakao version \[--json\]' }
                 if ($c -eq 'status extra') { $x.Out | Should Match 'kakao status \[--json\]' }
             }
-            (Invoke-RealInfoCli 'rooms add 새방 --type open --human').ExitCode | Should Be 1
+            (Invoke-RealInfoCli 'rooms add 새방 --type open --human').ExitCode | Should Be 7
+        }
+    }
+
+    It 'uninstall --json은 stdout 에 한 줄 봉투만 내고 stderr 는 비우며 동의 전에도 데이터 폴더를 만들지 않는다' {
+        Use-TempHome {
+            $o = Read-InfoJson 'uninstall --json'
+            $o.code | Should BeExactly 'ok'
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It '사람 전용 명령에 --json 을 붙이면 stdout 에는 한 줄 오류 봉투(종료 7)만 나오고 stderr 와 데이터 폴더는 비어 있다' {
+        Use-TempHome {
+            foreach ($cmd in 'rooms add K26_A --type open --json', 'rooms remove K26_A --json', 'consent --human --json', 'uninstall --human --json', 'path add --json', 'path remove --json') {
+                $o = Read-InfoJson $cmd 7
+                $o.code | Should BeExactly 'human.required'
+                $o.needsHuman | Should BeExactly 'human'
+                $o.retryable | Should Be $false
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            }
         }
     }
 }

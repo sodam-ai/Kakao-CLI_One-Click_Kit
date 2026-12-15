@@ -263,7 +263,7 @@ Describe 'SendCommand: 표준입력 본문' {
         Use-TempHome {
             Set-CmdRooms @()
             $r = Invoke-PipedFixture @(65) @('--room','K36_room','-','--dry-run')
-            $r.Exit | Should Be 1
+            $r.Exit | Should Be 6
             $r.Out | Should Match '허용 목록에 없는 방.*비공개'
             $r.Out | Should Not Match 'K36_room'
             $r.Fake.Calls.Count | Should Be 0
@@ -301,7 +301,7 @@ Describe 'SendCommand: 호출자 구분 (사람/AI)' {
             $f = New-FakeCmdProvider
             (Invoke-Send @('--room', 'AI허용방', '--text', 'hi', '--yes') $f.Provider).Exit | Should Be 1
             (Get-InputCalls $f).Count | Should Be 0
-            (Invoke-Send @('--room', 'AI금지방', '--text', 'hi', '--attempt-id', 'a1', '--yes') $f.Provider).Exit | Should Be 1
+            (Invoke-Send @('--room', 'AI금지방', '--text', 'hi', '--attempt-id', 'a1', '--yes') $f.Provider).Exit | Should Be 6
             (Get-InputCalls $f).Count | Should Be 0
             $r = Invoke-Send @('--room', 'AI허용방', '--text', 'hi', '--attempt-id', 'a1', '--yes') $f.Provider
             $r.Exit | Should Be 0
@@ -309,13 +309,13 @@ Describe 'SendCommand: 호출자 구분 (사람/AI)' {
         }
     }
 
-    It 'refuses --human when the keyboard input is redirected (not a person at a console): exit 1, no input' {
+    It 'refuses --human when the keyboard input is redirected (not a person at a console): exit 7, no input' {
         Use-TempHome {
             Set-CmdRooms @((New-CmdRoom '테스트방'))
             function Test-InputRedirected { return $true }
             $f = New-FakeCmdProvider
             $r = Invoke-Send @('--room', '테스트방', '--text', 'hi', '--human', '--dry-run') $f.Provider
-            $r.Exit | Should Be 1
+            $r.Exit | Should Be 7
             (Get-InputCalls $f).Count | Should Be 0
         }
     }
@@ -482,15 +482,15 @@ Describe 'SendCommand: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    # 승인 뒤(2026-12-15)에는 잠금(종료 코드 3)이 아니라 뒤따르는 가드가 막는다: 목록에 없는 방이면 1, 시험 안 한 카카오톡 버전이면 4. 미리보기라 카카오톡에는 입력하지 않는다.
-    It 'kakao send with valid options (--file) for a room that is not on the list is stopped by the guards, not by a lock: exit 1 (or 4 on an untested version), nothing sent, no state file' {
+    # 승인 뒤(2026-12-15)에는 잠금(종료 코드 3)이 아니라 뒤따르는 가드가 막는다: 목록에 없는 방이면 6, 시험 안 한 카카오톡 버전이면 4. 미리보기라 카카오톡에는 입력하지 않는다.
+    It 'kakao send with valid options (--file) for a room that is not on the list is stopped by the guards, not by a lock: exit 6 (or 4 on an untested version), nothing sent, no state file' {
         Use-TempHome {
             Set-TestConsent
             $file = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-t2-' + [guid]::NewGuid().ToString('N') + '.txt')
             [System.IO.File]::WriteAllText($file, 'hello', (New-Object System.Text.UTF8Encoding($false)))
             try {
                 $r = Invoke-RealCli ('send --room 없는방 --file "' + $file + '" --dry-run')
-                (@(1, 4) -contains $r.ExitCode) | Should Be $true
+                (@(4, 6) -contains $r.ExitCode) | Should Be $true
                 $r.Out | Should Not Match '아직 열리지 않았습니다'
                 Test-Path -LiteralPath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state')) | Should Be $false
             }
@@ -621,7 +621,7 @@ Describe 'SendCommand: 보낸 글 확인용 내보내기 연결 (Z3, 승인 뒤�
 $ErrorActionPreference = 'Stop'
 $lib = '__LIB__'
 $names = '__NAMES__' -split ','
-foreach ($n in @('Messages.ko', 'Paths') + $names) { . (Join-Path $lib ($n + '.ps1')) }
+foreach ($n in @('Messages.ko', 'Paths', 'ErrorCodes') + $names) { . (Join-Path $lib ($n + '.ps1')) }
 $all = @{}
 foreach ($f in (Get-ChildItem -LiteralPath $lib -Filter '*.ps1')) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)

@@ -87,10 +87,10 @@ function Open-KakaoRoom {
     $ErrorActionPreference = 'Stop'
     # 허용 목록 확인이 먼저다. 통과하지 못하면 창 목록을 읽는 것을 포함해 아무 호출도 하지 않는다.
     if (-not (Test-RoomAllowed -Name $Name -Action $Action -Caller $Caller)) {
-        throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Name) -ExitCode 1)
+        throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Name) -ExitCode 6)
     }
     $room = Find-Room -Config (Get-KitConfig) -Name $Name
-    if (-not $room) { throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Name) -ExitCode 1) }
+    if (-not $room) { throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Name) -ExitCode 6) }
     # 부르는 쪽이 넘긴 글자가 아니라 설정에 저장된 방 이름을 제목 확인에 쓴다.
     $title = [string]$room.name
     if (-not $Provider) { $Provider = Get-DefaultRoomProvider }

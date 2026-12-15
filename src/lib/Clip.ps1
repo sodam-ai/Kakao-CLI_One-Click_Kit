@@ -5,7 +5,10 @@ Add-Type -AssemblyName System.Windows.Forms
 
 function New-ClipboardError {
     param([Parameter(Mandatory)][string]$Key)
-    return New-Object KakaoClipboardException -ArgumentList @(Get-Msg -Key $Key)
+    $e = New-Object KakaoClipboardException -ArgumentList @(Get-Msg -Key $Key)
+    # New-KitError 와 같이 문구 키를 남긴다(기록의 reason= 과 ErrorCodes 표가 쓴다. 키에는 본문이 없다).
+    $e.Data['kitReason'] = $Key
+    return $e
 }
 
 # 클립보드는 STA 스레드에서만 안정적으로 쓸 수 있다.

@@ -2,15 +2,48 @@
 # 설계서 13.6: 동의 전에는 카카오톡을 건드리거나 대화를 읽는 명령이 실행을 거부한다. 동의는 사람만, 키보드로 직접 한다.
 # 이 파일은 카카오톡을 조작하지 않는다(키·클릭·창 닫기 없음). 설정 파일의 동의 날짜만 읽거나 쓴다.
 
-# 동의를 먼저 요구하는 명령인가. 명령 이름은 대소문자 구분 없이 본다(라우터가 대소문자를 구분하지 않으므로 더 엄격한 쪽).
-# 요구하지 않는 것: 인자 없음, version, help, status, consent(동의를 받는 명령 자신), rooms list, 알 수 없는 명령.
+# 동의를 먼저 요구하는 명령과 면제하는 명령의 고정 목록(K-075 §2-7). 새 명령은 기본이 "동의 필요"다: 면제 목록에 적어야만 면제된다.
+# 시험(ErrorCodes.Tests.ps1)이 두 목록이 겹치지 않고, 라우터의 모든 명령 이름을 빠짐없이 덮는지 본다.
+# 조회는 면제, 변경은 동의 필요(§2-7): rooms add|remove|set, path add|remove, uninstall --human 은 변경이라 동의가 필요하고, rooms list·path status·uninstall(미리보기)는 조회라 면제다.
+$script:ConsentRequiredCommands = @('open', 'export', 'send', 'read', 'search', 'menu', 'rooms add', 'rooms remove', 'rooms set', 'path add', 'path remove', 'uninstall --human')
+$script:ConsentExemptCommands = @('version', 'help', 'status', 'consent', 'login', 'update', 'uninstall', 'rooms list', 'path status')
+
+# 동의를 먼저 요구하는 명령인가. 기본은 "동의 필요"다(§2-7): 면제 목록에 이름이 있는 것만 면제이고, 등록되지 않은 명령·하위 명령은 모두 동의가 필요하다.
+# 명령 이름은 대소문자 구분 없이 본다(라우터가 대소문자를 구분하지 않으므로 더 엄격한 쪽).
+# 면제: version, help, status, consent(동의를 받는 명령 자신), login, update, uninstall(미리보기. --human 이 붙은 제거 실행은 변경이라 동의 필요), rooms list, path status. 인자가 아예 없으면 요구하지 않는다(안내가 먼저).
+# path add|remove 와 uninstall --human 은 PC 를 바꾸는 변경이라 면제가 아니다(조회와 변경을 나눈다).
+# 명령 모양(없는 명령·옵션 틀림)은 라우터가 이 검사보다 먼저 본다: 모양이 틀린 호출은 동의를 묻지 않고 종료 1 이다.
 function Test-ConsentRequiredFor {
     param([string[]]$Argv = @())
     if ($Argv.Count -eq 0) { return $false }
     $cmd = [string]$Argv[0]
-    if ($cmd -in 'open', 'export', 'send', 'read', 'search', 'menu') { return $true }
-    if ($cmd -eq 'rooms' -and $Argv.Count -ge 2 -and ([string]$Argv[1]) -in 'add', 'remove', 'set') { return $true }
-    return $false
+    $sub = if ($Argv.Count -ge 2) { [string]$Argv[1] } else { '' }
+    if ($cmd -eq 'uninstall') { return ($Argv -ccontains '--human') }
+    if ($cmd -in $script:ConsentExemptCommands) { return $false }
+    if ($cmd -eq 'rooms' -and $sub -ne '' -and ('rooms ' + $sub) -in $script:ConsentExemptCommands) { return $false }
+    if ($cmd -eq 'path' -and $sub -ne '' -and ('path ' + $sub) -in $script:ConsentExemptCommands) { return $false }
+    return $true
+}
+
+# 사람만 할 수 있는 변경 명령인가. 그렇고 --json 이 붙었으면 라우터가 동의 확인보다 먼저 종료 7 로 멈춘다(아무것도 바꾸지도, 기록·폴더를 만들지도 않는다).
+# 사람 전용: rooms add|remove|set, consent --human, uninstall --human, path add|remove. 돌려주는 값은 사람이 직접 칠 명령 한 줄(방 이름 자리는 고정 글자)이고, 아니면 $null 이다.
+function Get-HumanOnlyNext {
+    param([string[]]$Argv = @())
+    if ($Argv.Count -eq 0) { return $null }
+    $cmd = [string]$Argv[0]
+    $sub = if ($Argv.Count -ge 2) { [string]$Argv[1] } else { '' }
+    $hasHuman = $Argv -ccontains '--human'
+    if ($cmd -eq 'rooms') {
+        if ($sub -eq 'add') { return 'kakao rooms add <방 이름> --type normal --human' }
+        if ($sub -eq 'remove') { return 'kakao rooms remove <방 이름> --human' }
+        if ($sub -eq 'set') { return 'kakao rooms set <방 이름> <권한> <on|off> --human' }
+        return $null
+    }
+    if ($cmd -eq 'consent' -and $hasHuman) { return 'kakao consent --human' }
+    if ($cmd -eq 'uninstall' -and $hasHuman) { return 'kakao uninstall --human' }
+    if ($cmd -eq 'path' -and $sub -eq 'add') { return 'kakao path add --human' }
+    if ($cmd -eq 'path' -and $sub -eq 'remove') { return 'kakao path remove --human' }
+    return $null
 }
 
 # 동의가 있으면 아무것도 내지 않고 끝난다. 없으면 한글 안내를 보이고 종료 코드(정수)를 돌려준다.
@@ -27,11 +60,13 @@ function Invoke-ConsentGate {
         if ($ForMenu) {
             if ($_.Exception.Data['kitReason'] -ne 'error.consentRequired') { throw }
             Write-Host (Get-Msg -Key 'error.consentRequired')
-            return 1
+            return [int]$_.Exception.ExitCode
         }
         if ($Json) { return (Write-InfoJsonError -Name 'consent' -Exception $_.Exception) }
         Write-Host $_.Exception.Message
-        Write-KitLog -Level 'warn' -Command 'consent' -Result ('stopped exit=' + $_.Exception.ExitCode)
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
+        # 동의가 없어서 멈춘 것(종료 5)은 기록을 남기지 않는다: 동의 전에는 기록 폴더·기록 목록도 만들지 않는다(W15/A7).
+        if ($_.Exception.ExitCode -ne 5) { Write-KitLog -Level 'warn' -Command 'consent' -Result ('stopped exit=' + $_.Exception.ExitCode) }
         return [int]$_.Exception.ExitCode
     }
     catch {
@@ -86,6 +121,7 @@ function Invoke-ConsentCommand {
     }
     catch [KakaoKitException] {
         Write-Host $_.Exception.Message
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
         return [int]$_.Exception.ExitCode
     }
     catch {

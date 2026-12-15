@@ -3,7 +3,7 @@
 # 통과 기준(TASKS.md '압축 시험 통과 기준'): ① 실제 입력 함수 호출 0 ② 기대 결과·종료 코드 100% 일치 ③ 로그·출력의 방 이름·대화 표식 0건.
 # ③의 예외(제품 설계): 화면 안내 문구 중 방 이름을 넣는 문구와 kakao.log 의 방 이름 칸. 이 두 곳만 빼고 검사한다. 대화 표식은 예외가 없다.
 # AI 의 표준 입력 보내기(--stdin, 방 이름 비공개)는 예외 없이 0건이어야 한다.
-$libs = @('Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
+$libs = @('ErrorCodes', 'Config', 'Log', 'Parse', 'Export', 'Clip', 'Win32', 'Guard', 'InputProbe', 'Foreground', 'Room', 'Exporter', 'Verify', 'Status', 'Send', 'SendCommand', 'OpenCommand', 'ExportCommand', 'InfoCommands')
 . ([System.IO.Path]::Combine($PSScriptRoot, '_Load.ps1'))
 # 로그인·잠금 화면의 구조 이름은 가정값이다(한곳에 모아 둔 파일).
 . ([System.IO.Path]::Combine($PSScriptRoot, 'fixtures', 'AssumedScreens.ps1'))
@@ -429,6 +429,8 @@ function Assert-SimScene($Case) {
     if ($Case.Msg) {
         $msgArgs = @(); if ($Case.MsgArgs) { $msgArgs = @($Case.MsgArgs) }
         ($r.Out -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) | Should Be $true
+        # 보낸 결과를 모르거나 같은 시도 번호를 반복한 경우, 사람 화면에는 고정 안내 한 줄이 더 나온다(카카오톡에서 직접 확인).
+        if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡에서 직접 확인' }).Count) | Should Be 1 }
     }
     if ($Case.Reason) { (@($r.Log | Where-Object { $_.EndsWith('reason=' + $Case.Reason) }).Count -gt 0) | Should Be $true }
     if ($Case.Cmd -eq 'export') { $r.Stored | Should Be ([bool](([string]$Case.Exit).EndsWith('0') -or $Case.Stored)) }
@@ -643,10 +645,10 @@ Describe '압축 시험(가짜 카카오톡)' {
         $errors += New-SimCase "filename-mismatch $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'filename-mismatch'; World = @{ FileNameOverride = 'C:\other.txt' } }
         $errors += New-SimCase "extra-window $($cmd.Label)" $cmd.Base @{ Exit = '2'; Reason = 'extra-new-window'; World = @{ ExtraWindow = $true } }
     }
-    $errors += New-SimCase 'room-not-read-allowed-for-ai open' @{ Cmd = 'open' } @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiRead = $false } }
-    $errors += New-SimCase 'room-not-read-allowed-for-ai export' @{ Cmd = 'export' } @{ Exit = '1'; NoKeys = $true; Msg = 'export.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiRead = $false } }
-    $errors += New-SimCase 'ai-pretends-human open' @{ Cmd = 'open'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
-    $errors += New-SimCase 'ai-pretends-human export' @{ Cmd = 'export'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
+    $errors += New-SimCase 'room-not-read-allowed-for-ai open' @{ Cmd = 'open' } @{ Exit = '6'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiRead = $false } }
+    $errors += New-SimCase 'room-not-read-allowed-for-ai export' @{ Cmd = 'export' } @{ Exit = '6'; NoKeys = $true; Msg = 'export.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiRead = $false } }
+    $errors += New-SimCase 'ai-pretends-human open' @{ Cmd = 'open'; Human = $true } @{ Exit = '7'; NoKeys = $true; Redirected = $true }
+    $errors += New-SimCase 'ai-pretends-human export' @{ Cmd = 'export'; Human = $true } @{ Exit = '7'; NoKeys = $true; Redirected = $true }
     $errors += New-SimCase 'unverified-version ai' @{ Cmd = 'export' } @{ Exit = '4'; NoKeys = $true; Msg = 'export.unverifiedAi'; World = @{ Mode = 'readonly' } }
     $errors += New-SimCase 'unverified-version human declines' @{ Cmd = 'export'; Human = $true } @{ Exit = '1'; NoKeys = $true; Msg = 'export.declined'; World = @{ Mode = 'readonly'; Confirm = $false } }
     $errors += New-SimCase 'unverified-version human accepts' @{ Cmd = 'export'; Human = $true } @{ Exit = '0'; World = @{ Mode = 'readonly' } }
@@ -715,15 +717,15 @@ Describe '압축 시험(가짜 카카오톡)' {
         $send += New-SimCase "input-step-covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Said = 1; World = @{ CoverAtFocus = $true; ClickAfterMs = 3000 } }
         $send += New-SimCase "input-step-covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoRoomKeys = $true; Said = 1; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ CoverAtFocus = $true } }
         $send += New-SimCase "unverified-version $($way.Label)" $way.Base @{ Exit = '4'; NoKeys = $true; Msg = 'error.sendLocked'; World = @{ Mode = 'readonly' } }
-        $send += New-SimCase "normal-room $($way.Label)" $way.Base @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } }
+        $send += New-SimCase "normal-room $($way.Label)" $way.Base @{ Exit = '6'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } }
         $send += New-SimCase "dry-run $($way.Label)" $way.Base @{ Exit = '0'; NoKeys = $true; Msg = 'send.preview'; MsgArgs = @($shown); DryRun = $true }
         $send += New-SimCase "no-yes $($way.Label)" $way.Base @{ Exit = '1'; NoKeys = $true; Msg = 'send.confirmRequired'; NoYes = $true }
         $send += New-SimCase "resend-same-attempt $($way.Label)" $way.Base @{ Exit = '0,2'; Sent = 1; Msg = 'send.attemptRepeated'; Then = { param($w) Step-SimClock 100000 } }
         $send += New-SimCase "other-run-holds-lock $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.locked'; LockHeld = $true }
     }
     $send += New-SimCase 'ai-without-attempt-id' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'send.attemptInvalid'; NoId = $true }
-    $send += New-SimCase 'ai-without-ai-send-permission' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiSend = $false } }
-    $send += New-SimCase 'ai-without-no-draft-flag' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'send.draftUnknown'; Room = @{ NoDraft = $false } }
+    $send += New-SimCase 'ai-without-ai-send-permission' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '6'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiSend = $false } }
+    $send += New-SimCase 'ai-without-no-draft-flag' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '6'; NoKeys = $true; Msg = 'send.draftUnknown'; Room = @{ NoDraft = $false } }
     $send += New-SimCase 'human-says-input-not-empty' @{ Cmd = 'send'; Via = 'file'; Human = $true } @{ Exit = '2'; Msg = 'send.draftNotConfirmed'; World = @{ EmptyAnswer = $false } }
     $send += New-SimCase 'human-option-with-stdin' @{ Cmd = 'send'; Via = 'stdin'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
     It '보내기(가짜 환경): <name>' -TestCases $send { param($name, $c) Assert-SimScene $c }
@@ -748,7 +750,7 @@ Describe '압축 시험(가짜 카카오톡)' {
             'dry-run'            { New-SimCase $name $way @{ Exit = '0'; NoKeys = $true; Msg = 'send.preview'; MsgArgs = @($shown); DryRun = $true } }
             'no-yes'             { New-SimCase $name $way @{ Exit = '1'; NoKeys = $true; Msg = 'send.confirmRequired'; NoYes = $true } }
             'unverified-version' { New-SimCase $name $way @{ Exit = '4'; NoKeys = $true; Msg = 'error.sendLocked'; World = @{ Mode = 'readonly' } } }
-            'normal-room'        { New-SimCase $name $way @{ Exit = '1'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } } }
+            'normal-room'        { New-SimCase $name $way @{ Exit = '6'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($who); Room = @{ Type = 'normal' } } }
         }
         $orig = $script:SimSend
         try {

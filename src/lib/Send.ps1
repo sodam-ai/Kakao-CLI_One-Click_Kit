@@ -322,6 +322,8 @@ function Send-KakaoMessage {
 
     # 기록에 남길 방 이름. 방 권한 확인을 지나기 전의 입력 글자는 어느 방인지 모르는 글자이므로 남기지 않는다.
     $logRoom = '-'
+    # 보낼 시도 번호를 저장하기 시작한 뒤에는 true. 이 뒤에 나는 모든 멈춤은 같은 명령을 되풀이해도 안전하다고 말할 수 없으므로 예외에 표시를 붙여 retry 를 never 로 고정한다.
+    $attemptSaved = $false
     try {
         # --- 입력 전의 검사(여기서 멈추면 입력 0) ---
         if ($Caller -cne 'human' -and $Caller -cne 'ai') { throw (New-KitError -Key 'send.callerRequired' -ExitCode 1) }
@@ -334,10 +336,10 @@ function Send-KakaoMessage {
         if (-not [bool](& $Provider.Ready)) { throw (New-KitError -Key 'send.notReady' -ExitCode 3) }
         Assert-SendAllowedByMode -Mode ([string](& $Provider.Mode)) -AllowUnverified:$AllowUnverified -Caller $Caller
         if (-not (Test-RoomAllowed -Name $Room -Action 'send' -Caller $Caller)) {
-            throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Room) -ExitCode 1)
+            throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($Room) -ExitCode 6)
         }
         # AI 는 사람에게 "입력란이 비었습니까?"를 물을 수 없다. 그래서 사람이 미리 "이 방에는 쓰다 만 글을 남기지 않는다"고 표시한 방에만 보낸다.
-        if ($Caller -ceq 'ai' -and -not (Test-RoomNoDraft -Name $Room)) { throw (New-KitError -Key 'send.draftUnknown' -ExitCode 1) }
+        if ($Caller -ceq 'ai' -and -not (Test-RoomNoDraft -Name $Room)) { throw (New-KitError -Key 'send.draftUnknown' -ExitCode 6) }
         # 부르는 쪽이 넘긴 글자가 아니라 설정에 저장된 방 이름을 쓴다.
         $title = [string](Find-Room -Config (Get-KitConfig) -Name $Room).name
         if (-not $HideRoom) { $logRoom = $title }
@@ -369,6 +371,8 @@ function Send-KakaoMessage {
                 throw (New-KitError -Key 'send.sameTextRecent' -ExitCode 2)
             }
         }
+        # 저장이 도중에 실패해도 번호가 쓰였는지 알 수 없으므로 저장을 시작하기 전에 표시한다(안전한 쪽).
+        $attemptSaved = $true
         Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $null; At = $null })
 
         # 입력 전에 카카오톡 버전을 기록한다(본문 없음). 실물 결과가 어느 버전에서 나왔는지 나중에 알 수 있게 하려는 것이다.
@@ -479,6 +483,7 @@ function Send-KakaoMessage {
     catch {
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($_.Exception -is [KakaoKitException]) { $_.Exception.ExitCode } else { 'error' }
+        if ($attemptSaved) { $_.Exception.Data['kitAfterAttempt'] = $true }
         Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $_.Exception))
         throw
     }

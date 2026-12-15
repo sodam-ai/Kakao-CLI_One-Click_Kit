@@ -260,7 +260,7 @@ Describe 'Export: Read-KakaoRoom' {
             $e1.Message | Should Be (Get-Msg -Key 'export.notAllowed' -FormatArgs @('미등록방'))
             $e2 = Get-ThrownError { Read-KakaoRoom -Room '막힌방' }
             $e2.Message | Should Be (Get-Msg -Key 'export.notAllowed' -FormatArgs @('막힌방'))
-            $e2.ExitCode | Should Be 1
+            $e2.ExitCode | Should Be 6
         }
     }
 

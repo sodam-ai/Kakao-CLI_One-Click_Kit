@@ -91,7 +91,7 @@ function Invoke-ExportCommand {
         $locked = $true
 
         # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
-        if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 1) }
+        if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
         $logRoom = [string]$room.name
 
@@ -149,6 +149,7 @@ function Invoke-ExportCommand {
         if ($logAllowed) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         Write-ExportWarnings
         Write-Host $_.Exception.Message
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
         return [int]$_.Exception.ExitCode
     }
     catch {
