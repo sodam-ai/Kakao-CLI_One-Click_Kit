@@ -1746,21 +1746,24 @@ Describe 'Send: 잠금 해제 뒤에도 각 가드가 그대로 막는다 (K-071
         $text | Should Match '\$script:SendVerifySentImplemented\s*=\s*\$true'
         $text | Should Match '\$script:SendReadyApproved\s*=\s*\$true'
         ($script:SendReadyApproved -is [bool]) | Should Be $true
-        # 버전 목록은 파일을 실제로 읽어 비교한다(K-071 검토). 2026-12-15 사용자가 "카카오톡 26.10 검증 목록에 추가해" 라고 승인해(K-073) 목록은 정확히 두 개다. 이 두 개 말고는 늘리지 않는다.
+        # 버전 목록은 파일을 실제로 읽어 비교한다(K-071 검토). 2026-12-15 26.10(K-073), 2026-12-17 사용자가 "26.11 추가해" 라고 승인해(K-081) 목록은 정확히 세 개다. 이 세 개 말고는 늘리지 않는다.
         $file = Join-Path $kitRoot 'config\verified-versions.json'
         Test-Path -LiteralPath $file | Should Be $true
         $json = [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false))) | ConvertFrom-Json
         $onDisk = @($json.verified)
-        $onDisk.Count | Should Be 2
+        $onDisk.Count | Should Be 3
         $onDisk[0] | Should BeExactly '26.9.0.5337'
         $onDisk[1] | Should BeExactly '26.10.0.5364'
+        $onDisk[2] | Should BeExactly '26.11.0.5380'
         $loaded = @(Get-VerifiedKakaoVersions)
-        $loaded.Count | Should Be 2
+        $loaded.Count | Should Be 3
         $loaded[0] | Should BeExactly '26.9.0.5337'
         $loaded[1] | Should BeExactly '26.10.0.5364'
-        # 목록에 없는 다른 버전(예: 26.9.1.5339, 26.10.1.0)은 여전히 시험 안 한 버전이다.
+        $loaded[2] | Should BeExactly '26.11.0.5380'
+        # 목록에 없는 다른 버전(예: 26.9.1.5339, 26.10.1.0, 26.11.1.0)은 여전히 시험 안 한 버전이다.
         ($onDisk -ccontains '26.9.1.5339') | Should Be $false
         ($onDisk -ccontains '26.10.1.0') | Should Be $false
+        ($onDisk -ccontains '26.11.1.0') | Should Be $false
     }
 
     # 붙여넣기 직전 재확인(K-071 검토 ①): 처음 초안 검사 뒤 기다리는 동안 입력란에 새 글이 생겨도 사람·AI 모두 키 0 으로 멈춘다.
@@ -2350,7 +2353,7 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
         $script:SendAfterAttemptCauseMap.Count | Should BeGreaterThan 0
         @($script:SendAfterAttemptAllowedWarningKeys).Count | Should BeGreaterThan 0
         # '다시 보내지 마세요' 같은 금지 안내는 허용하고, '다시' 없는 실행·시도·삭제 권고('실행해 주세요' 등)까지 모두 잡는다.
-        $prohibition = '다시\s*보내지\s*마세요|다시\s*실행하지\s*마세요|실행하지\s*마세요|시도하지\s*마세요|지우지\s*마세요'
+        $prohibition = '다시\s*보내지\s*마세요|다시\s*실행하지\s*마세요|실행하지\s*마세요|시도하지\s*마세요|지우지\s*마세요|verify\s*폴더에서\s*직접\s*지워\s*주세요'
         $forbidden = '다시\s*(해|하세요|실행|시도|하려면)|실행해\s*주세요|실행하세요|시도해\s*주세요|시도하세요|재실행|재시도|파일을\s*지우고|지워\s*주세요|지우세요|삭제해\s*주세요|삭제하세요'
         foreach ($k in $script:SendAfterAttemptCauseMap.Keys) {
             $script:KitMessages.ContainsKey($k) | Should Be $true
@@ -2457,14 +2460,14 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                         }
                     }
                     else {
-                        $retVal = ($mode -eq 'confirmed')
+                        $script:k077VerifyRet = ($mode -eq 'confirmed')
                         $f.Provider.VerifySent = {
                             param($r, $t, $a, $s, $b)
                             foreach ($wk in @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'send.enterTooLate')) {
                                 Add-KitWarning -Warning (Get-Msg -Key $wk) -Key $wk
                             }
-                            return $retVal
-                        }.GetNewClosure()
+                            return $script:k077VerifyRet
+                        }
                     }
                     $argv = @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "k077a-wok-$mode-$jsonMode")
                     $cap = Invoke-K077Send -Argv $argv -Provider $f.Provider -JsonMode $jsonMode
@@ -2501,14 +2504,14 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                         }
                     }
                     else {
-                        $retVal = ($mode -eq 'confirmed')
+                        $script:k077VerifyRet = ($mode -eq 'confirmed')
                         $f.Provider.VerifySent = {
                             param($r, $t, $a, $s, $b)
                             Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') -Key 'clip.restoreFailed'
                             Add-KitWarning -Warning '미등록 경고 A: 다시 실행하세요' -Key 'custom.warnA'
                             Add-KitWarning -Warning '키 없는 경고 B: 다시 시도하세요'
-                            return $retVal
-                        }.GetNewClosure()
+                            return $script:k077VerifyRet
+                        }
                     }
                     $argv = @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "k077a-wunk-$mode-$jsonMode")
                     $cap = Invoke-K077Send -Argv $argv -Provider $f.Provider -JsonMode $jsonMode
@@ -2588,16 +2591,9 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                     $f.OpenThrows = $err
                     $attempt = "k077a-exp-$jsonMode-$useStdin"
                     if ($useStdin) {
-                        $oldIn = [Console]::In
-                        $sr = New-Object System.IO.StringReader '저장창멈춤본문'
-                        try {
-                            [Console]::SetIn($sr)
-                            $cap = Invoke-K077Send -Argv @('--room', '테스트방', '--stdin', '--yes', '--attempt-id', $attempt) -Provider $f.Provider -JsonMode $jsonMode
-                        }
-                        finally {
-                            [Console]::SetIn($oldIn)
-                            $sr.Dispose()
-                        }
+                        function Test-InputRedirected { return $true }
+                        function Open-SendInputStream { return (New-Object System.IO.MemoryStream (,[System.Text.Encoding]::UTF8.GetBytes('저장창멈춤본문'))) }
+                        $cap = Invoke-K077Send -Argv @('--room', '테스트방', '--stdin', '--yes', '--attempt-id', $attempt) -Provider $f.Provider -JsonMode $jsonMode
                     }
                     else {
                         $cap = Invoke-K077Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', $attempt) -Provider $f.Provider -JsonMode $jsonMode
