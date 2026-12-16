@@ -246,7 +246,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `defaultHasData` | boolean / null | 기본 위치에 키트 자료가 있으면 true(있는지만 확인). 확인할 수 없으면 null |
 | `next` | string | 사람에게 전할 다음 안내 문장. 명령이 아닙니다(봉투의 `next` 는 성공이라 null) |
 
-자료가 있으면(`currentHasData` 나 `defaultHasData` 가 true) `KAKAO_KIT_HOME` 을 지정하거나 바꾸라고 안내하지 마세요. 어느 하나라도 null(확인 불가)일 때도 같습니다. null 은 "자료 없음"이 아닙니다.
+자료가 있으면(`currentHasData` 나 `defaultHasData` 가 true) `KAKAO_KIT_HOME` 을 지정하거나 바꾸라고 안내하지 마세요. 어느 하나라도 null(확인 불가)일 때도 같습니다. null 은 "자료 없음"이 아닙니다. `exportPathOk` 가 null 이면 `next` 는 `KAKAO_KIT_HOME` 지정을 권하지 않으며, 읽는 쪽도 권하지 마세요.
 
 ```json
 {"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"exportPathOk":true,"currentHasData":false,"defaultHasData":false,"next":"지금 위치에서 대화를 내보낼 수 있습니다. KAKAO_KIT_HOME 을 새로 지정할 필요가 없습니다."}

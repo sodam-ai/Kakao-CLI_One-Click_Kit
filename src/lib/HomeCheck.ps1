@@ -33,11 +33,19 @@ public static class KakaoKitHomeDrive {
 # 내 PC 의 디스크 볼륨에 바로 이어진 드라이브 글자의 경로인가. 별칭(subst 등)·네트워크·그 밖의 장치·확인 실패는 모두 아니오다.
 # 별칭은 링크 폴더 아래를 가리킬 수 있고 그 윗단계는 드라이브 글자 쪽에서 보이지 않으므로, 여기서 아니면 드라이브에 아무것도 묻지 않는다.
 function Test-HomeDriveDirect {
-    param([AllowNull()][AllowEmptyString()][string]$Path)
+    param([AllowNull()][AllowEmptyString()][string]$Path, [hashtable]$Refused = @{})
     if ($Path.Length -lt 3 -or $Path[1] -cne ':') { return $false }
-    try { $target = @(Get-HomeDriveTarget -Drive $Path.Substring(0, 2)) }
-    catch { return $false }
-    return ($target.Count -eq 1 -and $target[0] -is [string] -and $target[0] -cmatch '\A\\Device\\HarddiskVolume[0-9]+\z')
+    $drive = $Path.Substring(0, 2)
+    # 한 번 확인에 실패한 드라이브는 $Refused 에 적어, 같은 점검에서는 다시 묻지 않고 끝까지 아니오다.
+    if ($Refused.ContainsKey($drive)) { return $false }
+    $direct = $false
+    try {
+        $target = @(Get-HomeDriveTarget -Drive $drive)
+        $direct = ($target.Count -eq 1 -and $target[0] -is [string] -and $target[0] -cmatch '\A\\Device\\HarddiskVolume[0-9]+\z')
+    }
+    catch { $direct = $false }
+    if (-not $direct) { $Refused[$drive] = $true }
+    return $direct
 }
 
 # 키트 자료가 있는가: $true 있음, $false 없음, $null 확인 불가("없음"이 아니다).
@@ -47,9 +55,10 @@ function Test-HomeKitData {
     param(
         [AllowNull()][AllowEmptyString()][string]$Dir,
         [scriptblock]$DriveType,
-        [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) }
+        [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) },
+        [hashtable]$Refused = @{}
     )
-    if (-not (Test-HomeDriveDirect -Path $Dir)) { return $null }
+    if (-not (Test-HomeDriveDirect -Path $Dir -Refused $Refused)) { return $null }
     $local = @{ Path = $Dir }
     if ($null -ne $DriveType) { $local.DriveType = $DriveType }
     if (-not (Test-KitLocalPath @local)) { return $null }
@@ -94,17 +103,19 @@ function Get-HomeCheckData {
     $check = @{ Path = $CurrentDir }
     if ($null -ne $DriveType) { $check.DriveType = $DriveType }
     # 별칭·알 수 없는 드라이브면 드라이브 종류도 묻지 않고 경로 글자만 본다: 글자로 거절되면 false, 아니면 알 수 없음($null).
-    $direct = Test-HomeDriveDirect -Path $CurrentDir
+    # 이 점검 한 번 동안 확인에 실패한 드라이브.
+    $refused = @{}
+    $direct = Test-HomeDriveDirect -Path $CurrentDir -Refused $refused
     if (-not $direct) { $check.DriveType = { param($root) [System.IO.DriveType]::Fixed } }
     $exportOk = [bool](Test-ExportDataDirLocal @check)
     if ($exportOk -and -not $direct) { $exportOk = $null }
-    $look = @{}
+    $look = @{ Refused = $refused }
     if ($null -ne $DriveType) { $look.DriveType = $DriveType }
     if ($null -ne $Attributes) { $look.Attributes = $Attributes }
     $currentHas = Test-HomeKitData -Dir $CurrentDir @look
     $defaultHas = Test-HomeKitData -Dir $DefaultDir @look
-    # 확인 불가가 하나라도 있으면 KAKAO_KIT_HOME 을 지정하라고 하지 않는다.
-    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas) { 'home.advice.unknown' } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
+    # 확인 불가가 하나라도 있으면(내보낼 수 있는지 모르는 것 포함) KAKAO_KIT_HOME 을 지정하라고 하지 않는다.
+    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { 'home.advice.unknown' } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
     return [ordered]@{
         dataDir = if ($Custom) { 'KAKAO_KIT_HOME 지정' } else { '%LOCALAPPDATA%\KakaoKit' }
         dataDirCustom = $Custom

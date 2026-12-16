@@ -320,6 +320,60 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
         $script:seen.Count | Should BeGreaterThan 0
         @($script:seen | Where-Object { $_ -like 'X:*' }).Count | Should Be 0
     }
+
+    It '한 점검에서 첫 확인이 실패한 드라이브는 뒤에 정상 볼륨으로 나와도 다시 묻지 않고, 종류·속성 조회 0, 확인 불가, 지정 권고 없음(화면·--json)' {
+        . (Join-Path $kitRoot 'src\kakao.ps1')
+        $script:asked = 0
+        $attr = { param($path) $script:asked++; return [System.IO.FileAttributes]::Directory }
+        $type = { param($root) $script:asked++; return [System.IO.DriveType]::Fixed }
+        Mock Get-HomeDriveTarget {
+            $script:calls++
+            if ($script:calls -gt 1) { return '\Device\HarddiskVolume3' }
+            if ($script:first -ceq 'throw') { throw 'mapping broke' }
+            return $script:first
+        }
+        $source = @{ CurrentDir = 'X:\kit'; DefaultDir = 'x:\default'; Custom = $true; DriveType = $type; Attributes = $attr }
+        foreach ($first in 'throw', '', '\??\C:\base\link') {
+            $script:first = $first
+            $script:calls = 0
+            $data = Get-HomeCheckData @source
+            ($first + ' ' + ($null -eq $data.currentHasData) + ' ' + ($null -eq $data.defaultHasData) + ' ' + ($null -eq $data.exportPathOk)) | Should BeExactly ($first + ' True True True')
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+            $script:calls | Should Be 1
+            $script:calls = 0
+            $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+            $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
+            $script:calls = 0
+            $old = [Console]::Out
+            $out = New-Object IO.StringWriter
+            try { [Console]::SetOut($out); $null = Invoke-HomeCheckCommand -Json -Source $source 6>$null }
+            finally { [Console]::SetOut($old) }
+            $json = $out.ToString() | ConvertFrom-Json
+            $out.ToString() | Should Match '"exportPathOk":null,"currentHasData":null,"defaultHasData":null'
+            $json.data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+        }
+        $script:asked | Should Be 0
+    }
+
+    It '내보낼 수 있는지 모르면(exportPathOk null) 두 위치가 비어 있어도 KAKAO_KIT_HOME 지정 권고를 하지 않는다(화면·--json)' {
+        . (Join-Path $kitRoot 'src\kakao.ps1')
+        Mock Get-HomeDriveTarget { return '\??\C:\base' }
+        Mock Test-HomeKitData { return $false }
+        $source = @{ CurrentDir = 'X:\kit'; DefaultDir = 'X:\default'; Custom = $true }
+        $data = Get-HomeCheckData @source
+        ($null -eq $data.exportPathOk) | Should Be $true
+        $data.currentHasData | Should Be $false
+        $data.defaultHasData | Should Be $false
+        $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+        $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+        $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
+        $old = [Console]::Out
+        $out = New-Object IO.StringWriter
+        try { [Console]::SetOut($out); $null = Invoke-HomeCheckCommand -Json -Source $source 6>$null }
+        finally { [Console]::SetOut($old) }
+        ($out.ToString() | ConvertFrom-Json).data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+        $out.ToString() | Should Not Match 'KakaoKitData'
+    }
 }
 
 Describe 'HomeCheck: 명령' {
