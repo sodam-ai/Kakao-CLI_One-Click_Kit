@@ -248,8 +248,12 @@ Describe 'HomeCheck: 연결 지점·심볼릭 링크는 따라가지 않는다' 
             }
         }
     }
+}
 
-    It '실제 연결 지점(임시 폴더 안, 네트워크 아님) 너머의 자료는 보지 않고 확인 불가다' {
+# 실제 드라이브 연결과 실제 연결 지점을 보는 시험. Pester 3.4 의 Mock 은 Describe 끝까지 남으므로 이 Describe 에는 Mock 을 두지 않는다.
+Describe 'HomeCheck: 실제 드라이브와 실제 연결 지점' {
+    It '시스템 드라이브는 내 PC 볼륨으로 판별되고, 실제 연결 지점(임시 폴더 안, 네트워크 아님) 너머의 자료는 보지 않고 확인 불가다' {
+        (Get-HomeDriveTarget -Drive $env:SystemDrive) | Should Match '\A\\Device\\HarddiskVolume[0-9]+\z'
         Use-HomePair {
             param($local, $default)
             $parent = Split-Path -Parent $local
@@ -308,7 +312,6 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
     }
 
     It '내 PC 볼륨에 바로 이어진 드라이브만 기존 검사를 하고, 다른 쪽이 별칭이어도 그 자료가 있으면 지정하지 말라는 안내다' {
-        (Get-HomeDriveTarget -Drive $env:SystemDrive) | Should Match '\A\\Device\\HarddiskVolume[0-9]+\z'
         Mock Get-HomeDriveTarget { if ($Drive -ceq 'X:') { return '\??\C:\base' }; return '\Device\HarddiskVolume3' }
         $script:seen = New-Object System.Collections.ArrayList
         $attr = { param($path) [void]$script:seen.Add($path); return [System.IO.FileAttributes]::Directory }
