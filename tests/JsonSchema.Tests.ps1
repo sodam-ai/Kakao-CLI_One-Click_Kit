@@ -1,6 +1,6 @@
 ﻿# --json 출력 모양과 docs\ai\json-schema.md 가 같은지 본다. 카카오톡·실제 PATH·레지스트리를 건드리지 않는다(가짜 제공자, 임시 KAKAO_KIT_HOME, 없는 시험 전용 키).
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Manifest', 'Clip', 'InputProbe', 'Status', 'Room', 'Foreground', 'Verify', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ErrorCodes', 'Help', 'Uninstall', 'PathRegistry', 'ExportCommand', 'OpenCommand', 'SendCommand')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Manifest', 'Clip', 'InputProbe', 'Status', 'Room', 'Foreground', 'Verify', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ErrorCodes', 'Help', 'Uninstall', 'PathRegistry', 'ExportCommand', 'OpenCommand', 'SendCommand', 'HomeCheck')
 . (Join-Path $here '_Load.ps1')
 
 # open·export 의 가짜 카카오톡은 그 명령 시험의 것을 그대로 쓴다(함수 정의와 값만 가져오고 시험은 돌리지 않는다).
@@ -96,6 +96,13 @@ function Get-PathStatusSample {
     . (Join-Path $kitRoot 'src\kakao.ps1')
     Invoke-Captured { Write-InfoJson -Code 0 -Data (Get-KitPathStatusData -Settings $settings) }
 }
+function Get-HomeCheckSample {
+    # 지금 위치와 기본 위치를 모두 임시 폴더로 넣는다(실제 %LOCALAPPDATA%\KakaoKit 를 보지 않는다).
+    $current = $env:KAKAO_KIT_HOME
+    $default = Join-Path $current 'default-location'
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    Invoke-Captured { Write-InfoJson -Code 0 -Data (Get-HomeCheckData -CurrentDir $current -DefaultDir $default -Custom $true) }
+}
 function Get-OpenSample {
     Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @((New-OpenRoom '테스트방' 'open' $true)) })
     $f = New-OpenFlow
@@ -129,6 +136,7 @@ $SampleMakers = [ordered]@{
     'help'           = { Invoke-Router @('help', '--json') }
     'uninstall'      = { Set-SchemaHome; Invoke-Router @('uninstall', '--json') }
     'path status'    = { Get-PathStatusSample }
+    'home check'     = { Get-HomeCheckSample }
     'open'           = { Get-OpenSample }
     'export'         = { Get-ExportSample }
     'login'          = { Invoke-Router @('login', '--json') }
@@ -174,6 +182,7 @@ Describe 'json-schema: 문서의 필드 목록·순서·형이 실제 출력과 
     It 'help' { Test-DataMatchesDoc 'help' }
     It 'uninstall' { Test-DataMatchesDoc 'uninstall' }
     It 'path status' { Test-DataMatchesDoc 'path status' }
+    It 'home check' { Test-DataMatchesDoc 'home check' }
     It 'open' { Test-DataMatchesDoc 'open' }
     It 'export' { Test-DataMatchesDoc 'export' }
     It 'login' { Test-DataMatchesDoc 'login' }

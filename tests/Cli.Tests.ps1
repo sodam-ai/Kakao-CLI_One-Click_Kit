@@ -3,7 +3,7 @@
 
 # 라우터와 기본 부품만 격리 폴더에 복사한다. 명령 부품은 시험용으로만 채워 실제 입력을 막는다.
 function Invoke-CliFixture {
-    param([string]$Words, [hashtable]$Parts = @{}, [switch]$DotSource, [switch]$UnsafeExport)
+    param([string]$Words, [hashtable]$Parts = @{}, [switch]$DotSource, [switch]$UnsafeExport, [switch]$NoKitPath)
     $dir = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'fixture'
     $lib = New-Item -ItemType Directory -Path (Join-Path $dir 'lib') -Force
     Copy-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -Destination $dir
@@ -34,6 +34,8 @@ function Invoke-CliFixture {
     }
     if ($UnsafeExport) { $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = Join-Path $env:KAKAO_KIT_HOME '한글' }
     $psi.UseShellExecute = $false
+    # 가짜 배치의 키트 폴더는 lib 의 두 단계 위다. 저장소와 같이 'kakao' 로 안내하도록 이 자식 프로세스의 PATH 에만 넣는다.
+    $psi.EnvironmentVariables['PATH'] = if ($NoKitPath) { $env:PATH } else { (Split-Path -Parent $dir) + ';' + $env:PATH }
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
@@ -52,8 +54,13 @@ function Assert-CliStopped($Result) {
     $Result.Err | Should BeNullOrEmpty
     $Result.Out | Should Match '^예상하지 못한 오류로 멈췄습니다\.'
     $Result.Out | Should Not Match 'fixture|\.ps1|K23_|[A-Za-z]:\\'
+    $Result.Out | Should Match '\r?\n다음: (\.\\)?kakao(\.cmd)? status$'
     $Result.Code | Should Be 3
 }
+
+# 출력 줄을 | 로 이어 정확히 비교한다. 고정 중단 문구 다음에는 "다음:" 한 줄만 온다.
+function Get-CliLines($Result) { return (@($Result.Out -split "`r?`n") -join '|') }
+function Get-CliStopLines([string]$Call = 'kakao', [string]$Notice = '예상하지 못한 오류로 멈췄습니다.') { return ($Notice + '|다음: ' + $Call + ' status') }
 
 Describe 'CLI 표준입력과 보내기 가드' {
     # 별도 프로세스에 합성 바이트만 보낸다. 승인 뒤에도 미리보기 요청만 보내며, 허용 목록에 없는 방은 가드가 입력 전에 멈춘다.
@@ -159,7 +166,8 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
                     $r = Invoke-CliFixture $cmd @{$missing = $null}
                     Assert-CliStopped $r
                     Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
-                    $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+                    $call = if ($missing -eq 'Paths') { '.\kakao.cmd' } else { 'kakao' }
+                    Get-CliLines $r | Should BeExactly (Get-CliStopLines $call)
                 }
             }
         }
@@ -170,7 +178,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             Use-TempHome {
                 $r = Invoke-CliFixture $cmd @{Help = $null}
                 Assert-CliStopped $r
-                $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+                Get-CliLines $r | Should BeExactly (Get-CliStopLines)
                 Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
             }
         }
@@ -210,7 +218,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         Use-TempHome {
             $r = Invoke-CliFixture 'send' @{Consent = "throw 'K23_FIRST'"; Log = "throw 'K23_LOG'"}
             Assert-CliStopped $r
-            $r.Out | Should Be (Get-Msg -Key 'error.unexpected')
+            Get-CliLines $r | Should BeExactly (Get-CliStopLines -Notice (Get-Msg -Key 'error.unexpected'))
         }
     }
 
@@ -218,6 +226,36 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         Use-TempHome {
             Assert-CliStopped (Invoke-CliFixture 'EXPORT' @{Consent = "throw 'K23_FIRST'"} -UnsafeExport)
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It '최상위 오류의 세 중단 출력 모두 다음: 줄이 붙고 --json 의 next 와 같다(PATH 에 있으면 kakao, 없으면 .\kakao.cmd, 표 부품이 없어도)' {
+        # 도움말·로그인 계열, 기록을 남기지 않는 명령(path·home), 그 밖의 명령이 라우터의 서로 다른 세 출력 지점이다.
+        $cases = @(
+            @{ Words = 'help'; Parts = @{ Help = $null } },
+            @{ Words = 'home check'; Parts = @{} },
+            @{ Words = 'path status'; Parts = @{ PathRegistry = "throw 'K23_PATH'" } },
+            @{ Words = 'status'; Parts = @{} }
+        )
+        foreach ($case in $cases) {
+            foreach ($noKitPath in $false, $true) {
+                Use-TempHome {
+                    $call = if ($noKitPath) { '.\kakao.cmd' } else { 'kakao' }
+                    $r = Invoke-CliFixture $case.Words $case.Parts -NoKitPath:$noKitPath
+                    Assert-CliStopped $r
+                    @($r.Out -split "`r?`n").Count | Should Be 2
+                    @($r.Out -split "`r?`n")[1] | Should BeExactly ('다음: ' + $call + ' status')
+                    $j = Invoke-CliFixture ($case.Words + ' --json') $case.Parts -NoKitPath:$noKitPath
+                    $j.Code | Should Be 3
+                    ($j.Out | ConvertFrom-Json).next | Should BeExactly ($call + ' status')
+                }
+            }
+        }
+        # 다음 명령 표(ErrorCodes)를 못 불러와도 사람 화면의 다음: 줄은 남는다.
+        Use-TempHome {
+            $r = Invoke-CliFixture 'version' @{ ErrorCodes = $null }
+            Assert-CliStopped $r
+            @($r.Out -split "`r?`n")[1] | Should BeExactly '다음: kakao status'
         }
     }
 
@@ -247,7 +285,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $r = Invoke-CliFixture 'HeLp' @{Consent = $null}
             Assert-CliStopped $r
             ((Get-FileHash -LiteralPath $files).Hash -join ',') | Should Be ($before -join ',')
-            $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.'
+            Get-CliLines $r | Should BeExactly (Get-CliStopLines)
         }
     }
 
@@ -387,7 +425,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
 Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·파일이 필요 없다' {
     It '모든 명령의 --help 와 -h 는 동의 없이 종료 0 이고 데이터 폴더도 기록도 만들지 않는다' {
         Use-TempHome {
-            foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'login', 'update', 'help') {
+            foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'home', 'login', 'update', 'help') {
                 foreach ($flag in '--help', '-h') {
                     $r = Invoke-CliFixture ($name + ' ' + $flag)
                     $r.Code | Should Be 0

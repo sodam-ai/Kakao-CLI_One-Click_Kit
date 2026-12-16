@@ -59,6 +59,13 @@ $script:KitHelpCommands = @(
     (New-HelpCmd -Name 'status' -Key 'help.cmd.status' -CaseSensitive `
             -Usage @('kakao status [--json]') -Options @($script:HelpOptJson) `
             -Examples @('kakao status', 'kakao status --json')),
+    (New-HelpCmd -Name 'home' -Key 'help.cmd.home' `
+            -Usage @('kakao home check [--json]') -Examples @('kakao home check', 'kakao home check --json') `
+            -Subs @(
+            (New-HelpLeaf -Name 'check' -Key 'help.sub.home.check' -Probe @('home', 'check') `
+                    -Usage @('kakao home check [--json]') -Options @($script:HelpOptJson) `
+                    -Examples @('kakao home check', 'kakao home check --json'))
+        )),
     (New-HelpCmd -Name 'rooms' -Key 'help.cmd.rooms' -CaseSensitive `
             -Usage @('kakao rooms list [--json]') -Examples @('kakao rooms list', 'kakao rooms list --json') `
             -Subs @(
@@ -348,14 +355,14 @@ function Get-HelpTopicLines {
     if ($null -eq $Sub -and $Command.Aliases.Count -gt 0) { $lines.Add((Get-Msg -Key 'help.topic.alias' -FormatArgs @((@($Command.Aliases) -join ', ')))) }
     $lines.Add((Get-Msg -Key 'help.topic.usage'))
     if ($container) {
-        foreach ($s in $Command.Subs) { foreach ($u in $s.Usage) { $lines.Add('  ' + $u) } }
+        foreach ($s in $Command.Subs) { foreach ($u in $s.Usage) { $lines.Add('  ' + (Convert-KitCallText -Text $u)) } }
         $lines.Add((Get-Msg -Key 'help.topic.subs'))
         $w = ($Command.Subs | ForEach-Object { ([string]$_.Name).Length } | Measure-Object -Maximum).Maximum + 2
         foreach ($s in $Command.Subs) { $lines.Add('  ' + ([string]$s.Name).PadRight($w) + (Get-Msg -Key $s.Key)) }
         $lines.Add((Get-Msg -Key 'help.topic.subHint' -FormatArgs @($Command.Name)))
     }
     else {
-        foreach ($u in $leaf.Usage) { $lines.Add('  ' + $u) }
+        foreach ($u in $leaf.Usage) { $lines.Add('  ' + (Convert-KitCallText -Text $u)) }
         if ($leaf.Options.Count -eq 0) { $lines.Add((Get-Msg -Key 'help.topic.noOptions')) }
         else {
             $lines.Add((Get-Msg -Key 'help.topic.options'))
@@ -364,7 +371,7 @@ function Get-HelpTopicLines {
         }
     }
     $lines.Add((Get-Msg -Key 'help.topic.examples'))
-    foreach ($e in $leaf.Examples) { $lines.Add('  ' + $e) }
+    foreach ($e in $leaf.Examples) { $lines.Add('  ' + (Convert-KitCallText -Text $e)) }
     if (-not $container) {
         switch (Get-HelpConsentKind -Leaf $leaf) {
             'Required' { $lines.Add((Get-Msg -Key 'help.topic.consentNeeded')) }
@@ -401,9 +408,9 @@ function Get-HelpLeafData {
         name = [string]$Leaf.Name
         aliases = @($Leaf.Aliases)
         summary = (Get-Msg -Key $Leaf.Key)
-        usage = @($Leaf.Usage)
+        usage = @($Leaf.Usage | ForEach-Object { Convert-KitCallText -Text $_ })
         options = $options
-        examples = @($Leaf.Examples)
+        examples = @($Leaf.Examples | ForEach-Object { Convert-KitCallText -Text $_ })
         consentRequired = $consentRequired
         consentRequiredWith = @($with)
         humanOnly = $humanOnly

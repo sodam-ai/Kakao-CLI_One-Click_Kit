@@ -6,6 +6,10 @@ foreach ($libName in (@('Messages.ko', 'Paths', 'Errors') + @($libs))) {
     if (Test-Path -LiteralPath $libPath) { . $libPath }
 }
 
+# 안내 문구의 명령 이름은 PATH 등록 여부를 따른다(kakao 또는 .\kakao.cmd). 어느 PC 에서나 같은 문구가 나오도록
+# 이 시험 프로세스(와 자식 프로세스)의 PATH 에만 키트 폴더를 넣는다. 사용자·시스템 PATH 는 건드리지 않는다.
+if (@($env:PATH -split ';') -notcontains $kitRoot) { $env:PATH = $kitRoot + ';' + $env:PATH }
+
 # 시험에서 키트 버전을 정규식으로 쓸 때의 유일한 출처다. 시험 파일에 버전 숫자를 적지 말고 이것을 쓴다(버전을 올릴 때 한 곳만 바뀐다).
 # 버전 숫자 자체를 적어 두는 시험은 Bootstrap.Tests.ps1 의 "Get-KitVersion is pinned" 한 개뿐이다.
 function Get-KitVersionPattern { return [regex]::Escape((Get-KitVersion)) }

@@ -55,7 +55,6 @@ function Get-KitSafeNotice {
 # 사람 화면: 멈춘 이유(예외의 고정 키)에 맞는 "다음: …" 한 줄을 덧붙여 낸다(없으면 아무것도 내지 않는다). 오류 코드 표(ErrorCodes.ps1)가 불러와져 있을 때만 낸다.
 function Write-KitNextHint {
     param([AllowNull()][AllowEmptyString()][string]$Key, [AllowNull()][string]$Message)
-    if (-not (Get-Command -Name 'Get-KitNextLine' -CommandType Function -ErrorAction SilentlyContinue)) { return }
-    $line = Get-KitNextLine -Key $Key -Message $Message
-    if ($null -ne $line) { Write-Host $line }
+    if (-not (Get-Command -Name 'Get-KitHintLines' -CommandType Function -ErrorAction SilentlyContinue)) { return }
+    foreach ($line in @(Get-KitHintLines -Key $Key -Message $Message)) { Write-Host $line }
 }

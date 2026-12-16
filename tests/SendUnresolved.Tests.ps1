@@ -623,3 +623,126 @@ Describe 'SendUnresolved: kakao send resolve (사람 전용)' {
         }
     }
 }
+
+Describe 'SendUnresolved: 번호를 저장한 뒤의 멈춤은 다시 실행하라고 말하지 않는다' {
+    $retryWords = '다시\s*(해\s*주|하세요|실행하세요|실행해|하려면)|--dry-run'
+
+    It 'screen (file and --stdin) and --json say only check the room yourself, for guard, busy, window, focus and unknown stops' {
+        $cases = @(
+            @{ Name = 'userBusy'; Where = 'OpenThrows'; Thrown = { New-KitError -Key 'guard.userBusy' -ExitCode 2 }; Exit = 2; Kept = '키보드나 마우스를 쓰는 중이라 시작하지 못했습니다.' },
+            @{ Name = 'interference'; Where = 'OpenThrows'; Thrown = { New-KitError -Key 'guard.userInterference' -ExitCode 2 }; Exit = 2 },
+            @{ Name = 'configBusy'; Where = 'OpenThrows'; Thrown = { New-KitError -Key 'error.configBusy' -ExitCode 3 }; Exit = 3 },
+            @{ Name = 'openTimeout'; Where = 'OpenThrows'; Thrown = { New-KitError -Key 'room.openTimeout' -FormatArgs @($Room) -ExitCode 3 }; Exit = 3 },
+            @{ Name = 'focus'; Where = 'OpenThrows'; Thrown = { New-KitError -Key 'focus.required' -ExitCode 8 }; Exit = 8 },
+            @{ Name = 'enterTooLate'; Where = 'PreKeyThrows'; Thrown = { New-KitError -Key 'send.enterTooLate' -ExitCode 2 }; Exit = 2 },
+            @{ Name = 'unknown'; Where = 'OpenThrows'; Thrown = { 'boom' }; Exit = 3 }
+        )
+        foreach ($case in $cases) {
+            foreach ($way in 'file', 'stdin', 'json') {
+                Use-TempHome {
+                    Set-URooms
+                    $mark = $case.Name + '/' + $way
+                    function Test-InputRedirected { return $true }
+                    function Open-SendInputStream { return (New-Object IO.MemoryStream (, [System.Text.Encoding]::UTF8.GetBytes($UText))) }
+                    $f = New-UFake 0
+                    $f[$case.Where] = & $case.Thrown
+                    $source = if ($way -ceq 'stdin') { @('--stdin') } else { @('--file', (New-UBodyFile)) }
+                    $argv = @('--room', $Room) + $source + @('--attempt-id', 'after-1', '--yes')
+                    if ($way -ceq 'json') {
+                        $r = Invoke-UJson $argv $f.Provider
+                        ($mark + ' ' + $r.Exit) | Should BeExactly ($mark + ' ' + $case.Exit)
+                        ($r.Json.data.stage, $r.Json.retry, [string]$r.Json.retryable) -join ' ' | Should BeExactly 'attempt never False'
+                        ($mark + ' ' + $r.Json.error) | Should Not Match $retryWords
+                        if ($case.Kept) { $r.Json.error | Should Match ([regex]::Escape($case.Kept)) }
+                        $r.Json.error | Should Match '직접 확인'
+                        ($mark + ' ' + $r.Json.next) | Should Match '직접 확인'
+                        $r.Out | Should Not Match ([regex]::Escape($Room) + '|' + $UText)
+                    }
+                    else {
+                        $s = Invoke-UScreen $argv $f.Provider
+                        ($mark + ' ' + $s.Exit) | Should BeExactly ($mark + ' ' + $case.Exit)
+                        ($mark + ' ' + $s.Text) | Should Not Match $retryWords
+                        if ($case.Kept) { $s.Text | Should Match ([regex]::Escape($case.Kept)) }
+                        $s.Text | Should Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
+                        @($s.Text -split "`n")[-1] | Should Match '^다음: .*직접 확인'
+                        $s.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'tail.retry')) + '|' + [regex]::Escape((Get-Msg -Key 'tail.sendDryRun')))
+                        if ($way -ceq 'stdin') { $s.Text | Should Not Match ([regex]::Escape($Room) + '|' + $UText) }
+                    }
+                    @(Get-URoomMarks $Room).Count | Should Be 1
+                }
+            }
+        }
+    }
+
+    It 'the real paste step: when the time runs out between Ctrl+V and Enter, screen and --json never say to do it again and still say to check and empty the input box' {
+        foreach ($way in 'file', 'stdin', 'json') {
+            Use-TempHome {
+                Set-URooms
+                $script:keys = New-Object System.Collections.ArrayList
+                $script:timer = [pscustomobject]@{ Elapsed = [timespan]::Zero }
+                function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+                function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle, [scriptblock]$FinalCheck) [void]$script:keys.Add($Keys); if ($Keys -ceq 'Ctrl+V') { $script:timer.Elapsed = [timespan]::FromSeconds(26) } }
+                function Start-Sleep { param([int]$Milliseconds) }
+                function Test-InputRedirected { return $true }
+                function Open-SendInputStream { return (New-Object IO.MemoryStream (, [System.Text.Encoding]::UTF8.GetBytes($UText))) }
+                $f = New-UFake 0
+                $f.Provider.PasteEnter = (Get-DefaultSendProvider).PasteEnter
+                $f.Provider.NewKeyTimer = { $script:timer }
+                $source = if ($way -ceq 'stdin') { @('--stdin') } else { @('--file', (New-UBodyFile)) }
+                $argv = @('--room', $Room) + $source + @('--attempt-id', 'late-1', '--yes')
+                $late = Get-Msg -Key 'send.enterTooLate'
+                if ($way -ceq 'json') {
+                    $r = Invoke-UJson $argv $f.Provider
+                    $r.Exit | Should Be 2
+                    @($r.Json.warnings) -ccontains $late | Should Be $true
+                    $said = (@($r.Json.warnings) + @([string]$r.Json.error, [string]$r.Json.next)) -join "`n"
+                }
+                else {
+                    $s = Invoke-UScreen $argv $f.Provider
+                    $s.Exit | Should Be 2
+                    $s.Text | Should Match ([regex]::Escape($late))
+                    $said = $s.Text
+                }
+                ($way + ' ' + $said) | Should Not Match $retryWords
+                $said | Should Match '직접 확인'
+                $said | Should Match '입력란.*남아'
+                $said | Should Match '직접 비워'
+                ($script:keys -join ',') | Should BeExactly 'Ctrl+V'
+                @(Get-URoomMarks $Room).Count | Should Be 1
+            }
+        }
+    }
+
+    It 'the next line names send resolve as a person-only step, the same on screen and in --json' {
+        $line = (Get-KitErrorInfo -Key 'send.unresolvedAttempt').Next
+        $line | Should Match '사람이 kakao send resolve'
+        Use-TempHome {
+            Set-URooms
+            $f = New-UFake 0
+            $f.OpenThrows = New-KitError -Key 'guard.userBusy' -ExitCode 2
+            $s = Invoke-UScreen @('--room', $Room, '--file', (New-UBodyFile), '--attempt-id', 'after-2', '--yes') $f.Provider
+            @($s.Text -split "`n")[-1] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @(Convert-KitCallText -Text $line))
+        }
+        Use-TempHome {
+            Set-URooms
+            $f = New-UFake 0
+            $f.OpenThrows = New-KitError -Key 'guard.userBusy' -ExitCode 2
+            $r = Invoke-UJson @('--room', $Room, '--file', (New-UBodyFile), '--attempt-id', 'after-3', '--yes') $f.Provider
+            $r.Json.next | Should BeExactly (Convert-KitCallText -Text $line)
+        }
+    }
+
+    It 'a stop before the number is saved keeps its own retry words (only the stage after the save changes)' {
+        Use-TempHome {
+            Set-URooms
+            $f = New-UFake 0
+            $f.Provider.Now = { throw (New-KitError -Key 'guard.userBusy' -ExitCode 2) }
+            $s = Invoke-UScreen @('--room', $Room, '--file', (New-UBodyFile), '--attempt-id', 'before-1', '--yes') $f.Provider
+            $s.Exit | Should Be 2
+            $s.Text | Should Match ([regex]::Escape((Get-Msg -Key 'guard.userBusy')))
+            $s.Text | Should Match ([regex]::Escape((Get-Msg -Key 'tail.retry')))
+            $s.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
+            @(Get-URoomMarks $Room).Count | Should Be 0
+        }
+    }
+}

@@ -99,6 +99,7 @@ function Invoke-InfoGuarded {
         if ($ForMenu -or $Json) { throw }
         Write-InfoWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
+        Write-KitNextHint -Key 'error.unexpectedInfo'
         Write-KitLog -Level 'error' -Command $Name -Result 'stopped exit=error'
         return 3
     }
@@ -324,17 +325,6 @@ function Invoke-SearchCommand {
         })
 }
 
-# 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
-function Test-KitFolderOnPath {
-    param([AllowNull()][string]$PathValue = $env:PATH, [string]$KitRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    $root = $KitRoot.TrimEnd('\')
-    foreach ($entry in ([string]$PathValue).Split(';')) {
-        $e = $entry.Trim().Trim('"').TrimEnd('\')
-        if ($e.Length -gt 0 -and [string]::Equals($e, $root, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
-    }
-    return $false
-}
-
 # 데이터 폴더는 실제 경로를 내지 않는다: 기본 위치인지 KAKAO_KIT_HOME 으로 바꾼 것인지만 알린다.
 function Get-StatusDataDirText {
     if ($env:KAKAO_KIT_HOME) { return 'KAKAO_KIT_HOME 지정' }
@@ -367,7 +357,7 @@ function Get-StatusJsonData {
         dataDir = Get-StatusDataDirText
         dataDirCustom = [bool]$env:KAKAO_KIT_HOME
         pathRegistered = $onPath
-        callName = if ($onPath) { 'kakao' } else { '.\kakao.cmd' }
+        callName = if ($PSBoundParameters.ContainsKey('KitRoot')) { Get-CallName -PathValue $PathValue -KitRoot $KitRoot } else { Get-CallName -PathValue $PathValue }
     }
 }
 
@@ -393,6 +383,7 @@ function Invoke-StatusCommand {
             else { Write-Host (Get-Msg -Key 'status.notInstalled') }
             Write-Host (Get-Msg -Key 'status.running' -FormatArgs @($(if ($info.Running) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' })))
             Write-Host (Get-Msg -Key $(if ($mode -ceq 'full') { 'status.mode.full' } else { 'status.mode.readonly' }))
+            if ($mode -cne 'full') { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @(Convert-KitCallText -Text 'kakao update')) }
 
             $names = @(Get-ConfigRooms -Config (Get-KitConfig) | ForEach-Object { [string]$_.name })
             $aiRead = @($names | Where-Object { Test-RoomAllowed -Name $_ -Action 'read' -Caller 'ai' }).Count
@@ -404,12 +395,12 @@ function Invoke-StatusCommand {
             # 같은 정보를 더 보여 주고, 막힌 줄 옆에 다음 명령을 한 줄 적는다(--json 의 consent·dataDir·callName 과 같은 내용).
             $consented = [bool](Test-KitConsent)
             Write-Host (Get-Msg -Key 'status.consent' -FormatArgs @($(if ($consented) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' })))
-            if (-not $consented) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @('kakao consent --human')) }
-            if ($names.Count -eq 0) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @('kakao rooms add <방 이름> --type normal --human')) }
+            if (-not $consented) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @(Convert-KitCallText -Text 'kakao consent --human')) }
+            if ($names.Count -eq 0) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @(Convert-KitCallText -Text 'kakao rooms add <방 이름> --type normal --human')) }
             Write-Host (Get-Msg -Key 'status.dataDir' -FormatArgs @(Get-StatusDataDirText))
             $onPath = Test-KitFolderOnPath
-            Write-Host (Get-Msg -Key 'status.call' -FormatArgs @($(if ($onPath) { 'kakao' } else { '.\kakao.cmd' })))
-            if (-not $onPath) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @('kakao path add --human')) }
+            Write-Host (Get-Msg -Key 'status.call' -FormatArgs @(Get-CallName))
+            if (-not $onPath) { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @(Convert-KitCallText -Text 'kakao path add --human')) }
             return 0
         })
 }

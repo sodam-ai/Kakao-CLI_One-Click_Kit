@@ -185,6 +185,7 @@ function Invoke-ExportCommand {
         if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3 -Warnings (@($notes) + @(Get-KitWarnings))) }
         Write-ExportWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
+        Write-KitNextHint -Key 'error.unexpectedInfo'
         return 3
     }
     finally {
