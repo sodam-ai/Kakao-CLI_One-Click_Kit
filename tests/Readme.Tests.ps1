@@ -309,7 +309,7 @@ Describe 'README: 내용이 실제와 같다' {
         foreach ($d in $docs.Values) {
             $text = Read-Utf8 $d.Md
             $text.Contains($version) | Should Be $true
-            # 목록의 모든 버전이 문서에 나와야 한다(K-073: 26.9.0.5337 과 26.10.0.5364).
+            # 목록의 모든 버전이 문서에 나와야 한다(K-081: 26.9.0.5337, 26.10.0.5364, 26.11.0.5380).
             foreach ($v in $verified) { $text.Contains($v) | Should Be $true }
             # 현재 안내 문구도 본다(K-073 검토): 맨 위 기준일 줄이 지금 키트 버전을 말하고, 전제 조건 표의 카카오톡 줄이 목록의 모든 버전을 적는다.
             $head = (($text -split "`n") | Select-Object -First 14) -join "`n"
@@ -321,6 +321,10 @@ Describe 'README: 내용이 실제와 같다' {
             $stale = @('26\.9\.0\.5337 만 있', 'contains only 26\.9\.0\.5337', '\*\*only 26\.9\.0\.5337', '26\.10\.0\.5364 도 해당', '26\.10\.0\.5364 on this PC is also not on the list',
                 '시험 목록에 없는 버전이라 사람만', 'because this version is not on the tested list only a person', '지금의 시험판은 `v1\.1\.0`', 'the current pre-release is `v1\.1\.0`')
             foreach ($pat in $stale) { ([regex]::IsMatch($text, $pat)) | Should Be $false }
+            # 줄바꿈(\r, \n)과 탭(\t) 외의 제어 문자(수직 탭 U+000B 등)는 원문과 HTML 어느 쪽에도 없어야 한다(K-081).
+            $html = Read-Utf8 $d.Html
+            ([regex]::IsMatch($text, '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]')) | Should Be $false
+            ([regex]::IsMatch($html, '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]')) | Should Be $false
         }
     }
 
