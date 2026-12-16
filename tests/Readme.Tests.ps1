@@ -1,7 +1,7 @@
 ﻿# README 변환기(tools\Build-Readme.ps1)와 README 4종(한글/영문 x md/html)을 검사한다.
 # 이 시험은 문서가 거짓말을 하지 못하게 한다: 시험 개수·명령 상태·버전·링크·한글/영문 구조가 실제와 같아야 통과한다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Config')
+$libs = @('Config', 'Help')
 . (Join-Path $here '_Load.ps1')
 . (Join-Path $kitRoot 'tools\Build-Readme.ps1')
 
@@ -230,6 +230,73 @@ Describe 'README: 링크' {
                     Test-Path -LiteralPath (Join-Path $kitRoot $rel) | Should Be $true
                 }
             }
+        }
+    }
+}
+
+function Get-GuideSection([string]$Path, [string]$Id) {
+    $pattern = '(?ms)^<a id="' + $Id + '"></a>\r?\n### (.+?)(?=^### |^<a id=)'
+    return [regex]::Match((Read-Utf8 $Path), $pattern).Groups[1].Value
+}
+
+Describe 'README: 처음 쓰는 분과 AI 도구 안내' {
+    It 'shows how to open PowerShell, paste a command and recognise its output in both guides' {
+        foreach ($d in $docs.Values) {
+            $first = Get-GuideSection $d.Md 'first-use'
+            $terms = if ($d.Lang -eq 'ko') {
+                @('처음 쓰는 분', '주소창', '명령 창', '복사', '붙여넣기', '화면 예시', '자주 막히는 곳', '화면에서 본 말', '조치', '인식되지', '동의', '맨 앞')
+            } else {
+                @('First-time users', 'address bar', 'command window', 'Copy', 'paste', 'Example output', 'Common problems', 'On screen', 'Action', 'not recognized', 'consent', 'foreground')
+            }
+            foreach ($term in ($terms + @('powershell', 'Ctrl+C', 'Ctrl+V', 'Enter', 'KAKAO_KIT_HOME', 'K-077', 'home check'))) {
+                $first | Should Match ([regex]::Escape($term))
+            }
+            $first | Should Match ('(?m)^카카오톡 키트 ' + (Get-KitVersionPattern) + '\r?$')
+        }
+    }
+
+    It 'checks the same commands, subcommands and flags against the help table without running the examples' {
+        $table = Get-KitHelpTable
+        $examples = @{}
+        foreach ($d in $docs.Values) {
+            $text = (Get-GuideSection $d.Md 'first-use') + "`n" + (Get-GuideSection $d.Md 'ai-tools')
+            $lines = @([regex]::Matches($text, '(?m)(?:^|`)(?:\.\\kakao\.cmd|kakao) ([^`\r\n]+)') | ForEach-Object { $_.Groups[1].Value })
+            ($lines -ccontains 'version') | Should Be $true
+            ($lines -ccontains 'home check') | Should Be $true
+            ($lines -ccontains 'help --json') | Should Be $true
+            foreach ($line in $lines) {
+                $parts = $line -split ' +'
+                $cmd = Find-KitHelpCommand -Name $parts[0] -Table $table
+                ($null -ne $cmd) | Should Be $true
+                $i = 1
+                if ($cmd.Subs.Count) {
+                    $cmd = Find-KitHelpSub -Command $cmd -Name $parts[$i]
+                    ($null -ne $cmd) | Should Be $true
+                    $i++
+                }
+                for (; $i -lt $parts.Count; $i++) {
+                    (@($cmd.Options.Name) -ccontains $parts[$i]) | Should Be $true
+                }
+            }
+            $examples[$d.Lang] = $lines -join '|'
+        }
+        $examples.ko | Should BeExactly $examples.en
+    }
+
+    It 'pairs AI permission and error guidance with a short approval rule in each language' {
+        foreach ($d in $docs.Values) {
+            $ai = Get-GuideSection $d.Md 'ai-tools'
+            $terms = if ($d.Lang -eq 'ko') { @('AI 도구에서 쓰기', '종료 코드', '비대화 모드', '미리보기') } else { @('Using AI tools', 'exit code', 'non-interactive mode', 'preview') }
+            foreach ($term in ($terms + @('--non-interactive', 'aiRead', 'aiSend', 'needsHuman', 'focusKakao', 'usage.unknownCommand', 'usage.invalid', 'send.unknownResult', 'send.unresolvedAttempt'))) {
+                $ai | Should Match ([regex]::Escape($term))
+            }
+            $rules = [regex]::Match($ai, '(?ms)^```text\r?\n(.+?)^```').Groups[1].Value.Trim()
+            $count = @($rules -split '\r?\n' | Where-Object { $_.Trim() }).Count
+            ($count -ge 5 -and $count -le 10) | Should Be $true
+            $rules | Should Match '--json'
+            $rules | Should Match '--dry-run'
+            if ($d.Lang -eq 'ko') { $rules | Should Match '사람의 승인' }
+            else { $rules | Should Match 'human approval' }
         }
     }
 }
