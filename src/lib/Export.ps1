@@ -79,10 +79,10 @@ function Remove-LeftoverExportTemps {
         foreach ($f in @(Get-ChildItem -LiteralPath $dir -File)) {
             if ($f.Name -cnotmatch '\Av[0-9a-f]{12}\.txt\z') { continue }
             try { Remove-Item -LiteralPath $f.FullName -Force }
-            catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft')) }
+            catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
         }
     }
-    catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft')) }
+    catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
 }
 
 # 내보낸 파일 하나를 그 방의 보관함에 넣는다. 원본 파일은 건드리지 않는다(임시 파일 정리는 부른 쪽이 한다).

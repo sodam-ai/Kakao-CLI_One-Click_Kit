@@ -76,6 +76,6 @@ function Add-KitManifestItem {
         }
     }
     catch {
-        try { Add-KitWarning -Warning (Get-Msg -Key 'warn.manifestFailed') } catch { }
+        try { Add-KitWarning -Warning (Get-Msg -Key 'warn.manifestFailed') -Key 'warn.manifestFailed' } catch { }
     }
 }

@@ -88,7 +88,7 @@ Describe 'HomeCheck: 판정' {
         }
     }
 
-    It '자료가 하나라도 있으면(지금 폴더든 기본 위치든, 종류마다) next 는 지정하지 말라는 말과 K-077 안내이고 지정 안내를 하지 않는다' {
+    It '자료가 하나라도 있으면(지금 폴더든 기본 위치든, 종류마다) next 는 지정하지 말라는 말과 미지원 안내이고 지정 안내를 하지 않는다' {
         foreach ($item in $script:DataItems) {
             foreach ($where in 'current', 'default') {
                 Use-HomePair {
@@ -112,7 +112,7 @@ Describe 'HomeCheck: 판정' {
             }
         }
         (Get-Msg -Key 'home.advice.keep') | Should Match '지정하거나 바꾸지 마세요'
-        (Get-Msg -Key 'home.advice.keep') | Should Match 'K-077'
+        (Get-Msg -Key 'home.advice.keep') | Should Match '자료를 옮기는 방법은 아직 없습니다'
     }
 
     It '데이터 폴더가 없거나 빈 폴더이거나 키트 것이 아닌 파일만 있으면 자료 없음이다' {

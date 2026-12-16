@@ -248,7 +248,7 @@ Describe 'README: 처음 쓰는 분과 AI 도구 안내' {
             } else {
                 @('First-time users', 'address bar', 'command window', 'Copy', 'paste', 'Example output', 'Common problems', 'On screen', 'Action', 'not recognized', 'consent', 'foreground')
             }
-            foreach ($term in ($terms + @('powershell', 'Ctrl+C', 'Ctrl+V', 'Enter', 'KAKAO_KIT_HOME', 'K-077', 'home check'))) {
+            foreach ($term in ($terms + @('powershell', 'Ctrl+C', 'Ctrl+V', 'Enter', 'KAKAO_KIT_HOME', 'home check'))) {
                 $first | Should Match ([regex]::Escape($term))
             }
             $first | Should Match ('(?m)^카카오톡 키트 ' + (Get-KitVersionPattern) + '\r?$')

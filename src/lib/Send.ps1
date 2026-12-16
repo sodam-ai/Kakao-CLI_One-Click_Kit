@@ -147,7 +147,7 @@ function Get-DefaultSendProvider {
                     # 붙여넣기 뒤에 늦었으면 Enter 를 누르지 않는다. 글이 입력란에 남을 수 있어 경고한다.
                     $enterCheck = {
                         if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) {
-                            Add-KitWarning -Warning (Get-Msg -Key 'send.enterTooLate')
+                            Add-KitWarning -Warning (Get-Msg -Key 'send.enterTooLate') -Key 'send.enterTooLate'
                             throw (New-KitError -Key 'send.enterTooLate' -ExitCode 2)
                         } }
                     & $enterCheck
@@ -596,7 +596,7 @@ function Send-KakaoMessage {
         }
         finally {
             if ($opened.OpenedByKit) {
-                try { & $Provider.CloseRoom $opened } catch { Add-KitWarning -Warning (Get-Msg -Key 'send.closeFailed') }
+                try { & $Provider.CloseRoom $opened } catch { Add-KitWarning -Warning (Get-Msg -Key 'send.closeFailed') -Key 'send.closeFailed' }
             }
         }
     }

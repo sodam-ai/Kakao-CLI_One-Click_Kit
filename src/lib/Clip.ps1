@@ -118,7 +118,7 @@ function Use-TextClipboard {
     finally {
         try { Restore-ClipboardSnapshot -Snapshot $snapshot }
         catch {
-            if (Get-Command Add-KitWarning -ErrorAction SilentlyContinue) { Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') }
+            if (Get-Command Add-KitWarning -ErrorAction SilentlyContinue) { Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') -Key 'clip.restoreFailed' }
         }
     }
 }
