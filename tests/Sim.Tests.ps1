@@ -312,61 +312,68 @@ function Invoke-SimScene($Case) {
         $data = (Get-KitPaths).DataDir
         Reset-InputBaseline
         $exits = @()
+        $calls = New-Object System.Collections.ArrayList
         $runs = 1; if ($Case.Then) { $runs = 2 }
         $oldEnv = $env:KAKAO_NON_INTERACTIVE
-        if ($Case.EnvNonInteractive) { $env:KAKAO_NON_INTERACTIVE = '1' }
-        for ($run = 1; $run -le $runs; $run++) {
-            $argv = @('--room', $script:SimRoom)
-            if ($Case.Cmd -eq 'export') { $argv = @($script:SimRoom) }
-            if ($Case.Human) { $argv += '--human' }
-            # NonInteractive = 'first' 면 첫 실행에만 붙인다(다음 실행이 다시 대화형인지 본다).
-            if ($Case.NonInteractive -and ($run -eq 1 -or $Case.NonInteractive -ne 'first')) { $argv += '--non-interactive' }
-            switch ($Case.Cmd) {
-                'open' { $exits += Invoke-OpenCommand -Argv $argv -Provider $script:SimRoomProvider }
-                'export' {
-                    $provider = @{ Room = $script:SimRoomProvider; Exporter = $script:SimExporter; Mode = { $global:KitSim.W.Mode }; ConfirmUnverified = { $global:KitSim.W.Confirm } }
-                    $exits += Invoke-ExportCommand -Argv $argv -Provider $provider
+        try {
+            if ($Case.EnvNonInteractive) { $env:KAKAO_NON_INTERACTIVE = '1' }
+            for ($run = 1; $run -le $runs; $run++) {
+                $argv = @('--room', $script:SimRoom)
+                if ($Case.Cmd -eq 'export') { $argv = @($script:SimRoom) }
+                if ($Case.Human) { $argv += '--human' }
+                # NonInteractive = 'first' 면 첫 실행에만 붙인다(다음 실행이 다시 대화형인지 본다).
+                if ($Case.NonInteractive -and ($run -eq 1 -or $Case.NonInteractive -ne 'first')) { $argv += '--non-interactive' }
+                $from = $sim.Out.Count
+                switch ($Case.Cmd) {
+                    'open' { $exits += Invoke-OpenCommand -Argv $argv -Provider $script:SimRoomProvider }
+                    'export' {
+                        $provider = @{ Room = $script:SimRoomProvider; Exporter = $script:SimExporter; Mode = { $global:KitSim.W.Mode }; ConfirmUnverified = { $global:KitSim.W.Confirm } }
+                        $exits += Invoke-ExportCommand -Argv $argv -Provider $provider
+                    }
+                    'send' {
+                        $body = $script:SimMark + '-보낼글'
+                        $file = [System.IO.Path]::Combine($data, 'body.txt')
+                        if ($Case.Via -eq 'stdin') {
+                            $sim.Body = $body
+                            $argv += '--stdin'
+                        }
+                        else {
+                            [System.IO.File]::WriteAllText($file, $body, (New-Object System.Text.UTF8Encoding($false)))
+                            $argv += @('--file', $file)
+                        }
+                        if ($Case.DryRun) { $argv += '--dry-run' }
+                        if (-not $Case.NoYes) { $argv += '--yes' }
+                        $attempt = 'sim-1'; if ($run -eq 2 -and $Case.RetryId) { $attempt = $Case.RetryId }
+                        if (-not $Case.NoId) { $argv += @('--attempt-id', $attempt) }
+                        $exits += Invoke-SendCommand -Argv $argv -Provider $script:SimSend
+                        if (Test-Path -LiteralPath $file) { [System.IO.File]::Delete($file) }
+                    }
                 }
-                'send' {
-                    $body = $script:SimMark + '-보낼글'
-                    $file = [System.IO.Path]::Combine($data, 'body.txt')
-                    if ($Case.Via -eq 'stdin') {
-                        $sim.Body = $body
-                        $argv += '--stdin'
-                    }
-                    else {
-                        [System.IO.File]::WriteAllText($file, $body, (New-Object System.Text.UTF8Encoding($false)))
-                        $argv += @('--file', $file)
-                    }
-                    if ($Case.DryRun) { $argv += '--dry-run' }
-                    if (-not $Case.NoYes) { $argv += '--yes' }
-                    $attempt = 'sim-1'; if ($run -eq 2 -and $Case.RetryId) { $attempt = $Case.RetryId }
-                    if (-not $Case.NoId) { $argv += @('--attempt-id', $attempt) }
-                    $exits += Invoke-SendCommand -Argv $argv -Provider $script:SimSend
-                    if (Test-Path -LiteralPath $file) { [System.IO.File]::Delete($file) }
+                # 호출마다 나온 줄을 따로 남긴다(안내가 호출별로 정확히 한 번인지 본다).
+                [void]$calls.Add(@($sim.Out.ToArray() | Select-Object -Skip $from))
+                if ($run -eq 1 -and $Case.Then) {
+                    & $Case.Then $sim.W
+                    # 재시도 직전 값: 두 번째 호출이 실제로 한 일만 따로 센다.
+                    $base = @{ Opened = $sim.W.RoomOpened; Closed = $sim.W.RoomClosed; Enter = @($sim.W.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count; Out = $sim.Out.Count }
                 }
             }
-            if ($run -eq 1 -and $Case.Then) {
-                & $Case.Then $sim.W
-                # 재시도 직전 값: 두 번째 호출이 실제로 한 일만 따로 센다.
-                $base = @{ Opened = $sim.W.RoomOpened; Closed = $sim.W.RoomClosed; Enter = @($sim.W.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count; Out = $sim.Out.Count }
+            if ($Case.Then) {
+                $result.Retry = @{
+                    Opened = $sim.W.RoomOpened - $base.Opened
+                    Closed = $sim.W.RoomClosed - $base.Closed
+                    Enter  = @($sim.W.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count - $base.Enter
+                    Out    = @($sim.Out.ToArray() | Select-Object -Skip $base.Out)
+                }
             }
         }
-        if ($Case.Then) {
-            $result.Retry = @{
-                Opened = $sim.W.RoomOpened - $base.Opened
-                Closed = $sim.W.RoomClosed - $base.Closed
-                Enter  = @($sim.W.Keys | Where-Object { $_ -ceq 'main:Enter' }).Count - $base.Enter
-                Out    = @($sim.Out.ToArray() | Select-Object -Skip $base.Out)
-            }
-        }
-        $env:KAKAO_NON_INTERACTIVE = $oldEnv
+        finally { $env:KAKAO_NON_INTERACTIVE = $oldEnv }
         $files = Read-SimArtifacts
         $exportsDir = [System.IO.Path]::Combine($data, 'exports')
         $result.Stored = [bool]((Test-Path -LiteralPath $exportsDir) -and @(Get-ChildItem -LiteralPath $exportsDir -Recurse -File -Filter 'latest.txt').Count -gt 0)
         $verify = [System.IO.Path]::Combine($data, 'verify')
         $result.TempLeft = 0; if (Test-Path -LiteralPath $verify) { $result.TempLeft = @(Get-ChildItem -LiteralPath $verify -File).Count }
         $result.Exits = $exits
+        $result.Calls = $calls.ToArray()
         $result.Log = $files.Log
         $result.Other = $files.Other
     }
@@ -436,8 +443,16 @@ function Assert-SimScene($Case) {
         $msgArgs = @(); if ($Case.MsgArgs) { $msgArgs = @($Case.MsgArgs) }
         ($r.Out -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) | Should Be $true
         # 보낸 결과를 모르거나 같은 시도 번호를 반복한 경우, 사람 화면에는 고정 안내 한 줄이 더 나온다(카카오톡에서 직접 확인).
-        if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated', 'send.focusRequired') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡에서 직접 확인' }).Count -ge 1) | Should Be $true }
-        if ($Case.Msg -eq 'focus.required') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행' }).Count) | Should Be 1 }
+        $next = $null
+        if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated', 'send.focusRequired') { $next = '다음: 카카오톡에서 직접 확인' }
+        if ($Case.Msg -eq 'focus.required') { $next = '다음: 카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행' }
+        if ($next) {
+            # 호출별로 센다: 이 문구로 멈춘 호출에는 안내가 정확히 1번, 그 밖의 호출에는 0번.
+            for ($i = 0; $i -lt $r.Calls.Count; $i++) {
+                $want = 0; if (@($r.Calls[$i]) -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) { $want = 1 }
+                @($r.Calls[$i] | Where-Object { $_ -ceq $next }).Count | Should Be $want
+            }
+        }
     }
     if ($Case.Reason) { (@($r.Log | Where-Object { $_.EndsWith('reason=' + $Case.Reason) }).Count -gt 0) | Should Be $true }
     if ($Case.Cmd -eq 'export') { $r.Stored | Should Be ([bool](([string]$Case.Exit).EndsWith('0') -or $Case.Stored)) }
@@ -494,6 +509,9 @@ $SimCommands = @(
 $SimExports = @($SimCommands[2], $SimCommands[3])
 
 Describe '압축 시험(가짜 카카오톡)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     Mock Write-Host { [void]$global:KitSim.Out.Add([string]$Object) }
     # 실제 입력·창·클립보드 함수: 부르면 세고 던진다.
     Mock Get-DefaultInputProvider { $global:KitSim.RealCalls++; throw 'real input' }

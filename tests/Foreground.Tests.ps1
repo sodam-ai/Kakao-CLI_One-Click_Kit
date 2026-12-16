@@ -21,6 +21,9 @@ function New-FakeFgProvider([object[]]$Windows, [int]$StartMs = 0) {
 }
 
 Describe 'Foreground: 카카오톡이 맨 앞이 될 때까지 입력 0 으로 기다린다 (설계서 13.8)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'returns after the window has been in front for 2 seconds in a row, without any guidance when it was already in front' {
         $f = New-FakeFgProvider @(, @(0, 999999))
         $r = Wait-KakaoForeground -Hwnd 20 -Provider $f.Provider
@@ -105,6 +108,9 @@ function New-FakeFrontProvider {
 }
 
 Describe 'Foreground: Wait-KakaoFrontBeforeKey (첫 키 직전, 입력 0)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'does not wait and returns false when raising the window brought it to the front' {
         $f = New-FakeFrontProvider
         (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $false
@@ -162,6 +168,9 @@ Describe 'Foreground: Wait-KakaoFrontBeforeKey (첫 키 직전, 입력 0)' {
 
 # 비대화 모드(--non-interactive, KAKAO_NON_INTERACTIVE=1): 사람을 기다리는 시간만 0 이 된다. 맨 앞 2초 연속 확인은 그대로다.
 Describe 'Foreground: 비대화 모드는 기다리지 않고 종료 8' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'non-interactive: a window that is not in front stops at once with exit 8 (one look, no waiting, no guidance)' {
         $f = New-FakeFgProvider @(, @(200, 999999))
         try {
