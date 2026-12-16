@@ -132,21 +132,32 @@ Describe 'HomeCheck: 판정' {
 Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는다' {
     It '지금·기본 위치가 UNC·네트워크 드라이브·HKCU:·상대 경로·빈 값이면 Test-Path 를 0번 부르고 확인 불가이며 지정 권고를 하지 않는다' {
         $script:looked = 0
+        $script:asked = 0
+        # 속성 조회는 가짜다: 드라이브 루트와 폴더는 평범한 폴더, 키트 자료 항목은 없음.
+        $plain = {
+            param($path)
+            $script:asked++
+            if ((Split-Path -Leaf $path) -in $script:DataItems) { throw (New-Object System.IO.FileNotFoundException) }
+            return [System.IO.FileAttributes]::Directory
+        }
         # 문구 사전이 부품 함수가 있는지 보는 Function:\ 조회는 파일 조회가 아니라서 세지 않는다. 그 밖의 Test-Path 는 모두 센다.
         function Test-Path { param($Path, $LiteralPath) if ([string]$Path -like 'Function:*') { return $true }; $script:looked++; return $false }
         $net = { param($root) [System.IO.DriveType]::Network }
         foreach ($bad in '\\server\share\kit', '//server/share/kit', 'HKCU:\Software\KakaoKit', 'Env:\x', 'relative\kit', 'C:kit', '') {
-            $data = Get-HomeCheckData -CurrentDir $bad -DefaultDir $bad -Custom $true
+            $data = Get-HomeCheckData -CurrentDir $bad -DefaultDir $bad -Custom $true -Attributes $plain
             ($bad + ' ' + ($null -eq $data.currentHasData) + ' ' + ($null -eq $data.defaultHasData)) | Should BeExactly ($bad + ' True True')
             $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
         }
-        $data = Get-HomeCheckData -CurrentDir 'Z:\kit' -DefaultDir 'Z:\default' -Custom $true -DriveType $net
+        $data = Get-HomeCheckData -CurrentDir 'Z:\kit' -DefaultDir 'Z:\default' -Custom $true -DriveType $net -Attributes $plain
         ($null -eq $data.currentHasData -and $null -eq $data.defaultHasData) | Should Be $true
         $script:looked | Should Be 0
-        # 대조: 내 PC 드라이브면 이 가짜 Test-Path 가 실제로 불린다(한글 이름 폴더 포함).
+        $script:asked | Should Be 0
+        # 대조: 내 PC 드라이브면 가짜 속성 조회가 실제로 불린다(한글 이름 폴더 포함).
         $fixed = { param($root) [System.IO.DriveType]::Fixed }
-        $data = Get-HomeCheckData -CurrentDir 'C:\홍길동\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed
-        $script:looked | Should Be 12
+        $data = Get-HomeCheckData -CurrentDir 'C:\홍길동\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $plain
+        # 지금 위치: 루트+두 단계+항목 6 = 9, 기본 위치: 루트+한 단계+항목 6 = 8.
+        $script:asked | Should Be 17
+        $script:looked | Should Be 0
         $data.currentHasData | Should Be $false
         $data.next | Should BeExactly (Get-Msg -Key 'home.advice.set')
     }
@@ -174,6 +185,92 @@ Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는
         $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
         $data = Get-HomeCheckData @source
         (ConvertTo-Json -InputObject $data -Compress) | Should Match '"currentHasData":null,"defaultHasData":null'
+    }
+}
+
+Describe 'HomeCheck: 연결 지점·심볼릭 링크는 따라가지 않는다' {
+    $fixed = { param($root) [System.IO.DriveType]::Fixed }
+    $dirAttr = [System.IO.FileAttributes]::Directory
+    $linkAttr = [System.IO.FileAttributes]'Directory, ReparsePoint'
+
+    It '거치는 단계가 링크(속성 모의)면 그 아래는 속성도 Test-Path 도 조회하지 않고 확인 불가이며 지정 권고를 하지 않는다' {
+        $script:looked = 0
+        function Test-Path { param($Path, $LiteralPath) if ([string]$Path -like 'Function:*') { return $true }; $script:looked++; return $false }
+        foreach ($at in 'C:\', 'C:\base', 'C:\base\link', 'C:\base\link\kit') {
+            $script:seen = New-Object System.Collections.ArrayList
+            $attr = { param($path) [void]$script:seen.Add($path); if ($path -ceq $at) { return $linkAttr }; return $dirAttr }
+            $data = Get-HomeCheckData -CurrentDir 'C:\base\link\kit' -DefaultDir 'C:\base\link\kit' -Custom $true -DriveType $fixed -Attributes $attr
+            ($at + ' ' + ($null -eq $data.currentHasData) + ' ' + ($null -eq $data.defaultHasData)) | Should BeExactly ($at + ' True True')
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+            # 두 번 모두(지금·기본) 링크에서 멈춘다: 마지막 조회가 링크이고 그 아래는 한 번도 없다.
+            $script:seen[$script:seen.Count - 1] | Should BeExactly $at
+            @($script:seen | Where-Object { $_.Length -gt $at.Length }).Count | Should Be 0
+        }
+        $script:looked | Should Be 0
+    }
+
+    It '속성 조회가 실패하면(접근 거부·장치 오류) 그 아래는 조회하지 않고 확인 불가이며, 되짚는 경로는 아예 조회하지 않는다' {
+        foreach ($problem in (New-Object System.UnauthorizedAccessException), (New-Object System.IO.IOException)) {
+            $script:seen = New-Object System.Collections.ArrayList
+            $attr = { param($path) [void]$script:seen.Add($path); if ($path -ceq 'C:\base\closed') { throw $problem }; return $dirAttr }
+            $data = Get-HomeCheckData -CurrentDir 'C:\base\closed\kit' -DefaultDir 'C:\base\closed' -Custom $true -DriveType $fixed -Attributes $attr
+            ($null -eq $data.currentHasData -and $null -eq $data.defaultHasData) | Should Be $true
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+            ($script:seen -join '|') | Should BeExactly 'C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed'
+        }
+        $script:seen = New-Object System.Collections.ArrayList
+        $attr = { param($path) [void]$script:seen.Add($path); return $dirAttr }
+        foreach ($bad in 'C:\base\link\..\kit', 'C:\base\.. \kit', 'C:\base\D:\kit') {
+            ($bad + ' ' + ($null -eq (Test-HomeKitData -Dir $bad -DriveType $fixed -Attributes $attr))) | Should BeExactly ($bad + ' True')
+        }
+        $script:seen.Count | Should Be 0
+    }
+
+    It '자료 항목이 링크거나 속성을 알 수 없으면 따라가지 않고 확인 불가이고, 다른 실제 자료가 있으면 있음이다' {
+        foreach ($item in $script:DataItems) {
+            foreach ($kind in 'link', 'error') {
+                $script:seen = New-Object System.Collections.ArrayList
+                $real = ''
+                $attr = {
+                    param($path)
+                    [void]$script:seen.Add($path)
+                    $leaf = Split-Path -Leaf $path
+                    if ($leaf -ceq $item) { if ($kind -ceq 'error') { throw (New-Object System.UnauthorizedAccessException) }; return $linkAttr }
+                    if ($leaf -in $script:DataItems -and $leaf -cne $real) { throw (New-Object System.IO.FileNotFoundException) }
+                    return $dirAttr
+                }
+                $data = Get-HomeCheckData -CurrentDir 'C:\kit' -DefaultDir 'C:\kit' -Custom $true -DriveType $fixed -Attributes $attr
+                ($item + ' ' + $kind + ' ' + ($null -eq $data.currentHasData)) | Should BeExactly ($item + ' ' + $kind + ' True')
+                $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+                @($script:seen | Where-Object { $_.StartsWith('C:\kit\' + $item + '\') }).Count | Should Be 0
+                $real = @($script:DataItems | Where-Object { $_ -cne $item })[-1]
+                (Test-HomeKitData -Dir 'C:\kit' -DriveType $fixed -Attributes $attr) | Should Be $true
+            }
+        }
+    }
+
+    It '실제 연결 지점(임시 폴더 안, 네트워크 아님) 너머의 자료는 보지 않고 확인 불가다' {
+        Use-HomePair {
+            param($local, $default)
+            $parent = Split-Path -Parent $local
+            $target = [System.IO.Path]::Combine($parent, 'target')
+            New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($target, 'state')) -Force | Out-Null
+            $junction = [System.IO.Path]::Combine($parent, 'junction')
+            $item = [System.IO.Path]::Combine($parent, 'plain', 'state')
+            New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($parent, 'plain')) -Force | Out-Null
+            New-Item -ItemType Junction -Path $junction -Value $target | Out-Null
+            New-Item -ItemType Junction -Path $item -Value $target | Out-Null
+            try {
+                Test-HomeKitData -Dir $target | Should Be $true
+                ($null -eq (Test-HomeKitData -Dir $junction)) | Should Be $true
+                ($null -eq (Test-HomeKitData -Dir ([System.IO.Path]::Combine($junction, 'kit')))) | Should Be $true
+                ($null -eq (Test-HomeKitData -Dir (Split-Path -Parent $item))) | Should Be $true
+            }
+            finally {
+                # 연결 지점만 먼저 지운다(대상 폴더는 그대로). 임시 폴더 정리가 링크를 따라가지 않게.
+                foreach ($path in $junction, $item) { if ([System.IO.Directory]::Exists($path)) { [System.IO.Directory]::Delete($path) } }
+            }
+        }
     }
 }
 
