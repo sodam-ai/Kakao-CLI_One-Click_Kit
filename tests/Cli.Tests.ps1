@@ -453,3 +453,58 @@ Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·
         }
     }
 }
+
+Describe '쓰기가 막힌 환경(읽기 전용 샌드박스)에서도 기본 예외 로드와 동의 판정이 정상 동작한다' {
+    It 'Errors.ps1 은 %TEMP% 에 임시 파일을 쓰는 Add-Type 을 쓰지 않고, 반복 로드에도 예외 타입이 유지된다' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\lib\Errors.ps1'), [System.Text.Encoding]::UTF8)
+        $src | Should Not Match 'Add-Type'
+        . (Join-Path $PSScriptRoot '..\src\lib\Errors.ps1')
+        $t1 = [KakaoKitException]
+        . (Join-Path $PSScriptRoot '..\src\lib\Errors.ps1')
+        $t2 = [KakaoKitException]
+        [object]::ReferenceEquals($t1, $t2) | Should Be $true
+        (New-Object KakaoGuardException 'g') -is [KakaoKitException] | Should Be $true
+        (New-Object KakaoClipboardException 'c') -is [KakaoKitException] | Should Be $true
+    }
+
+    It '임시 폴더(%TEMP%)와 KAKAO_KIT_HOME 쓰기가 막힌 환경에서도 read --json 은 internal.unexpected(3) 대신 consent.required(5)를 낸다' {
+        $tmpRoot = Join-Path $env:TEMP ('kakao-ro-cli-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        $roTemp = Join-Path $tmpRoot 'rotemp'
+        $roHome = Join-Path $tmpRoot 'rohome'
+        New-Item -ItemType Directory -Force -Path $roTemp, $roHome | Out-Null
+        $me = "$env:USERDOMAIN\$env:USERNAME"
+        & icacls $roTemp /deny "${me}:(OI)(CI)(W)" | Out-Null
+        & icacls $roHome /deny "${me}:(OI)(CI)(W)" | Out-Null
+        $oldHome = $env:KAKAO_KIT_HOME; $oldTemp = $env:TEMP; $oldTmp = $env:TMP
+        try {
+            $env:KAKAO_KIT_HOME = $roHome
+            $env:TEMP = $roTemp
+            $env:TMP = $roTemp
+            $cli = Join-Path $PSScriptRoot '..\src\kakao.ps1'
+            $outJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli read --room 테스트방 --json 2>&1
+            $codeJson = $LASTEXITCODE
+            $codeJson | Should Be 5
+            $parsed = (($outJson -join "
+").Trim() | ConvertFrom-Json)
+            $parsed.ok | Should Be $false
+            $parsed.exitCode | Should Be 5
+            $parsed.code | Should BeExactly 'consent.required'
+            $parsed.needsHuman | Should BeExactly 'consent'
+            $outPlain = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli read --room 테스트방 2>&1
+            $LASTEXITCODE | Should Be 5
+            ($outPlain -join "
+") | Should Match '사용 동의'
+            $outRooms = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli rooms list --json 2>&1
+            $LASTEXITCODE | Should Be 0
+            (($outRooms -join "
+").Trim() | ConvertFrom-Json).ok | Should Be $true
+        }
+        finally {
+            if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
+            $env:TEMP = $oldTemp; $env:TMP = $oldTmp
+            & icacls $roTemp /remove:d $me | Out-Null
+            & icacls $roHome /remove:d $me | Out-Null
+            Remove-Item -Recurse -Force $tmpRoot -ErrorAction SilentlyContinue
+        }
+    }
+}
