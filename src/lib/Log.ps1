@@ -13,7 +13,14 @@ function Add-KitWarning {
     )
     if ($script:KitWarnings -cnotcontains $Warning) {
         $script:KitWarnings += $Warning
-        $script:KitWarningEntries += [pscustomobject]@{ Key = [string]$Key; Text = $Warning }
+    }
+    $k = [string]$Key
+    $exists = $false
+    foreach ($e in $script:KitWarningEntries) {
+        if ($e.Key -ceq $k -and $e.Text -ceq $Warning) { $exists = $true; break }
+    }
+    if (-not $exists) {
+        $script:KitWarningEntries += [pscustomobject]@{ Key = $k; Text = $Warning }
     }
 }
 function Get-KitWarnings { return @($script:KitWarnings) }

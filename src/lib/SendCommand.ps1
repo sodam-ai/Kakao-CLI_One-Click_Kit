@@ -134,7 +134,7 @@ function Get-SendAfterAttemptWarnings {
 
 function Write-SendWarnings {
     param([switch]$AfterAttempt)
-    $list = if ($AfterAttempt) { @(Get-SendAfterAttemptWarnings) } else { @(Get-KitWarnings) }
+    $list = @(if ($AfterAttempt) { Get-SendAfterAttemptWarnings } else { Get-KitWarnings })
     foreach ($w in $list) { Write-Host $w }
     Clear-KitWarnings
 }
@@ -261,7 +261,7 @@ $script:SendAfterAttemptCauseMap = @{
     'room.ocrUnavailable'      = 'raw'
     'room.searchNotOpened'     = 'raw'
     'room.openTimeout'         = 'raw'
-    'clip.notSta'              = 'raw'
+    'clip.notSta'              = '클립보드를 사용할 수 없는 실행 환경(비-STA)이라 작업을 진행하지 못했습니다.'
     'clip.setFailed'           = 'raw'
     'export.stopped'           = 'raw'
     'guard.userBusy'           = '키보드나 마우스를 쓰는 중이라 시작하지 못했습니다.'
@@ -279,6 +279,8 @@ $script:SendAfterAttemptCauseMap = @{
     'clip.nonText'             = '클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다.'
     'clip.busy'                = '클립보드를 다른 프로그램이 쓰고 있어 작업하지 못했습니다.'
     'guard.locked'             = '다른 키트 작업이 이미 실행 중입니다.'
+    'room.notAllowed'          = '허용 목록에 없는 방이라 진행하지 않았습니다.'
+    'error.configCorrupt'      = '설정 파일을 읽을 수 없어 작업을 진행하지 못했습니다.'
 }
 
 function Get-SendAfterAttemptLines {
@@ -321,7 +323,7 @@ function Write-SendJsonFailure($ErrorRecord, [int]$Exit) {
     $after = [bool]$ErrorRecord.Exception.Data['kitAfterAttempt']
     $data = if ($after) { New-SendData 'attempt' ([string]$ErrorRecord.Exception.Data['kitAttemptId']) $null } else { New-SendData 'beforeAttempt' $null $null }
     $safe = Get-KitSafeNotice -Exception $ErrorRecord.Exception
-    $notes = if ($after) { @(Get-SendAfterAttemptWarnings) } else { @(Get-KitWarnings) }
+    $notes = @(if ($after) { Get-SendAfterAttemptWarnings } else { Get-KitWarnings })
     Clear-KitWarnings
     $p = @{ Key = $safe.Key; Json = $true; Message = $safe.Text; Exit = $Exit; Warnings = $notes; Data = $data }
     if ($after) {
@@ -377,7 +379,7 @@ function Invoke-SendCommand {
         $res = Send-KakaoMessage @params
         $isAfterStatus = ($res.Status -cne 'preview')
         if ($Json) {
-            $notes = if ($isAfterStatus) { @(Get-SendAfterAttemptWarnings) } else { @(Get-KitWarnings) }
+            $notes = @(if ($isAfterStatus) { Get-SendAfterAttemptWarnings } else { Get-KitWarnings })
             Clear-KitWarnings
             switch ($res.Status) {
                 'preview' { return (Write-InfoJson -Code 0 -Data (New-SendData 'beforeAttempt' $null 'preview') -Warnings $notes -Retry 'same') }
@@ -406,8 +408,9 @@ function Invoke-SendCommand {
         $after = [bool]$_.Exception.Data['kitAfterAttempt']
         Write-SendWarnings -AfterAttempt:$after
         if ($after) {
-            $cause = if ($o.Stdin) { (Get-KitSafeNotice -Exception $_.Exception).Text } else { $_.Exception.Message }
-            Write-SendAfterAttempt -Cause $cause -Key ([string]$_.Exception.Data['kitReason'])
+            $safe = Get-KitSafeNotice -Exception $_.Exception
+            $cause = if ($o.Stdin) { $safe.Text } else { $_.Exception.Message }
+            Write-SendAfterAttempt -Cause $cause -Key $safe.Key
             return [int]$_.Exception.ExitCode
         }
         if ($o.Stdin) {

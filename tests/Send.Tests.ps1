@@ -2349,23 +2349,25 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
     It '허용 목록의 모든 원인·경고 키는 Messages 에 있고, 노출 문구에 재시도·파일 삭제 권고가 없다' {
         $script:SendAfterAttemptCauseMap.Count | Should BeGreaterThan 0
         @($script:SendAfterAttemptAllowedWarningKeys).Count | Should BeGreaterThan 0
-        $forbidden = '다시\s*(해|하세요|실행하세요|실행해|시도|하려면)|파일을\s*지우고'
+        # '다시 보내지 마세요' 같은 금지 안내는 허용하고, '다시' 없는 실행·시도·삭제 권고('실행해 주세요' 등)까지 모두 잡는다.
+        $prohibition = '다시\s*보내지\s*마세요|다시\s*실행하지\s*마세요|실행하지\s*마세요|시도하지\s*마세요|지우지\s*마세요'
+        $forbidden = '다시\s*(해|하세요|실행|시도|하려면)|실행해\s*주세요|실행하세요|시도해\s*주세요|시도하세요|재실행|재시도|파일을\s*지우고|지워\s*주세요|지우세요|삭제해\s*주세요|삭제하세요'
         foreach ($k in $script:SendAfterAttemptCauseMap.Keys) {
             $script:KitMessages.ContainsKey($k) | Should Be $true
             $mapped = [string]$script:SendAfterAttemptCauseMap[$k]
             $shown = if ($mapped -ceq 'raw') { Get-Msg -Key $k -FormatArgs @('비공개', '비공개', '비공개', '비공개', '비공개') } else { $mapped }
             [string]::IsNullOrWhiteSpace($shown) | Should Be $false
-            ($shown -match $forbidden) | Should Be $false
+            (($shown -replace $prohibition, '') -match $forbidden) | Should Be $false
         }
         foreach ($k in $script:SendAfterAttemptAllowedWarningKeys) {
             $script:KitMessages.ContainsKey($k) | Should Be $true
             $shown = Get-Msg -Key $k
             [string]::IsNullOrWhiteSpace($shown) | Should Be $false
-            ($shown -match $forbidden) | Should Be $false
+            (($shown -replace $prohibition, '') -match $forbidden) | Should Be $false
         }
         $fallback = Get-Msg -Key 'send.afterAttempt.unknownWarning'
         [string]::IsNullOrWhiteSpace($fallback) | Should Be $false
-        ($fallback -match $forbidden) | Should Be $false
+        (($fallback -replace $prohibition, '') -match $forbidden) | Should Be $false
     }
 
     It '번호 저장 뒤 guard.userBusy·send.stateUnusable 등 재시도·삭제 권고가 든 원인은 사람 화면과 JSON 모두 전용 안전 문구로 바뀐다' {
@@ -2379,7 +2381,10 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                 @{ Key = 'send.draftRecheck'; Args = @(); Expect = '붙여넣기 직전에 입력란이 비어 있는지 다시 확인하지 못해 보내지 않았습니다. 아무것도 보내지 않았습니다.' },
                 @{ Key = 'send.keyTooLate'; Args = @(); Expect = '키를 보내기 전 준비가 25초를 넘겨 보내지 않았습니다(늦게 보내면 같은 글이 중복될 수 있어서). 아무것도 보내지 않았습니다.' },
                 @{ Key = 'clip.nonText'; Args = @(); Expect = '클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다.' },
-                @{ Key = 'clip.busy'; Args = @(); Expect = '클립보드를 다른 프로그램이 쓰고 있어 작업하지 못했습니다.' }
+                @{ Key = 'clip.busy'; Args = @(); Expect = '클립보드를 다른 프로그램이 쓰고 있어 작업하지 못했습니다.' },
+                @{ Key = 'clip.notSta'; Args = @(); Expect = '클립보드를 사용할 수 없는 실행 환경(비-STA)이라 작업을 진행하지 못했습니다.' },
+                @{ Key = 'room.notAllowed'; Args = @('비밀방이름'); Expect = '허용 목록에 없는 방이라 진행하지 않았습니다.' },
+                @{ Key = 'error.configCorrupt'; Args = @('C:\secret\config.json'); Expect = '설정 파일을 읽을 수 없어 작업을 진행하지 못했습니다.' }
             )
             $n = 0
             foreach ($c in $cases) {
@@ -2396,7 +2401,7 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                     $text = if ($jsonMode) { [string]$cap.Json.error } else { $cap.Lines -join "`n" }
                     $text | Should Match ([regex]::Escape($c.Expect))
                     $text | Should Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
-                    $text | Should Not Match '다시\s*(해|하세요|실행하세요|실행해|시도|하려면)|파일을\s*지우고|C:\\secret'
+                    $text | Should Not Match '다시\s*(해|하세요|실행하세요|실행해|시도|하려면)|실행해\s*주세요|실행하세요|파일을\s*지우고|C:\\secret|비밀방이름'
                     Save-SendUnresolved -Entries @()
                 }
             }
@@ -2437,7 +2442,7 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
             [System.IO.File]::WriteAllText($msgFile, '허용경고시험', (New-Object System.Text.UTF8Encoding($false)))
             $warnKeys = @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'send.enterTooLate')
             $step = 0
-            foreach ($mode in @('throw', 'unknown')) {
+            foreach ($mode in @('throw', 'unknown', 'confirmed')) {
                 foreach ($jsonMode in @($false, $true)) {
                     $step++
                     $f = New-FakeSendProvider
@@ -2452,17 +2457,18 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                         }
                     }
                     else {
+                        $retVal = ($mode -eq 'confirmed')
                         $f.Provider.VerifySent = {
                             param($r, $t, $a, $s, $b)
                             foreach ($wk in @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'send.enterTooLate')) {
                                 Add-KitWarning -Warning (Get-Msg -Key $wk) -Key $wk
                             }
-                            return $false
-                        }
+                            return $retVal
+                        }.GetNewClosure()
                     }
                     $argv = @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "k077a-wok-$mode-$jsonMode")
                     $cap = Invoke-K077Send -Argv $argv -Provider $f.Provider -JsonMode $jsonMode
-                    $cap.Code | Should Be 2
+                    $cap.Code | Should Be $(if ($mode -eq 'confirmed') { 0 } else { 2 })
                     $list = if ($jsonMode) { @($cap.Json.warnings) } else { @($cap.Lines) }
                     foreach ($wk in $warnKeys) { ($list -ccontains (Get-Msg -Key $wk)) | Should Be $true }
                     ($list -ccontains (Get-Msg -Key 'send.afterAttempt.unknownWarning')) | Should Be $false
@@ -2480,7 +2486,7 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
             $fallback = Get-Msg -Key 'send.afterAttempt.unknownWarning'
             $allowed = Get-Msg -Key 'clip.restoreFailed'
             $step = 0
-            foreach ($mode in @('throw', 'unknown')) {
+            foreach ($mode in @('throw', 'unknown', 'confirmed')) {
                 foreach ($jsonMode in @($false, $true)) {
                     $step++
                     $f = New-FakeSendProvider
@@ -2495,17 +2501,18 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                         }
                     }
                     else {
+                        $retVal = ($mode -eq 'confirmed')
                         $f.Provider.VerifySent = {
                             param($r, $t, $a, $s, $b)
                             Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') -Key 'clip.restoreFailed'
                             Add-KitWarning -Warning '미등록 경고 A: 다시 실행하세요' -Key 'custom.warnA'
                             Add-KitWarning -Warning '키 없는 경고 B: 다시 시도하세요'
-                            return $false
-                        }
+                            return $retVal
+                        }.GetNewClosure()
                     }
                     $argv = @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "k077a-wunk-$mode-$jsonMode")
                     $cap = Invoke-K077Send -Argv $argv -Provider $f.Provider -JsonMode $jsonMode
-                    $cap.Code | Should Be 2
+                    $cap.Code | Should Be $(if ($mode -eq 'confirmed') { 0 } else { 2 })
                     $list = if ($jsonMode) { @($cap.Json.warnings) } else { @($cap.Lines) }
                     ($list -ccontains $allowed) | Should Be $true
                     (@($list | Where-Object { $_ -ceq $fallback })).Count | Should Be 1
@@ -2516,19 +2523,92 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
         }
     }
 
-    It 'Add-KitWarning 은 -Key 생략 하위 호환을 유지하고 Get-KitWarningEntries 로 키와 문구를 함께 돌려준다' {
+    It 'Add-KitWarning 은 -Key 생략 하위 호환을 유지하고 같은 글이라도 키·글 쌍을 보존하며 기존 목록은 글 중복만 제거한다' {
         Clear-KitWarnings
         try {
+            $sameText = Get-Msg -Key 'clip.restoreFailed'
+            Add-KitWarning -Warning $sameText -Key 'custom.unlisted'
+            Add-KitWarning -Warning $sameText -Key 'clip.restoreFailed'
+            Add-KitWarning -Warning $sameText -Key 'clip.restoreFailed'
             Add-KitWarning -Warning '키 없는 경고'
-            Add-KitWarning -Warning '키 있는 경고' -Key 'warn.logFailed'
             @(Get-KitWarnings).Count | Should Be 2
             $entries = @(Get-KitWarningEntries)
-            $entries.Count | Should Be 2
-            $entries[0].Key | Should Be ''
-            $entries[0].Text | Should Be '키 없는 경고'
-            $entries[1].Key | Should Be 'warn.logFailed'
-            $entries[1].Text | Should Be '키 있는 경고'
+            $entries.Count | Should Be 3
+            $entries[0].Key | Should Be 'custom.unlisted'
+            $entries[1].Key | Should Be 'clip.restoreFailed'
+            $entries[2].Key | Should Be ''
+            # 번호 저장 뒤 허용 경고는 미등록 키가 먼저 같은 글로 들어왔어도 숨겨지지 않는다.
+            $afterList = @(Get-SendAfterAttemptWarnings)
+            ($afterList -ccontains $sameText) | Should Be $true
+            ($afterList -ccontains (Get-Msg -Key 'send.afterAttempt.unknownWarning')) | Should Be $true
         }
         finally { Clear-KitWarnings }
+    }
+
+    It '경고가 0개인 성공(preview·confirmed)과 실패(throw·unknown) JSON 원문에는 warnings 가 빈 배열([])로 직렬화된다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'k077a-nowarn.txt'
+            [System.IO.File]::WriteAllText($msgFile, '경고없음시험', (New-Object System.Text.UTF8Encoding($false)))
+            $step = 0
+            foreach ($case in @('preview', 'confirmed', 'unknown', 'throw')) {
+                $step++
+                $f = New-FakeSendProvider
+                $f.Now = $f.Now.AddSeconds($step * 120)
+                if ($case -eq 'confirmed') { $f.Verify = $true }
+                elseif ($case -eq 'unknown') { $f.Verify = $false }
+                elseif ($case -eq 'throw') { $f.OpenThrows = New-KitError -Key 'send.alreadyOpen' -ExitCode 2 }
+                $argv = if ($case -eq 'preview') {
+                    @('--room', '테스트방', '--file', $msgFile, '--dry-run')
+                }
+                else {
+                    @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "k077a-nw-$case")
+                }
+                $cap = Invoke-K077Send -Argv $argv -Provider $f.Provider -JsonMode $true
+                $cap.Lines[0] | Should Match '"warnings":\[\]'
+                Save-SendUnresolved -Entries @()
+            }
+        }
+    }
+
+    It '번호 저장 뒤 저장 창 멈춤(save-dialog-missing 등 Stop-Export 짧은 코드)은 --stdin 여부와 관계없이 사람 화면과 JSON 모두 export.stopped 원인을 유지한다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'k077a-expstop.txt'
+            [System.IO.File]::WriteAllText($msgFile, '저장창멈춤시험', (New-Object System.Text.UTF8Encoding($false)))
+            $stopMsg = Get-Msg -Key 'export.stopped' -FormatArgs @('save-dialog-missing')
+            $step = 0
+            foreach ($jsonMode in @($false, $true)) {
+                foreach ($useStdin in @($false, $true)) {
+                    $step++
+                    $f = New-FakeSendProvider
+                    $f.Now = $f.Now.AddSeconds($step * 120)
+                    $err = New-Object KakaoKitException $stopMsg, 2
+                    $err.Data['kitReason'] = 'save-dialog-missing'
+                    $f.OpenThrows = $err
+                    $attempt = "k077a-exp-$jsonMode-$useStdin"
+                    if ($useStdin) {
+                        $oldIn = [Console]::In
+                        $sr = New-Object System.IO.StringReader '저장창멈춤본문'
+                        try {
+                            [Console]::SetIn($sr)
+                            $cap = Invoke-K077Send -Argv @('--room', '테스트방', '--stdin', '--yes', '--attempt-id', $attempt) -Provider $f.Provider -JsonMode $jsonMode
+                        }
+                        finally {
+                            [Console]::SetIn($oldIn)
+                            $sr.Dispose()
+                        }
+                    }
+                    else {
+                        $cap = Invoke-K077Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', $attempt) -Provider $f.Provider -JsonMode $jsonMode
+                    }
+                    $cap.Code | Should Be 2
+                    $text = if ($jsonMode) { [string]$cap.Json.error } else { $cap.Lines -join "`n" }
+                    $text | Should Match ([regex]::Escape($stopMsg))
+                    $text | Should Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
+                    Save-SendUnresolved -Entries @()
+                }
+            }
+        }
     }
 }
