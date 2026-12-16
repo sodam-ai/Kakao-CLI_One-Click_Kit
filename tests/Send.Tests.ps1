@@ -67,6 +67,8 @@ function Invoke-SendAt {
     if ($Caller -eq 'ai') { $p.AttemptId = $(if ($AttemptId) { $AttemptId } else { 'ai-' + [guid]::NewGuid().ToString('N').Substring(0, 8) }) }
     $err = $null; $res = $null
     try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
+    # 명령 계층이 확인됨 결과를 화면에 낸 뒤 하는 일(이 시도의 미해결 표시 지우기)을 흉내 낸다.
+    if ($null -ne $res -and $res.Status -ceq 'confirmed') { Clear-SendUnresolvedAfterOutput -Mark $res.UnresolvedMark -AttemptId $res.AttemptId }
     return [pscustomobject]@{ F = $f; Error = $err; Result = $res }
 }
 # 같은 글 90초 거절은 종료 코드와 이유를 함께 확인한다: 코드만 보면 다른 확인(2초 간격 등)에서 멈춰도 통과하고, 문구만 보면 종료 코드가 바뀌어도 통과한다.
@@ -1307,7 +1309,8 @@ Describe 'Send: 입력란을 읽어서 초안이 보이면 멈춘다 (UI 자동�
                 $f2 = New-FakeSendProvider
                 $f2.Now = $f.Now.AddMinutes(2)
                 $f2.InputState = $state
-                (Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text 'hi' -Yes -AttemptId ('ok-' + $state) -Provider $f2.Provider).Sent | Should Be $true
+                ($r2 = Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text 'hi' -Yes -AttemptId ('ok-' + $state) -Provider $f2.Provider).Sent | Should Be $true
+                Clear-SendUnresolvedAfterOutput -Mark $r2.UnresolvedMark -AttemptId $r2.AttemptId
                 $f3 = New-FakeSendProvider
                 $f3.InputState = $state
                 (Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '표시없음' -Text 'hi' -Yes -AttemptId ('no-' + $state) -Provider $f3.Provider }).ExitCode | Should Be 6
@@ -1626,7 +1629,8 @@ Describe 'Send: 잠금 해제 뒤에도 각 가드가 그대로 막는다 (K-071
             (Get-SendInputCalls $f0).Count | Should Be 0
             # 첫 보내기는 성공한다(가짜 입력).
             $f1 = New-UnlockedSendProvider
-            (Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '첫 글' -Yes -AttemptId 'unlock-1' -Provider $f1.Provider).Sent | Should Be $true
+            ($r1 = Send-KakaoMessage -Caller 'ai' -Room 'AI방' -Text '첫 글' -Yes -AttemptId 'unlock-1' -Provider $f1.Provider).Sent | Should Be $true
+            Clear-SendUnresolvedAfterOutput -Mark $r1.UnresolvedMark -AttemptId $r1.AttemptId
             # 1초 뒤: 2초 간격에 걸린다.
             $f2 = New-UnlockedSendProvider
             $f2.Now = $f1.Now.AddSeconds(1)

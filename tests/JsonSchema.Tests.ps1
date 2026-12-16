@@ -1,6 +1,6 @@
 ﻿# --json 출력 모양과 docs\ai\json-schema.md 가 같은지 본다. 카카오톡·실제 PATH·레지스트리를 건드리지 않는다(가짜 제공자, 임시 KAKAO_KIT_HOME, 없는 시험 전용 키).
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Config', 'Log', 'Manifest', 'Clip', 'InputProbe', 'Status', 'Room', 'Foreground', 'Verify', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ErrorCodes', 'Help', 'Uninstall', 'PathRegistry', 'ExportCommand', 'OpenCommand')
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Manifest', 'Clip', 'InputProbe', 'Status', 'Room', 'Foreground', 'Verify', 'Parse', 'Export', 'Search', 'Exporter', 'Send', 'InfoCommands', 'Consent', 'ErrorCodes', 'Help', 'Uninstall', 'PathRegistry', 'ExportCommand', 'OpenCommand', 'SendCommand')
 . (Join-Path $here '_Load.ps1')
 
 # open·export 의 가짜 카카오톡은 그 명령 시험의 것을 그대로 쓴다(함수 정의와 값만 가져오고 시험은 돌리지 않는다).
@@ -12,6 +12,10 @@ foreach ($source in 'OpenCommand.Tests.ps1', 'ExportCommand.Tests.ps1') {
         } | ForEach-Object { $_.Extent.Text }) -join "`n"
     . ([scriptblock]::Create($text))
 }
+
+# send 의 가짜 카카오톡은 보내기 시험의 제공자 함수 하나만 가져온다.
+$sendAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'Send.Tests.ps1'), [ref]$null, [ref]$null)
+. ([scriptblock]::Create((@($sendAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -ceq 'New-FakeSendProvider' })[0].Extent.Text)))
 
 $SchemaFile = Join-Path $kitRoot 'docs\ai\json-schema.md'
 # 문서의 "### <이름>" 절 아래 표 행(| `필드` | 형 | 설명 |)을 읽는다. 순서를 지킨다.
@@ -103,6 +107,17 @@ function Get-ExportSample {
     Invoke-XJson @('테스트방') $f.Provider
 }
 
+function Get-SendSample {
+    Set-SchemaHome
+    Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @([pscustomobject]@{ name = $SecretRoom; type = 'open'; verified = $true; canRead = $true; canSend = $true; selfOnly = $true; aiRead = $false; aiSend = $true; noDraft = $true }) })
+    $file = Join-Path $TestDrive 'send.txt'
+    [System.IO.File]::WriteAllText($file, $SecretBody, (New-Object System.Text.UTF8Encoding($false)))
+    $f = New-FakeSendProvider
+    $f.Verify = $true
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    Invoke-Captured { Invoke-SendCommand -Argv @('--room', $SecretRoom, '--file', $file, '--attempt-id', 'schema-1', '--yes') -Provider $f.Provider -Json }
+}
+
 # 명령 이름(문서의 절 이름) -> 표본을 만드는 방법. 각 표본은 새 임시 폴더에서 돌린다.
 $SampleMakers = [ordered]@{
     'version'        = { Invoke-Router @('version', '--json') }
@@ -118,6 +133,7 @@ $SampleMakers = [ordered]@{
     'export'         = { Get-ExportSample }
     'login'          = { Invoke-Router @('login', '--json') }
     'update'         = { Invoke-Router @('update', '--json') }
+    'send'           = { Get-SendSample }
 }
 function Test-DataMatchesDoc([string]$Name) {
     $doc = Read-SchemaDoc
@@ -162,6 +178,7 @@ Describe 'json-schema: 문서의 필드 목록·순서·형이 실제 출력과 
     It 'export' { Test-DataMatchesDoc 'export' }
     It 'login' { Test-DataMatchesDoc 'login' }
     It 'update' { Test-DataMatchesDoc 'update' }
+    It 'send' { Test-DataMatchesDoc 'send' }
 
     It '멈춤 봉투도 같은 최상위 키 순서이고 data 는 null 이다' {
         $doc = Read-SchemaDoc

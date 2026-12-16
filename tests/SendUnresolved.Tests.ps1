@@ -1,0 +1,495 @@
+﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$libs = @('Win32', 'Guard', 'Config', 'Log', 'Manifest', 'Clip', 'Status', 'Room', 'Verify', 'Send', 'SendCommand', 'Consent', 'Errors', 'ErrorCodes', 'Help')
+. (Join-Path $here '_Load.ps1')
+
+# 방별 미해결 시도 표시(state\send-unresolved.json), 사람 전용 해제(send resolve), send --json.
+# 가짜 제공자와 임시 KAKAO_KIT_HOME 만 쓴다. 실제 카카오톡·PATH·레지스트리를 건드리지 않는다.
+$sendAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'Send.Tests.ps1'), [ref]$null, [ref]$null)
+. ([scriptblock]::Create((@($sendAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -ceq 'New-FakeSendProvider' })[0].Extent.Text)))
+
+$uBase = [datetime]::SpecifyKind([datetime]'2026-11-13T09:00:00', [System.DateTimeKind]::Utc)
+$Room = '표식방'
+$Other = '다른방'
+$UText = '본문표식글'
+
+function New-URoom([string]$Name) { [pscustomobject]@{ name = $Name; type = 'open'; verified = $true; canRead = $true; canSend = $true; selfOnly = $true; aiRead = $false; aiSend = $true; noDraft = $true } }
+function Set-URooms { Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @((New-URoom $Room), (New-URoom $Other)) }) }
+function New-UFake([double]$Seconds) {
+    $f = New-FakeSendProvider
+    $f.Verify = $true
+    $f.Now = $uBase.AddSeconds($Seconds)
+    return $f
+}
+# 보내기 한 번. 표시는 지우지 않는다(출력 뒤 지우기는 명령 계층의 일이라 따로 본다).
+function Send-U {
+    param([double]$Seconds, [string]$Id, [string]$To = $Room, [string]$Text = $UText, [string]$Caller = 'ai', $Fake)
+    $f = if ($Fake) { $Fake } else { New-UFake $Seconds }
+    $p = @{ Caller = $Caller; Room = $To; Text = $Text; Yes = $true; Provider = $f.Provider }
+    if ($Id) { $p.AttemptId = $Id }
+    $err = $null; $res = $null
+    try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
+    return [pscustomobject]@{ F = $f; Error = $err; Result = $res }
+}
+function Get-UReason($r) { if ($null -eq $r.Error) { return '' } return [string]$r.Error.Data['kitReason'] }
+function Get-UKeys($f) { return @($f.Calls | Where-Object { $_ -like 'Open:*' -or $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' }).Count }
+function Get-UStatePath { return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json') }
+function Get-UFileText([string]$Path) { if (Test-Path -LiteralPath $Path -PathType Leaf) { return [System.IO.File]::ReadAllText($Path) } return '(none)' }
+function Get-UFiles { return (Get-UFileText (Get-UStatePath)) + '|' + (Get-UFileText (Get-SendUnresolvedPath)) }
+function Add-UMark([string]$Id, [string]$To) {
+    $all = @(Read-SendUnresolved)
+    $new = [pscustomobject]@{ Id = $Id; Room = (Get-SendRoomKey -Room $To); At = '2026-11-13T09:00:00.0000000Z'; Mark = [guid]::NewGuid().ToString('N') }
+    Save-SendUnresolved -Entries (@($all) + $new)
+    return $new.Mark
+}
+function Get-URoomMarks([string]$To) { $k = Get-SendRoomKey -Room $To; return @(@(Read-SendUnresolved) | Where-Object { $_.Room -ceq $k } | ForEach-Object { $_.Mark }) }
+function Get-ULog { return ((Get-TestLogLines) -join "`n") }
+function New-UBodyFile {
+    $file = Join-Path $TestDrive 'body.txt'
+    [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
+    return $file
+}
+# 명령 계층을 부르고 사람 화면 글과 종료 코드를 받는다.
+function Invoke-UScreen([string[]]$Argv, $Provider) {
+    $all = if ($Provider) { @(Invoke-SendCommand -Argv $Argv -Provider $Provider 6>&1) } else { @(Invoke-SendCommand -Argv $Argv 6>&1) }
+    return [pscustomobject]@{ Exit = $all[-1]; Text = (@($all | Select-Object -First ($all.Count - 1) | ForEach-Object { [string]$_ }) -join "`n") }
+}
+function Invoke-UCaptured([scriptblock]$Run) {
+    $oldOut = [Console]::Out; $oldErr = [Console]::Error
+    $out = New-Object IO.StringWriter; $err = New-Object IO.StringWriter
+    try { [Console]::SetOut($out); [Console]::SetError($err); $all = @(& $Run 6>$null) }
+    finally { [Console]::SetOut($oldOut); [Console]::SetError($oldErr) }
+    return [pscustomobject]@{ Exit = $all[-1]; Out = $out.ToString().Trim(); Json = ($out.ToString().Trim() | ConvertFrom-Json) }
+}
+function Invoke-UJson([string[]]$Argv, $Provider) {
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    Invoke-UCaptured { Invoke-SendCommand -Argv $Argv -Provider $Provider -Json }
+}
+function Invoke-URouter([string[]]$Argv) {
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    Invoke-UCaptured { Invoke-KakaoCommand -Argv $Argv }
+}
+
+Describe 'SendUnresolved: 표시를 쓰는 때와 막는 범위' {
+    It 'the mark is on disk before the attempt number is first saved, and holds a room fingerprint only (no room name, no text)' {
+        Use-TempHome {
+            Set-URooms
+            $script:seenAtFirstSave = $null
+            $realSave = ${function:Save-SendState}
+            function Save-SendState { param($LastAttemptUtc, $Entries) if ($null -eq $script:seenAtFirstSave) { $script:seenAtFirstSave = @(Read-SendUnresolved).Count }; & $realSave -LastAttemptUtc $LastAttemptUtc -Entries $Entries }
+            $f = New-UFake 0
+            $f.Verify = $false
+            (Send-U 0 'u-1' -Fake $f).Result.Status | Should Be 'unknown'
+            $script:seenAtFirstSave | Should Be 1
+            $marks = @(Read-SendUnresolved)
+            $marks.Count | Should Be 1
+            $marks[0].Id | Should BeExactly 'u-1'
+            $marks[0].Room | Should BeExactly (Get-SendRoomKey -Room $Room)
+            $marks[0].Mark | Should Match '\A[0-9a-f]{32}\z'
+            $raw = Get-UFileText (Get-SendUnresolvedPath)
+            $raw | Should Not Match ([regex]::Escape($Room))
+            $raw | Should Not Match $UText
+            (Get-UFileText (Join-Path (Get-KitPaths).DataDir 'manifest.json')) | Should Match 'send-unresolved'
+        }
+    }
+
+    It 'every unfinished outcome closes the room to AI: 91 seconds later a new number gets unresolvedAttempt, no key, both files unchanged' {
+        foreach ($case in 'notVerified', 'inputInterrupted', 'alreadyOpen', 'draftFound') {
+            Use-TempHome {
+                Set-URooms
+                $f = New-UFake 0
+                if ($case -eq 'notVerified') { $f.Verify = $false }
+                if ($case -eq 'inputInterrupted') { $f.PasteThrows = $true }
+                if ($case -eq 'alreadyOpen') { $f.OpenedByKit = $false }
+                if ($case -eq 'draftFound') { $f.InputState = 'draft' }
+                [void](Send-U 0 'u-1' -Fake $f)
+                @(Get-URoomMarks $Room).Count | Should Be 1
+                $before = Get-UFiles
+                $next = Send-U 91 'u-2'
+                ($case + ' ' + (Get-UReason $next)) | Should Be ($case + ' send.unresolvedAttempt')
+                $next.Error.ExitCode | Should Be 2
+                (Get-UKeys $next.F) | Should Be 0
+                (Get-UFiles) | Should BeExactly $before
+            }
+        }
+    }
+
+    It 'age and count do not open it, and the number held by the mark cannot be reused in another room after it left the 100-entry record' {
+        Use-TempHome {
+            Set-URooms
+            $f = New-UFake 0
+            $f.Verify = $false
+            [void](Send-U 0 'u-old' -Fake $f)
+            $entries = @(1..101 | ForEach-Object { [pscustomobject]@{ Id = ('fill-' + $_); Key = $null; At = $null } })
+            Save-SendState -LastAttemptUtc $uBase.AddSeconds(10) -Entries $entries
+            (Get-UFileText (Get-UStatePath)) | Should Not Match 'u-old'
+            (Get-UReason (Send-U 300000 'u-old')) | Should Be 'send.unresolvedAttempt'
+            (Get-UReason (Send-U 300000 'u-new')) | Should Be 'send.unresolvedAttempt'
+            $elsewhere = Send-U 300000 'u-old' -To $Other
+            (Get-UReason $elsewhere) | Should Be 'send.attemptRepeated'
+            (Get-UKeys $elsewhere.F) | Should Be 0
+        }
+    }
+
+    It 'other rooms and a person are not locked: another room still sends, a --human send to the marked room still goes' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            (Send-U 10 'u-2' -To $Other).Result.Status | Should Be 'confirmed'
+            (Send-U 200 -Caller 'human').Result.Status | Should Be 'confirmed'
+            @(Get-URoomMarks $Room).Count | Should Be 2
+        }
+    }
+
+    It 'a preview and every stop before the save write no mark' {
+        Use-TempHome {
+            Set-URooms
+            $f = New-UFake 0
+            (Send-KakaoMessage -Caller 'ai' -Room $Room -Text $UText -DryRun -Provider $f.Provider).Status | Should Be 'preview'
+            { Send-KakaoMessage -Caller 'ai' -Room $Room -Text $UText -AttemptId 'u-1' -Provider $f.Provider } | Should Throw
+            $locked = New-UFake 0
+            $locked.LockHeld = $false
+            (Get-UReason (Send-U 0 'u-1' -Fake $locked)) | Should Be 'send.lockNotHeld'
+            (Test-Path -LiteralPath (Get-SendUnresolvedPath)) | Should Be $false
+        }
+    }
+
+    It 'a mark without a saved number, a broken file, an unknown field or a leftover temp file stop before any key (AI and human)' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-crash' $Room)
+            (Get-UReason (Send-U 0 'u-2')) | Should Be 'send.unresolvedAttempt'
+            $path = Get-SendUnresolvedPath
+            $good = [System.IO.File]::ReadAllText($path)
+            foreach ($bad in '{', '{"schemaVersion":2,"unresolved":[]}', $good.Replace('"mark"', '"Mark"'), '{"schemaVersion":1,"unresolved":[{"id":"a","room":"x","at":"y","mark":"z"}]}') {
+                [System.IO.File]::WriteAllText($path, $bad)
+                foreach ($caller in 'ai', 'human') {
+                    $r = Send-U 0 'u-3' -Caller $caller
+                    (Get-UReason $r) | Should Be 'send.stateUnusable'
+                    (Get-UKeys $r.F) | Should Be 0
+                }
+                (Test-Path -LiteralPath (Get-UStatePath)) | Should Be $false
+            }
+            Remove-Item -LiteralPath $path
+            [System.IO.File]::WriteAllText($path + '.tmp', $good)
+            (Get-UReason (Send-U 0 'u-4')) | Should Be 'send.stateUnusable'
+        }
+    }
+
+    It 'when the mark cannot be written there is no key and no attempt number save' {
+        Use-TempHome {
+            Set-URooms
+            New-Item -ItemType Directory -Path ((Get-SendUnresolvedPath) + '.tmp') -Force | Out-Null
+            function Read-SendUnresolved { return @() }
+            $r = Send-U 0 'u-1'
+            (Get-UReason $r) | Should Be 'send.stateUnusable'
+            $r.Error.Data['kitAfterAttempt'] | Should BeNullOrEmpty
+            (Get-UKeys $r.F) | Should Be 0
+            (Test-Path -LiteralPath (Get-UStatePath)) | Should Be $false
+        }
+    }
+
+    It 'current limit: an older record without a mark does not lock the room (a new number passes, an old number stays refused)' {
+        Use-TempHome {
+            Set-URooms
+            Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'old-1'; Key = $null; At = $null })
+            (Get-UReason (Send-U 100 'old-1')) | Should Be 'send.attemptRepeated'
+            (Send-U 100 'new-1').Result.Status | Should Be 'confirmed'
+        }
+    }
+}
+
+Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
+    It 'confirmed and delivered clears its own mark; the next send meets only the existing guards' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            function Test-KitStdoutDelivered { return $true }
+            $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
+            $s.Exit | Should Be 0
+            @(Read-SendUnresolved).Count | Should Be 0
+            (Get-UReason (Send-U 10 'u-2')) | Should Be 'send.sameTextRecent'
+            (Send-U 91 'u-3').Result.Status | Should Be 'confirmed'
+        }
+    }
+
+    It 'confirmed but not delivered keeps the mark, so the next AI send is refused' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            function Test-KitStdoutDelivered { return $false }
+            (Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider).Exit | Should Be 0
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            (Get-UReason (Send-U 91 'u-2')) | Should Be 'send.unresolvedAttempt'
+        }
+    }
+
+    It 'the delivery check is true for a redirected stdout and false once the reader has closed the pipe' {
+        $work = Join-Path $TestDrive ('probe-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $work | Out-Null
+        $child = Join-Path $work 'child.ps1'
+        $lib = Join-Path $kitRoot 'src\lib\SendCommand.ps1'
+        [System.IO.File]::WriteAllText($child, "param([string]`$Out)`r`n. '$lib'`r`nStart-Sleep -Milliseconds 1500`r`n[Console]::Out.WriteLine('x')`r`n[System.IO.File]::WriteAllText(`$Out, [string](Test-KitStdoutDelivered))`r`n", (New-Object System.Text.UTF8Encoding($true)))
+        foreach ($close in $false, $true) {
+            $result = Join-Path $work ('r-' + $close + '.txt')
+            $psi = New-Object Diagnostics.ProcessStartInfo 'powershell', ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Out "{1}"' -f $child, $result)
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $p = [Diagnostics.Process]::Start($psi)
+            if ($close) { $p.StandardOutput.Close() } else { [void]$p.StandardOutput.ReadToEnd() }
+            $p.WaitForExit()
+            [System.IO.File]::ReadAllText($result) | Should Be ([string](-not $close))
+        }
+    }
+
+    It 'clearing by mark removes only that item; an unreadable file is left alone and only a skip line is logged' {
+        Use-TempHome {
+            Set-URooms
+            $mine = Add-UMark 'u-1' $Room
+            $theirs = Add-UMark 'u-1' $Other
+            Clear-SendUnresolvedAfterOutput -Mark $mine -AttemptId 'u-1'
+            (@(Read-SendUnresolved | ForEach-Object { $_.Mark }) -join ',') | Should BeExactly $theirs
+            $stamp = Get-UFiles
+            Clear-SendUnresolvedAfterOutput -Mark $mine -AttemptId 'u-1'
+            (Get-UFiles) | Should BeExactly $stamp
+            [System.IO.File]::WriteAllText((Get-SendUnresolvedPath), '{')
+            Clear-SendUnresolvedAfterOutput -Mark $theirs -AttemptId 'u-1'
+            (Get-UFileText (Get-SendUnresolvedPath)) | Should BeExactly '{'
+            (Get-ULog) | Should Match 'unresolvedClearSkipped id=u-1'
+            (Get-ULog) | Should Not Match $theirs
+        }
+    }
+}
+
+Describe 'SendUnresolved: send --json' {
+    It 'confirmed: one line with stage attempt and retry never, no room name, text or mark; the mark is cleared and the log has no room name' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            function Test-KitStdoutDelivered { return $true }
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
+            $r.Exit | Should Be 0
+            (@($r.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
+            ($r.Json.data.stage + ' ' + $r.Json.data.attemptId + ' ' + $r.Json.data.status + ' ' + $r.Json.retry) | Should BeExactly 'attempt u-1 confirmed never'
+            $r.Out | Should Not Match ([regex]::Escape($Room) + '|' + $UText + '|[0-9a-f]{32}')
+            @(Read-SendUnresolved).Count | Should Be 0
+            (Get-ULog) | Should Not Match ([regex]::Escape($Room))
+        }
+    }
+
+    It 'unknown result then the same room again: attempt/never first, then beforeAttempt/never/human with the resolve line as next' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            $f = New-UFake 0
+            $f.Verify = $false
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+            $r.Exit | Should Be 2
+            ($r.Json.code + ' ' + $r.Json.data.stage + ' ' + $r.Json.data.status + ' ' + $r.Json.retry + ' ' + $r.Json.needsHuman) | Should BeExactly 'send.unknownResult attempt unknown never human'
+            $r.Json.next | Should Not Match 'kakao send'
+            $r2 = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
+            $r2.Exit | Should Be 2
+            ($r2.Json.code + ' ' + $r2.Json.data.stage + ' ' + $r2.Json.retry + ' ' + $r2.Json.needsHuman) | Should BeExactly 'send.unresolvedAttempt beforeAttempt never human'
+            $r2.Json.data.attemptId | Should BeNullOrEmpty
+            $r2.Json.next | Should Match 'kakao send resolve --room <방 이름> --human'
+            $r2.Out | Should Not Match ([regex]::Escape($Room) + '|' + $UText)
+            (Get-ULog) | Should Not Match ([regex]::Escape($Room))
+        }
+    }
+
+    It 'preview and a missing --yes are retry same before the attempt; a reused number is never' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            function Test-KitStdoutDelivered { return $true }
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--dry-run') (New-UFake 0).Provider
+            ($r.Json.data.stage + ' ' + $r.Json.data.status + ' ' + $r.Json.retry + ' ' + $r.Json.retryable) | Should BeExactly 'beforeAttempt preview same True'
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1') (New-UFake 0).Provider
+            ($r.Json.data.stage + ' ' + $r.Json.retry + ' ' + $r.Json.needsHuman) | Should BeExactly 'beforeAttempt same approval'
+            (Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider).Exit | Should Be 0
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 100).Provider
+            ($r.Json.code + ' ' + $r.Json.data.stage + ' ' + $r.Json.retry) | Should BeExactly 'send.attemptRepeated beforeAttempt never'
+        }
+    }
+
+    It 'a stop after the number was saved is stage attempt and never, with that number' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            $f = New-UFake 0
+            $f.OpenedByKit = $false
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+            ($r.Json.code + ' ' + $r.Json.data.stage + ' ' + $r.Json.data.attemptId + ' ' + $r.Json.retry) | Should BeExactly 'send.alreadyOpen attempt u-1 never'
+            $r.Out | Should Not Match ([regex]::Escape($Room))
+        }
+    }
+
+    It 'the router stops before consent with a send stage, and a bad command shape too (no files)' {
+        Use-TempHome {
+            $r = Invoke-URouter @('send', '--room', $Room, '--file', 'a.txt', '--json')
+            ($r.Exit, $r.Json.code, $r.Json.data.stage, $r.Json.retry) -join ' ' | Should BeExactly '5 consent.required beforeAttempt same'
+            $r = Invoke-URouter @('send', '--room', $Room, '--json')
+            ($r.Exit, $r.Json.data.stage, $r.Json.retry) -join ' ' | Should BeExactly '1 beforeAttempt never'
+            (Test-Path -LiteralPath (Get-KitPaths).DataDir) | Should Be $false
+        }
+    }
+
+    It 'with --stdin the other stops (attemptRepeated, tooSoon) and every JSON answer carry no room name either; a stop before the save is retry same' {
+        Use-TempHome {
+            Set-URooms
+            function Test-InputRedirected { return $true }
+            function Open-SendInputStream { return (New-Object IO.MemoryStream (, [System.Text.Encoding]::UTF8.GetBytes($UText))) }
+            Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'u-1'; Key = $null; At = $null })
+            foreach ($case in @(@{ At = 100; Id = 'u-1'; Want = 'send.attemptRepeated'; Retry = 'never' }, @{ At = 1; Id = 'u-2'; Want = 'send.tooSoon'; Retry = 'same' })) {
+                $s = Invoke-UScreen @('--room', $Room, '--stdin', '--attempt-id', $case.Id, '--yes') (New-UFake $case.At).Provider
+                $s.Exit | Should Be 2
+                $s.Text | Should Not Match ([regex]::Escape($Room))
+                $r = Invoke-UJson @('--room', $Room, '--stdin', '--attempt-id', $case.Id, '--yes') (New-UFake $case.At).Provider
+                ($r.Json.code, $r.Json.data.stage, $r.Json.retry) -join ' ' | Should BeExactly ($case.Want + ' beforeAttempt ' + $case.Retry)
+                $r.Out | Should Not Match ([regex]::Escape($Room) + '|' + $UText)
+                (Get-ULog) | Should Match ('stopped exit=2 reason=' + [regex]::Escape($case.Want))
+            }
+            (Get-ULog) | Should Not Match ([regex]::Escape($Room) + '|' + $UText)
+        }
+    }
+
+    It 'the screen path without --stdin keeps the stored room name in the stop line; with --stdin neither log nor screen shows it' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-0' $Room)
+            $file = New-UBodyFile
+            (Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider).Exit | Should Be 2
+            (Get-ULog) | Should Match ([regex]::Escape($Room))
+        }
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-0' $Room)
+            function Test-InputRedirected { return $true }
+            function Open-SendInputStream { return (New-Object IO.MemoryStream (, [System.Text.Encoding]::UTF8.GetBytes($UText))) }
+            $s = Invoke-UScreen @('--room', $Room, '--stdin', '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
+            $s.Exit | Should Be 2
+            $s.Text | Should Match 'kakao send resolve'
+            $s.Text | Should Not Match ([regex]::Escape($Room))
+            (Get-ULog) | Should Match 'stopped exit=2 reason=send\.unresolvedAttempt'
+            (Get-ULog) | Should Not Match ([regex]::Escape($Room))
+        }
+    }
+}
+
+Describe 'SendUnresolved: kakao send resolve (사람 전용)' {
+    It '--json, no --human and a redirected input all stop with exit 7 and change nothing (no log line)' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $before = Get-UFiles
+            $logs = Get-ULog
+            $r = Invoke-URouter @('send', 'resolve', '--room', $Room, '--human', '--json')
+            ($r.Exit, $r.Json.code, $r.Json.data, $r.Json.next) -join ' ' | Should BeExactly '7 human.required  kakao send resolve --room <방 이름> --human'
+            (Invoke-UScreen @('resolve', '--room', $Room)).Exit | Should Be 7
+            function Test-InputRedirected { return $true }
+            (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 7
+            (Get-UFiles) | Should BeExactly $before
+            (Get-ULog) | Should BeExactly $logs
+        }
+    }
+
+    It 'needs consent like every send command, and a room outside the list is refused' {
+        Use-TempHome {
+            (Invoke-URouter @('send', 'resolve', '--room', $Room, '--human', '--json')).Exit | Should Be 7
+            function Test-InputRedirected { return $false }
+            $r = @(& { . (Join-Path $kitRoot 'src\kakao.ps1'); Invoke-KakaoCommand -Argv @('send', 'resolve', '--room', $Room, '--human') } 6>$null)
+            $r[-1] | Should Be 5
+            (Test-Path -LiteralPath (Get-KitPaths).DataDir) | Should Be $false
+            Set-URooms
+            (Invoke-UScreen @('resolve', '--room', '없는방', '--human')).Exit | Should Be 6
+            (Invoke-UScreen @('resolve', '--human')).Exit | Should Be 1
+        }
+    }
+
+    It 'answer 1 or 2 removes only that room, logs no room name, and the next AI send meets only the existing guards' {
+        foreach ($reply in '1', '2') {
+            Use-TempHome {
+                Set-URooms
+                [void](Add-UMark 'u-1' $Room)
+                [void](Add-UMark 'u-2' $Room)
+                $keep = Add-UMark 'u-3' $Other
+                function Test-InputRedirected { return $false }
+                function Read-Host { param($Prompt) $reply }
+                $s = Invoke-UScreen @('resolve', '--room', $Room, '--human')
+                $s.Exit | Should Be 0
+                $s.Text | Should Match ([regex]::Escape($Room))
+                (@(Read-SendUnresolved | ForEach-Object { $_.Mark }) -join ',') | Should BeExactly $keep
+                $word = if ($reply -eq '1') { 'yes' } else { 'no' }
+                (Get-ULog) | Should Match ('resolve sent=' + $word + ' count=2')
+                (Get-ULog) | Should Not Match ([regex]::Escape($Room))
+                (Send-U 100 'u-9').Result.Status | Should Be 'confirmed'
+            }
+        }
+    }
+
+    It 'answer 3, any other answer or a failing prompt cancel with exit 7 and change nothing; nothing to clear is exit 0' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $before = Get-UFiles
+            function Test-InputRedirected { return $false }
+            foreach ($reply in '3', '', 'yes', 'throw') {
+                function Read-Host { param($Prompt) if ($reply -eq 'throw') { throw 'no keyboard' } $reply }
+                (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 7
+            }
+            (Get-UFiles) | Should BeExactly $before
+            (Invoke-UScreen @('resolve', '--room', $Other, '--human')).Exit | Should Be 0
+            (Get-UFiles) | Should BeExactly $before
+        }
+    }
+
+    It 'a mark added for another room while the person answers is kept' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            function Test-InputRedirected { return $false }
+            function Read-Host { param($Prompt) $script:added = Add-UMark 'u-2' $Other; '1' }
+            (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 0
+            (@(Read-SendUnresolved | ForEach-Object { $_.Mark }) -join ',') | Should BeExactly $script:added
+        }
+    }
+
+    It 'if the marks of that room changed while the person answered (replaced with the same number, added or gone) nothing is removed' {
+        foreach ($change in 'replaced', 'added', 'gone') {
+            Use-TempHome {
+                Set-URooms
+                $script:first = Add-UMark 'u-1' $Room; $script:target = $Room
+                function Test-InputRedirected { return $false }
+                function Read-Host {
+                    param($Prompt)
+                    if ($change -ne 'added') { Clear-SendUnresolvedAfterOutput -Mark $script:first -AttemptId 'u-1' }
+                    if ($change -ne 'gone') { [void](Add-UMark 'u-1' $script:target) }
+                    $script:after = Get-UFiles
+                    '1'
+                }
+                $s = Invoke-UScreen @('resolve', '--room', $Room, '--human')
+                ($change + ' ' + $s.Exit) | Should Be ($change + ' 2')
+                (Get-UFiles) | Should BeExactly $script:after
+            }
+        }
+    }
+
+    It 'a held run lock stops the lookup (nothing read) and stops the release after the answer' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $before = Get-UFiles
+            function Test-InputRedirected { return $false }
+            $script:asked = 0
+            function Read-Host { param($Prompt) $script:asked++; '1' }
+            $script:allow = 0
+            function Enter-KitLock { if ($script:allow -le 0) { throw (New-KitError -Key 'guard.locked' -ExitCode 2) } $script:allow-- }
+            function Exit-KitLock { }
+            (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 2
+            $script:asked | Should Be 0
+            $script:allow = 1
+            (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 2
+            $script:asked | Should Be 1
+            (Get-UFiles) | Should BeExactly $before
+        }
+    }
+}

@@ -101,14 +101,122 @@ function Write-SendWarnings {
     Clear-KitWarnings
 }
 
+# 방금 쓴 결과가 표준 출력에 받아들여졌는지 본다. .NET 의 Console 은 읽는 쪽이 끊긴 파이프에 써도 오류를 내지 않으므로
+# 같은 핸들에 0바이트를 써 본다(끊겼으면 실패한다). 모르면 $false 로 보고 미해결 표시를 남긴다.
+function Test-KitStdoutDelivered {
+    try {
+        [Console]::Out.Flush()
+        if (-not ('KakaoKit.StdoutProbe' -as [type])) {
+            Add-Type -Namespace KakaoKit -Name StdoutProbe -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)] public static extern System.IntPtr GetStdHandle(int which);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool WriteFile(System.IntPtr handle, byte[] buffer, int length, out int written, System.IntPtr overlapped);
+'@
+        }
+        $written = 0
+        return [bool][KakaoKit.StdoutProbe]::WriteFile([KakaoKit.StdoutProbe]::GetStdHandle(-11), (New-Object byte[] 1), 0, [ref]$written, [System.IntPtr]::Zero)
+    }
+    catch { return $false }
+}
+
+function ConvertFrom-SendResolveArgv {
+    param([string[]]$Argv = @())
+    $ErrorActionPreference = 'Stop'
+    $o = @{ Room = $null; Human = $false }
+    $i = 0
+    while ($i -lt $Argv.Count) {
+        $a = [string]$Argv[$i]
+        if ($a -ceq '--human' -and -not $o.Human) { $o.Human = $true; $i += 1; continue }
+        if ($a -ceq '--room' -and $null -eq $o.Room -and ($i + 1 -lt $Argv.Count) -and -not ([string]$Argv[$i + 1]).StartsWith('--', [System.StringComparison]::Ordinal)) {
+            $o.Room = [string]$Argv[$i + 1]; $i += 2; continue
+        }
+        throw (New-KitError -Key 'send.resolveArgInvalid' -ExitCode 1)
+    }
+    if ([string]::IsNullOrEmpty($o.Room)) { throw (New-KitError -Key 'send.resolveArgInvalid' -ExitCode 1) }
+    return $o
+}
+
+# 실행 잠금 안에서 표시를 읽는다. 잠금을 못 잡으면(다른 보내기가 진행 중) 아무것도 읽지 않고 멈춘다.
+function Get-SendRoomMarks([string]$RoomKey) {
+    Enter-KitLock
+    try { return @(@(Read-SendUnresolved) | Where-Object { $_.Room -ceq $RoomKey } | ForEach-Object { $_.Mark }) }
+    finally { Exit-KitLock }
+}
+
+# kakao send resolve: 사람이 방을 직접 확인한 뒤 그 방의 미해결 표시를 지운다. 사람 전용이며 아무것도 보내지 않는다.
+function Invoke-SendResolve {
+    param([string[]]$Argv = @())
+    $ErrorActionPreference = 'Stop'
+    Clear-KitWarnings
+    try {
+        $o = ConvertFrom-SendResolveArgv -Argv $Argv
+        Assert-HumanPath -Human:$o.Human
+        $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
+        if (-not $room) { throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
+        $title = [string]$room.name
+        $roomKey = Get-SendRoomKey -Room $title
+        $seen = @(Get-SendRoomMarks $roomKey)
+        if ($seen.Count -eq 0) { Write-Host (Get-Msg -Key 'send.resolve.none'); return 0 }
+        Write-Host (Get-Msg -Key 'send.resolve.count' -FormatArgs @($title, $seen.Count))
+        # 답을 기다리는 동안에는 잠금을 잡지 않는다(다른 방 보내기를 막지 않는다).
+        $answer = ''
+        try { $answer = [string](Read-Host (Get-Msg -Key 'send.resolve.question')) } catch { $answer = '' }
+        if ($answer -cne '1' -and $answer -cne '2') { Write-Host (Get-Msg -Key 'send.resolve.canceled'); return 7 }
+        Enter-KitLock
+        try {
+            # 잠금을 다시 잡고 새로 읽는다. 질문할 때 본 표시와 정확히 같을 때만 지운다(그 사이 생긴 표시를 지우지 않게).
+            $all = @(Read-SendUnresolved)
+            $current = @($all | Where-Object { $_.Room -ceq $roomKey } | ForEach-Object { $_.Mark })
+            if ((@($current | Sort-Object) -join ',') -cne (@($seen | Sort-Object) -join ',')) { Write-Host (Get-Msg -Key 'send.resolve.changed'); return 2 }
+            Save-SendUnresolved -Entries @($all | Where-Object { $_.Room -cne $roomKey })
+            $sent = if ($answer -ceq '1') { 'yes' } else { 'no' }
+            Write-KitLog -Level 'info' -Command 'send' -Room '-' -Result ('resolve sent={0} count={1}' -f $sent, $current.Count)
+        }
+        finally { Exit-KitLock }
+        Write-SendWarnings
+        Write-Host (Get-Msg -Key 'send.resolve.done' -FormatArgs @($current.Count))
+        return 0
+    }
+    catch [KakaoKitException] {
+        Write-SendWarnings
+        Write-Host $_.Exception.Message
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
+        return [int]$_.Exception.ExitCode
+    }
+    catch {
+        Write-SendWarnings
+        Write-Host (Get-Msg -Key 'error.unexpected')
+        return 3
+    }
+}
+
+# --json 결과의 data. stage 는 시도 번호를 저장하기 전(beforeAttempt)인지 뒤(attempt)인지다. 방 이름·본문은 담지 않는다.
+function New-SendData([string]$Stage, [AllowNull()]$AttemptId, [AllowNull()]$Status) {
+    return [ordered]@{ stage = $Stage; attemptId = $AttemptId; status = $Status }
+}
+
+# 멈춤을 --json 으로 낸다.
+function Write-SendJsonFailure($ErrorRecord, [int]$Exit) {
+    $after = [bool]$ErrorRecord.Exception.Data['kitAfterAttempt']
+    $data = if ($after) { New-SendData 'attempt' ([string]$ErrorRecord.Exception.Data['kitAttemptId']) $null } else { New-SendData 'beforeAttempt' $null $null }
+    $safe = Get-KitSafeNotice -Exception $ErrorRecord.Exception
+    $notes = @(Get-KitWarnings)
+    Clear-KitWarnings
+    return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit $Exit -Warnings $notes -Data $data -AfterAttempt:$after)
+}
+
 # kakao send 를 실행하고 종료 코드를 돌려준다. -Provider 는 시험이 가짜를 넣는 자리이고, 없으면 실제 제공자를 쓴다.
 function Invoke-SendCommand {
     param(
         [string[]]$Argv = @(),
-        [AllowNull()][hashtable]$Provider
+        [AllowNull()][hashtable]$Provider,
+        [switch]$Json
     )
     $ErrorActionPreference = 'Stop'
+    if (-not $Json -and $Argv.Count -gt 0 -and [string]$Argv[0] -ceq 'resolve') {
+        return (Invoke-SendResolve -Argv @($Argv | Select-Object -Skip 1))
+    }
     Clear-KitWarnings
+    $script:KitNoticeToStderr = [bool]$Json
     $locked = $false
     $o = $null
     try {
@@ -133,16 +241,36 @@ function Invoke-SendCommand {
         $params = @{ Room = $o.Room; Text = $text; Caller = $caller; DryRun = [bool]$o.DryRun; Yes = [bool]$o.Yes }
         if ($null -ne $o.AttemptId) { $params.AttemptId = $o.AttemptId }
         if ($null -ne $Provider) { $params.Provider = $Provider }
-        if ($o.Stdin) { $params.HideRoom = $true }
+        # --stdin 과 --json 실행은 기록에도 방 이름을 적지 않는다.
+        if ($o.Stdin -or $Json) { $params.HideRoom = $true }
         $res = Send-KakaoMessage @params
+        if ($Json) {
+            $notes = @(Get-KitWarnings)
+            Clear-KitWarnings
+            switch ($res.Status) {
+                'preview' { return (Write-InfoJson -Code 0 -Data (New-SendData 'beforeAttempt' $null 'preview') -Warnings $notes -Retry 'same') }
+                'confirmed' {
+                    $exit = Write-InfoJson -Code 0 -Data (New-SendData 'attempt' $res.AttemptId 'confirmed') -Warnings $notes
+                    # 결과가 밖으로 나간 것이 확인될 때만 표시를 지운다(실행 잠금 안).
+                    if (Test-KitStdoutDelivered) { Clear-SendUnresolvedAfterOutput -Mark $res.UnresolvedMark -AttemptId $res.AttemptId }
+                    return $exit
+                }
+                default { return (Write-InfoJson -Code 2 -Data (New-SendData 'attempt' $res.AttemptId 'unknown') -Notice $res.Message -Warnings $notes -Key 'send.unknownResult' -AfterAttempt) }
+            }
+        }
         Write-SendWarnings
         switch ($res.Status) {
             'preview' { Write-Host (Get-Msg -Key 'send.preview' -FormatArgs @($res.Room)); return 0 }
-            'confirmed' { Write-Host (Get-Msg -Key 'send.confirmed' -FormatArgs @($res.Room)); return 0 }
+            'confirmed' {
+                Write-Host (Get-Msg -Key 'send.confirmed' -FormatArgs @($res.Room))
+                if (Test-KitStdoutDelivered) { Clear-SendUnresolvedAfterOutput -Mark $res.UnresolvedMark -AttemptId $res.AttemptId }
+                return 0
+            }
             default { Write-Host $res.Message; Write-KitNextHint -Key 'send.unknownResult' -Message $res.Message; return 2 }
         }
     }
     catch [KakaoKitException] {
+        if ($Json) { return (Write-SendJsonFailure $_ ([int]$_.Exception.ExitCode)) }
         Write-SendWarnings
         if ($o.Stdin) {
             $reason = [string]$_.Exception.Data['kitReason']
@@ -156,11 +284,13 @@ function Invoke-SendCommand {
     }
     catch {
         # 알 수 없는 오류: 원문(본문이 섞였을 수 있음)을 화면에 내지 않는다.
+        if ($Json) { return (Write-SendJsonFailure $_ 3) }
         Write-SendWarnings
         Write-Host (Get-Msg -Key 'error.unexpected')
         return 3
     }
     finally {
+        $script:KitNoticeToStderr = $false
         if ($locked) { Exit-KitLock }
     }
 }

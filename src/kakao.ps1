@@ -5,7 +5,7 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
-    return $Argv[0] -in 'version', 'uninstall', 'help', 'open', 'export', 'consent', 'login', 'update' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
+    return $Argv[0] -in 'version', 'uninstall', 'help', 'open', 'export', 'send', 'consent', 'login', 'update' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
         ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ieq 'path' -and $Argv[1] -ceq 'status')
 }
 
@@ -15,17 +15,20 @@ function Test-InfoJsonRequest {
 #       needsHuman(null|consent|human|focusKakao|approval)·retry(same|never)·retryable(retry 가 same 이고 needsHuman 이 null 일 때만 true).
 # 오류 열쇠(-Key)는 src\lib\ErrorCodes.ps1 표에서 찾는다. 표에 없으면 retry 는 never 다. 방 이름·경로·대화 글은 어느 필드에도 넣지 않는다.
 function Write-InfoJson {
-    param([int]$Code, $Data, [string]$Notice, [string[]]$Warnings = @(), [string]$Key, [string]$Next, [string]$Human, [switch]$AfterAttempt)
+    param([int]$Code, $Data, [string]$Notice, [string[]]$Warnings = @(), [string]$Key, [string]$Next, [string]$Human, [switch]$AfterAttempt, [string]$Retry)
     $ok = ($Code -eq 0)
+    # send 는 라우터 단계(사용법·동의)에서 멈춰도 data.stage 를 담는다.
+    if (-not $ok -and $null -eq $Data) { $Data = $script:KitFailureData }
     $info = $null
     if (-not $ok -and $Key -and (Get-Command Get-KitErrorInfo -ErrorAction SilentlyContinue)) { $info = Get-KitErrorInfo -Key $Key -AfterAttempt:$AfterAttempt }
     $codeName = 'ok'
-    $retry = 'never'
+    # 성공 결과는 never 가 기본이다. 아무것도 저장하지 않은 send 미리보기만 -Retry same 을 준다.
+    $retryName = if ($ok -and $Retry) { $Retry } else { 'never' }
     $needsHuman = $null
     $nextLine = $null
     if (-not $ok) {
         $codeName = if ($null -ne $info) { $info.Code } else { 'unclassified.exit' + $Code }
-        if ($null -ne $info) { $retry = $info.Retry; $needsHuman = $info.Human; $nextLine = $info.Next }
+        if ($null -ne $info) { $retryName = $info.Retry; $needsHuman = $info.Human; $nextLine = $info.Next }
         if ($PSBoundParameters.ContainsKey('Human')) { $needsHuman = $Human }
         if ($PSBoundParameters.ContainsKey('Next')) { $nextLine = $Next }
     }
@@ -38,8 +41,8 @@ function Write-InfoJson {
         error = if (-not $ok) { $Notice } else { $null }
         next = $nextLine
         needsHuman = $needsHuman
-        retry = $retry
-        retryable = ($retry -ceq 'same' -and $null -eq $needsHuman)
+        retry = $retryName
+        retryable = ($retryName -ceq 'same' -and $null -eq $needsHuman)
         warnings = $Warnings
     }
     [Console]::Out.WriteLine((ConvertTo-Json -InputObject $result -Depth 10 -Compress))
@@ -58,7 +61,8 @@ function Write-KitFailure {
         [int]$Exit = -1,
         [string[]]$Warnings = @(),
         [string]$Next,
-        [switch]$AfterAttempt
+        [switch]$AfterAttempt,
+        [AllowNull()]$Data
     )
     $info = Get-KitErrorInfo -Key $Key -AfterAttempt:$AfterAttempt
     $code = if ($Exit -ge 0) { $Exit } elseif ($null -ne $info) { $info.Exit } else { 1 }
@@ -67,6 +71,7 @@ function Write-KitFailure {
         $p = @{ Code = $code; Notice = $text; Warnings = $Warnings; Key = $Key }
         if ($PSBoundParameters.ContainsKey('Next')) { $p.Next = $Next }
         if ($AfterAttempt) { $p.AfterAttempt = $true }
+        if ($null -ne $Data) { $p.Data = $Data }
         return (Write-InfoJson @p)
     }
     Write-Host $text
@@ -190,7 +195,10 @@ function Get-CommandShapeFailure {
         if ($cmd -ieq 'menu') { if ($Argv.Count -ne 1) { throw (New-KitError -Key 'menu.usage') } }
         elseif ($cmd -ieq 'open') { [void](ConvertFrom-OpenArgv -Argv $rest) }
         elseif ($cmd -ieq 'export') { [void](ConvertFrom-ExportArgv -Argv $rest) }
-        elseif ($cmd -ieq 'send') { [void](ConvertFrom-SendArgv -Argv $rest) }
+        elseif ($cmd -ieq 'send') {
+            if ($rest.Count -gt 0 -and [string]$rest[0] -ceq 'resolve') { [void](ConvertFrom-SendResolveArgv -Argv @($rest | Select-Object -Skip 1)) }
+            else { [void](ConvertFrom-SendArgv -Argv $rest) }
+        }
         elseif ($cmd -ceq 'rooms') { [void](ConvertFrom-RoomsArgv -Argv $rest -Json $false) }
         elseif ($cmd -ceq 'read') { [void](ConvertFrom-ReadArgv -Argv $rest) }
         elseif ($cmd -ceq 'search') { [void](ConvertFrom-SearchArgv -Argv $rest) }
@@ -220,6 +228,7 @@ function Invoke-KakaoCommand {
     # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(--help·-h·help <명령>·--version 은 맨 앞에서 처리, 동의 면제) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
     # → 4 동의 없음 5(면제 목록에 없는 명령만. 조회만 하는 명령은 면제, 기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
     # 3 은 rooms 만 명령 이름과 하위 명령 이름만 보고 7 로 막는다(그 호출의 옵션이 틀렸어도 7 이다: AI 에게 "사람에게 넘기라"고 먼저 말해 주는 쪽이 정직하다). path·uninstall·consent 는 낱말 모양이 틀리면 1 이 먼저다.
+    $script:KitFailureData = $null
     $json = Test-InfoJsonRequest -Argv $Argv
     if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitUnknownCommand -Name ([string]$Argv[0])) }
     if ($Argv -ccontains '--json') {
@@ -232,6 +241,7 @@ function Invoke-KakaoCommand {
         $humanNext = Get-HumanOnlyNext -Argv $Argv
         if ($null -ne $humanNext) { return (Write-KitFailure -Key 'error.humanOnly' -Json -Next $humanNext) }
     }
+    if ($json -and $Argv[0] -ieq 'send') { $script:KitFailureData = [ordered]@{ stage = 'beforeAttempt'; attemptId = $null; status = $null } }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다(이것도 명령 모양이라 동의 확인보다 먼저 본다).
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
@@ -342,7 +352,7 @@ function Invoke-KakaoCommand {
             foreach ($name in 'Errors', 'Win32', 'Guard', 'Config', 'Log', 'Clip', 'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
-            return (Invoke-SendCommand -Argv @($Argv | Select-Object -Skip 1))
+            return (Invoke-SendCommand -Json:$json -Argv @($Argv | Select-Object -Skip 1))
         }
         { $_ -cin 'rooms', 'read', 'search', 'status' } {
             # 읽기·관리 명령: 카카오톡을 조작하지 않는다(키·클릭 없음). 이 명령일 때만 필요한 부품을 불러온다.

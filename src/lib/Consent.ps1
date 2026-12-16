@@ -40,6 +40,7 @@ function Get-HumanOnlyNext {
         if ($sub -eq 'set') { return 'kakao rooms set <방 이름> <권한> <on|off> --human' }
         return $null
     }
+    if ($cmd -eq 'send' -and $sub -ceq 'resolve') { return 'kakao send resolve --room <방 이름> --human' }
     if ($cmd -eq 'consent' -and $hasHuman) { return 'kakao consent --human' }
     if ($cmd -eq 'uninstall' -and $hasHuman) { return 'kakao uninstall --human' }
     if ($cmd -eq 'path' -and $sub -eq 'add') { return 'kakao path add --human' }

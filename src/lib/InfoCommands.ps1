@@ -3,7 +3,7 @@
 # 허용 목록 변경(rooms add/remove/set)은 사람만 한다(Config.ps1 의 Assert-HumanPath). 대화 본문과 찾은 낱말은 기록(로그)에 남기지 않는다.
 
 $script:UsageRooms = 'kakao rooms list [--json] | add <방> --type open|self|normal [--self-only] --human | remove <방> --human | set <방> <aiRead|aiSend|canSend|noDraft> <on|off> --human'
-$script:UsageRead = 'kakao read <방> [--since 7d|12h] [--last N] [--human] [--json]'
+$script:UsageRead = 'kakao read (<방> | --room <방>) [--since 7d|12h] [--last N] [--human] [--json]'
 $script:UsageSearch = 'kakao search <낱말> [--room <방>] [--limit N] [--human] [--json]'
 # search 결과 수 상한(--limit). 기본은 작게(AI 가 읽는 글을 줄인다), 상한을 넘기면 거절한다. 새 메시지부터 남긴다.
 $script:SearchLimitDefault = 20
@@ -174,9 +174,12 @@ function ConvertFrom-ReadArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
     $usage = $script:UsageRead
-    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--since', '--last') -FlagOptions @('--human') -Usage $usage
-    if ($o.Positional.Count -ne 1) { Stop-InfoUsage -Usage $usage }
-    $r = @{ Room = [string]$o.Positional[0]; Last = $null; Since = $null; Human = [bool]($o.Flags -ccontains '--human') }
+    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--since', '--last', '--room') -FlagOptions @('--human') -Usage $usage
+    # 방은 자리 인자나 --room 중 하나로만 받는다.
+    $rooms = @($o.Positional)
+    if ($o.Values.ContainsKey('--room')) { $rooms += [string]$o.Values['--room'] }
+    if ($rooms.Count -ne 1) { Stop-InfoUsage -Usage $usage }
+    $r = @{ Room = [string]$rooms[0]; Last = $null; Since = $null; Human = [bool]($o.Flags -ccontains '--human') }
     if ($o.Values.ContainsKey('--last')) {
         if ($o.Values['--last'] -cnotmatch '\A[1-9][0-9]{0,5}\z') { Stop-InfoUsage -Usage $usage }
         $r.Last = [int]$o.Values['--last']

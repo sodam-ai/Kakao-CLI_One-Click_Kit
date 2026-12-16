@@ -80,20 +80,20 @@ $script:KitHelpCommands = @(
             -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.open' -Value '<방>'), $script:HelpOptHuman, $script:HelpOptJson) `
             -Examples @('kakao open --room 예시방', 'kakao open --room 예시방 --json')),
     (New-HelpCmd -Name 'export' -Key 'help.cmd.export' `
-            -Usage @('kakao export <방> [--human] [--json]') -Options @($script:HelpOptHuman, $script:HelpOptJson) `
+            -Usage @('kakao export (<방> | --room <방>) [--human] [--json]') -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.positional' -Value '<방>'), $script:HelpOptHuman, $script:HelpOptJson) `
             -Examples @('kakao export 예시방 --human', 'kakao export 예시방 --json')),
     (New-HelpCmd -Name 'read' -Key 'help.cmd.read' -CaseSensitive `
-            -Usage @('kakao read <방> [--since 7d|12h] [--last N] [--human] [--json]') `
-            -Options @((New-HelpOpt -Name '--since' -Key 'help.opt.since' -Value '<7d|12h>'), (New-HelpOpt -Name '--last' -Key 'help.opt.last' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `
+            -Usage @('kakao read (<방> | --room <방>) [--since 7d|12h] [--last N] [--human] [--json]') `
+            -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.positional' -Value '<방>'), (New-HelpOpt -Name '--since' -Key 'help.opt.since' -Value '<7d|12h>'), (New-HelpOpt -Name '--last' -Key 'help.opt.last' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `
             -Examples @('kakao read 예시방 --last 20 --human', 'kakao read 예시방 --since 7d --json')),
     (New-HelpCmd -Name 'search' -Key 'help.cmd.search' -CaseSensitive `
             -Usage @('kakao search <낱말> [--room <방>] [--limit N] [--human] [--json]') `
             -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.search' -Value '<방>'), (New-HelpOpt -Name '--limit' -Key 'help.opt.limit' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `
             -Examples @('kakao search 낱말 --room 예시방 --human', 'kakao search 낱말 --limit 50 --json')),
     (New-HelpCmd -Name 'send' -Key 'help.cmd.send' `
-            -Usage @('kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] [--human]') `
-            -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.send' -Value '<방>'), (New-HelpOpt -Name '--file' -Key 'help.opt.file' -Value '<파일>'), (New-HelpOpt -Name '--stdin' -Key 'help.opt.stdin'), $script:HelpOptDryRun, (New-HelpOpt -Name '--yes' -Key 'help.opt.yes'), $script:HelpOptAttemptId, $script:HelpOptHuman) `
-            -Examples @('kakao send --room 예시방 --file 글.txt --dry-run', 'kakao send --room 예시방 --file 글.txt --attempt-id try-001 --yes')),
+            -Usage @('kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] [--human] [--json]', 'kakao send resolve --room <방> --human') `
+            -Options @($script:HelpOptJson, (New-HelpOpt -Name '--room' -Key 'help.opt.room.send' -Value '<방>'), (New-HelpOpt -Name '--file' -Key 'help.opt.file' -Value '<파일>'), (New-HelpOpt -Name '--stdin' -Key 'help.opt.stdin'), $script:HelpOptDryRun, (New-HelpOpt -Name '--yes' -Key 'help.opt.yes'), $script:HelpOptAttemptId, $script:HelpOptHuman) `
+            -Examples @('kakao send --room 예시방 --file 글.txt --dry-run', 'kakao send --room 예시방 --file 글.txt --attempt-id try-001 --yes --json', 'kakao send resolve --room 예시방 --human')),
     (New-HelpCmd -Name 'consent' -Key 'help.cmd.consent' `
             -Usage @('kakao consent [status] [--json]', 'kakao consent --human') -Options @($script:HelpOptJson, $script:HelpOptHuman) `
             -Examples @('kakao consent', 'kakao consent status --json', 'kakao consent --human')),

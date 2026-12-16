@@ -239,6 +239,11 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
     It 'next is one short line that never holds a send command, --yes, an attempt option, a path or a room name' {
         foreach ($row in $script:KitErrorTable.Values) {
             if ($null -eq $row.Next) { continue }
+            # 예외는 하나(계획 §2-6): 미해결 표시 거절은 방을 확인한 사람이 칠 해제 명령을 함께 알려 준다. 보내는 명령이 아니고, 글자 전체를 고정해 본다.
+            if ($row.Next -ceq $script:KitErrorTable['send.unresolvedAttempt'].Next) {
+                $row.Next | Should BeExactly '카카오톡에서 그 방을 직접 확인한 뒤 사람이 kakao send resolve --room <방 이름> --human'
+                continue
+            }
             # 다음 안내는 "kakao 명령" 한 줄이거나, 사람이 카카오톡에서 직접 확인하라는 고정 한 줄이다(보낸 결과를 모를 때).
             if ($row.Next -cne '카카오톡에서 직접 확인') { $row.Next | Should Match '\Akakao [a-z]' }
             $row.Next | Should Not Match '[\r\n]'
