@@ -241,8 +241,8 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | --- | --- | --- |
 | `dataDir` | string | 지금 데이터 폴더의 종류: `KAKAO_KIT_HOME 지정` 또는 `%LOCALAPPDATA%\KakaoKit` |
 | `dataDirCustom` | boolean | `KAKAO_KIT_HOME` 을 지정했으면 true |
-| `exportPathOk` | boolean | 지금 데이터 폴더가 대화를 내보낼 수 있는 내 PC 의 영문 경로면 true |
-| `currentHasData` | boolean / null | 지금 데이터 폴더에 키트 자료가 있으면 true(있는지만 확인). 내 PC 드라이브가 아닌 곳, 연결 지점·링크를 거치는 곳은 조회하지 않고 null(확인 불가) |
+| `exportPathOk` | boolean / null | 지금 데이터 폴더가 대화를 내보낼 수 있는 내 PC 의 영문 경로면 true. 드라이브 글자가 별칭(subst 등)이거나 어디에 이어졌는지 알 수 없고 경로 글자로는 거절되지 않으면 null(확인 불가) |
+| `currentHasData` | boolean / null | 지금 데이터 폴더에 키트 자료가 있으면 true(있는지만 확인). 내 PC 드라이브가 아닌 곳, 별칭 드라이브, 연결 지점·링크를 거치는 곳은 조회하지 않고 null(확인 불가) |
 | `defaultHasData` | boolean / null | 기본 위치에 키트 자료가 있으면 true(있는지만 확인). 확인할 수 없으면 null |
 | `next` | string | 사람에게 전할 다음 안내 문장. 명령이 아닙니다(봉투의 `next` 는 성공이라 null) |
 

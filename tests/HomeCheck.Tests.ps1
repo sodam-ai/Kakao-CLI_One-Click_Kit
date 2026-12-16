@@ -274,6 +274,54 @@ Describe 'HomeCheck: 연결 지점·심볼릭 링크는 따라가지 않는다' 
     }
 }
 
+Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보고 조회하지 않는다' {
+    It 'subst 별칭·네트워크·그 밖의 장치·판별 실패·예외면 속성·드라이브 종류·Test-Path 조회 0번, 확인 불가, 지정 권고 없음' {
+        $script:asked = 0
+        $script:looked = 0
+        $attr = { param($path) $script:asked++; return [System.IO.FileAttributes]::Directory }
+        $type = { param($root) $script:asked++; return [System.IO.DriveType]::Fixed }
+        Mock Get-HomeDriveTarget { if ($script:target -ceq 'throw') { throw 'mapping broke' }; return $script:target }
+        function Test-Path { param($Path, $LiteralPath) if ([string]$Path -like 'Function:*') { return $true }; $script:looked++; return $false }
+        $source = @{ CurrentDir = 'X:\kit'; DefaultDir = 'X:\default'; Custom = $true; DriveType = $type; Attributes = $attr }
+        foreach ($case in @(
+                @('subst', '\??\C:\base\link'),
+                @('network', '\Device\LanmanRedirector\;X:0000000000000000\kk.invalid\share'),
+                @('mup', '\Device\Mup\kk.invalid\share'),
+                @('folder', '\Device\HarddiskVolume3\base\link'),
+                @('device', '\Device\CdRom0'),
+                @('none', $null),
+                @('empty', ''),
+                @('error', 'throw'))) {
+            $script:target = $case[1]
+            $data = Get-HomeCheckData @source
+            ($case[0] + ' ' + ($null -eq $data.currentHasData) + ' ' + ($null -eq $data.defaultHasData) + ' ' + ($null -eq $data.exportPathOk)) | Should BeExactly ($case[0] + ' True True True')
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+        }
+        $script:target = '\??\C:\base\link'
+        $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+        $lines[2] | Should BeExactly (Get-Msg -Key 'home.exportPath' -FormatArgs @('확인 불가'))
+        $lines[3] | Should BeExactly (Get-Msg -Key 'home.currentData' -FormatArgs @('확인 불가'))
+        # 글자만으로 거절되는 경로(한글 이름)는 별칭이어도 내보낼 수 없음이다.
+        (Get-HomeCheckData -CurrentDir 'X:\홍길동' -DefaultDir 'X:\default' -Custom $true -DriveType $type -Attributes $attr).exportPathOk | Should Be $false
+        $script:asked | Should Be 0
+        $script:looked | Should Be 0
+    }
+
+    It '내 PC 볼륨에 바로 이어진 드라이브만 기존 검사를 하고, 다른 쪽이 별칭이어도 그 자료가 있으면 지정하지 말라는 안내다' {
+        (Get-HomeDriveTarget -Drive $env:SystemDrive) | Should Match '\A\\Device\\HarddiskVolume[0-9]+\z'
+        Mock Get-HomeDriveTarget { if ($Drive -ceq 'X:') { return '\??\C:\base' }; return '\Device\HarddiskVolume3' }
+        $script:seen = New-Object System.Collections.ArrayList
+        $attr = { param($path) [void]$script:seen.Add($path); return [System.IO.FileAttributes]::Directory }
+        $fixed = { param($root) [System.IO.DriveType]::Fixed }
+        $data = Get-HomeCheckData -CurrentDir 'X:\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $attr
+        ($null -eq $data.currentHasData) | Should Be $true
+        $data.defaultHasData | Should Be $true
+        $data.next | Should BeExactly (Get-Msg -Key 'home.advice.keep')
+        $script:seen.Count | Should BeGreaterThan 0
+        @($script:seen | Where-Object { $_ -like 'X:*' }).Count | Should Be 0
+    }
+}
+
 Describe 'HomeCheck: 명령' {
     It '동의가 없는 임시 홈에서 0 으로 끝나고(5 가 아님) 아무 파일·폴더도 만들지 않으며 기록이 0줄이다(글·--json)' {
         Use-HomePair {
