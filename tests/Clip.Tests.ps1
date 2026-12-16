@@ -9,15 +9,16 @@ Add-Type -AssemblyName System.Drawing
 $skipClip = ([System.Windows.Forms.Clipboard]::ContainsImage() -or [System.Windows.Forms.Clipboard]::ContainsFileDropList() -or [System.Windows.Forms.Clipboard]::ContainsAudio())
 
 # 이 PC에서는 윈도우 클립보드 기록·캡처 도구가 변경 직후 클립보드를 잠깐 붙잡아 읽기가 일시적으로 빈 값이 된다.
-# 그래서 시험의 읽기도 기대한 값이 나올 때까지 잠깐 기다린다. (끝내 안 나오면 그 값 그대로 돌려줘 시험이 실패한다)
-function Get-ClipTextSettled([string]$Expected) {
-    $last = ''
+# 그래서 시험의 읽기도 기대한 값이 나올 때까지 잠깐 기다린다.
+# 실제 클립보드 원문은 비교 함수 안에서만 다루고 일치 여부(참/거짓)만 돌려줘 단언 실패 메시지에 다른 앱의 글이 노출되지 않게 한다.
+function Test-ClipTextSettled([string]$Expected) {
     for ($i = 0; $i -lt 40; $i++) {
+        $last = ''
         try { $last = [System.Windows.Forms.Clipboard]::GetText() } catch { $last = '' }
-        if ($last -eq $Expected) { return $last }
+        if ($last -ceq $Expected) { return $true }
         Start-Sleep -Milliseconds 50
     }
-    return $last
+    return $false
 }
 function Test-ClipHasTextSettled([bool]$Expected) {
     $last = $null
@@ -48,7 +49,11 @@ function Use-ClipboardSandbox([scriptblock]$Body) {
         try { Restore-ClipboardSnapshot -Snapshot $snapshot }
         catch {
             if ($null -ne $bodyError) {
-                throw ("body failed: $($bodyError.Exception.Message) | clipboard restore failed: $($_.Exception.Message)")
+                $bodyType = $bodyError.Exception.GetType().Name
+                $bodyLine = $bodyError.InvocationInfo.ScriptLineNumber
+                $restoreType = $_.Exception.GetType().Name
+                $restoreLine = $_.InvocationInfo.ScriptLineNumber
+                throw ("body failed ({0} at line {1}) | clipboard restore failed ({2} at line {3})" -f $bodyType, $bodyLine, $restoreType, $restoreLine)
             }
             throw
         }
@@ -59,9 +64,12 @@ Describe 'Clip: Use-TextClipboard' {
     It 'puts the text on the clipboard during the action, returns its output, and restores the old text' -Skip:$skipClip {
         Use-ClipboardSandbox {
             Set-ClipText 'ORIGINAL-TEXT'
-            $during = Use-TextClipboard -Text 'PASTE-ME' -Action { Get-ClipTextSettled 'PASTE-ME' }
-            $during | Should Be 'PASTE-ME'
-            Get-ClipTextSettled 'ORIGINAL-TEXT' | Should Be 'ORIGINAL-TEXT'
+            $during = Use-TextClipboard -Text 'PASTE-ME' -Action {
+                @{ matched = (Test-ClipTextSettled 'PASTE-ME'); result = 'ACTION-OK' }
+            }
+            $during.matched | Should Be $true
+            $during.result | Should BeExactly 'ACTION-OK'
+            Test-ClipTextSettled 'ORIGINAL-TEXT' | Should Be $true
         }
     }
 
@@ -69,7 +77,7 @@ Describe 'Clip: Use-TextClipboard' {
         Use-ClipboardSandbox {
             Set-ClipText 'ORIGINAL-TEXT'
             { Use-TextClipboard -Text 'PASTE-ME' -Action { throw 'boom' } } | Should Throw 'boom'
-            Get-ClipTextSettled 'ORIGINAL-TEXT' | Should Be 'ORIGINAL-TEXT'
+            Test-ClipTextSettled 'ORIGINAL-TEXT' | Should Be $true
         }
     }
 
@@ -87,9 +95,9 @@ Describe 'Clip: Use-TextClipboard' {
             $original = "원본 글`r`n둘째 줄 " + $emoji
             $pasted = "붙여넣을 글 한글`r`n두 번째 줄 `"따옴표`" & % ^ ! | " + $emoji
             Set-ClipText $original
-            $during = Use-TextClipboard -Text $pasted -Action { Get-ClipTextSettled $pasted }
-            $during | Should Be $pasted
-            Get-ClipTextSettled $original | Should Be $original
+            $during = Use-TextClipboard -Text $pasted -Action { Test-ClipTextSettled $pasted }
+            $during | Should Be $true
+            Test-ClipTextSettled $original | Should Be $true
         }
     }
 
@@ -97,7 +105,7 @@ Describe 'Clip: Use-TextClipboard' {
         Use-ClipboardSandbox {
             Set-ClipText 'ORIGINAL-TEXT'
             $formats = Use-TextClipboard -Text 'PASTE-ME' -Action {
-                [void](Get-ClipTextSettled 'PASTE-ME')
+                [void](Test-ClipTextSettled 'PASTE-ME')
                 @([System.Windows.Forms.Clipboard]::GetDataObject().GetFormats())
             }
             ($formats -contains 'CanIncludeInClipboardHistory') | Should Be $true
@@ -112,7 +120,7 @@ Describe 'Clip: Use-TextClipboard' {
             # 바로 이어서 여러 번 반복해도(윈도우 클립보드 기록이 막 읽는 순간과 겹쳐도) 원래 글이 항상 돌아와야 한다.
             for ($i = 0; $i -lt 6; $i++) {
                 Use-TextClipboard -Text ('PASTE-' + $i) -Action { }
-                Get-ClipTextSettled 'ORIGINAL-TEXT' | Should Be 'ORIGINAL-TEXT'
+                Test-ClipTextSettled 'ORIGINAL-TEXT' | Should Be $true
             }
         }
     }
