@@ -160,7 +160,7 @@ function Invoke-SendResolve {
         # 답을 기다리는 동안에는 잠금을 잡지 않는다(다른 방 보내기를 막지 않는다).
         $answer = ''
         try { $answer = [string](Read-Host (Get-Msg -Key 'send.resolve.question')) } catch { $answer = '' }
-        if ($answer -cne '1' -and $answer -cne '2') { Write-Host (Get-Msg -Key 'send.resolve.canceled'); return 7 }
+        if (-not (Test-KitTypedWord $answer '1', '2')) { Write-Host (Get-Msg -Key 'send.resolve.canceled'); return 7 }
         Enter-KitLock
         try {
             # 잠금을 다시 잡고 새로 읽는다. 질문할 때 본 표시와 정확히 같을 때만 지운다(그 사이 생긴 표시를 지우지 않게).
@@ -168,7 +168,7 @@ function Invoke-SendResolve {
             $current = @($all | Where-Object { $_.Room -ceq $roomKey } | ForEach-Object { $_.Mark })
             if ((@($current | Sort-Object) -join ',') -cne (@($seen | Sort-Object) -join ',')) { Write-Host (Get-Msg -Key 'send.resolve.changed'); return 2 }
             Save-SendUnresolved -Entries @($all | Where-Object { $_.Room -cne $roomKey })
-            $sent = if ($answer -ceq '1') { 'yes' } else { 'no' }
+            $sent = if (Test-KitTypedWord $answer '1') { 'yes' } else { 'no' }
             Write-KitLog -Level 'info' -Command 'send' -Room '-' -Result ('resolve sent={0} count={1}' -f $sent, $current.Count)
         }
         finally { Exit-KitLock }
@@ -221,6 +221,8 @@ function Invoke-SendCommand {
     $o = $null
     try {
         $o = ConvertFrom-SendArgv -Argv $Argv
+        # 사람에게 묻는 문구(방 이름 포함)가 --json 출력에 섞이지 않게, 글을 읽기 전에 거절한다.
+        if ($Json -and $o.Human) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
         if ($o.Stdin) {
             if (-not (Test-InputRedirected)) { throw (New-KitError -Key 'send.stdinInvalid') }
             $stream = Open-SendInputStream

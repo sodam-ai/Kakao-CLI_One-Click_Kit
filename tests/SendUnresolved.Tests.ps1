@@ -198,6 +198,68 @@ Describe 'SendUnresolved: 표시를 쓰는 때와 막는 범위' {
     }
 }
 
+Describe 'SendUnresolved: 같은 키·같은 표시가 겹친 파일' {
+    It 'a key written twice (also single-quoted, unquoted or escaped) is unusable: a later empty list never removes the lock' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $path = Get-SendUnresolvedPath
+            $good = [System.IO.File]::ReadAllText($path)
+            $head = $good.TrimEnd().TrimEnd('}')
+            $bad = @(
+                ($head + ',"unresolved":[]}'),
+                ($head + ",'unresolved':[]}"),
+                ($head + ',unresolved:[]}'),
+                ($head + ',"\u0075nresolved":[]}'),
+                ($good -replace '("room":\s*"[0-9a-f]{64}")', ('$1,"room":"' + ('0' * 64) + '"'))
+            )
+            $i = 0
+            foreach ($text in $bad) {
+                $i++
+                [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+                $r = Send-U (100 * $i) ('u-2' + $i)
+                ([string]$i + ' ' + (Get-UReason $r) + ' ' + (Get-UKeys $r.F)) | Should BeExactly ([string]$i + ' send.stateUnusable 0')
+                [System.IO.File]::ReadAllText($path) | Should BeExactly $text
+            }
+        }
+    }
+
+    It 'two entries with the same mark are unusable: nothing is sent and resolve releases neither room' {
+        Use-TempHome {
+            Set-URooms
+            $mark = [guid]::NewGuid().ToString('N')
+            $at = '2026-11-13T09:00:00.0000000Z'
+            Save-SendUnresolved -Entries @(
+                [pscustomobject]@{ Id = 'u-1'; Room = (Get-SendRoomKey -Room $Room); At = $at; Mark = $mark },
+                [pscustomobject]@{ Id = 'u-2'; Room = (Get-SendRoomKey -Room $Other); At = $at; Mark = $mark })
+            $before = Get-UFiles
+            $r = Send-U 100 'u-3'
+            ((Get-UReason $r) + ' ' + (Get-UKeys $r.F)) | Should BeExactly 'send.stateUnusable 0'
+            function Test-InputRedirected { return $false }
+            function Read-Host { param($Prompt) '1' }
+            (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 2
+            (Get-UFiles) | Should BeExactly $before
+        }
+    }
+}
+
+Describe 'SendUnresolved: 잠긴 방의 미리보기' {
+    It 'an AI preview of a locked room says what the real send would say, with no key and no state write; a person and another room preview as before' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $before = Get-UFiles
+            $f = New-UFake 100
+            $r = Invoke-UJson @('--room', $Room, '--file', (New-UBodyFile), '--dry-run') $f.Provider
+            ($r.Exit, $r.Json.code, $r.Json.data.stage, $r.Json.retry, $r.Json.needsHuman) -join ' ' | Should BeExactly '2 send.unresolvedAttempt beforeAttempt never human'
+            (Get-UKeys $f) | Should Be 0
+            (Send-KakaoMessage -Caller 'human' -Room $Room -Text $UText -DryRun -Provider (New-UFake 100).Provider).Status | Should Be 'preview'
+            (Send-KakaoMessage -Caller 'ai' -Room $Other -Text $UText -DryRun -Provider (New-UFake 100).Provider).Status | Should Be 'preview'
+            (Get-UFiles) | Should BeExactly $before
+        }
+    }
+}
+
 Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
     It 'confirmed and delivered clears its own mark; the next send meets only the existing guards' {
         Use-TempHome {
@@ -375,6 +437,37 @@ Describe 'SendUnresolved: send --json' {
     }
 }
 
+Describe 'SendUnresolved: --human 과 --json 은 함께 쓸 수 없다' {
+    It 'the router refuses it as a usage error before consent, without the room name, files or log' {
+        Use-TempHome {
+            foreach ($argv in @('send', '--room', $Room, '--file', 'x.txt', '--yes', '--human', '--json'), @('send', '--json', '--human', '--room', $Room, '--file', 'x.txt', '--yes')) {
+                $r = Invoke-URouter $argv
+                ($r.Exit, $r.Json.code, $r.Json.data.stage, $r.Json.retry) -join ' ' | Should BeExactly '1 usage.invalid beforeAttempt never'
+                $r.Out | Should Not Match ([regex]::Escape($Room))
+            }
+            (Test-Path -LiteralPath (Get-KitPaths).DataDir) | Should Be $false
+        }
+    }
+
+    It 'the command layer refuses it before any question to the person, key or state' {
+        Use-TempHome {
+            Set-URooms
+            $file = New-UBodyFile
+            $script:asked = 0
+            function Assert-HumanPath { param([switch]$Human) }
+            function Read-Host { param($Prompt) $script:asked++; 'y' }
+            $f = New-UFake 0
+            $before = Get-UFiles
+            $r = Invoke-UJson @('--room', $Room, '--file', $file, '--yes', '--human') $f.Provider
+            ($r.Exit, $r.Json.code, $r.Json.data.stage) -join ' ' | Should BeExactly '1 usage.invalid beforeAttempt'
+            $r.Out | Should Not Match ([regex]::Escape($Room))
+            $script:asked | Should Be 0
+            $f.Calls.Count | Should Be 0
+            (Get-UFiles) | Should BeExactly $before
+        }
+    }
+}
+
 Describe 'SendUnresolved: kakao send resolve (사람 전용)' {
     It '--json, no --human and a redirected input all stop with exit 7 and change nothing (no log line)' {
         Use-TempHome {
@@ -438,6 +531,27 @@ Describe 'SendUnresolved: kakao send resolve (사람 전용)' {
             }
             (Get-UFiles) | Should BeExactly $before
             (Invoke-UScreen @('resolve', '--room', $Other, '--human')).Exit | Should Be 0
+            (Get-UFiles) | Should BeExactly $before
+        }
+    }
+
+    It 'only a plain 1 or 2 releases: an answer with an invisible or look-alike character cancels' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $before = Get-UFiles
+            function Test-InputRedirected { return $false }
+            foreach ($code in 0x200C, 0x200B, 0x00AD, 0xFEFF) {
+                foreach ($digit in '1', '2') {
+                    $reply = $digit + [string][char]$code
+                    function Read-Host { param($Prompt) $reply }
+                    (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 7
+                }
+            }
+            foreach ($reply in ' 1', '1 ', [string][char]0xFF11) {
+                function Read-Host { param($Prompt) $reply }
+                (Invoke-UScreen @('resolve', '--room', $Room, '--human')).Exit | Should Be 7
+            }
             (Get-UFiles) | Should BeExactly $before
         }
     }

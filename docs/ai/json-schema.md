@@ -306,14 +306,14 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 | 경우 | `stage` | `retry` |
 | --- | --- | --- |
-| 미리보기(`--dry-run`) | `beforeAttempt` | `same` |
-| 동의·권한·방·준비 상태·읽기 전용 모드·`--yes` 없음·실행 잠금·2초 간격에서 멈춤 | `beforeAttempt` | `same` |
-| 글·시도 번호의 모양 오류, 이미 쓴 번호, 90초 안의 같은 글, 미해결 방(`send.unresolvedAttempt`), 상태 파일 문제 | `beforeAttempt` | `never` |
+| 미리보기(`--dry-run`) 성공 | `beforeAttempt` | `same` |
+| 동의·권한·방·준비 상태·읽기 전용 모드·`--yes` 없음·2초 간격에서 멈춤 | `beforeAttempt` | `same` |
+| 글·시도 번호의 모양 오류, 이미 쓴 번호, 90초 안의 같은 글, 미해결 방(`send.unresolvedAttempt`), 상태 파일 문제, 실행 잠금(`guard.locked`), `--human` 을 `--json` 과 함께 씀(`usage.invalid`, 사람에게 묻기 전에 멈춤) | `beforeAttempt` | `never` |
 | 번호를 저장한 뒤의 모든 결과(확인됨·불명·멈춤) | `attempt` | `never` |
 
 `retry` 가 `never` 이면 다시 보내지 말고 `next` 를 사람에게 전하세요. 응답을 못 받았을 때도 같습니다(같은 번호로도, 새 번호로도 다시 부르지 않습니다).
 
-**미해결 방.** 어떤 방의 시도가 불명·진행 중·응답 유실이면 그 방으로의 AI 보내기는 시간이 지나도, 새 번호를 써도 `send.unresolvedAttempt` 로 멈춥니다. 확인됨 결과가 출력된 뒤에는 자동으로 풀리고, 그 밖에는 사람이 방을 확인한 뒤 `kakao send resolve --room <방> --human` 으로만 풉니다.
+**미해결 방.** 어떤 방의 시도가 불명·진행 중·응답 유실이거나 키를 치기 전에 멈췄으면(번호를 저장한 뒤의 멈춤: `send.draftFound`·`send.alreadyOpen` 등 키 입력 전 멈춤 포함) 그 방으로의 AI 보내기는 시간이 지나도, 새 번호를 써도 `send.unresolvedAttempt` 로 멈춥니다. 잠긴 방은 AI 의 `--dry-run` 도 같은 `send.unresolvedAttempt` 로 알립니다(키 입력 0, 상태 파일 쓰기 0). 확인됨 결과가 출력된 뒤에는 자동으로 풀리고, 그 밖에는 사람이 방을 확인한 뒤 `kakao send resolve --room <방> --human` 으로만 풉니다.
 
 | 한도 | 값 |
 | --- | --- |

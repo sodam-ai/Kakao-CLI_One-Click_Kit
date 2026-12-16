@@ -311,6 +311,21 @@ function Get-SendRoomKey {
     return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
 }
 
+# 표시 파일의 글자를 변환 전에 본다. PS 5.1 ConvertFrom-Json 은 같은 키가 두 번 있으면 뒤의 것만 남기고 작은따옴표·따옴표 없는 키도 받으므로,
+# 뒤에 붙은 빈 목록이 잠금을 지울 수 있다. 키트가 쓰는 모양(큰따옴표 글자·숫자·괄호, 역슬래시 0, 한 객체에 같은 키 0)이 아니면 거짓이다.
+function Test-SendUnresolvedRaw {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Raw)
+    if ($Raw.IndexOf('\') -ge 0) { return $false }
+    if ([regex]::Replace($Raw, '"[^"]*"', '') -cnotmatch '\A[\s{}\[\]:,0-9]*\z') { return $false }
+    $open = New-Object System.Collections.Stack
+    foreach ($token in [regex]::Matches($Raw, '("[^"]*")(\s*:)?|[{}]')) {
+        if ($token.Value -ceq '{') { $open.Push((New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase))) }
+        elseif ($token.Value -ceq '}') { if ($open.Count -eq 0) { return $false }; [void]$open.Pop() }
+        elseif ($token.Groups[2].Success) { if ($open.Count -eq 0 -or -not $open.Peek().Add($token.Groups[1].Value)) { return $false } }
+    }
+    return $true
+}
+
 # 표시 목록. 파일이 없으면 빈 목록이고, 읽을 수 없거나 모양이 틀리거나 임시 파일만 남았으면 멈춘다(모르면 보내지 않는다).
 function Read-SendUnresolved {
     $ErrorActionPreference = 'Stop'
@@ -321,11 +336,14 @@ function Read-SendUnresolved {
     }
     try {
         $raw = [System.IO.File]::ReadAllText($path, (New-Object System.Text.UTF8Encoding($false)))
+        if (-not (Test-SendUnresolvedRaw -Raw $raw)) { throw 'shape' }
         $json = $raw | ConvertFrom-Json -ErrorAction Stop
         if ($null -eq $json -or $json -isnot [System.Management.Automation.PSCustomObject]) { throw 'shape' }
         if ((@($json.PSObject.Properties.Name) -join ',') -cne 'schemaVersion,unresolved') { throw 'shape' }
         if ($json.schemaVersion -isnot [int] -or $json.schemaVersion -ne 1 -or $json.unresolved -isnot [System.Array]) { throw 'shape' }
         $list = @()
+        # 해제와 확인됨 뒤 지우기는 mark 로 지운다. 같은 mark 가 둘이면 다른 방까지 풀리므로 파일 전체를 쓰지 않는다.
+        $marks = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
         foreach ($e in @($json.unresolved)) {
             if ($e -isnot [System.Management.Automation.PSCustomObject]) { throw 'shape' }
             if ((@($e.PSObject.Properties.Name) -join ',') -cne 'id,room,at,mark') { throw 'shape' }
@@ -333,6 +351,7 @@ function Read-SendUnresolved {
             if ($e.room -isnot [string] -or $e.room -cnotmatch '\A[0-9a-f]{64}\z') { throw 'shape' }
             if ($e.at -isnot [string] -or $e.at -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z\z') { throw 'shape' }
             if ($e.mark -isnot [string] -or $e.mark -cnotmatch '\A[0-9a-f]{32}\z') { throw 'shape' }
+            if (-not $marks.Add($e.mark)) { throw 'shape' }
             $list += [pscustomobject]@{ Id = [string]$e.id; Room = [string]$e.room; At = [string]$e.at; Mark = [string]$e.mark }
         }
         return $list
@@ -427,6 +446,11 @@ function Send-KakaoMessage {
         if (-not $HideRoom) { $logRoom = $title }
 
         if ($DryRun) {
+            # 잠긴 방이면 AI 미리보기도 실제 보내기와 같은 이유로 멈춘다(읽기만 한다).
+            if ($Caller -ceq 'ai') {
+                $previewKey = Get-SendRoomKey -Room $title
+                if (@(Read-SendUnresolved | Where-Object { $_.Room -ceq $previewKey }).Count -gt 0) { throw (New-KitError -Key 'send.unresolvedAttempt' -ExitCode 2) }
+            }
             return [pscustomobject]@{ Status = 'preview'; Sent = $false; Reason = 'dryRun'; AttemptId = $null; Room = $logRoom; Message = $null }
         }
         if (-not $Yes) { throw (New-KitError -Key 'send.confirmRequired' -ExitCode 1) }

@@ -240,6 +240,11 @@ function Invoke-KakaoCommand {
         if ($humanShapeBad) { return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json) }
         $humanNext = Get-HumanOnlyNext -Argv $Argv
         if ($null -ne $humanNext) { return (Write-KitFailure -Key 'error.humanOnly' -Json -Next $humanNext) }
+        # send --human 은 방 이름을 보여 주며 사람에게 묻는다. --json 과 같이 주면 묻기 전에, 동의 확인보다 먼저 사용법 오류로 멈춘다(send resolve 는 위에서 7).
+        if ($Argv[0] -ieq 'send' -and $noJson -ccontains '--human') {
+            $script:KitFailureData = [ordered]@{ stage = 'beforeAttempt'; attemptId = $null; status = $null }
+            return (Write-KitFailure -Key 'send.argInvalid' -Json)
+        }
     }
     if ($json -and $Argv[0] -ieq 'send') { $script:KitFailureData = [ordered]@{ stage = 'beforeAttempt'; attemptId = $null; status = $null } }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다(이것도 명령 모양이라 동의 확인보다 먼저 본다).
