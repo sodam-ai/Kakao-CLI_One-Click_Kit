@@ -35,12 +35,23 @@ function Set-ClipText([string]$Text) {
     throw 'test helper could not set the clipboard'
 }
 
-# 본문을 실행하고, 끝나면 원래 텍스트(또는 빈 상태)로 되돌린 뒤 되읽어 확인한다.
+# 본문을 실행하고, 끝나면 원래 글이면 되돌린 뒤 되읽어 확인하고 비어 있었으면 비운다.
 function Use-ClipboardSandbox([scriptblock]$Body) {
     $snapshot = Get-ClipboardSnapshot
+    $bodyError = $null
     try { & $Body }
+    catch {
+        $bodyError = $_
+        throw
+    }
     finally {
-        Restore-ClipboardSnapshot -Snapshot $snapshot
+        try { Restore-ClipboardSnapshot -Snapshot $snapshot }
+        catch {
+            if ($null -ne $bodyError) {
+                throw ("body failed: $($bodyError.Exception.Message) | clipboard restore failed: $($_.Exception.Message)")
+            }
+            throw
+        }
     }
 }
 
