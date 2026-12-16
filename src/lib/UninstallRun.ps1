@@ -316,6 +316,7 @@ function Invoke-KitUninstallRun {
     $now = Get-KitUninstallPlan
     if ((Get-KitUninstallSignature $now) -cne (Get-KitUninstallSignature $plan)) {
         Write-Host (Get-Msg -Key 'uninstall.changed')
+        Write-KitNextHint -Key 'uninstall.changed'
         return 2
     }
     $keepExports = -not $withExports -and @($now.ExportTargets).Count -gt 0
@@ -331,10 +332,12 @@ function Invoke-KitUninstallRun {
     $result = Move-KitUninstallTargets -Root $now.Root -RealRoot $now.RealRoot -Files $files -Last @(if (-not $keepExports) { $now.ManifestFiles })
     if ($result.Result -eq 'restored') {
         Write-Host (Get-Msg -Key 'uninstall.restored')
+        Write-KitNextHint -Key 'uninstall.restored'
         return 3
     }
     if ($result.Result -eq 'partial') {
         Write-Host (Get-Msg -Key 'uninstall.partial')
+        Write-KitNextHint -Key 'uninstall.partial'
         return 2
     }
     # 파일이 있던 폴더와, 보관 대화를 남기지 않을 때는 목록에 적힌 빈 방 폴더까지(비었을 때만) 정리한다.
@@ -351,6 +354,7 @@ function Invoke-UninstallRunCommand {
     $ErrorActionPreference = 'Stop'
     if (-not (Test-KitUninstallConsole)) {
         Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
+        Write-KitNextHint -Key 'error.humanNeedsConsole'
         return 7
     }
     $locked = $false
@@ -363,12 +367,14 @@ function Invoke-UninstallRunCommand {
     }
     catch [KakaoGuardException] {
         Write-Host $_.Exception.Message
+        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
         return 2
     }
     catch {
         # 시스템 오류 원문에는 경로가 들어갈 수 있어 고정 문구만 보여 준다. 옮기기 시작한 뒤라면 "지우지 않았다"고 말하지 않는다.
         if ($state.Started) {
             Write-Host (Get-Msg -Key 'uninstall.partial')
+            Write-KitNextHint -Key 'uninstall.partial'
             return 2
         }
         $reason = [string]$_.Exception.Data['kitReason']

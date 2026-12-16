@@ -1,0 +1,67 @@
+﻿# kakao home check: 저장 위치를 읽기만 해서 점검한다(K-075 R22). 아무것도 만들거나 바꾸지 않고, 기록도 남기지 않는다.
+# 설정·대화 내용을 읽지 않는다: 폴더·파일이 있는지만 본다. 실제 경로·방 이름은 화면과 --json 어디에도 내지 않는다.
+# 지금 데이터 폴더와 기본 위치는 매개변수로 넣을 수 있다(시험은 임시 폴더를 넣어 실제 %LOCALAPPDATA%\KakaoKit 에 닿지 않는다).
+
+# 키트 자료가 있는가(있음·없음만). 확인하다 실패하면 "있음"으로 본다: 있는 자료를 두고 위치를 바꾸라고 안내하지 않게 닫는 쪽이다.
+function Test-HomeKitData {
+    param([AllowNull()][AllowEmptyString()][string]$Dir)
+    if ([string]::IsNullOrWhiteSpace($Dir)) { return $false }
+    try {
+        foreach ($name in 'config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json') {
+            if (Test-Path -LiteralPath ([System.IO.Path]::Combine($Dir, $name))) { return $true }
+        }
+    }
+    catch { return $true }
+    return $false
+}
+
+# --json 의 data 와 화면이 함께 쓰는 값. next 는 사람이 읽는 안내 문장이다(봉투의 next 는 성공이라 null).
+function Get-HomeCheckData {
+    param(
+        [AllowEmptyString()][string]$CurrentDir = ([string](Get-KitPaths).DataDir),
+        [AllowEmptyString()][string]$DefaultDir = $(if ($env:LOCALAPPDATA) { [System.IO.Path]::Combine($env:LOCALAPPDATA, 'KakaoKit') } else { '' }),
+        [bool]$Custom = [bool]$env:KAKAO_KIT_HOME,
+        [scriptblock]$DriveType
+    )
+    $ErrorActionPreference = 'Stop'
+    $check = @{ Path = $CurrentDir }
+    if ($null -ne $DriveType) { $check.DriveType = $DriveType }
+    $exportOk = [bool](Test-ExportDataDirLocal @check)
+    $currentHas = Test-HomeKitData -Dir $CurrentDir
+    $defaultHas = Test-HomeKitData -Dir $DefaultDir
+    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
+    return [ordered]@{
+        dataDir = if ($Custom) { 'KAKAO_KIT_HOME 지정' } else { '%LOCALAPPDATA%\KakaoKit' }
+        dataDirCustom = $Custom
+        exportPathOk = $exportOk
+        currentHasData = $currentHas
+        defaultHasData = $defaultHas
+        next = Get-Msg -Key $advice
+    }
+}
+
+# 종료 코드를 돌려준다. 점검 결과가 무엇이든 0 이고, 점검 자체가 실패하면 3.
+function Invoke-HomeCheckCommand {
+    param([switch]$Json, [hashtable]$Source = @{})
+    $ErrorActionPreference = 'Stop'
+    try { $data = Get-HomeCheckData @Source }
+    catch {
+        # 시스템 오류 원문에는 경로가 들어갈 수 있어 고정 문구만 보여 준다.
+        if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3) }
+        Write-Host (Get-Msg -Key 'error.unexpectedInfo')
+        Write-KitNextHint -Key 'error.unexpectedInfo'
+        return 3
+    }
+    if ($Json) { return (Write-InfoJson -Code 0 -Data $data) }
+    $yes = Get-Msg -Key 'report.yes'
+    $no = Get-Msg -Key 'report.no'
+    $exists = Get-Msg -Key 'home.data.exists'
+    $none = Get-Msg -Key 'home.data.none'
+    Write-Host (Get-Msg -Key 'home.dataDir' -FormatArgs @($data.dataDir))
+    Write-Host (Get-Msg -Key 'home.custom' -FormatArgs @($(if ($data.dataDirCustom) { $yes } else { $no })))
+    Write-Host (Get-Msg -Key 'home.exportPath' -FormatArgs @($(if ($data.exportPathOk) { $yes } else { $no })))
+    Write-Host (Get-Msg -Key 'home.currentData' -FormatArgs @($(if ($data.currentHasData) { $exists } else { $none })))
+    Write-Host (Get-Msg -Key 'home.defaultData' -FormatArgs @($(if ($data.defaultHasData) { $exists } else { $none })))
+    Write-Host (Get-Msg -Key 'error.next' -FormatArgs @($data.next))
+    return 0
+}

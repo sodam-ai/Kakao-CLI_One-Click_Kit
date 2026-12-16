@@ -272,6 +272,101 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
     }
 }
 
+Describe 'ErrorCodes: 모든 멈춤에는 다음 명령이나 면제 이유가 있다' {
+    It 'every table row has a next or a written reason in the exemption list, never both, and the list has no stale key (both ways, all rows)' {
+        $noNext = @($script:KitErrorTable.Values | Where-Object { [string]::IsNullOrEmpty($_.Next) } | ForEach-Object { $_.Key } | Sort-Object)
+        $exempt = @($script:KitNoNextReasons.Keys | Sort-Object)
+        (@($noNext | Where-Object { $exempt -cnotcontains $_ }) -join ',') | Should BeExactly ''
+        (@($exempt | Where-Object { $noNext -cnotcontains $_ }) -join ',') | Should BeExactly ''
+        $noNext.Count | Should Be $exempt.Count
+        foreach ($k in $exempt) { [string]::IsNullOrWhiteSpace($script:KitNoNextReasons[$k]) | Should Be $false }
+        # 경로 거절은 면제가 아니라 home check 로 이어진다.
+        (Get-KitErrorInfo -Key 'export.pathNotAscii').Next | Should BeExactly 'kakao home check'
+    }
+
+    It 'every send stop adds the dry-run and test-room note, except the rows that only say to check by hand and the resolve rows' {
+        $note = Get-Msg -Key 'tail.sendDryRun'
+        $note | Should Match '--dry-run'
+        $note | Should Match '테스트방에서만'
+        $skip = 'send.unknownResult', 'send.attemptRepeated', 'send.sameTextRecent', 'send.enterTooLate', 'send.focusRequired', 'send.unresolvedAttempt', 'send.resolveArgInvalid', 'send.resolve.canceled', 'send.resolve.changed'
+        $seen = 0
+        foreach ($row in $script:KitErrorTable.Values) {
+            if (-not ($row.Key -like 'send.*' -or $row.Key -ceq 'error.sendLocked')) { continue }
+            $has = @(Get-KitTailKeys -Key $row.Key) -ccontains 'tail.sendDryRun'
+            if ($has -eq ($skip -ccontains $row.Key)) { throw ('dry-run note rule broken for ' + $row.Key) }
+            $seen++
+        }
+        $seen | Should BeGreaterThan 20
+        @(Get-KitTailKeys -Key 'open.argInvalid').Count | Should Be 0
+    }
+
+    It 'a permission stop explains the four permission words and a guard stop says how to try again (not after input may have gone out)' {
+        $words = Get-Msg -Key 'tail.permission'
+        foreach ($w in 'aiRead', 'aiSend', 'canSend', 'noDraft', 'kakao rooms set') { $words.Contains($w) | Should Be $true }
+        foreach ($k in 'room.notAllowed', 'export.notAllowed', 'send.draftUnknown', 'error.permissionInvalid') { (@(Get-KitTailKeys -Key $k) -ccontains 'tail.permission') | Should Be $true }
+        foreach ($k in 'guard.userBusy', 'guard.userInterference', 'export.stopped', 'clip.busy') { (@(Get-KitTailKeys -Key $k) -ccontains 'tail.retry') | Should Be $true }
+        @(Get-KitTailKeys -Key 'guard.sendFailed').Count | Should Be 0
+        @(Get-KitTailKeys -Key 'guard.locked').Count | Should Be 0
+        $lines = @(& { Write-KitNextHint -Key 'room.notAllowed' -Message '' } 6>&1 | ForEach-Object { [string]$_ })
+        $lines.Count | Should Be 2
+        $lines[0] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @('kakao rooms list'))
+        $lines[1] | Should BeExactly $words
+    }
+
+    It 'every place that prints a stop message with a next or a shared note adds the hint right after it (source scan of direct prints)' {
+        # uninstall.leftover 는 미리보기의 알림 줄이라 멈춤이 아니다.
+        $informational = @('uninstall.leftover')
+        $checked = 0
+        $missing = @()
+        foreach ($name in $script:SrcText.Keys) {
+            $lines = $script:SrcText[$name].Split("`n")
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                $m = [regex]::Match($lines[$i], "Write-Host\s+\(Get-Msg\s+-Key\s+'([A-Za-z0-9_.]+)'")
+                if (-not $m.Success -or $lines[$i].TrimStart().StartsWith('#')) { continue }
+                $k = $m.Groups[1].Value
+                $info = Get-KitErrorInfo -Key $k
+                if ($null -eq $info -or $informational -ccontains $k) { continue }
+                if ([string]::IsNullOrEmpty($info.Next) -and @(Get-KitTailKeys -Key $k).Count -eq 0) { continue }
+                $checked++
+                $near = ($lines[$i..([Math]::Min($i + 2, $lines.Count - 1))] -join "`n")
+                if ($near -notmatch 'Write-KitNextHint') { $missing += ($k + ' at ' + $name + ':' + ($i + 1)) }
+            }
+        }
+        $checked | Should BeGreaterThan 8
+        ($missing -join ', ') | Should BeExactly ''
+    }
+
+    It 'the command name in next lines is kakao when the kit folder is on PATH and .\kakao.cmd when it is not' {
+        Get-CallName -PathValue ('C:\a;' + $kitRoot + ';C:\b') -KitRoot $kitRoot | Should BeExactly 'kakao'
+        Get-CallName -PathValue 'C:\a;C:\b' -KitRoot $kitRoot | Should BeExactly '.\kakao.cmd'
+        Get-CallName -PathValue '' -KitRoot $kitRoot | Should BeExactly '.\kakao.cmd'
+        $local = '.\kakao.cmd'
+        foreach ($row in $script:KitErrorTable.Values) {
+            if ([string]::IsNullOrEmpty($row.Next)) { continue }
+            $shown = Convert-KitCallText -Text $row.Next -CallName $local
+            if ($row.Next -cmatch 'kakao [a-z]') { $shown.Contains($local + ' ') | Should Be $true }
+            $shown | Should Not Match '(?<![\w.\\-])kakao [a-z]'
+        }
+        Convert-KitCallText -Text 'kakao.cmd 와 .\kakao.cmd rooms list, kakaotalk export, kakao rooms list' -CallName $local | Should BeExactly 'kakao.cmd 와 .\kakao.cmd rooms list, kakaotalk export, .\kakao.cmd rooms list'
+    }
+
+    It 'a real run without the kit folder on PATH prints .\kakao.cmd in the words and in the JSON next, and with it prints kakao' {
+        $savedPath = $env:PATH
+        try {
+            Use-TempHome {
+                $env:PATH = (@($savedPath -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $kitRoot }) -join ';')
+                (Invoke-RealCli @('bogus')).Out | Should Match '\.\\kakao\.cmd help'
+                $j = Read-OneJson (Invoke-RealCli @('read', 'x', '--json'))
+                $j.next | Should BeExactly '.\kakao.cmd consent --human'
+                $env:PATH = $savedPath
+                (Invoke-RealCli @('bogus')).Out | Should Not Match 'kakao\.cmd'
+                (Read-OneJson (Invoke-RealCli @('read', 'x', '--json'))).next | Should BeExactly 'kakao consent --human'
+            }
+        }
+        finally { $env:PATH = $savedPath }
+    }
+}
+
 Describe 'ErrorCodes: 보낸 결과를 모르거나 반복일 때 사람 안내 (고정 문구)' {
     It 'the send result unknown, repeated, too late or failed rows say exactly 카카오톡에서 직접 확인 in the table and print it as the one 다음 line (and never repeat it when the message has it)' {
         $fixed = '카카오톡에서 직접 확인'
@@ -288,7 +383,7 @@ Describe 'ErrorCodes: 보낸 결과를 모르거나 반복일 때 사람 안내 
             (Get-KitNextLine -Key $k -Message ('x ' + $fixed + ' y')) | Should Be $null
         }
         # 표에 안내가 없는 줄(-)과 표에 없는 키는 아무것도 내지 않는다.
-        $none = @(& { Write-KitNextHint -Key 'uninstall.unsafeFolder' -Message '' } 6>&1)
+        $none = @(& { Write-KitNextHint -Key 'export.declined' -Message '' } 6>&1)
         $none.Count | Should Be 0
         $none = @(& { Write-KitNextHint -Key 'no.such.key' -Message '' } 6>&1)
         $none.Count | Should Be 0
@@ -455,7 +550,7 @@ Describe 'ErrorCodes: 동의 면제·필요 목록 (새 명령은 기본이 동�
         $first = @(($script:ConsentRequiredCommands + $script:ConsentExemptCommands) | ForEach-Object { $_.Split(' ')[0] } | Sort-Object -Unique)
         foreach ($n in $names) { ($n -in $first) | Should Be $true }
         # 방 명령과 path 는 하위 명령으로 나뉜다: 두 목록이 모든 하위 명령을 한 번씩 갖는다.
-        foreach ($s in 'rooms list', 'rooms add', 'rooms remove', 'rooms set', 'path status', 'path add', 'path remove', 'uninstall', 'uninstall --human') {
+        foreach ($s in 'rooms list', 'rooms add', 'rooms remove', 'rooms set', 'path status', 'path add', 'path remove', 'uninstall', 'uninstall --human', 'home check') {
             (@($script:ConsentRequiredCommands + $script:ConsentExemptCommands) -contains $s) | Should Be $true
         }
     }

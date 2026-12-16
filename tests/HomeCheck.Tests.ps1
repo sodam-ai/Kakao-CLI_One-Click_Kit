@@ -1,0 +1,249 @@
+﻿# kakao home check(K-075 R22): 저장 위치를 읽기만 해서 점검한다. 임시 폴더만 쓴다.
+# 지금 데이터 폴더와 기본 위치는 모두 임시 폴더를 넣는다: 새 프로세스로 돌릴 때도 LOCALAPPDATA 를 임시 폴더로 바꿔, 실제 %LOCALAPPDATA%\KakaoKit 에 닿지 않는다.
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$libs = @('ErrorCodes', 'HomeCheck')
+. (Join-Path $here '_Load.ps1')
+
+# 새 프로세스로 라우터를 돌린다. LOCALAPPDATA 를 임시 폴더로 바꾼 뒤 돌리고 되돌린다.
+function Invoke-HomeCli {
+    param([string]$Words, [string]$LocalAppData)
+    $old = $env:LOCALAPPDATA
+    try {
+        $env:LOCALAPPDATA = $LocalAppData
+        return (Invoke-TestRouterProcess $Words)
+    }
+    finally { $env:LOCALAPPDATA = $old }
+}
+
+# 시험마다 임시 데이터 폴더(지금 위치)와 임시 LOCALAPPDATA(기본 위치의 부모)를 새로 만든다.
+# 이름을 $Body 로 두면 Use-TempHome 의 $Body 와 겹쳐 자기 자신을 부른다.
+function Use-HomePair([scriptblock]$PairBody) {
+    Use-TempHome {
+        $local = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'local')
+        New-Item -ItemType Directory -Path $local -Force | Out-Null
+        & $PairBody $local ([System.IO.Path]::Combine($local, 'KakaoKit'))
+    }
+}
+
+# 폴더 아래 모든 항목과 파일 해시. 점검 앞뒤가 같으면 아무것도 만들거나 바꾸지 않은 것이다.
+function Get-TreeSnapshot([string]$Root) {
+    if (-not (Test-Path -LiteralPath $Root)) { return 'absent' }
+    return ('present:' + (@(Get-ChildItem -LiteralPath $Root -Recurse -Force | Sort-Object FullName | ForEach-Object {
+                    if ($_.PSIsContainer) { $_.FullName + '|dir' } else { $_.FullName + '|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+                }) -join ';'))
+}
+
+$script:DataItems = @('config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json')
+
+Describe 'HomeCheck: 판정' {
+    It 'export 가 되는 경로인지의 답이 Test-ExportDataDirLocal 과 같다(영문 로컬, 한글 이름 폴더, 네트워크 경로, 상대 경로, 네트워크 드라이브 문자)' {
+        Use-HomePair {
+            param($local, $default)
+            $parent = Split-Path -Parent $local
+            $korean = [System.IO.Path]::Combine($parent, '홍길동 자료')
+            New-Item -ItemType Directory -Path $korean -Force | Out-Null
+            $expected = @{
+                $env:KAKAO_KIT_HOME = $true
+                $korean = $false
+                '\\server\share\kit' = $false
+                'relative\kit' = $false
+                '' = $false
+            }
+            foreach ($path in $expected.Keys) {
+                $data = Get-HomeCheckData -CurrentDir $path -DefaultDir $default -Custom $true
+                $data.exportPathOk | Should Be $expected[$path]
+                $data.exportPathOk | Should Be (Test-ExportDataDirLocal -Path $path)
+            }
+            $net = { param($root) [System.IO.DriveType]::Network }
+            (Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true -DriveType $net).exportPathOk | Should Be $false
+        }
+    }
+
+    It '판정 코드를 복사하지 않고 Test-ExportDataDirLocal 을 그대로 부른다(소스 훑기)' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+        $src.Contains('Test-ExportDataDirLocal @check') | Should Be $true
+        $src | Should Not Match 'DriveInfo|\[A-Za-z\]:|x20-'
+    }
+
+    It '자료가 하나도 없고 영문 로컬 경로면 next 는 바꿀 것이 없다는 말이고, KAKAO_KIT_HOME 을 지정하라고 하지 않는다' {
+        Use-HomePair {
+            param($local, $default)
+            $data = Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $false
+            $data.currentHasData | Should Be $false
+            $data.defaultHasData | Should Be $false
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.fine')
+        }
+    }
+
+    It '자료가 하나도 없고 내보낼 수 없는 경로면 next 는 첫 사용 전에 사람이 영문 폴더를 지정하라는 안내다' {
+        Use-HomePair {
+            param($local, $default)
+            $korean = [System.IO.Path]::Combine((Split-Path -Parent $local), '홍길동')
+            $data = Get-HomeCheckData -CurrentDir $korean -DefaultDir $default -Custom $false
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.set')
+            $data.next | Should Match 'KAKAO_KIT_HOME'
+            $data.next | Should Match 'C:\\KakaoKitData'
+            $data.next | Should Match '사람이'
+            $data.next | Should Match '설치\.bat 을 열기 전에'
+        }
+    }
+
+    It '자료가 하나라도 있으면(지금 폴더든 기본 위치든, 종류마다) next 는 지정하지 말라는 말과 K-077 안내이고 지정 안내를 하지 않는다' {
+        foreach ($item in $script:DataItems) {
+            foreach ($where in 'current', 'default') {
+                Use-HomePair {
+                    param($local, $default)
+                    $root = if ($where -ceq 'current') { $env:KAKAO_KIT_HOME } else { $default }
+                    $path = [System.IO.Path]::Combine($root, $item)
+                    if ($item -like '*.json') {
+                        New-Item -ItemType Directory -Path $root -Force | Out-Null
+                        [System.IO.File]::WriteAllText($path, '{}')
+                    }
+                    else { New-Item -ItemType Directory -Path $path -Force | Out-Null }
+                    $korean = [System.IO.Path]::Combine((Split-Path -Parent $local), '홍길동')
+                    foreach ($current in $env:KAKAO_KIT_HOME, $korean) {
+                        if ($where -ceq 'current' -and $current -ceq $korean) { continue }
+                        $data = Get-HomeCheckData -CurrentDir $current -DefaultDir $default -Custom $false
+                        $data.next | Should BeExactly (Get-Msg -Key 'home.advice.keep')
+                        $data.currentHasData | Should Be ($where -ceq 'current')
+                        $data.defaultHasData | Should Be ($where -ceq 'default')
+                    }
+                }
+            }
+        }
+        (Get-Msg -Key 'home.advice.keep') | Should Match '지정하거나 바꾸지 마세요'
+        (Get-Msg -Key 'home.advice.keep') | Should Match 'K-077'
+    }
+
+    It '데이터 폴더가 없거나 빈 폴더이거나 키트 것이 아닌 파일만 있으면 자료 없음이다' {
+        Use-HomePair {
+            param($local, $default)
+            Test-HomeKitData -Dir $env:KAKAO_KIT_HOME | Should Be $false
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -Force | Out-Null
+            Test-HomeKitData -Dir $env:KAKAO_KIT_HOME | Should Be $false
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'other.txt'), 'x')
+            Test-HomeKitData -Dir $env:KAKAO_KIT_HOME | Should Be $false
+            Test-HomeKitData -Dir '' | Should Be $false
+        }
+    }
+}
+
+Describe 'HomeCheck: 명령' {
+    It '동의가 없는 임시 홈에서 0 으로 끝나고(5 가 아님) 아무 파일·폴더도 만들지 않으며 기록이 0줄이다(글·--json)' {
+        Use-HomePair {
+            param($local, $default)
+            $parent = Split-Path -Parent $local
+            $before = Get-TreeSnapshot $parent
+            foreach ($words in 'home check', 'home check --json') {
+                $r = Invoke-HomeCli -Words $words -LocalAppData $local
+                $r.Exit | Should Be 0
+                Get-TreeSnapshot $parent | Should BeExactly $before
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            Test-Path -LiteralPath $default | Should Be $false
+            @(Get-TestLogLines).Count | Should Be 0
+        }
+    }
+
+    It '자료가 있는 임시 홈도 앞뒤 파일·폴더 목록과 해시가 같고, 파일 이름·내용·방 이름·실제 경로를 내지 않는다' {
+        Use-HomePair {
+            param($local, $default)
+            Set-TestConsent
+            $p = Get-KitPaths
+            [System.IO.File]::WriteAllText($p.ConfigFile, '{"version":1,"consentAcceptedAt":null,"lastRoom":"비밀방이름","rooms":[{"name":"비밀방이름","type":"normal"}]}', (New-Object System.Text.UTF8Encoding($false)))
+            New-Item -ItemType Directory -Path $p.ExportsDir -Force | Out-Null
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($p.ExportsDir, '비밀방이름.txt'), '비밀 대화 본문', (New-Object System.Text.UTF8Encoding($false)))
+            $parent = Split-Path -Parent $local
+            $before = Get-TreeSnapshot $parent
+            foreach ($words in 'home check', 'home check --json') {
+                $r = Invoke-HomeCli -Words $words -LocalAppData $local
+                $r.Exit | Should Be 0
+                $r.Out | Should Not Match '비밀'
+                $r.Out.Contains($env:KAKAO_KIT_HOME) | Should Be $false
+                $r.Out.Contains($env:KAKAO_KIT_HOME.Replace('\', '\\')) | Should Be $false
+                $r.Out.Contains($local) | Should Be $false
+                Get-TreeSnapshot $parent | Should BeExactly $before
+            }
+        }
+    }
+
+    It '--json 은 봉투 한 줄이고 data 는 정한 여섯 칸이며 next(봉투)는 null 이다' {
+        Use-HomePair {
+            param($local, $default)
+            $r = Invoke-HomeCli -Words 'home check --json' -LocalAppData $local
+            $r.Exit | Should Be 0
+            $r.Out.Trim() | Should Match '\A\{[^\r\n]+\}\z'
+            $o = $r.Out | ConvertFrom-Json
+            $o.ok | Should Be $true
+            $o.code | Should BeExactly 'ok'
+            $o.next | Should Be $null
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'dataDir,dataDirCustom,exportPathOk,currentHasData,defaultHasData,next'
+            $o.data.dataDir | Should BeExactly 'KAKAO_KIT_HOME 지정'
+            $o.data.dataDirCustom | Should Be $true
+            $o.data.exportPathOk | Should Be $true
+            $o.data.currentHasData | Should Be $false
+            $o.data.defaultHasData | Should Be $false
+            $o.data.next | Should BeExactly (Get-Msg -Key 'home.advice.fine')
+        }
+    }
+
+    It '글 출력은 여섯 줄이고 마지막 줄이 다음 안내다' {
+        Use-HomePair {
+            param($local, $default)
+            $r = Invoke-HomeCli -Words 'home check' -LocalAppData $local
+            $lines = @($r.Out.Trim() -split "`r?`n")
+            $lines.Count | Should Be 6
+            $lines[0] | Should BeExactly (Get-Msg -Key 'home.dataDir' -FormatArgs @('KAKAO_KIT_HOME 지정'))
+            $lines[2] | Should BeExactly (Get-Msg -Key 'home.exportPath' -FormatArgs @((Get-Msg -Key 'report.yes')))
+            $lines[3] | Should BeExactly (Get-Msg -Key 'home.currentData' -FormatArgs @((Get-Msg -Key 'home.data.none')))
+            $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.fine')))
+        }
+    }
+
+    It '없는 하위 명령·남는 인자·모르는 옵션·--human 은 사용법 오류 1 이고 아무것도 만들지 않는다' {
+        Use-HomePair {
+            param($local, $default)
+            $parent = Split-Path -Parent $local
+            $before = Get-TreeSnapshot $parent
+            foreach ($words in 'home', 'home move', 'home check extra', 'home check --human', 'home CHECK', 'home --json', 'home restore --json', 'home check --bogus --json') {
+                $r = Invoke-HomeCli -Words $words -LocalAppData $local
+                if ($r.Exit -ne 1) { throw ('expected exit 1 for: ' + $words + ' but got ' + $r.Exit) }
+                Get-TreeSnapshot $parent | Should BeExactly $before
+            }
+        }
+    }
+
+    It 'help home 과 help home check 가 명령을 알려 준다' {
+        Use-HomePair {
+            param($local, $default)
+            foreach ($words in 'help home', 'help home check', 'home check --help') {
+                $r = Invoke-HomeCli -Words $words -LocalAppData $local
+                $r.Exit | Should Be 0
+                $r.Out | Should Match 'kakao home check \[--json\]'
+            }
+        }
+    }
+}
+
+Describe 'HomeCheck: 소스와 안내' {
+    It '점검 코드는 파일을 쓰거나 지우거나 레지스트리·환경 변수를 바꾸거나 파일 내용을 읽지 않고, 기록도 쓰지 않는다' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+        $code = (@($src -split "`n" | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n")
+        $code | Should Not Match 'New-Item|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|Rename-Item|WriteAll|AppendAll|CreateDirectory|File\]::(Create|Delete|Move|Copy|Open)'
+        $code | Should Not Match 'Get-Content|ReadAll|Get-ChildItem|Enumerate|GetFiles|GetDirectories'
+        $code | Should Not Match 'HKCU|HKEY|Registry|SetEnvironmentVariable|setx|Write-KitLog|\$env:[A-Za-z_]+\s*='
+    }
+
+    It '경로 거절(export.pathNotAscii)의 다음 안내는 kakao home check 이고 그 문구 뒤에 붙는다' {
+        (Get-KitErrorInfo -Key 'export.pathNotAscii').Next | Should BeExactly 'kakao home check'
+        Get-KitNextLine -Key 'export.pathNotAscii' -Message (Get-Msg -Key 'export.pathNotAscii') | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @('kakao home check'))
+        $script:KitNoNextReasons.ContainsKey('export.pathNotAscii') | Should Be $false
+    }
+
+    It '동의 면제 목록에 home check 가 있고 동의 필요 목록에는 없다' {
+        . (Join-Path $kitLibDir 'Consent.ps1')
+        ($script:ConsentExemptCommands -contains 'home check') | Should Be $true
+        ($script:ConsentRequiredCommands -contains 'home check') | Should Be $false
+        Test-ConsentRequiredFor -Argv @('home', 'check') | Should Be $false
+    }
+}

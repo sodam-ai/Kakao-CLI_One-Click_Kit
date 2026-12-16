@@ -375,15 +375,18 @@ function Invoke-PathCommand {
     $change = $sub -cin 'add', 'remove'
     if (-not $status -and -not $change) {
         Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage))
+        Write-KitNextHint -Key 'cmd.argInvalid'
         return 1
     }
     if ($change -and ($Argv.Count -ne 2 -or ([string]$Argv[1]) -cne '--human')) {
-        if ($Argv.Count -eq 1) { Write-Host (Get-Msg -Key 'error.humanOnly'); return 7 }
+        if ($Argv.Count -eq 1) { Write-Host (Get-Msg -Key 'error.humanOnly'); Write-KitNextHint -Key 'error.humanOnly'; return 7 }
         Write-Host (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($usage))
+        Write-KitNextHint -Key 'cmd.argInvalid'
         return 1
     }
     if ($change -and -not (Test-KitPathConsole)) {
         Write-Host (Get-Msg -Key 'error.humanNeedsConsole')
+        Write-KitNextHint -Key 'error.humanNeedsConsole'
         return 7
     }
     try {
@@ -401,6 +404,7 @@ function Invoke-PathCommand {
             }
             if ($state -eq 'stale') {
                 Write-Host (Get-Msg -Key 'path.state.stale')
+                Write-KitNextHint -Key 'path.state.stale'
                 return 1
             }
             if (-not (Test-KitTypedWord (Read-Host (Get-Msg -Key 'path.add.confirm')) '등록')) {
@@ -409,6 +413,7 @@ function Invoke-PathCommand {
             }
             $result = Add-KitPathEntry -Settings $Settings
             Write-Host (Get-Msg -Key $(if ($result -eq 'added') { 'path.add.done' } elseif ($result -eq 'stale') { 'path.state.stale' } else { 'path.add.already' }))
+            if ($result -eq 'stale') { Write-KitNextHint -Key 'path.state.stale' }
             return $(if ($result -eq 'stale') { 1 } else { 0 })
         }
         # 확인 질문 전에 기록(등록 식별자)과 PATH 를 읽어 두고, 해제는 잠금 안에서 쓰기 직전에 다시 읽어 질문 때와 대조한다.
@@ -419,6 +424,7 @@ function Invoke-PathCommand {
         }
         if ($record.Status -ne 'valid') {
             Write-Host (Get-Msg -Key 'path.remove.changed')
+            Write-KitNextHint -Key 'path.remove.changed'
             return 3
         }
         $expected = @{ Id = [string]$record.Id; Path = (Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path') }
@@ -435,6 +441,7 @@ function Invoke-PathCommand {
         $reason = [string]$_.Exception.Data['kitReason']
         $key = if ($reason -in 'path.unsafe', 'path.tooLong', 'path.failed', 'path.add.changed', 'path.remove.changed', 'path.partial') { $reason } else { 'path.failed' }
         Write-Host (Get-Msg -Key $key)
+        Write-KitNextHint -Key $key
         return 3
     }
 }

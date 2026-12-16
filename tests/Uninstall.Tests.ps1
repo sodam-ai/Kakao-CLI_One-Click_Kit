@@ -386,7 +386,7 @@ Describe 'Uninstall: 다루지 않는 폴더' {
             $env:KAKAO_KIT_HOME = $kitRoot
             $r = Invoke-UninstallCli
             $r.Code | Should Be 3
-            $r.Out | Should Be (Get-Msg -Key 'uninstall.unsafeFolder')
+            $r.Out | Should Be ((Get-Msg -Key 'uninstall.unsafeFolder') + "`n다음: kakao home check")
             $j = Invoke-UninstallCli '--json'
             $j.Code | Should Be 3
             $doc = $j.Out | ConvertFrom-Json

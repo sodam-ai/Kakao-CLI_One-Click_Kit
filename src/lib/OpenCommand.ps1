@@ -118,6 +118,7 @@ function Invoke-OpenCommand {
         if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Message (Get-Msg -Key 'error.unexpected') -Exit 3 -Warnings (@($notes) + @(Get-KitWarnings))) }
         Write-OpenWarnings
         Write-Host (Get-Msg -Key 'error.unexpected')
+        Write-KitNextHint -Key 'error.unexpected'
         return 3
     }
     finally {

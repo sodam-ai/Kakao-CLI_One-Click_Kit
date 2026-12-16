@@ -32,6 +32,7 @@ function Invoke-MenuAction([string]$Action) {
         Assert-HumanPath -Human
         if (Test-MenuOutputRedirected) {
             Write-Host (Get-Msg -Key 'menu.console')
+            Write-KitNextHint -Key 'menu.console'
             return 7
         }
         Assert-KitReady
@@ -87,10 +88,12 @@ function Invoke-MenuAction([string]$Action) {
             default { if ($code -eq 1) { 'menu.invalid' } else { 'menu.error' } }
         }
         Write-Host (Get-Msg -Key $key)
+        Write-KitNextHint -Key $key
         return $code
     }
     catch {
         Write-Host (Get-Msg -Key 'menu.error')
+        Write-KitNextHint -Key 'menu.error'
         return 3
     }
 }
@@ -105,6 +108,7 @@ function Invoke-MenuCommand {
     # 화면이 보이지 않으면 choice가 키를 기다리기 전에 멈춘다. 작업 직전에도 다시 확인한다.
     if (Test-MenuOutputRedirected) {
         Write-Host (Get-Msg -Key 'menu.console')
+        Write-KitNextHint -Key 'menu.console'
         return 7
     }
     $page = 'main'
@@ -117,6 +121,7 @@ function Invoke-MenuCommand {
         try { $position = & $ReadChoice $keys } catch { $position = $null }
         if ($position -isnot [int] -or $position -lt 1 -or $position -gt $keys.Length) {
             Write-Host (Get-Msg -Key 'menu.failed')
+            Write-KitNextHint -Key 'menu.failed'
             return 3
         }
         $key = $keys.Substring($position - 1, 1)

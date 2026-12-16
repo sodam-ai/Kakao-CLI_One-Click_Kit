@@ -47,7 +47,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.8.0","updateCheck":"manual"}
+{"kitVersion":"1.9.0","updateCheck":"manual"}
 ```
 
 ### status
@@ -71,7 +71,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.8.0","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.9.0","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -194,7 +194,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `permissions[].summary` | string | 설명 |
 
 ```json
-{"kitVersion":"1.8.0","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.9.0","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall
@@ -231,6 +231,25 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 ```json
 {"state":"notRegistered","registered":false}
+```
+
+### home check
+
+`kakao home check --json`. 읽기만 하고 동의가 없어도 됩니다. 실제 경로·방 이름·파일 이름은 담지 않고, 아무것도 만들거나 바꾸지 않습니다.
+
+| 필드 | 형 | 뜻 |
+| --- | --- | --- |
+| `dataDir` | string | 지금 데이터 폴더의 종류: `KAKAO_KIT_HOME 지정` 또는 `%LOCALAPPDATA%\KakaoKit` |
+| `dataDirCustom` | boolean | `KAKAO_KIT_HOME` 을 지정했으면 true |
+| `exportPathOk` | boolean | 지금 데이터 폴더가 대화를 내보낼 수 있는 내 PC 의 영문 경로면 true |
+| `currentHasData` | boolean | 지금 데이터 폴더에 키트 자료가 있으면 true(있는지만 확인) |
+| `defaultHasData` | boolean | 기본 위치에 키트 자료가 있으면 true(있는지만 확인) |
+| `next` | string | 사람에게 전할 다음 안내 문장. 명령이 아닙니다(봉투의 `next` 는 성공이라 null) |
+
+자료가 있으면(`currentHasData` 나 `defaultHasData` 가 true) `KAKAO_KIT_HOME` 을 지정하거나 바꾸라고 안내하지 마세요.
+
+```json
+{"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"exportPathOk":true,"currentHasData":false,"defaultHasData":false,"next":"지금 위치에서 대화를 내보낼 수 있습니다. KAKAO_KIT_HOME 을 새로 지정할 필요가 없습니다."}
 ```
 
 ### open

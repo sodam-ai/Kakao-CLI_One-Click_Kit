@@ -1,6 +1,34 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.8.0' }
+function Get-KitVersion { '1.9.0' }
+
+# 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
+function Test-KitFolderOnPath {
+    param([AllowNull()][string]$PathValue = $env:PATH, [string]$KitRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $root = $KitRoot.TrimEnd('\')
+    foreach ($entry in ([string]$PathValue).Split(';')) {
+        $e = $entry.Trim().Trim('"').TrimEnd('\')
+        if ($e.Length -gt 0 -and [string]::Equals($e, $root, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
+# 이 터미널에서 키트를 부르는 이름: PATH 에 키트 폴더가 있으면 kakao, 아니면 .\kakao.cmd (키트 폴더에서 칠 때의 모양).
+function Get-CallName {
+    param([AllowNull()][string]$PathValue = $env:PATH, [string]$KitRoot)
+    $onPath = if ($PSBoundParameters.ContainsKey('KitRoot')) { Test-KitFolderOnPath -PathValue $PathValue -KitRoot $KitRoot } else { Test-KitFolderOnPath -PathValue $PathValue }
+    if ($onPath) { return 'kakao' }
+    return '.\kakao.cmd'
+}
+
+# 화면·JSON 에 보이는 글 속의 "kakao <명령>" 을 지금 부르는 이름으로 바꾼다. 명령 이름(또는 <명령>·{0} 자리)이 뒤따르는 것만 바꾸므로 "kakao 만"·"kakao.cmd" 같은 글은 그대로다.
+$script:KitCallCommandWords = 'version|status|rooms|open|export|read|search|send|consent|menu|uninstall|path|home|login|update|help|--version|--help'
+function Convert-KitCallText {
+    param([AllowNull()][AllowEmptyString()][string]$Text, [AllowNull()][string]$CallName = (Get-CallName))
+    if ([string]::IsNullOrEmpty($Text) -or $CallName -ceq 'kakao') { return $Text }
+    $pattern = '(?<![\w.\\-])kakao (?=(?:' + $script:KitCallCommandWords + ')(?![\w-])|<명령>|\{0\})'
+    return [regex]::Replace($Text, $pattern, ($CallName + ' ').Replace('$', '$$'))
+}
 
 # 사람이 확인하려고 친 답이 정해진 낱말과 글자 번호까지 같은가. 확인 낱말은 모두 이 함수로 본다:
 # -ceq 는 소프트 하이픈·0폭 비연결자(U+200C)처럼 안 보이는 글자를 무시한다. 글자가 아닌 값($null 등)은 아니오다.

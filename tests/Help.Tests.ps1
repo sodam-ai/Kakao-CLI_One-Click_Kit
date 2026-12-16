@@ -208,6 +208,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             @{ Path = 'send'; Process = $false; Variants = @(@('--room', '방', '--file', 'a.txt', '--dry-run', '--yes', '--attempt-id', 'a1', '--human', '--non-interactive'), @('--room', '방', '--stdin', '--dry-run')) },
             @{ Path = 'consent'; Process = $false; Variants = @(, @('--human')) },
             @{ Path = 'uninstall'; Process = $false; Variants = @(, @('--human')) },
+            @{ Path = 'home check'; Process = $true; Variants = @(, @()) },
             @{ Path = 'rooms list'; Process = $false; Variants = @(, @()) },
             @{ Path = 'rooms add'; Process = $false; Variants = @(, @('방', '--type', 'normal', '--self-only', '--human')) },
             @{ Path = 'rooms remove'; Process = $false; Variants = @(, @('방', '--human')) },

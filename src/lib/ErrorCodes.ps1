@@ -9,6 +9,7 @@
 #    Get-KitErrorInfo -AfterAttempt 가 그 규칙을 한 곳에서 적용하고, Send.ps1 이 저장 직전에 예외에 표시(Data['kitAfterAttempt'])를 붙인다.
 #  - 사람 필요: consent | human | focusKakao | approval | -
 #  - next: 한 줄. 명령(kakao 로 시작)이거나, 보냈는지 알 수 없을 때의 고정 안내 한 줄('카카오톡에서 직접 확인'), 비대화 포커스 멈춤의 고정 안내 한 줄('카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'). 보내기 명령(kakao send)과 --yes 는 절대 담지 않는다(같은 글을 다시 보내게 하지 않는다). 방 이름·경로·대화 글은 담지 않는다.
+#    next 가 '-' 인 키는 아래 면제 목록($script:KitNoNextReasons)에 이유를 적는다. 시험이 표와 목록을 전부 맞춰 본다(새 키는 next 나 이유 중 하나가 꼭 있어야 한다).
 $script:KitErrorRows = @(
     'cmd.argInvalid|usage.invalid|1|never|-|kakao help'
     'open.argInvalid|usage.invalid|1|never|-|kakao help'
@@ -43,7 +44,7 @@ $script:KitErrorRows = @(
     'send.callerRequired|send.callerRequired|1|never|-|kakao help'
     'send.attemptInvalid|send.attemptInvalid|1|never|-|kakao help'
     'send.textInvalid|send.textInvalid|1|never|-|kakao help'
-    'send.confirmRequired|send.confirmRequired|1|same|approval|-'
+    'send.confirmRequired|send.confirmRequired|1|same|approval|kakao help send'
     'send.draftUnknown|permission.denied|6|same|-|kakao rooms list'
     'room.notAllowed|permission.denied|6|same|-|kakao rooms list'
     'export.notAllowed|permission.denied|6|never|-|kakao rooms list'
@@ -56,25 +57,25 @@ $script:KitErrorRows = @(
     'error.configBusy|config.busy|3|never|-|-'
     'error.configCorrupt|config.corrupt|3|never|-|kakao status'
     'error.configSaveFailed|config.saveFailed|3|never|-|kakao status'
-    'export.pathNotAscii|export.pathNotAscii|3|never|-|kakao status'
+    'export.pathNotAscii|export.pathNotAscii|3|never|-|kakao home check'
     'export.noExport|export.none|3|never|-|kakao status'
     'menu.noExport|export.none|3|never|-|kakao status'
     'menu.error|menu.failed|3|never|-|kakao status'
-    'menu.failed|menu.failed|3|never|-|-'
+    'menu.failed|menu.failed|3|never|-|kakao menu'
     'uninstall.failed|uninstall.failed|3|never|-|kakao uninstall'
     'uninstall.runFailed|uninstall.failed|3|never|-|kakao uninstall'
     'uninstall.restored|uninstall.restored|3|never|-|kakao uninstall'
     'uninstall.changed|uninstall.changed|2|never|-|kakao uninstall'
     'uninstall.partial|uninstall.partial|2|never|-|kakao uninstall'
     'uninstall.leftover|uninstall.leftover|2|never|-|kakao uninstall'
-    'export.roomMismatch|export.roomMismatch|3|never|-|-'
+    'export.roomMismatch|export.roomMismatch|3|never|-|kakao rooms list'
     'export.storeFailed|export.storeFailed|3|never|-|kakao status'
     'ocr.failed|ocr.failed|3|never|-|kakao status'
     'room.ocrUnavailable|ocr.unavailable|3|never|-|kakao status'
     'room.mainNotFound|room.mainNotFound|3|never|-|kakao status'
     'room.openTimeout|room.openTimeout|3|never|-|kakao status'
-    'parse.fileNotFound|parse.fileNotFound|3|never|-|-'
-    'parse.notExport|parse.notExport|3|never|-|-'
+    'parse.fileNotFound|parse.fileNotFound|3|never|-|kakao help export'
+    'parse.notExport|parse.notExport|3|never|-|kakao help export'
     'path.failed|path.failed|3|never|-|kakao path status'
     'path.partial|path.partial|3|never|-|kakao path status'
     'path.add.changed|path.changed|3|never|-|kakao path status'
@@ -84,7 +85,7 @@ $script:KitErrorRows = @(
     'uninstall.aliasPath|uninstall.aliasPath|3|never|-|kakao uninstall'
     'uninstall.kakaoUnverified|uninstall.kakaoUnverified|3|never|-|kakao uninstall'
     'uninstall.notOwned|uninstall.notOwned|3|never|-|kakao uninstall'
-    'uninstall.unsafeFolder|uninstall.unsafeFolder|3|never|-|-'
+    'uninstall.unsafeFolder|uninstall.unsafeFolder|3|never|-|kakao home check'
     'uninstall.unverified|uninstall.unverified|3|never|-|kakao uninstall'
     'error.unexpected|internal.unexpected|3|never|-|kakao status'
     'error.unexpectedInfo|internal.unexpected|3|never|-|kakao status'
@@ -98,7 +99,7 @@ $script:KitErrorRows = @(
     'send.alreadyOpen|send.alreadyOpen|2|never|-|-'
     'send.attemptRepeated|send.attemptRepeated|2|never|human|카카오톡에서 직접 확인'
     'send.unresolvedAttempt|send.unresolvedAttempt|2|never|human|카카오톡에서 그 방을 직접 확인한 뒤 사람이 kakao send resolve --room <방 이름> --human'
-    'send.resolveArgInvalid|usage.invalid|1|never|-|-'
+    'send.resolveArgInvalid|usage.invalid|1|never|-|kakao help send'
     'send.resolve.canceled|send.resolveCanceled|7|never|human|-'
     'send.resolve.changed|send.resolveChanged|2|never|human|-'
     'send.baselineFailed|send.baselineFailed|2|never|-|-'
@@ -107,11 +108,11 @@ $script:KitErrorRows = @(
     'send.draftRecheck|send.draftRecheck|2|never|-|-'
     'send.enterTooLate|send.enterTooLate|2|never|human|카카오톡에서 직접 확인'
     'send.keyTooLate|send.keyTooLate|2|never|-|-'
-    'send.lockNotHeld|send.lockNotHeld|2|same|-|-'
+    'send.lockNotHeld|send.lockNotHeld|2|same|-|kakao help send'
     'send.noInputFocus|send.noInputFocus|2|never|-|-'
     'send.sameTextRecent|send.sameTextRecent|2|never|human|카카오톡에서 직접 확인'
     'send.unknownResult|send.unknownResult|2|never|human|카카오톡에서 직접 확인'
-    'send.stateUnusable|send.stateUnusable|2|never|-|-'
+    'send.stateUnusable|send.stateUnusable|2|never|-|kakao status'
     'send.tooSoon|send.tooSoon|2|same|-|-'
     'guard.clickCovered|guard.blocked|2|never|-|-'
     'guard.clickRange|guard.blocked|2|never|-|-'
@@ -138,6 +139,33 @@ $script:KitErrorRows = @(
     'clip.restoreFailed|clipboard.failed|3|never|-|-'
     'clip.setFailed|clipboard.failed|3|never|-|-'
 )
+
+# next 면제 목록(키 = 이유). 여기 있는 키는 "다음에 칠 명령"이 없다: 해야 할 일이 명령이 아니라 사람의 행동이거나, 같은 명령을 바로 다시 치라고 말하면 안 되는 멈춤이다.
+$script:KitNoNextReasons = @{}
+foreach ($k in 'export.declined', 'consent.declined', 'menu.cancelled', 'path.cancelled', 'uninstall.cancelled', 'send.resolve.canceled') {
+    $script:KitNoNextReasons[$k] = '사람이 스스로 그만둔 것이라 다음에 할 일이 없다.'
+}
+foreach ($k in 'export.alreadyOpen', 'send.alreadyOpen', 'room.ambiguousWindows', 'room.originUnclear', 'room.searchNotClosed') {
+    $script:KitNoNextReasons[$k] = '사람이 카카오톡 창을 직접 닫거나 정리해야 한다(문구에 적혀 있다).'
+}
+foreach ($k in 'send.draftFound', 'send.draftNotConfirmed', 'send.draftRecheck', 'send.noInputFocus') {
+    $script:KitNoNextReasons[$k] = '사람이 카카오톡 방 창의 입력란을 직접 확인해야 한다(문구에 적혀 있다).'
+}
+foreach ($k in 'send.baselineFailed', 'send.keyTooLate', 'send.tooSoon', 'error.configBusy') {
+    $script:KitNoNextReasons[$k] = '잠시 뒤 다시 하는 것이 전부이고, 보내기 명령은 next 에 넣지 않는다.'
+}
+$script:KitNoNextReasons['room.unknownScreen'] = '사람이 카카오톡 메인 창을 채팅 탭으로 바꿔야 한다(문구에 적혀 있다).'
+$script:KitNoNextReasons['room.searchNotOpened'] = '사람이 카카오톡 화면을 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'
+$script:KitNoNextReasons['export.stopped'] = '멈춘 원인이 화면 상태라 사람이 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'
+$script:KitNoNextReasons['send.resolve.changed'] = '사람이 방을 다시 확인해야 하며, 확인 뒤의 명령은 문구가 말한 그 명령 그대로다.'
+foreach ($k in 'guard.clickCovered', 'guard.clickRange', 'guard.clickWaitTimeout', 'guard.closeNotKakao', 'guard.cursorMoved', 'guard.keyNotAllowed', 'guard.keyNotAllowedNative', 'guard.keysHeld', 'guard.noBaseline', 'guard.noExpectedTitle', 'guard.notForeground', 'guard.processMismatch', 'guard.titleMismatch', 'guard.userBusy', 'guard.userInterference') {
+    $script:KitNoNextReasons[$k] = '안전장치 멈춤은 사람이 손을 떼고 창을 정리하는 것이 먼저다(공용 꼬리로 안내).'
+}
+foreach ($k in 'clip.busy', 'clip.nonText', 'clip.restoreFailed', 'clip.setFailed') {
+    $script:KitNoNextReasons[$k] = '클립보드는 사람이 비우거나 확인해야 한다.'
+}
+$script:KitNoNextReasons['guard.locked'] = '다른 키트 작업이 끝난 뒤 다시 하면 된다(문구에 적혀 있다).'
+$script:KitNoNextReasons['clip.notSta'] = '문구에 부르는 방법(kakao.cmd)이 이미 있다.'
 
 # 점 코드와 종료 코드로 쓰이는 이름. 예약해 둔 번호는 지금 없다.
 $script:KitExitCodeNames = @{ 0 = 'ok'; 1 = 'usage'; 2 = 'guard'; 3 = 'environment'; 4 = 'versionLock'; 5 = 'consent'; 6 = 'permission'; 7 = 'human'; 8 = 'focus' }
@@ -169,10 +197,41 @@ function Get-KitErrorInfo {
 }
 
 # 사람 화면에 덧붙이는 "다음: …" 한 줄(없으면 $null). 문구에 이미 같은 안내가 들어 있으면 되풀이하지 않는다. 방 이름·경로는 담지 않는다(표의 고정 글자뿐).
+# 명령은 지금 부르는 이름(kakao 또는 .\kakao.cmd)으로 바꿔 보인다.
 function Get-KitNextLine {
     param([AllowNull()][AllowEmptyString()][string]$Key, [AllowNull()][string]$Message)
     $info = Get-KitErrorInfo -Key $Key
     if ($null -eq $info -or [string]::IsNullOrEmpty($info.Next)) { return $null }
-    if (-not [string]::IsNullOrEmpty($Message) -and $Message.Contains($info.Next)) { return $null }
-    return (Get-Msg -Key 'error.next' -FormatArgs @($info.Next))
+    $shown = $info.Next
+    if (Test-Path -Path Function:\Convert-KitCallText) { $shown = Convert-KitCallText -Text $info.Next }
+    if (-not [string]::IsNullOrEmpty($Message) -and ($Message.Contains($info.Next) -or $Message.Contains($shown))) { return $null }
+    return (Get-Msg -Key 'error.next' -FormatArgs @($shown))
+}
+
+# 여러 오류에 똑같이 붙는 공용 꼬리의 문구 키(없으면 빈 목록). 사람 화면에만 붙고 --json 에는 넣지 않는다.
+#  - 권한 낱말 풀이: 방 권한 때문에 멈춘 것.
+#  - 보내기 주의(먼저 --dry-run, 테스트방에서만): 보내기 관련 멈춤. 단 결과를 알 수 없어 "직접 확인"만 해야 하는 것과 send resolve 는 뺀다(다시 보내기를 떠올리게 하지 않는다).
+#  - 다시 하는 법: 안전장치 멈춤처럼 화면을 정리한 뒤 다시 해야 하는 것. 입력이 나갔을 수 있는 guard.sendFailed 와, 화면이 원인이 아닌 guard.locked(다른 작업 실행 중)는 뺀다.
+function Get-KitTailKeys {
+    param([AllowNull()][AllowEmptyString()][string]$Key)
+    $info = Get-KitErrorInfo -Key $Key
+    if ($null -eq $info) { return @() }
+    $tails = @()
+    if ($Key -cin 'room.notAllowed', 'export.notAllowed', 'send.draftUnknown', 'error.permissionInvalid') { $tails += 'tail.permission' }
+    $isSend = $Key.StartsWith('send.', [System.StringComparison]::Ordinal) -or $Key -ceq 'error.sendLocked'
+    $checkOnly = $info.Next -ceq $script:KitErrorTable['send.unknownResult'].Next -or $info.Next -ceq $script:KitErrorTable['send.unresolvedAttempt'].Next
+    if ($isSend -and -not $checkOnly -and -not $Key.StartsWith('send.resolve', [System.StringComparison]::Ordinal)) { $tails += 'tail.sendDryRun' }
+    $isGuard = $Key.StartsWith('guard.', [System.StringComparison]::Ordinal) -and $Key -cne 'guard.sendFailed' -and $Key -cne 'guard.locked'
+    if ($isGuard -or $Key -cin 'room.searchNotOpened', 'export.stopped', 'clip.busy', 'clip.setFailed') { $tails += 'tail.retry' }
+    return $tails
+}
+
+# 사람 화면에서 오류 문구 뒤에 붙는 줄들: "다음: …"(있으면) + 공용 꼬리.
+function Get-KitHintLines {
+    param([AllowNull()][AllowEmptyString()][string]$Key, [AllowNull()][string]$Message)
+    $lines = @()
+    $next = Get-KitNextLine -Key $Key -Message $Message
+    if ($null -ne $next) { $lines += $next }
+    foreach ($tail in @(Get-KitTailKeys -Key $Key)) { $lines += (Get-Msg -Key $tail) }
+    return $lines
 }

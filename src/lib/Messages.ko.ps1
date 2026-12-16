@@ -23,6 +23,7 @@ $script:KitMessages = @{
     'help.perm.noDraft'    = '사람이 이 방에 쓰다 만 글(초안)을 남기지 않는 방이라고 표시했습니다. AI 보내기에 필요합니다.'
     'help.cmd.version'     = '키트 버전을 보여 줍니다. 새 버전이 나왔는지는 확인하지 않습니다.'
     'help.cmd.status'      = '키트와 카카오톡의 상태를 읽기만 해서 보여 줍니다.'
+    'help.cmd.home'        = '저장 위치를 읽기만 해서 점검합니다(home check): 내보내기가 되는 경로인지와 키트 자료가 있는지를 보고 다음에 할 일을 알려 줍니다. 아무것도 만들거나 바꾸지 않습니다.'
     'help.cmd.rooms'       = '허용한 방을 보고(list), 추가·삭제·권한 변경은 사람만 합니다.'
     'help.cmd.open'        = '허용한 방을 열어 창 제목을 확인하고 닫습니다. (글을 쓰거나 보내지 않습니다)'
     'help.cmd.export'      = '허용한 방을 열어 대화를 내보내 보관합니다. (글을 쓰거나 보내지 않습니다)'
@@ -36,6 +37,7 @@ $script:KitMessages = @{
     'help.cmd.login'       = '카카오톡을 직접 켜고 직접 로그인하라는 안내만 보여 줍니다.'
     'help.cmd.update'      = '새 버전으로 바꾸는 방법만 안내합니다. 내려받거나 실행하지 않습니다.'
     'help.cmd.help'        = '이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명령의 옵션과 예시를 보여 줍니다.'
+    'help.sub.home.check'  = '데이터 폴더의 종류, 대화를 내보낼 수 있는 경로인지, 키트 자료가 있는지(있음·없음만)를 봅니다. 동의가 없어도 되고 파일 내용·방 이름은 읽지 않습니다.'
     'help.sub.rooms.list'  = '허용한 방의 목록을 보여 줍니다. 누구나 볼 수 있습니다.'
     'help.sub.rooms.add'   = '방을 허용 목록에 더합니다. 사람만 할 수 있습니다.'
     'help.sub.rooms.remove' = '방을 허용 목록에서 뺍니다. 사람만 할 수 있습니다.'
@@ -239,6 +241,19 @@ $script:KitMessages = @{
     'send.preview'         = '미리보기: 방·동의·권한·카카오톡 버전 검사만 통과했습니다. 본문은 보여 주지 않았고, 같은 글·입력란·포커스 확인은 실제로 보낼 때 합니다. 아무것도 보내지 않았습니다. (방: {0})'
     'send.confirmed'       = '보냈고 방에서 확인했습니다. (방: {0})'
     'error.unexpected'     = '예상하지 못한 오류로 멈췄습니다. 방에서 보내졌는지 직접 확인해 주세요. 확인하기 전에는 다시 보내지 마세요.'
+    'tail.permission'      = '권한 낱말: aiRead(AI 읽기), aiSend(AI 보내기), canSend(보내기), noDraft(초안을 안 남기는 방). 켜는 일은 사람이 kakao rooms set 으로 합니다.'
+    'tail.sendDryRun'      = '보내기는 먼저 --dry-run 으로 확인하고, 테스트방에서만 하세요.'
+    'tail.retry'           = '다시 하려면: 손을 떼고 카카오톡 창을 정리한 뒤 같은 명령을 실행하세요. 보내던 중이었다면 먼저 그 방을 직접 확인하세요.'
+    'home.dataDir'         = '데이터 폴더: {0}'
+    'home.custom'          = 'KAKAO_KIT_HOME 지정: {0}'
+    'home.exportPath'      = '대화를 내보낼 수 있는 경로: {0}'
+    'home.currentData'     = '지금 데이터 폴더의 키트 자료: {0}'
+    'home.defaultData'     = '기본 위치의 키트 자료: {0}'
+    'home.data.exists'     = '있음'
+    'home.data.none'       = '없음'
+    'home.advice.fine'     = '지금 위치에서 대화를 내보낼 수 있습니다. KAKAO_KIT_HOME 을 새로 지정할 필요가 없습니다.'
+    'home.advice.set'      = '지금 위치에서는 대화를 내보낼 수 없고 키트 자료도 아직 없습니다. 설치.bat 을 열기 전에, 사람이 윈도우 사용자 환경 변수(윈도우가 내 계정에 기억해 두는 설정값) KAKAO_KIT_HOME 을 영문 폴더(예: C:\KakaoKitData)로 직접 만들고 새 명령 창을 연 뒤 kakao home check 로 다시 확인하세요.'
+    'home.advice.keep'     = '키트 자료가 이미 있으니 KAKAO_KIT_HOME 을 지정하거나 바꾸지 마세요. 바꾸면 동의·허용한 방·보내기 중복 방지 기록이 보이지 않아 같은 글이 다시 나갈 수 있습니다. 자료를 옮기는 방법은 아직 없습니다(K-077 에서 다룹니다).'
     'error.next'           = '다음: {0}'
     'cmd.argInvalid'       = '명령 사용법이 올바르지 않습니다. 사용법: {0}'
     'error.unexpectedInfo' = '예상하지 못한 오류로 멈췄습니다. 기록(로그)의 마지막 줄을 확인해 주세요.'
@@ -353,6 +368,12 @@ function Get-Msg {
     $ErrorActionPreference = 'Stop'
     if (-not $script:KitMessages.ContainsKey($Key)) { throw ('Unknown message key: ' + $Key) }
     $text = $script:KitMessages[$Key]
+    # 문구 속 "kakao <명령>" 은 지금 부르는 이름으로 바꿔 보인다(Paths.ps1 의 Convert-KitCallText). 두 부르는 법을 이미 함께 설명하는 문구(help.title)와 새 창에서 확인하라는 문구(path.add.done)는 그대로 둔다.
+    if ($Key -cnotin 'help.title', 'path.add.done' -and (Test-Path -Path Function:\Convert-KitCallText)) {
+        $text = Convert-KitCallText -Text $text
+        # 사용법 오류는 넣는 글(사용법 줄)이 명령이다.
+        if ($Key -ceq 'cmd.argInvalid') { $FormatArgs = @($FormatArgs | ForEach-Object { if ($_ -is [string]) { Convert-KitCallText -Text $_ } else { $_ } }) }
+    }
     if ($FormatArgs.Count -eq 0) { return $text }
     return [string]::Format($text, $FormatArgs)
 }

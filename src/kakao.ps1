@@ -6,7 +6,7 @@ function Test-InfoJsonRequest {
     param([string[]]$Argv)
     if ($Argv -cnotcontains '--json') { return $false }
     return $Argv[0] -in 'version', 'uninstall', 'help', 'open', 'export', 'send', 'consent', 'login', 'update' -or $Argv[0] -ceq '--version' -or $Argv[0] -cin 'status', 'read', 'search' -or
-        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ieq 'path' -and $Argv[1] -ceq 'status')
+        ($Argv[0] -ceq 'rooms' -and $Argv[1] -ceq 'list') -or ($Argv[0] -ieq 'path' -and $Argv[1] -ceq 'status') -or ($Argv[0] -ieq 'home' -and $Argv[1] -ceq 'check')
 }
 
 # 결과 JSON 한 줄(봉투, schemaVersion 1). 호출자에게는 종료 코드만 돌려준다. 오류 원문이나 설정 객체는 직렬화하지 않는다.
@@ -31,6 +31,8 @@ function Write-InfoJson {
         if ($null -ne $info) { $retryName = $info.Retry; $needsHuman = $info.Human; $nextLine = $info.Next }
         if ($PSBoundParameters.ContainsKey('Human')) { $needsHuman = $Human }
         if ($PSBoundParameters.ContainsKey('Next')) { $nextLine = $Next }
+        # next 의 명령은 지금 부르는 이름(kakao 또는 .\kakao.cmd)으로 낸다: 복사해 그대로 칠 수 있게.
+        if ($nextLine -and (Get-Command Convert-KitCallText -ErrorAction SilentlyContinue)) { $nextLine = Convert-KitCallText -Text $nextLine }
     }
     $result = [ordered]@{
         schemaVersion = 1
@@ -75,9 +77,9 @@ function Write-KitFailure {
         return (Write-InfoJson @p)
     }
     Write-Host $text
-    # 사람 화면: 표에 다음에 할 일이 있으면 한 줄을 덧붙인다(문구에 이미 들어 있으면 덧붙이지 않는다).
-    $nextLine = if ($PSBoundParameters.ContainsKey('Next')) { Get-Msg -Key 'error.next' -FormatArgs @($Next) } else { Get-KitNextLine -Key $Key -Message $text }
-    if ($nextLine) { Write-Host $nextLine }
+    # 사람 화면: 표에 다음에 할 일이 있으면 한 줄을 덧붙이고(문구에 이미 들어 있으면 덧붙이지 않는다), 공용 꼬리를 붙인다.
+    $hints = if ($PSBoundParameters.ContainsKey('Next')) { @(Get-Msg -Key 'error.next' -FormatArgs @(Convert-KitCallText -Text $Next)) } else { @(Get-KitHintLines -Key $Key -Message $text) }
+    foreach ($line in $hints) { Write-Host $line }
     return $code
 }
 
@@ -251,13 +253,14 @@ function Invoke-KakaoCommand {
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
         $pathJson = $Argv[0] -ieq 'path'
+        $homeJson = $Argv[0] -ieq 'home'
         $guideJson = $Argv[0] -in 'login', 'update'
         if ($guideJson -and ($Argv.Count -ne 2 -or -not '--json'.Equals($Argv[-1]))) {
             return (Write-KitFailure -Key ($Argv[0].ToLowerInvariant() + '.usage') -Json)
         }
         # consent 는 `consent --json` 과 `consent status --json` 만 조회다.
-        if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3)) {
-            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+        if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3) -or ($homeJson -and $Argv.Count -ne 3)) {
+            $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($homeJson) { 'kakao home check [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
         }
         $Argv = $Argv[0..($Argv.Count - 2)]
@@ -265,6 +268,10 @@ function Invoke-KakaoCommand {
     # path 의 모양도 동의 확인보다 먼저 본다(없는 하위 명령·남는 인자는 사용법 오류 1. 파일·레지스트리는 열지 않는다).
     if ($Argv[0] -ieq 'path' -and -not (Get-PathArgShape -Argv $Argv).Valid) {
         return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json:$json)
+    }
+    # home 은 `home check` 하나뿐이다(없는 하위 명령·남는 인자는 사용법 오류 1. 아무 파일도 보지 않는다).
+    if ($Argv[0] -ieq 'home' -and -not ($Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq 'check')) {
+        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao home check [--json]') -Json:$json)
     }
     # uninstall 도 같다: --human 이 붙은 제거 실행은 동의가 필요하므로 모양이 틀린 호출(uninstall --human --bogus)은 동의 확인보다 먼저 1 이다.
     if ($Argv[0] -ieq 'uninstall' -and -not (Test-HumanFlagShape -Argv $Argv)) {
@@ -395,6 +402,13 @@ function Invoke-KakaoCommand {
             }
             return (Invoke-PathCommand -Argv @($Argv | Select-Object -Skip 1))
         }
+        'home' {
+            # home check: 데이터 폴더의 종류·내보내기 가능 여부·키트 자료 유무만 본다. 동의 면제이고 아무것도 만들거나 바꾸지 않으며 기록도 남기지 않는다.
+            foreach ($name in 'Errors', 'HomeCheck') {
+                . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+            }
+            return (Invoke-HomeCheckCommand -Json:$json)
+        }
         'uninstall' {
             # 기본은 미리보기(읽기만, 동의 면제, 설정 파일 미열람). --human 은 바꾸는 호출이라 동의 확인 뒤에, 사람이 키보드로 확인한 뒤에만 지운다. 이 명령 자체는 기록을 남기지 않는다.
             $run = $Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq '--human'
@@ -435,8 +449,8 @@ catch {
         else { Write-Host $notice }
         exit 3
     }
-    # 제거 미리보기와 전역 등록(path)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
-    if ($args[0] -in 'uninstall', 'path') {
+    # 제거 미리보기·전역 등록(path)·저장 위치 점검(home)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
+    if ($args[0] -in 'uninstall', 'path', 'home') {
         if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
         else { Write-Host $notice }
         exit 3

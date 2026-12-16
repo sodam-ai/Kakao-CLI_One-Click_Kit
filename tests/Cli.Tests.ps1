@@ -34,6 +34,8 @@ function Invoke-CliFixture {
     }
     if ($UnsafeExport) { $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = Join-Path $env:KAKAO_KIT_HOME '한글' }
     $psi.UseShellExecute = $false
+    # 가짜 배치의 키트 폴더는 lib 의 두 단계 위다. 저장소와 같이 'kakao' 로 안내하도록 이 자식 프로세스의 PATH 에만 넣는다.
+    $psi.EnvironmentVariables['PATH'] = (Split-Path -Parent $dir) + ';' + $env:PATH
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
@@ -387,7 +389,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
 Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·파일이 필요 없다' {
     It '모든 명령의 --help 와 -h 는 동의 없이 종료 0 이고 데이터 폴더도 기록도 만들지 않는다' {
         Use-TempHome {
-            foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'login', 'update', 'help') {
+            foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'home', 'login', 'update', 'help') {
                 foreach ($flag in '--help', '-h') {
                     $r = Invoke-CliFixture ($name + ' ' + $flag)
                     $r.Code | Should Be 0

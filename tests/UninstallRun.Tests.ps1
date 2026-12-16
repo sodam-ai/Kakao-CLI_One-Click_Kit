@@ -379,7 +379,7 @@ Describe 'UninstallRun: 실패하면 지우지 않는다' {
                     $proc.ExitCode | Should Be 7
                 }
                 finally { $proc.Dispose() }
-                if ($case[1]) { $out | Should Be (Get-Msg -Key $case[1]) }
+                if ($case[1]) { $out | Should Be ((Get-Msg -Key $case[1]) + "`n다음: kakao help") }
                 else { $out | Should Match 'kakao uninstall --human' }
             }
             (Get-TestSnapshot) | Should BeExactly $before

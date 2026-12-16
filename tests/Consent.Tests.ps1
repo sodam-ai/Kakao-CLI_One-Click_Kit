@@ -28,8 +28,8 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
         }
     }
 
-    It 'does not ask for consent for the commands on the fixed exempt list: version, help, status, consent itself, login, update, uninstall (preview), rooms list, path status (and an empty call)' {
-        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('login'), @('update'), @('uninstall'), @('uninstall', '--json'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('path', 'status'), @('path', 'status', '--json'))) {
+    It 'does not ask for consent for the commands on the fixed exempt list: version, help, status, consent itself, login, update, uninstall (preview), rooms list, path status, home check (and an empty call)' {
+        foreach ($argv in @(@(), @('version'), @('help'), @('status'), @('consent'), @('consent', '--human'), @('login'), @('update'), @('uninstall'), @('uninstall', '--json'), @('rooms', 'list'), @('rooms', 'list', '--json'), @('rooms', 'LIST'), @('path', 'status'), @('path', 'status', '--json'), @('home', 'check'), @('home', 'check', '--json'), @('HOME', 'check'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $false
         }
     }
@@ -46,7 +46,7 @@ Describe 'Consent: 어떤 명령이 동의를 요구하는가 (Test-ConsentRequi
     }
 
     It 'asks for consent by default: a command, a bare rooms or path, or a subcommand that is not on the exempt list is required (AI decision V, plan 2-7)' {
-        foreach ($argv in @(@('nope'), @('rooms'), @('rooms', 'foo'), @('path'), @('path', 'foo'), @('menu'), @('newcommand', 'x'))) {
+        foreach ($argv in @(@('nope'), @('rooms'), @('rooms', 'foo'), @('path'), @('path', 'foo'), @('home'), @('home', 'move'), @('menu'), @('newcommand', 'x'))) {
             (Test-ConsentRequiredFor -Argv $argv) | Should Be $true
         }
     }

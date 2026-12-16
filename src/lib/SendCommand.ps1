@@ -185,6 +185,7 @@ function Invoke-SendResolve {
     catch {
         Write-SendWarnings
         Write-Host (Get-Msg -Key 'error.unexpected')
+        Write-KitNextHint -Key 'error.unexpected'
         return 3
     }
 }
@@ -278,8 +279,8 @@ function Invoke-SendCommand {
         if ($o.Stdin) {
             $reason = [string]$_.Exception.Data['kitReason']
             if ($reason -and $script:KitMessages.ContainsKey($reason)) { Write-Host (Get-Msg -Key $reason -FormatArgs @('비공개')) }
-            elseif (-not $locked -and $_.Exception.ExitCode -eq 2) { Write-Host (Get-Msg -Key 'guard.locked') }
-            else { Write-Host (Get-Msg -Key 'error.unexpected') }
+            elseif (-not $locked -and $_.Exception.ExitCode -eq 2) { Write-Host (Get-Msg -Key 'guard.locked'); Write-KitNextHint -Key 'guard.locked' }
+            else { Write-Host (Get-Msg -Key 'error.unexpected'); Write-KitNextHint -Key 'error.unexpected' }
         }
         else { Write-Host $_.Exception.Message }
         Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $(if ($o.Stdin) { '' } else { $_.Exception.Message })
@@ -290,6 +291,7 @@ function Invoke-SendCommand {
         if ($Json) { return (Write-SendJsonFailure $_ 3) }
         Write-SendWarnings
         Write-Host (Get-Msg -Key 'error.unexpected')
+        Write-KitNextHint -Key 'error.unexpected'
         return 3
     }
     finally {
