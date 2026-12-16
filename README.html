@@ -1273,8 +1273,8 @@ on(켜기) 또는 off(끄기)를 입력하세요
 <div class="table-wrap"><table>
 <thead><tr><th>시기</th><th>큰 흐름</th></tr></thead>
 <tbody>
-<tr><td>2026-12-17</td><td>1.10.1(시험판 병합 뒤 게시 예정). 사용자 승인으로 시험해 본 카카오톡 버전 목록(config\verified-versions.json)에 26.11.0.5380 을 추가(읽기 전용 창 구조 일치 7 / 불일치 0 / 확인 못 함 7, 테스트방 실물 확인 전). 시험 1287개 유지</td></tr>
-<tr><td>2026-12-16</td><td>1.10.0(시험판 게시됨). 메뉴 <code>4</code>에서 사람이 대화를 저장할 수 있고, <code>1</code>에서는 미리보기와 실제 보내기 명령을 안내합니다. 메뉴에서 직접 보낼 수는 없습니다. 시험 1268개 → 1271개</td></tr>
+<tr><td>2026-12-17</td><td><code>v1.10.1</code>(시험판 병합 뒤 게시 예정). 사용자 승인으로 시험해 본 카카오톡 버전 목록(<code>config\verified-versions.json</code>)에 <code>26.11.0.5380</code> 을 추가(읽기 전용 창 구조 일치 7 / 불일치 0 / 확인 못 함 7, 테스트방 실물 확인 전). 시험 1287개 유지</td></tr>
+<tr><td>2026-12-16</td><td><code>v1.10.0</code>(시험판 게시됨). 메뉴 <code>4</code>에서 사람이 대화를 저장할 수 있고, <code>1</code>에서는 미리보기와 실제 보내기 명령을 안내합니다. 메뉴에서 직접 보낼 수는 없습니다. 시험 1268개 → 1271개</td></tr>
 <tr><td>2026-12-16</td><td>모든 멈춤에 다음 할 일, <code>kakao home check</code>(시험판 <code>v1.9.0</code>, 2026-12-16 게시됨): 오류·중단 안내에 다음 명령을 채우고, 명령이 없는 것은 이유를 적은 면제 목록으로 모았습니다. 명령은 지금 부를 수 있는 이름으로 보여 줍니다. 저장 위치를 읽기만 해서 점검하는 <code>home check</code> 를 더했습니다(데이터를 옮기는 기능은 없음). 안전 가드·보내기 승인·<code>config</code>·<code>LICENSE</code> 는 바뀌지 않았습니다. 시험 1229개 → 1268개</td></tr>
 <tr><td>2026-12-16</td><td>비대화 모드(시험판 <code>v1.8.0</code>, 2026-12-16 게시됨): <code>open</code>·<code>export</code>·<code>send</code> 에 <code>--non-interactive</code>(환경 변수 <code>KAKAO_NON_INTERACTIVE=1</code>)를 더했습니다. 창을 올려 보아도 카카오톡이 맨 앞 창이 아니면 사람을 기다리지 않고 종료 코드 8 로 멈춥니다(보내기의 <code>Enter</code> 뒤 확인 실패는 2). 대화형의 120초 대기는 그대로이고, 건너뛰는 검사는 없으며, 보내기 승인·<code>config</code>·<code>LICENSE</code> 는 바뀌지 않았습니다.</td></tr>
 <tr><td>2026-12-16</td><td>보내기의 <code>--json</code> 과 미해결 잠금(시험판 <code>v1.7.0</code>, 2026-12-16 게시됨): <code>send --json</code> 이 <code>stage</code>·<code>attemptId</code>·<code>status</code> 를 냅니다. 결과가 확인되지 않은 방은 사람이 <code>kakao send resolve --room &lt;방&gt; --human</code> 으로 풀기 전까지 AI 가 다시 보낼 수 없습니다. <code>export</code>·<code>read</code> 도 <code>--room</code> 을 받습니다. 가드는 조이기만 했고 보내기 승인·<code>config</code>·<code>LICENSE</code> 는 바뀌지 않았습니다.</td></tr>
