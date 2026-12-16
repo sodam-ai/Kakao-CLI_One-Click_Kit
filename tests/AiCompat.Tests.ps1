@@ -134,6 +134,16 @@ Describe 'AI 호출 호환성' {
 }
 
 Describe 'AI 안내서와 스킬' {
+    It '증상 표에서 모르는 명령·도움말 주제와 잘못된 옵션·인자를 구분한다' {
+        $agentGuide.Contains('| 모르는 명령 또는 도움말 주제 | `usage.unknownCommand` |') | Should Be $true
+        $agentGuide.Contains('| 잘못된 옵션 또는 인자 | `usage.invalid` |') | Should Be $true
+    }
+
+    It '증상 표에서 이번 보내기의 결과 불명과 이전 시도의 잠금을 구분한다' {
+        $agentGuide.Contains('| 이번 보내기의 결과를 확인하지 못함 | `send.unknownResult` |') | Should Be $true
+        $agentGuide.Contains('| 이전 보내기 시도로 방이 잠겨 있음 | `send.unresolvedAttempt` |') | Should Be $true
+    }
+
     It '세 안내서와 스킬의 머리 정보에 이름·설명·필요 조건과 현재 키트 버전이 있다' {
         foreach ($file in $guideFiles) {
             $doc = [IO.File]::ReadAllText((Join-Path $kitRoot $file))

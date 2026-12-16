@@ -22,12 +22,15 @@
 
 | 증상 | 확인할 값 | 다음 조치 |
 | --- | --- | --- |
-| 명령이나 옵션을 알아보지 못함 | `usage.invalid` | `kakao help --json`에서 사용법을 확인합니다. |
+| 모르는 명령 또는 도움말 주제 | `usage.unknownCommand` | `kakao help --json`에서 지원하는 명령 이름을 확인합니다. |
+| 잘못된 옵션 또는 인자 | `usage.invalid` | 해당 명령의 도움말에서 옵션과 인자 형식을 확인합니다. |
 | 사용 동의를 받지 않음 | `consent.required` | 사람이 `kakao consent --human`으로 결정할 때까지 멈춥니다. |
 | 방을 읽을 권한이 없음 | `permission.denied` | `kakao rooms list --json`으로 허용 여부만 확인합니다. |
 | 저장할 폴더 경로에 문제가 있음 | `export.pathNotAscii` | `kakao home check --json`의 `data.next`를 사람에게 전합니다. |
 | 사람이 창을 눌러야 함 | `focus.required` | 사람에게 카카오톡 창을 한 번 클릭해 달라고 알립니다. 보내기 결과는 직접 확인하게 합니다. |
-| 보냈는지 알 수 없음 | `send.unresolvedAttempt` 또는 응답 없음 | 재전송하지 않고 위의 확인 절차를 따릅니다. |
+| 이번 보내기의 결과를 확인하지 못함 | `send.unknownResult` | 다시 보내지 말고 사람에게 방을 직접 확인해 달라고 요청합니다. |
+| 이전 보내기 시도로 방이 잠겨 있음 | `send.unresolvedAttempt` | 멈추고 사람에게 알립니다. 방을 직접 확인한 사람만 잠금을 풉니다. |
+| 보내기 응답을 받지 못함 | 응답 없음 | 번호를 바꿔도 다시 보내지 말고 사람에게 방 확인을 요청합니다. |
 
 `kakao home check --json`에서 현재 또는 기본 위치에 자료가 있거나 세 판정 중 하나라도 `null`이면 `KAKAO_KIT_HOME` 지정을 권하지 마세요.
 
