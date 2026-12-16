@@ -339,7 +339,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p>In the same folder type <code>.\kakao.cmd version</code>. In PowerShell the leading <code>.\</code> is required.</p>
 <h3>Double-click <code>시작.bat</code> to check the version and open the menu</h3>
 <p><code>시작.bat</code> runs <code>kakao.cmd menu</code> if <code>kakao.cmd version</code> succeeds. On first use, run <code>.\kakao.cmd consent --human</code> yourself in a terminal and read the notice before deciding whether to agree. After consenting, reopen <code>시작.bat</code> to see the menu.</p>
-<p>After the final keypress, <code>시작.bat</code> returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 1. Damaged settings or a missing <code>kakao.cmd</code> return 3.</p>
+<p>After the final keypress, <code>시작.bat</code> returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing <code>kakao.cmd</code> return 3.</p>
 <h3>Why <code>.\kakao.cmd</code> and not <code>kakao</code>?</h3>
 <p>Windows has a security setting (the environment variable <code>NoDefaultCurrentDirectoryInExePath</code>) that stops it from finding programs in the current folder by name alone. On this PC its value is 1, so typing only <code>kakao version</code> gave a "not recognized" error. PowerShell always requires <code>.\</code> regardless of the setting. So it is safe to use <strong><code>.\kakao.cmd</code>, which works in every environment.</strong></p>
 <h3>Running from another folder</h3>
@@ -768,7 +768,7 @@ KAKAO_KIT_HOME 지정: 아니오
 kakao send --room "&lt;방&gt;" --file &lt;파일&gt; --dry-run --human
 kakao send --room "&lt;방&gt;" --file &lt;파일&gt; --human --yes</code></pre>
 <p>Replace <code>&lt;방&gt;</code> with the test room name and <code>&lt;파일&gt;</code> with a UTF-8 file path. Remove the angle brackets and quote paths that contain spaces. Without PATH registration the commands start with <code>.\kakao.cmd</code>. Preview first with <code>--dry-run</code>, in a test room only. Only a person who has checked the room and file should type <code>--yes</code> to send.</p>
-<p>Extra arguments print <code>사용법: kakao menu (뒤에 글자를 붙이지 마세요.)</code> (code 1). Missing consent or redirected input also returns 1. If Windows reports cancellation or an input error, the menu prints <code>선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.</code> and returns 3.</p>
+<p>Extra arguments print <code>사용법: kakao menu (뒤에 글자를 붙이지 마세요.)</code> (code 1). Without consent, <code>kakao menu</code> returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints <code>선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.</code> and returns 3.</p>
 <p>Missing consent or damaged settings leave the log untouched. Damaged settings stop the menu with code 3 without displaying a path. If output is redirected, the menu returns 7 (5 before consent) before displaying the first screen or waiting for a key. Declining a change also returns 1. The following prompts and notices appear as needed.</p>
 <pre><code class="language-text">방 이름을 정확히 입력하세요
 이 방에서 찾을 낱말을 입력하세요

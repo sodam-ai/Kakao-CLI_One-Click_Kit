@@ -270,7 +270,7 @@ In the same folder type `.\kakao.cmd version`. In PowerShell the leading `.\` is
 
 `시작.bat` runs `kakao.cmd menu` if `kakao.cmd version` succeeds. On first use, run `.\kakao.cmd consent --human` yourself in a terminal and read the notice before deciding whether to agree. After consenting, reopen `시작.bat` to see the menu.
 
-After the final keypress, `시작.bat` returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 1. Damaged settings or a missing `kakao.cmd` return 3.
+After the final keypress, `시작.bat` returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing `kakao.cmd` return 3.
 
 ### Why `.\kakao.cmd` and not `kakao`?
 
@@ -727,7 +727,7 @@ kakao send --room "<방>" --file <파일> --human --yes
 
 Replace `<방>` with the test room name and `<파일>` with a UTF-8 file path. Remove the angle brackets and quote paths that contain spaces. Without PATH registration the commands start with `.\kakao.cmd`. Preview first with `--dry-run`, in a test room only. Only a person who has checked the room and file should type `--yes` to send.
 
-Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Missing consent or redirected input also returns 1. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3.
+Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Without consent, `kakao menu` returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3.
 
 Missing consent or damaged settings leave the log untouched. Damaged settings stop the menu with code 3 without displaying a path. If output is redirected, the menu returns 7 (5 before consent) before displaying the first screen or waiting for a key. Declining a change also returns 1. The following prompts and notices appear as needed.
 
