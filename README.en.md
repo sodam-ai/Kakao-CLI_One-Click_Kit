@@ -88,7 +88,7 @@ There is an open-source tool for macOS only (named kakaocli), but it works only 
 
 | Promise | Status now |
 |---|---|
-| The administrator permission (UAC) window never appears | ✅ There is no code that asks for administrator rights. There is also no registry, service or scheduled-task registration, and no writing to Program Files (automated tests check this). The registry is changed only when a person runs the global registration themselves with `설치.bat` or `kakao path add --human`, and then only one line of your own account's PATH and the record under `HKCU\Software\KakaoKit`, without administrator rights (Chapter 7, "Global registration"). |
+| The administrator permission (UAC) window never appears | ✅ The kit does not request administrator rights, register services or scheduled tasks, or write to Program Files. When a person adds or removes the kit from PATH, it updates only the current user’s PATH entry and the registration record under `HKCU\Software\KakaoKit` (Chapter 7, "Global registration"). |
 | English menus are written in Korean or in Korean plus English | ✅ The menu lists Korean names first and command names in parentheses. |
 | Keep menu navigation short | ✅ Press a number once. Press Enter after typing text such as a room name. |
 | Keep the menu simple and informative | ✅ Choose `4` to save a chat or `1` to see the sending commands. |
@@ -163,7 +163,7 @@ Development is split into 13 steps. Steps 1-6 are finished, steps 7-12 are only 
 | Windows 11 | Needed | Verified on this PC (10.0.26300). Other versions such as Windows 10 were not checked. |
 | Windows PowerShell 5.1 | Needed, no installation | Built into Windows. To check: open PowerShell from the Start menu and type `$PSVersionTable.PSVersion`; you will see 5.1.x. |
 | PowerShell 7 (`pwsh`) | Not needed | Not used even if present. The kit uses only the built-in `powershell.exe`. |
-| KakaoTalk PC | Needed only for `open` | `status` tells you if KakaoTalk is missing. Sending was opened on 2026-12-15, but a version that is not on the list of tried versions (26.9.0.5337, 26.10.0.5364) is judged read-only and nothing is sent. Where to get it: on [Kakao's official KakaoTalk PC download page (www.kakaocorp.com)](https://www.kakaocorp.com/page/service/all), click `Windows` (checked on 2026-12-10). Do not use installers posted on other sites. |
+| KakaoTalk PC | Needed to open a room (`open`), export a conversation (`export`) or send a message (`send`) | `status` tells you if KakaoTalk is missing. Sending was opened on 2026-12-15, but a version that is not on the list of tried versions (26.9.0.5337, 26.10.0.5364) is judged read-only and nothing is sent. Where to get it: on [Kakao's official KakaoTalk PC download page (www.kakaocorp.com)](https://www.kakaocorp.com/page/service/all), click `Windows` (checked on 2026-12-10). Do not use installers posted on other sites. |
 | Windows Korean on-screen text reading (OCR) | Not needed | It used to be used when opening a room, to check that the search result is exactly one room name. Since 2026-11-15 opening a room does not use on-screen text reading (it was tied to the display scaling and the window size). The part (`Ocr.ps1`) and its tests remain, but no command of the kit calls it. |
 | Access to the GitHub repository (web browser or `gh`) | Only when downloading | Needed to download from the private repository (Chapter 4). Not needed if you received the folder by USB or as a compressed file. Where to get `gh`: [the official GitHub CLI site (cli.github.com)](https://cli.github.com/). |
 | Git | Developers and the repository owner only (optional) | Needed only for `git pull` and commits. Where to get it: [the Windows page of the official Git site (git-scm.com)](https://git-scm.com/install/windows). Ordinary users do not need it. |
@@ -290,7 +290,7 @@ Type the lines below one at a time in the black window you opened above. In plac
 .\kakao.cmd help --json
 ```
 
-**Permissions are per room.** Check `.\kakao.cmd rooms list --json` only within the user's requested scope. AI reading requires both `canRead` and `aiRead`. AI sending requires `canSend`, `aiSend` and `noDraft` (the person leaves no unfinished text in the room). A person sets permissions. The kit also checks the room and the sending mode.
+**Permissions are per room.** Check `.\kakao.cmd rooms list --json` only within the user's requested scope. AI reading requires both `canRead` and `aiRead`. AI sending requires `canSend`, `aiSend` and `noDraft` (the person leaves no unfinished text in the room). A person sets permissions. The kit also checks the room and the sending mode. `rooms list --json` omits `noDraft`. Its absence tells you nothing about the setting.
 
 **The exit code** is the number a command returns when it finishes. 0 means success. For a send, check `data.status` for `preview` or `confirmed`. Code 1 indicates incorrect usage, 2 a safety stop or an unknown outcome, 3 an environment or data problem and 4 a restriction on an unverified version. Code 5 requires consent, 6 indicates missing permission, 7 requires direct human input and 8 requires bringing the window to the foreground.
 
@@ -1231,7 +1231,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 | Change record | [CHANGELOG.md](CHANGELOG.md) | What changed in each version, in plain words (in Korean, newest first). A shorter summary than Chapter 14 of this guide. |
 | AI agent instructions | [AGENTS.md](AGENTS.md) | Safety rules and testing and commit procedures for AI agents to read before editing the kit (in Korean). |
 | License | [LICENSE](LICENSE) | Full text of the Apache License 2.0 (owner: SoDam AI Studio) |
-| Design document | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | What is built and why, safety rules, decisions made (written in Korean; preserved record) |
+| Design document | [docs/superpowers/specs/2026-10-27-kakao-kit-design.md](docs/superpowers/specs/2026-10-27-kakao-kit-design.md) | Current command structure and safety checks, followed by the preserved design record (in Korean) |
 | Implementation plan | [docs/superpowers/plans/2026-10-27-kakao-kit-plan.md](docs/superpowers/plans/2026-10-27-kakao-kit-plan.md) | The 13-step work plan and test criteria (written in Korean; preserved record) |
 | Research notes | [docs/spike-notes.md](docs/spike-notes.md) | Facts checked directly on this PC (Korean text corruption, window structure, etc.) (preserved record) |
 | Task checklist | [tasks/todo.md](tasks/todo.md) | Check items for each step (preserved record) |
@@ -1240,7 +1240,7 @@ The kit does not send chat content over the internet. However, **if you hand a c
 | Sent-post check rounds | [docs/human-rounds-verify.md](docs/human-rounds-verify.md) | The order of the rounds that check the sent-post verification (VerifySent) (written in Korean; preserved record) |
 | Start-file rules | [docs/launcher-interface.md](docs/launcher-interface.md) | What the start file (시작.bat) must know when it calls kakao.cmd (read-only note; the code and tests are the source of truth; written in Korean) |
 
-**What "preserved record" means:** on 2026-12-11 a "preserved record" notice was added at the top of the seven documents in the table above (design document, implementation plan, research notes, task checklist, progress record and the two check-round documents). They have not been updated since their last entry, so "now", "not yet", "next", the test counts and the command lists inside them describe that earlier time. **The current state is defined by this guide (Chapters 2 and 8), the code and the automated tests.**
+**What "preserved record" means:** on 2026-12-11 a "preserved record" notice was added at the top of the seven documents in the table above (design document, implementation plan, research notes, task checklist, progress record and the two check-round documents). In the preserved sections, "now", "not yet", "next", the test counts and the command lists inside them describe that earlier time. **The current state is defined by this guide (Chapters 2 and 8), the code and the automated tests.** The design document now opens with the current command structure. The earlier sections below its preserved record heading retain their original meaning.
 
 ### Where user data is
 

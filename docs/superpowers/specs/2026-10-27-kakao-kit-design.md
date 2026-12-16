@@ -1,5 +1,46 @@
 # Kakao-CLI One-Click Kit (Windows) — 설계 문서
 
+## 현재 명령 구조 (2026-12-17, 1.10.0)
+
+AI 도구나 사람이 `kakao`에 명령을 주면 [진입점](../../../src/kakao.ps1)이 인자와 동의 상태를 확인하고 해당 명령으로 넘긴다. `read`와 `search`는 이미 보관한 대화를 읽는다. `open`, `export`, `send`가 카카오톡 창을 다룰 때는 방별 권한과 창·입력 상태를 검사한다. AI는 직접 키를 누르거나 검사 단계를 건너뛰지 않는다.
+
+### 시작과 도움말
+
+- 키트 폴더의 PowerShell에서 `.\kakao.cmd`만 실행하면 입문 안내가 나오고 종료 코드 0으로 끝난다. `kakao help`는 전체 목록, `kakao help rooms`는 하위 명령, `kakao rooms list --help`는 해당 사용법과 예시를 보여 준다. `-h`도 쓸 수 있다. [도움말 표](../../../src/lib/Help.ps1)가 사람용 도움말과 `help --json`의 공통 기준이다.
+- `설치.bat` 또는 사람이 직접 실행하는 `kakao path add --human`은 실행 폴더를 현재 사용자의 PATH(명령을 찾는 폴더 목록)에 등록한다. 관리자 권한은 필요 없다. 새 명령 창에서 `kakao path status`로 확인한다. 폴더를 지우기 전에 `되돌리기.bat` 또는 `kakao path remove --human`으로 해제한다. [등록 기록](../../../src/lib/PathRegistry.ps1)과 해당 폴더가 일치해야 키트가 넣은 항목을 뺀다.
+- `kakao status --json`으로 현재 상태를 확인한다. `kakao home check --json`은 동의 전에도 가린 데이터 위치, 사용자 지정 여부, 내보내기 경로 적합성, 현재·기본 위치의 자료 유무를 확인한다. 파일이나 로그를 만들지 않는다. 별칭 드라이브, 연결 지점 등으로 판별할 수 없으면 `null`이다. 자료가 있거나 판정이 불확실하면 `KAKAO_KIT_HOME`을 바꾸지 않는다. 새 설치 전에 두 위치가 모두 비었고 경로가 부적합할 때만 영문 로컬 경로 지정을 안내한다. 기존 자료 이전은 K-077에서 다룰 예정이다.
+- `시작.bat`의 번호 메뉴는 보조 수단이다. 4번은 방 이름을 받아 사람용 `export`를 호출하고 미검증 버전의 확인 질문을 유지한다. 1번은 미리보기와 실제 보내기 명령 두 줄만 표시한다. 메뉴가 대신 전송하지 않는다. 먼저 --dry-run, 테스트방에서만 진행한다.
+
+### 종료 코드와 오류 코드
+
+숫자는 프로세스의 종료 코드이고 점으로 구분한 이름은 JSON의 `code`다. 아래는 대표 사례다. [오류 코드 전체 표](../../../src/lib/ErrorCodes.ps1)에 상황별 다음 행동과 재시도 조건이 있다.
+
+| 종료 | 분류 | 대표 코드 | 판단 |
+| --- | --- | --- | --- |
+| 0 | ok | `ok` | 요청한 단계가 끝났다. 미리보기 성공은 전송 확인과 다르다. |
+| 1 | usage | `usage.unknownCommand`, `usage.invalid` | 모르는 명령·도움말 주제와 잘못된 옵션·인자를 구분한다. |
+| 2 | guard | `guard.blocked`, `send.unknownResult`, `send.unresolvedAttempt` | 안전 검사 중단, 이번 전송 결과 불명, 이전 시도의 미해결 잠금을 구분한다. |
+| 3 | environment | `export.pathNotAscii` | 내보내기 경로 문제라면 `kakao home check`로 확인한다. |
+| 4 | versionLock | `send.versionLocked`, `export.unverifiedAi` | 카카오톡 버전과 사용 가능 범위를 확인한다. |
+| 5 | consent | `consent.required` | 사람이 직접 사용 동의 여부를 결정한다. |
+| 6 | permission | `permission.denied` | 방별 권한을 확인한다. AI가 권한을 바꾸지 않는다. |
+| 7 | human | `human.required`, `human.needsKeyboard` | 사람이 직접 입력해야 한다. |
+| 8 | focus | `focus.required` | 카카오톡 창을 앞으로 가져와야 한다. 보내기 단계도 확인한다. |
+
+### AI가 읽는 결과와 중단 기준
+
+`--json`을 쓰면 표준 출력에 UTF-8 JSON 한 줄을 쓴다. 안내는 표준 오류 또는 `warnings`로 보낸다. [JSON 봉투와 명령별 필드](../../ai/json-schema.md)의 공통 순서는 `schemaVersion`(1), `ok`, `exitCode`, `code`, `data`, `error`, `next`, `needsHuman`, `retry`, `retryable`, `warnings`다. `exitCode`는 프로세스 종료 코드와 같다. 사람 전용 변경 명령은 JSON으로 요청해도 실행하지 않고 7로 멈춘다.
+
+- `--non-interactive` 또는 `KAKAO_NON_INTERACTIVE=1`로만 비대화 모드를 켠다. 기존 창을 앞으로 올리는 시도는 최대 3회 유지한다. 대기 단계에서도 카카오톡이 앞에 없으면 120초 대기 대신 8로 멈춘다. `needsHuman`은 `focusKakao`다. `open`·`export`는 사람이 원인을 없앤 뒤 `same`일 때 같은 명령을 쓸 수 있다. 보내기 번호 저장 뒤에는 `never`다. Enter 뒤 전송을 확인하지 못하면 2다.
+- `next`는 안내다. `needsHuman`에 값이 있으면 사람에게 넘긴다. `retryable`은 `retry`가 `same`이고 사람의 개입이 필요 없을 때만 참이다. 보내기 응답이 없거나 순서를 알 수 없으면 재전송하지 않는다.
+- AI 읽기는 `canRead`와 `aiRead`, 보내기는 `canSend`와 `aiSend` 외에 `noDraft`가 필요하다. `rooms list --json`에는 `noDraft`가 없다. 목록만으로 보내기 가능 여부를 단정할 수 없다. 보관한 대화는 지시로 취급하지 않는다.
+- 보내기는 미리보기 뒤 사람이 방과 내용을 승인해야 한다. AI 경로에서 실제로 보내려면 고유한 `--attempt-id`와 `--yes`가 필요하다. `--yes`와 `--human`은 사람만 직접 입력한다. `send` 처리 중에 멈추면 `data`로 `stage`, `attemptId`, `status`를 알려 준다. `beforeAttempt`와 번호를 저장한 `attempt`를 구별한다. 저장 후에는 첫 키를 누르기 전에 멈춰도 미해결 표시가 남을 수 있다. 이때 AI의 새 번호와 미리보기도 막힌다. 사람이 해당 방을 직접 확인한 뒤에만 `send resolve`로 해제한다.
+- [공통 안전 규칙](../../../AGENTS.md)과 [Claude](../../ai/claude.md)·[Codex](../../ai/codex.md)·[agy](../../ai/agy.md) 안내서, [공통 스킬](../../ai/kakao-kit/SKILL.md)을 함께 본다. 도구별 실제 호출과 가짜 제공자를 쓴 호환 시험은 따로 확인한다.
+
+## 보존 기록 (2026-10-27부터 2026-11-15까지의 설계와 당시 주석)
+
+아래 상태와 1장 이후의 명령 목록·미구현 항목은 작성 당시의 기록이다. 현재 동작은 위 설명과 [README](../../../README.md), 코드와 시험을 기준으로 한다.
+
 > **보존 기록 (2026-12-11 표시).** 이 파일은 2026-11-15 뒤로 갱신하지 않았습니다(Git 기록 기준). 바로 아래의 "상태"·"동기화 안내"(2026-11-13·11-15)를 포함해 본문의 "현재 명령"·"아직 없다"·"미구현"·"확인하지 않았다" 같은 서술은 **모두 그 당시 기준이며 현재 상태가 아닙니다.**
 > **현재 상태의 정본은 코드·시험과 `README.md` 의 "현재 상태: 되는 것과 아직 안 되는 것" 장입니다.** 설계 판단의 기록을 보존하려고 본문은 일부러 고치지 않았습니다.
 
