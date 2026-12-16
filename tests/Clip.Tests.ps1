@@ -5,6 +5,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 # 시험은 사용자의 실제 클립보드를 잠깐 빌려 쓴다. 이미지·파일이 들어 있으면 잃지 않도록 시험을 건너뛴다.
+# 주의: 복원은 글(텍스트)만 되돌리므로, 원래 클립보드에 글과 함께 서식(HTML·RTF 등)이 들어 있었다면 서식은 사라지고 글만 돌아온다.
 $skipClip = ([System.Windows.Forms.Clipboard]::ContainsImage() -or [System.Windows.Forms.Clipboard]::ContainsFileDropList() -or [System.Windows.Forms.Clipboard]::ContainsAudio())
 
 # 이 PC에서는 윈도우 클립보드 기록·캡처 도구가 변경 직후 클립보드를 잠깐 붙잡아 읽기가 일시적으로 빈 값이 된다.
@@ -34,12 +35,12 @@ function Set-ClipText([string]$Text) {
     throw 'test helper could not set the clipboard'
 }
 
-# 본문을 실행하고, 끝나면 원래 텍스트(또는 빈 상태)로 되돌린다.
+# 본문을 실행하고, 끝나면 원래 텍스트(또는 빈 상태)로 되돌린 뒤 되읽어 확인한다.
 function Use-ClipboardSandbox([scriptblock]$Body) {
     $snapshot = Get-ClipboardSnapshot
     try { & $Body }
     finally {
-        if ($snapshot.HasText) { Set-ClipText $snapshot.Text } else { Invoke-ClipboardRetry { [System.Windows.Forms.Clipboard]::Clear() } | Out-Null }
+        Restore-ClipboardSnapshot -Snapshot $snapshot
     }
 }
 

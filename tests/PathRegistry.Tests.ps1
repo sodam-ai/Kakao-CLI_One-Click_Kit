@@ -989,6 +989,24 @@ Describe '전역 등록(PATH): 등록과 해제' {
         }
     }
 
+    It 'PATH 를 쓴 뒤 실패하고 기록을 되돌리지 못해 path.partial 이 되어도 재등록 전에 빈 Env 키가 그대로 남고, 다시 등록할 수 있다' {
+        Use-FakePathRegistry {
+            param($s, $c)
+            $e = Invoke-WithRegistryFaults @('WriteThen:Path@1', 'Remove:PathEntry') { Get-ThrownError { Add-KitPathEntry -Settings $s } }
+            [string]$e.Data['kitReason'] | Should Be 'path.partial'
+            # 재등록 전에 확인: PATH 값은 지워졌지만 키트가 Env 키 자체를 지우지 않아 빈 Env 키가 그대로 남는다.
+            Test-FakeKeyPresent $s 'Env' | Should Be $true
+            (Get-FakePath $s).Exists | Should Be $false
+            Test-FakeKeyPresent $s 'Record' | Should Be $true
+            (Get-FakeRecord $s 'PathEntry').Exists | Should Be $true
+            (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+            (Add-KitPathEntry -Settings $s) | Should Be 'added'
+            Test-FakeKeyPresent $s 'Record' | Should Be $true
+            Test-FakeKeyPresent $s 'Env' | Should Be $true
+            (Get-FakePath $s).Value | Should BeExactly $s.Folder
+        }
+    }
+
     It '해제 중 PATH 를 읽은 뒤 쓰기 직전에 다른 프로그램이 PATH 를 바꾸거나 지우거나 키트 기록의 식별자·더한 폴더를 바꾸면 아무것도 쓰지 않고 path.remove.changed 로 멈춘다(알림 없음)' {
         Use-FakePathRegistry {
             param($s, $c)
