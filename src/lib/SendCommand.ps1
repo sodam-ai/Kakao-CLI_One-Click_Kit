@@ -195,6 +195,35 @@ function New-SendData([string]$Stage, [AllowNull()]$AttemptId, [AllowNull()]$Sta
     return [ordered]@{ stage = $Stage; attemptId = $AttemptId; status = $Status }
 }
 
+# 시도 번호를 저장한 뒤의 멈춤에서는 같은 명령을 다시 치라고 말하면 안 된다(이미 보냈을 수 있다).
+# 멈춘 이유 문구가 "다시 하라"는 말이면 빼고, 늘 "직접 확인" 문구를 붙인다. next 는 표의 값이 이미 "직접 확인"이면 그대로, 아니면 미해결 방의 값(사람만 send resolve).
+function Get-SendAfterAttemptLines {
+    param([AllowNull()][string]$Cause)
+    $lines = @()
+    # 원인 문구에서는 다시 실행을 권하는 문장만 빼고, 왜 멈췄는지 알려 주는 문장은 남긴다.
+    $retry = '다시\s*(해|하세요|실행|시도|하려면)'
+    if ($Cause -match $retry) { $Cause = @($Cause -split '(?<=[.?!])\s+' | Where-Object { $_ -notmatch $retry }) -join ' ' }
+    if (-not [string]::IsNullOrWhiteSpace($Cause)) { $lines += $Cause }
+    $lines += (Get-Msg -Key 'send.afterAttempt')
+    return $lines
+}
+function Get-SendAfterAttemptNext {
+    param([AllowNull()][AllowEmptyString()][string]$Key)
+    $check = (Get-KitErrorInfo -Key 'send.unknownResult').Next
+    $info = Get-KitErrorInfo -Key $Key
+    if ($null -ne $info -and $info.Next -ceq $check) { return $check }
+    return (Get-KitErrorInfo -Key 'send.unresolvedAttempt').Next
+}
+# 사람 화면: 위 문구와 "다음:" 한 줄만 낸다(공용 꼬리는 붙이지 않는다).
+function Write-SendAfterAttempt {
+    param([AllowNull()][string]$Cause, [AllowNull()][AllowEmptyString()][string]$Key)
+    foreach ($line in @(Get-SendAfterAttemptLines -Cause $Cause)) { Write-Host $line }
+    # 오류 코드 표가 불러와져 있을 때만 "다음:" 을 낸다(Write-KitNextHint 와 같은 규칙).
+    if (-not (Get-Command -Name 'Get-KitErrorInfo' -CommandType Function -ErrorAction SilentlyContinue)) { return }
+    $line = Get-Msg -Key 'error.next' -FormatArgs @(Convert-KitCallText -Text (Get-SendAfterAttemptNext -Key $Key))
+    Write-Host $line
+}
+
 # 멈춤을 --json 으로 낸다.
 function Write-SendJsonFailure($ErrorRecord, [int]$Exit) {
     $after = [bool]$ErrorRecord.Exception.Data['kitAfterAttempt']
@@ -202,7 +231,13 @@ function Write-SendJsonFailure($ErrorRecord, [int]$Exit) {
     $safe = Get-KitSafeNotice -Exception $ErrorRecord.Exception
     $notes = @(Get-KitWarnings)
     Clear-KitWarnings
-    return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit $Exit -Warnings $notes -Data $data -AfterAttempt:$after)
+    $p = @{ Key = $safe.Key; Json = $true; Message = $safe.Text; Exit = $Exit; Warnings = $notes; Data = $data }
+    if ($after) {
+        $p.AfterAttempt = $true
+        $p.Message = @(Get-SendAfterAttemptLines -Cause $safe.Text) -join ' '
+        $p.Next = Get-SendAfterAttemptNext -Key $safe.Key
+    }
+    return (Write-KitFailure @p)
 }
 
 # kakao send 를 실행하고 종료 코드를 돌려준다. -Provider 는 시험이 가짜를 넣는 자리이고, 없으면 실제 제공자를 쓴다.
@@ -276,6 +311,11 @@ function Invoke-SendCommand {
     catch [KakaoKitException] {
         if ($Json) { return (Write-SendJsonFailure $_ ([int]$_.Exception.ExitCode)) }
         Write-SendWarnings
+        if ($_.Exception.Data['kitAfterAttempt']) {
+            $cause = if ($o.Stdin) { (Get-KitSafeNotice -Exception $_.Exception).Text } else { $_.Exception.Message }
+            Write-SendAfterAttempt -Cause $cause -Key ([string]$_.Exception.Data['kitReason'])
+            return [int]$_.Exception.ExitCode
+        }
         if ($o.Stdin) {
             $reason = [string]$_.Exception.Data['kitReason']
             if ($reason -and $script:KitMessages.ContainsKey($reason)) { Write-Host (Get-Msg -Key $reason -FormatArgs @('비공개')) }
@@ -290,6 +330,10 @@ function Invoke-SendCommand {
         # 알 수 없는 오류: 원문(본문이 섞였을 수 있음)을 화면에 내지 않는다.
         if ($Json) { return (Write-SendJsonFailure $_ 3) }
         Write-SendWarnings
+        if ($_.Exception.Data['kitAfterAttempt']) {
+            Write-SendAfterAttempt -Cause (Get-Msg -Key 'error.unexpected') -Key 'error.unexpected'
+            return 3
+        }
         Write-Host (Get-Msg -Key 'error.unexpected')
         Write-KitNextHint -Key 'error.unexpected'
         return 3

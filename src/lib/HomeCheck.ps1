@@ -2,10 +2,13 @@
 # 설정·대화 내용을 읽지 않는다: 폴더·파일이 있는지만 본다. 실제 경로·방 이름은 화면과 --json 어디에도 내지 않는다.
 # 지금 데이터 폴더와 기본 위치는 매개변수로 넣을 수 있다(시험은 임시 폴더를 넣어 실제 %LOCALAPPDATA%\KakaoKit 에 닿지 않는다).
 
-# 키트 자료가 있는가(있음·없음만). 확인하다 실패하면 "있음"으로 본다: 있는 자료를 두고 위치를 바꾸라고 안내하지 않게 닫는 쪽이다.
+# 키트 자료가 있는가: $true 있음, $false 없음, $null 확인 불가. 확인하다 실패하면 "있음"으로 본다: 있는 자료를 두고 위치를 바꾸라고 안내하지 않게 닫는 쪽이다.
+# 내 PC 드라이브의 경로가 아니면(네트워크 폴더 등) 조회하지 않고 확인 불가다("없음"이 아니다).
 function Test-HomeKitData {
-    param([AllowNull()][AllowEmptyString()][string]$Dir)
-    if ([string]::IsNullOrWhiteSpace($Dir)) { return $false }
+    param([AllowNull()][AllowEmptyString()][string]$Dir, [scriptblock]$DriveType)
+    $local = @{ Path = $Dir }
+    if ($null -ne $DriveType) { $local.DriveType = $DriveType }
+    if (-not (Test-KitLocalPath @local)) { return $null }
     try {
         foreach ($name in 'config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json') {
             if (Test-Path -LiteralPath ([System.IO.Path]::Combine($Dir, $name))) { return $true }
@@ -27,9 +30,10 @@ function Get-HomeCheckData {
     $check = @{ Path = $CurrentDir }
     if ($null -ne $DriveType) { $check.DriveType = $DriveType }
     $exportOk = [bool](Test-ExportDataDirLocal @check)
-    $currentHas = Test-HomeKitData -Dir $CurrentDir
-    $defaultHas = Test-HomeKitData -Dir $DefaultDir
-    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
+    $currentHas = Test-HomeKitData -Dir $CurrentDir -DriveType $DriveType
+    $defaultHas = Test-HomeKitData -Dir $DefaultDir -DriveType $DriveType
+    # 확인 불가가 하나라도 있으면 KAKAO_KIT_HOME 을 지정하라고 하지 않는다.
+    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas) { 'home.advice.unknown' } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
     return [ordered]@{
         dataDir = if ($Custom) { 'KAKAO_KIT_HOME 지정' } else { '%LOCALAPPDATA%\KakaoKit' }
         dataDirCustom = $Custom
@@ -55,13 +59,12 @@ function Invoke-HomeCheckCommand {
     if ($Json) { return (Write-InfoJson -Code 0 -Data $data) }
     $yes = Get-Msg -Key 'report.yes'
     $no = Get-Msg -Key 'report.no'
-    $exists = Get-Msg -Key 'home.data.exists'
-    $none = Get-Msg -Key 'home.data.none'
+    $word = { param($has) if ($null -eq $has) { Get-Msg -Key 'home.data.unknown' } elseif ($has) { Get-Msg -Key 'home.data.exists' } else { Get-Msg -Key 'home.data.none' } }
     Write-Host (Get-Msg -Key 'home.dataDir' -FormatArgs @($data.dataDir))
     Write-Host (Get-Msg -Key 'home.custom' -FormatArgs @($(if ($data.dataDirCustom) { $yes } else { $no })))
     Write-Host (Get-Msg -Key 'home.exportPath' -FormatArgs @($(if ($data.exportPathOk) { $yes } else { $no })))
-    Write-Host (Get-Msg -Key 'home.currentData' -FormatArgs @($(if ($data.currentHasData) { $exists } else { $none })))
-    Write-Host (Get-Msg -Key 'home.defaultData' -FormatArgs @($(if ($data.defaultHasData) { $exists } else { $none })))
+    Write-Host (Get-Msg -Key 'home.currentData' -FormatArgs @((& $word $data.currentHasData)))
+    Write-Host (Get-Msg -Key 'home.defaultData' -FormatArgs @((& $word $data.defaultHasData)))
     Write-Host (Get-Msg -Key 'error.next' -FormatArgs @($data.next))
     return 0
 }

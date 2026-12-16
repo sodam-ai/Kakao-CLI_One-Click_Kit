@@ -242,11 +242,11 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `dataDir` | string | 지금 데이터 폴더의 종류: `KAKAO_KIT_HOME 지정` 또는 `%LOCALAPPDATA%\KakaoKit` |
 | `dataDirCustom` | boolean | `KAKAO_KIT_HOME` 을 지정했으면 true |
 | `exportPathOk` | boolean | 지금 데이터 폴더가 대화를 내보낼 수 있는 내 PC 의 영문 경로면 true |
-| `currentHasData` | boolean | 지금 데이터 폴더에 키트 자료가 있으면 true(있는지만 확인) |
-| `defaultHasData` | boolean | 기본 위치에 키트 자료가 있으면 true(있는지만 확인) |
+| `currentHasData` | boolean / null | 지금 데이터 폴더에 키트 자료가 있으면 true(있는지만 확인). 내 PC 드라이브가 아닌 곳은 조회하지 않고 null(확인 불가) |
+| `defaultHasData` | boolean / null | 기본 위치에 키트 자료가 있으면 true(있는지만 확인). 확인할 수 없으면 null |
 | `next` | string | 사람에게 전할 다음 안내 문장. 명령이 아닙니다(봉투의 `next` 는 성공이라 null) |
 
-자료가 있으면(`currentHasData` 나 `defaultHasData` 가 true) `KAKAO_KIT_HOME` 을 지정하거나 바꾸라고 안내하지 마세요.
+자료가 있으면(`currentHasData` 나 `defaultHasData` 가 true) `KAKAO_KIT_HOME` 을 지정하거나 바꾸라고 안내하지 마세요. 어느 하나라도 null(확인 불가)일 때도 같습니다. null 은 "자료 없음"이 아닙니다.
 
 ```json
 {"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"exportPathOk":true,"currentHasData":false,"defaultHasData":false,"next":"지금 위치에서 대화를 내보낼 수 있습니다. KAKAO_KIT_HOME 을 새로 지정할 필요가 없습니다."}
@@ -329,6 +329,8 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | 동의·권한·방·준비 상태·읽기 전용 모드·`--yes` 없음·2초 간격·실행 잠금(`guard.locked`)에서 멈춤 | `beforeAttempt` | `same` |
 | 글·시도 번호의 모양 오류, 이미 쓴 번호, 90초 안의 같은 글, 미해결 방(`send.unresolvedAttempt`), 상태 파일 문제, `--human` 을 `--json` 과 함께 씀(`usage.invalid`, 사람에게 묻기 전에 멈춤) | `beforeAttempt` | `never` |
 | 번호를 저장한 뒤의 모든 결과(확인됨·불명·멈춤) | `attempt` | `never` |
+
+번호를 저장한 뒤의 멈춤은 `error` 에 "다시 하라"는 말을 담지 않고, `next` 는 카카오톡에서 그 방을 직접 확인하라는 안내입니다(`kakao send resolve` 는 사람만).
 
 `retry` 가 `never` 이면 다시 보내지 말고 `next` 를 사람에게 전하세요. 응답을 못 받았을 때도 같습니다(같은 번호로도, 새 번호로도 다시 부르지 않습니다).
 

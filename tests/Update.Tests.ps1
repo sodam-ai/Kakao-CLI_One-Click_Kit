@@ -98,7 +98,8 @@ Describe 'Update: 안내만 하는 update 명령' {
             }
             finally { [Console]::OutputEncoding = $old }
             $r.Exit | Should Be 3
-            $r.Text | Should Be '예상하지 못한 오류로 멈췄습니다.'
+            # 가짜 배치의 키트 폴더는 PATH 에 없으므로 .\kakao.cmd 로 안내한다.
+            (@($r.Text.Trim() -split "`r?`n") -join '|') | Should BeExactly '예상하지 못한 오류로 멈췄습니다.|다음: .\kakao.cmd status'
             Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
         }
     }

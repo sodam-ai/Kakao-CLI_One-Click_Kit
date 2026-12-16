@@ -63,6 +63,19 @@ function Get-KitPaths {
     }
 }
 
+# 내 PC 드라이브의 경로인가(드라이브 문자로 시작하고 종류가 고정·이동식·RAM). 한글 이름 폴더도 된다.
+# 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자), 레지스트리 같은 PowerShell 드라이브, 상대 경로, 빈 값, 종류를 알 수 없는 경로는 아니다.
+function Test-KitLocalPath {
+    param(
+        [AllowNull()][AllowEmptyString()][string]$Path,
+        [scriptblock]$DriveType = { param($root) (New-Object System.IO.DriveInfo($root)).DriveType }
+    )
+    if ($Path -cnotmatch '\A[A-Za-z]:[\\/]') { return $false }
+    try { $type = [System.IO.DriveType](& $DriveType $Path.Substring(0, 3)) }
+    catch { return $false }
+    return ($type -eq [System.IO.DriveType]::Fixed -or $type -eq [System.IO.DriveType]::Removable -or $type -eq [System.IO.DriveType]::Ram)
+}
+
 # 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
 # 상대 경로, 드라이브 종류를 알 수 없는 경로는 거절한다(다른 사람의 대화가 PC 밖에 저장되지 않게, 저장 창에는 영문 경로만 확인했다).
 function Test-ExportDataDirLocal {
@@ -71,7 +84,5 @@ function Test-ExportDataDirLocal {
         [scriptblock]$DriveType = { param($root) (New-Object System.IO.DriveInfo($root)).DriveType }
     )
     if ($Path -cnotmatch '\A[A-Za-z]:[\\/][\x20-\x7E]*\z') { return $false }
-    try { $type = [System.IO.DriveType](& $DriveType $Path.Substring(0, 3)) }
-    catch { return $false }
-    return ($type -eq [System.IO.DriveType]::Fixed -or $type -eq [System.IO.DriveType]::Removable -or $type -eq [System.IO.DriveType]::Ram)
+    return (Test-KitLocalPath -Path $Path -DriveType $DriveType)
 }

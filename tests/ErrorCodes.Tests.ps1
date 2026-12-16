@@ -336,6 +336,30 @@ Describe 'ErrorCodes: 모든 멈춤에는 다음 명령이나 면제 이유가 �
         ($missing -join ', ') | Should BeExactly ''
     }
 
+    It 'every place that prints a variable is a hint, a warning or is followed by the next line, and the router catch prints only through the stop helper' {
+        # 위 훑기는 Write-Host (Get-Msg ...) 모양만 본다. 변수로 찍는 멈춤 문구(최상위 catch, 예외 문구)도 전부 센다.
+        $lineOnly = '\bWrite-Host\s+\$(line|w)\b'
+        $checked = 0
+        $missing = @()
+        foreach ($name in $script:SrcText.Keys) {
+            $lines = $script:SrcText[$name].Split("`n")
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i] -notmatch '\bWrite-Host\s+\$' -or $lines[$i].TrimStart().StartsWith('#') -or $lines[$i] -match $lineOnly) { continue }
+                # Errors.ps1 의 알림 출력(경고 줄)은 멈춤이 아니다.
+                if ($name -eq 'Errors.ps1' -and $lines[$i] -match 'KitNoticeToStderr|else \{ Write-Host \$Text \}') { continue }
+                $checked++
+                $near = ($lines[$i..([Math]::Min($i + 3, $lines.Count - 1))] -join "`n")
+                if ($near -notmatch 'Write-KitNextHint|\$hints|Get-KitNextLine') { $missing += ($name + ':' + ($i + 1)) }
+            }
+        }
+        $checked | Should BeGreaterThan 8
+        ($missing -join ', ') | Should BeExactly ''
+        $router = $script:SrcText['kakao.ps1']
+        $catch = $router.Substring($router.LastIndexOf("`ncatch {"))
+        $catch | Should Not Match 'Write-Host|Write-Output|Console\]::'
+        [regex]::Matches($catch, 'Write-KitTopStop -Notice \$notice').Count | Should Be 3
+    }
+
     It 'the command name in next lines is kakao when the kit folder is on PATH and .\kakao.cmd when it is not' {
         Get-CallName -PathValue ('C:\a;' + $kitRoot + ';C:\b') -KitRoot $kitRoot | Should BeExactly 'kakao'
         Get-CallName -PathValue 'C:\a;C:\b' -KitRoot $kitRoot | Should BeExactly '.\kakao.cmd'

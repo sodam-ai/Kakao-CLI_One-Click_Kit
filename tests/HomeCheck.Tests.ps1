@@ -123,8 +123,57 @@ Describe 'HomeCheck: 판정' {
             Test-HomeKitData -Dir $env:KAKAO_KIT_HOME | Should Be $false
             [System.IO.File]::WriteAllText([System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'other.txt'), 'x')
             Test-HomeKitData -Dir $env:KAKAO_KIT_HOME | Should Be $false
-            Test-HomeKitData -Dir '' | Should Be $false
+            # 빈 값은 '없음'이 아니라 확인 불가다.
+            ($null -eq (Test-HomeKitData -Dir '')) | Should Be $true
         }
+    }
+}
+
+Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는다' {
+    It '지금·기본 위치가 UNC·네트워크 드라이브·HKCU:·상대 경로·빈 값이면 Test-Path 를 0번 부르고 확인 불가이며 지정 권고를 하지 않는다' {
+        $script:looked = 0
+        # 문구 사전이 부품 함수가 있는지 보는 Function:\ 조회는 파일 조회가 아니라서 세지 않는다. 그 밖의 Test-Path 는 모두 센다.
+        function Test-Path { param($Path, $LiteralPath) if ([string]$Path -like 'Function:*') { return $true }; $script:looked++; return $false }
+        $net = { param($root) [System.IO.DriveType]::Network }
+        foreach ($bad in '\\server\share\kit', '//server/share/kit', 'HKCU:\Software\KakaoKit', 'Env:\x', 'relative\kit', 'C:kit', '') {
+            $data = Get-HomeCheckData -CurrentDir $bad -DefaultDir $bad -Custom $true
+            ($bad + ' ' + ($null -eq $data.currentHasData) + ' ' + ($null -eq $data.defaultHasData)) | Should BeExactly ($bad + ' True True')
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+        }
+        $data = Get-HomeCheckData -CurrentDir 'Z:\kit' -DefaultDir 'Z:\default' -Custom $true -DriveType $net
+        ($null -eq $data.currentHasData -and $null -eq $data.defaultHasData) | Should Be $true
+        $script:looked | Should Be 0
+        # 대조: 내 PC 드라이브면 이 가짜 Test-Path 가 실제로 불린다(한글 이름 폴더 포함).
+        $fixed = { param($root) [System.IO.DriveType]::Fixed }
+        $data = Get-HomeCheckData -CurrentDir 'C:\홍길동\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed
+        $script:looked | Should Be 12
+        $data.currentHasData | Should Be $false
+        $data.next | Should BeExactly (Get-Msg -Key 'home.advice.set')
+    }
+
+    It '한쪽만 확인 불가여도 "자료 없음"으로 지정 권고를 하지 않고, 다른 쪽에 자료가 있으면 지정하지 말라는 안내다' {
+        Use-HomePair {
+            param($local, $default)
+            $korean = [System.IO.Path]::Combine((Split-Path -Parent $local), '홍길동')
+            foreach ($pair in @(@($korean, '\\server\share\kit'), @('\\server\share\kit', $default), @($env:KAKAO_KIT_HOME, ''))) {
+                $data = Get-HomeCheckData -CurrentDir $pair[0] -DefaultDir $pair[1] -Custom $true
+                $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+                $data.next | Should Not Match 'KakaoKitData|직접 만들고'
+            }
+            New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($default, 'state')) -Force | Out-Null
+            $data = Get-HomeCheckData -CurrentDir '\\server\share\kit' -DefaultDir $default -Custom $true
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.keep')
+        }
+    }
+
+    It '화면은 "확인 불가"로, --json 은 null 로 낸다("없음"·false 가 아니다)' {
+        $source = @{ CurrentDir = '\\server\share\kit'; DefaultDir = 'HKCU:\Software\KakaoKit'; Custom = $true }
+        $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+        $lines[3] | Should BeExactly (Get-Msg -Key 'home.currentData' -FormatArgs @('확인 불가'))
+        $lines[4] | Should BeExactly (Get-Msg -Key 'home.defaultData' -FormatArgs @('확인 불가'))
+        $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
+        $data = Get-HomeCheckData @source
+        (ConvertTo-Json -InputObject $data -Compress) | Should Match '"currentHasData":null,"defaultHasData":null'
     }
 }
 

@@ -289,7 +289,7 @@ Describe 'Uninstall: 명령' {
                 $r.Code | Should Be 3
                 $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
                 if ($words) { ($r.Out | ConvertFrom-Json).exitCode | Should Be 3 }
-                else { $r.Out | Should Be '예상하지 못한 오류로 멈췄습니다.' }
+                else { (@($r.Out.Trim() -split "`r?`n") -join '|') | Should BeExactly '예상하지 못한 오류로 멈췄습니다.|다음: .\kakao.cmd status' }
             }
             Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
         }

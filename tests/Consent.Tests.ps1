@@ -341,7 +341,7 @@ Describe 'Consent: 라우터와 kakao.cmd (새 프로세스)' {
             $r = Invoke-RealConsentCli 'MENU'
             $r.ExitCode | Should Be 3
             $r.Err | Should BeNullOrEmpty
-            $r.Out.Trim() | Should Be '예상하지 못한 오류로 멈췄습니다.'
+            (@($r.Out.Trim() -split "`r?`n") -join '|') | Should BeExactly '예상하지 못한 오류로 멈췄습니다.|다음: kakao status'
             [IO.File]::ReadAllText($paths.ConfigFile) | Should Be '{'
             Test-Path -LiteralPath $paths.LogsDir | Should Be $false
         }

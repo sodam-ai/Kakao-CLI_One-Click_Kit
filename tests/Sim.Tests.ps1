@@ -441,7 +441,15 @@ function Assert-SimScene($Case) {
     ($r.Exits -join ',') | Should Be ([string]$Case.Exit)
     if ($Case.Msg) {
         $msgArgs = @(); if ($Case.MsgArgs) { $msgArgs = @($Case.MsgArgs) }
-        ($r.Out -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) | Should Be $true
+        $shownMsg = Get-Msg -Key $Case.Msg -FormatArgs $msgArgs
+        if ($Case.Cut) {
+            # 번호를 저장한 뒤의 멈춤: 다시 실행을 권하는 문장만 빠지고 원인은 남으며, 직접 확인 안내가 이어진다.
+            $shownMsg.Contains(' ' + $Case.Cut) | Should Be $true
+            $shownMsg = $shownMsg.Replace(' ' + $Case.Cut, '')
+            ($r.Out -ccontains (Get-Msg -Key 'send.afterAttempt')) | Should Be $true
+            @($r.Out | Where-Object { $_ -match '다시\s*(해\s*주|하세요|실행하세요|실행해|하려면)' }).Count | Should Be 0
+        }
+        ($r.Out -ccontains $shownMsg) | Should Be $true
         # 보낸 결과를 모르거나 같은 시도 번호를 반복한 경우, 사람 화면에는 고정 안내 한 줄이 더 나온다(카카오톡에서 직접 확인).
         $next = $null
         if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated', 'send.focusRequired') { $next = '다음: 카카오톡에서 직접 확인' }
@@ -743,11 +751,11 @@ Describe '압축 시험(가짜 카카오톡)' {
         foreach ($code in 1, 2, 3, 4, 5, 9) {
             $send += New-SimCase "guard=$code before-paste $($way.Label)" $way.Base @{ Exit = '2'; Msg = $guardKeys[$code]; MsgArgs = @($who); Reason = $guardKeys[$code]; World = @{ Status = @{ 'room:Ctrl+V' = $code } } }
         }
-        $send += New-SimCase "draft-present $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.draftFound'; World = @{ InputState = 'draft' } }
-        $send += New-SimCase "no-input-focus $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.noInputFocus'; World = @{ FocusOk = $false } }
-        $send += New-SimCase "baseline-fails $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.baselineFailed'; World = @{ BaselineFails = $true } }
-        $send += New-SimCase "room-already-open $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.alreadyOpen'; RoomLeft = 1; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 210 $script:SimRoom)) } }
-        $send += New-SimCase "logged-out $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'room.unknownScreen'; World = @{ Login = 'loggedOut' } }
+        $send += New-SimCase "draft-present $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.draftFound'; Cut = '입력란을 직접 비운 뒤 다시 하세요.'; World = @{ InputState = 'draft' } }
+        $send += New-SimCase "no-input-focus $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.noInputFocus'; Cut = '카카오톡 방 창의 글 쓰는 곳을 직접 한 번 누른 뒤 다시 하세요.'; World = @{ FocusOk = $false } }
+        $send += New-SimCase "baseline-fails $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.baselineFailed'; Cut = '잠시 뒤 다시 하세요.'; World = @{ BaselineFails = $true } }
+        $send += New-SimCase "room-already-open $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.alreadyOpen'; Cut = '그 방 창을 닫고 다시 하세요(키트가 연 창에만 보냅니다).'; RoomLeft = 1; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 210 $script:SimRoom)) } }
+        $send += New-SimCase "logged-out $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'room.unknownScreen'; Cut = '카카오톡 메인 창을 채팅 탭으로 바꾼 뒤 다시 하세요.'; World = @{ Login = 'loggedOut' } }
         $send += New-SimCase "not-running $($way.Label)" $way.Base @{ Exit = '3'; NoKeys = $true; Msg = 'room.mainNotFound'; Before = { param($w) $w.Windows.Clear() } }
         $send += New-SimCase "covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 } }
         $send += New-SimCase "covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ Covered = @([long]100); Fg = [long]1 } }
@@ -764,7 +772,7 @@ Describe '압축 시험(가짜 카카오톡)' {
     $send += New-SimCase 'ai-without-attempt-id' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '1'; NoKeys = $true; Msg = 'send.attemptInvalid'; NoId = $true }
     $send += New-SimCase 'ai-without-ai-send-permission' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '6'; NoKeys = $true; Msg = 'room.notAllowed'; MsgArgs = @($SimRoom); Room = @{ AiSend = $false } }
     $send += New-SimCase 'ai-without-no-draft-flag' @{ Cmd = 'send'; Via = 'file' } @{ Exit = '6'; NoKeys = $true; Msg = 'send.draftUnknown'; Room = @{ NoDraft = $false } }
-    $send += New-SimCase 'human-says-input-not-empty' @{ Cmd = 'send'; Via = 'file'; Human = $true } @{ Exit = '2'; Msg = 'send.draftNotConfirmed'; World = @{ EmptyAnswer = $false } }
+    $send += New-SimCase 'human-says-input-not-empty' @{ Cmd = 'send'; Via = 'file'; Human = $true } @{ Exit = '2'; Msg = 'send.draftNotConfirmed'; Cut = '방 창의 입력란을 직접 비운 뒤 다시 하세요.'; World = @{ EmptyAnswer = $false } }
     $send += New-SimCase 'human-option-with-stdin' @{ Cmd = 'send'; Via = 'stdin'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
     It '보내기(가짜 환경): <name>' -TestCases $send { param($name, $c) Assert-SimScene $c }
 

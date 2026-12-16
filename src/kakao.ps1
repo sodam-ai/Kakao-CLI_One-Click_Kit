@@ -426,6 +426,20 @@ function Invoke-KakaoCommand {
     }
 }
 
+# 최상위 catch 의 사람용 중단 문구: 문구 + "다음:" 한 줄(--json 의 next 와 같은 값). 부품이 고장 나 표·사전을 못 쓰면 같은 뜻의 고정 줄을 낸다.
+function Write-KitTopStop {
+    param([string]$Notice)
+    Write-Host $Notice
+    $line = $null
+    try { $line = Get-KitNextLine -Key 'error.unexpectedInfo' } catch { }
+    if (-not $line) {
+        $call = '.\kakao.cmd'
+        try { $call = Get-CallName } catch { }
+        $line = '다음: ' + $call + ' status'
+    }
+    Write-Host $line
+}
+
 # 점(.)으로 불러온 쪽은 오류를 직접 처리한다. 직접 실행할 때만 부품 로드와 명령 실행을 함께 보호한다.
 try {
     foreach ($name in 'Paths.ps1', 'Messages.ko.ps1', 'ErrorCodes.ps1', 'Consent.ps1', 'Help.ps1') {
@@ -446,13 +460,13 @@ catch {
     if ($viewOnly -or $helpFlag) {
         $viewJson = ($args -ccontains '--json') -and ($helpFlag -or $args[0] -in 'help', '--version', 'login', 'update')
         if ($viewJson) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
-        else { Write-Host $notice }
+        else { Write-KitTopStop -Notice $notice }
         exit 3
     }
     # 제거 미리보기·전역 등록(path)·저장 위치 점검(home)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
     if ($args[0] -in 'uninstall', 'path', 'home') {
         if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
-        else { Write-Host $notice }
+        else { Write-KitTopStop -Notice $notice }
         exit 3
     }
     try {
@@ -460,7 +474,7 @@ catch {
         else { $notice = Get-Msg -Key 'error.unexpectedInfo' }
     } catch { }
     if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
-    else { Write-Host $notice }
+    else { Write-KitTopStop -Notice $notice }
     try {
         # 내보내기 경로가 거절되거나 확인되지 않으면 초기 로드 오류도 그곳에 쓰지 않는다.
         if ($args[0] -ne 'export' -or (Test-ExportDataDirLocal -Path (Get-KitPaths).DataDir)) {
