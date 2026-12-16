@@ -674,6 +674,45 @@ Describe 'SendUnresolved: 번호를 저장한 뒤의 멈춤은 다시 실행하�
         }
     }
 
+    It 'the real paste step: when the time runs out between Ctrl+V and Enter, screen and --json never say to do it again and still say to check and empty the input box' {
+        foreach ($way in 'file', 'stdin', 'json') {
+            Use-TempHome {
+                Set-URooms
+                $script:keys = New-Object System.Collections.ArrayList
+                $script:timer = [pscustomobject]@{ Elapsed = [timespan]::Zero }
+                function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) & $Action }
+                function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle, [scriptblock]$FinalCheck) [void]$script:keys.Add($Keys); if ($Keys -ceq 'Ctrl+V') { $script:timer.Elapsed = [timespan]::FromSeconds(26) } }
+                function Start-Sleep { param([int]$Milliseconds) }
+                function Test-InputRedirected { return $true }
+                function Open-SendInputStream { return (New-Object IO.MemoryStream (, [System.Text.Encoding]::UTF8.GetBytes($UText))) }
+                $f = New-UFake 0
+                $f.Provider.PasteEnter = (Get-DefaultSendProvider).PasteEnter
+                $f.Provider.NewKeyTimer = { $script:timer }
+                $source = if ($way -ceq 'stdin') { @('--stdin') } else { @('--file', (New-UBodyFile)) }
+                $argv = @('--room', $Room) + $source + @('--attempt-id', 'late-1', '--yes')
+                $late = Get-Msg -Key 'send.enterTooLate'
+                if ($way -ceq 'json') {
+                    $r = Invoke-UJson $argv $f.Provider
+                    $r.Exit | Should Be 2
+                    @($r.Json.warnings) -ccontains $late | Should Be $true
+                    $said = (@($r.Json.warnings) + @([string]$r.Json.error, [string]$r.Json.next)) -join "`n"
+                }
+                else {
+                    $s = Invoke-UScreen $argv $f.Provider
+                    $s.Exit | Should Be 2
+                    $s.Text | Should Match ([regex]::Escape($late))
+                    $said = $s.Text
+                }
+                ($way + ' ' + $said) | Should Not Match $retryWords
+                $said | Should Match '직접 확인'
+                $said | Should Match '입력란.*남아'
+                $said | Should Match '직접 비워'
+                ($script:keys -join ',') | Should BeExactly 'Ctrl+V'
+                @(Get-URoomMarks $Room).Count | Should Be 1
+            }
+        }
+    }
+
     It 'the next line names send resolve as a person-only step, the same on screen and in --json' {
         $line = (Get-KitErrorInfo -Key 'send.unresolvedAttempt').Next
         $line | Should Match '사람이 kakao send resolve'
