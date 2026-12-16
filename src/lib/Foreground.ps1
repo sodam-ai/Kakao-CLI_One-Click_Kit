@@ -8,6 +8,14 @@ $script:ForegroundStableMs = 2000
 $script:ForegroundMaxWaitMs = 120000
 $script:ForegroundPollMs = 200
 
+# 비대화 모드(K-075 PR 07): --non-interactive 옵션이나 환경 변수 KAKAO_NON_INTERACTIVE=1 일 때만이다. 스스로 알아채지 않는다.
+# 바뀌는 것은 하나다: 카카오톡이 맨 앞이 아니면 사람의 클릭을 기다리지 않고 바로 멈춘다(종료 코드 8). 확인 자체(2초 연속 맨 앞)와 다른 검사는 그대로다.
+# 옵션은 open·export·send 명령이 실행하는 동안에만 켜고 끝나면 끈다.
+$script:KitNonInteractive = $false
+function Test-KitNonInteractive {
+    return ($script:KitNonInteractive -eq $true -or [string]$env:KAKAO_NON_INTERACTIVE -ceq '1')
+}
+
 function Get-DefaultForegroundProvider {
     return @{
         NowMs        = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
@@ -20,6 +28,7 @@ function Get-DefaultForegroundProvider {
 
 # 대상 창($Hwnd)이 2초 연속 맨 앞이 될 때까지 기다린다. 성공하면 $true, 시간 안에 안 되면 가드 예외(종료 코드 2).
 # 확인이 실패하거나 던지면 그대로 멈춘다(삼키지 않는다). 안내 문구는 기다리기 시작할 때 한 번만 보인다.
+# 비대화 모드에서는 맨 앞이 아닌 것을 본 즉시 안내 없이 멈춘다(종료 코드 8).
 function Wait-KakaoForeground {
     param([long]$Hwnd, [hashtable]$Provider)
     $ErrorActionPreference = 'Stop'
@@ -41,6 +50,7 @@ function Wait-KakaoForeground {
         }
         else {
             $stableSince = $null
+            if (Test-KitNonInteractive) { throw (New-KitError -Key 'focus.required' -ExitCode 8) }
             if (-not $said) {
                 $said = $true
                 & $Provider.Say (Get-Msg -Key 'wait.clickKakao' -FormatArgs @([int]($script:ForegroundMaxWaitMs / 1000)))

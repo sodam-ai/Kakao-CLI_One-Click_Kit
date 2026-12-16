@@ -44,6 +44,9 @@ function Invoke-Open([string[]]$Argv, [hashtable]$Provider) {
 }
 
 Describe 'OpenCommand: 인자 검사 (입력 호출 0, 종료 코드 1)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'prints the usage and exits 1 for no arguments, an unknown option, a missing value, a duplicate option, a missing room, a stray word and different letter case' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방'))
@@ -69,6 +72,9 @@ Describe 'OpenCommand: 인자 검사 (입력 호출 0, 종료 코드 1)' {
 }
 
 Describe 'OpenCommand: 허용 목록과 호출자 (입력 전에 먼저)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'refuses a room that is not on the allowed list (exit 6) without reading windows or sending any key' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방'))
@@ -108,6 +114,9 @@ Describe 'OpenCommand: 허용 목록과 호출자 (입력 전에 먼저)' {
 }
 
 Describe 'OpenCommand: 열기 결과' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'opens the room, checks the title, closes only the window the kit opened, and exits 0' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
@@ -161,6 +170,9 @@ Describe 'OpenCommand: 열기 결과' {
 }
 
 Describe 'OpenCommand: 라우터가 필요한 부품을 빠짐없이 불러온다' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     # 단위 시험은 부품을 전부 불러 놓고 돌리므로, 라우터의 불러오기 목록에서 빠진 부품은 여기서만 드러난다.
     # 라우터가 'open' 일 때 불러오는 목록만으로 새 PowerShell 을 띄워서, 그 파일들이 부르는 키트 함수가 모두 정의돼 있는지 본다.
     It 'every kit function that the files loaded for the open command call is defined once the router has loaded them' {
@@ -199,6 +211,9 @@ foreach ($n in $names) {
 }
 
 Describe 'OpenCommand: 실행 잠금과 알 수 없는 오류' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'refuses to run while another run holds the lock: exit 2, no window read, no key' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
@@ -271,6 +286,9 @@ function Invoke-OpenJson([string[]]$Argv, [hashtable]$Provider) {
 }
 
 Describe 'OpenCommand: --json 결과' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'prints one JSON line with no room name: opened by the kit, checked, close requested; an ordinary room adds the read-mark warning with the name hidden' {
         Use-TempHome {
             Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
@@ -351,6 +369,33 @@ Describe 'OpenCommand: --json 결과' {
             $f.Calls.Count | Should Be 0
             Get-TestHomeSnapshot | Should BeExactly $before
             Test-Path -LiteralPath (Get-KitPaths).LogsDir | Should Be $false
+        }
+    }
+}
+
+Describe 'OpenCommand: 비대화 모드 (--non-interactive)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+    It 'with --non-interactive a window that is not in front stops at once with exit 8 (focus.required, focusKakao, retry same) and types nothing; the flag does not stay on' {
+        Use-TempHome {
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
+            $f = New-OpenFlow
+            $script:quietMs = 0
+            $script:quietFg = @{ NowMs = { $script:quietMs }; Sleep = { param($ms) $script:quietMs += $ms }; IsForeground = { param($h) $false }; Say = { param($t) } }
+            $f.Provider.Raise = { param($hwnd, $title) $false }
+            $f.Provider.WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd) -Provider $script:quietFg) }
+            $r = Invoke-OpenJson @('--room', '테스트방', '--non-interactive') $f.Provider
+            $r.Exit | Should Be 8
+            $r.Json.exitCode | Should Be 8
+            $r.Json.code | Should BeExactly 'focus.required'
+            $r.Json.needsHuman | Should BeExactly 'focusKakao'
+            $r.Json.retry | Should BeExactly 'same'
+            $r.Json.retryable | Should Be $false
+            $r.Json.next | Should BeExactly '카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'
+            $script:quietMs | Should Be 0
+            @(Get-OpenInputCalls $f).Count | Should Be 0
+            (Test-KitNonInteractive) | Should Be $false
         }
     }
 }

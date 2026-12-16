@@ -2298,3 +2298,25 @@ Describe 'Send: 권한 확인 전에 멈추면 입력받은 방 이름을 기록
         }
     }
 }
+
+Describe 'Send: 비대화 포커스 멈춤 (번호를 저장한 뒤)' {
+    It 'turns the focus stop into the send key (exit 8, after the attempt number, logged) and the room stays blocked for a new attempt' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $f = New-FakeSendProvider
+            $f.OpenThrows = New-KitError -Key 'focus.required' -ExitCode 8
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '테스트방' -Text '비대화본문' -Yes $true -AttemptId 'quiet-1' -Provider $f.Provider }
+            $e.ExitCode | Should Be 8
+            $e.Data['kitReason'] | Should BeExactly 'send.focusRequired'
+            $e.Data['kitAfterAttempt'] | Should Be $true
+            $e.Data['kitAttemptId'] | Should BeExactly 'quiet-1'
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            ((Get-TestLogLines) -join "`n") | Should Match 'stopped exit=8 reason=send\.focusRequired'
+            $g = New-FakeSendProvider
+            $g.Now = $f.Now.AddSeconds(200)
+            $again = Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '테스트방' -Text '다른본문' -Yes $true -AttemptId 'quiet-2' -Provider $g.Provider }
+            $again.Data['kitReason'] | Should BeExactly 'send.unresolvedAttempt'
+            @(Get-SendInputCalls $g).Count | Should Be 0
+        }
+    }
+}

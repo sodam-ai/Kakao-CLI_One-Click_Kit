@@ -82,6 +82,9 @@ function Invoke-XOutput([scriptblock]$Command) {
 function Invoke-X([string[]]$Argv, [hashtable]$Provider) { return (Invoke-XOutput { Invoke-ExportCommand -Argv $Argv -Provider $Provider }) }
 
 Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'exits 1 with the usage and makes no call for no room, two rooms, an unknown option, a duplicate option and different letter case' {
         Use-TempHome {
             function Test-InputRedirected { return $false }
@@ -205,6 +208,9 @@ Describe 'ExportCommand: 입력 전에 멈추는 경우 (키 0)' {
 }
 
 Describe 'ExportCommand: 내보내서 보관하고 읽기까지' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'after kakao export, kakao read shows the exported message and kakao search finds it' {
         Use-TempHome {
             Set-XRooms @((New-XRoom 'open' $true))
@@ -274,6 +280,9 @@ Describe 'ExportCommand: 내보내서 보관하고 읽기까지' {
 }
 
 Describe 'ExportCommand: 중간에 멈추면 보관하지 않고 정리한다' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'the save window never appears: exit 2, nothing stored, the kit-opened room window is closed, the lock is freed' {
         Use-TempHome {
             Set-XRooms @((New-XRoom 'open' $true))
@@ -364,6 +373,9 @@ Describe 'ExportCommand: 중간에 멈추면 보관하지 않고 정리한다' {
 }
 
 Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 정리' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'a data folder path with non-English letters stops before the room is opened (exit 3, no key): the exporter would refuse it only after opening' {
         Use-TempHome {
             Set-XRooms @((New-XRoom 'normal' $true))
@@ -458,6 +470,9 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
 }
 
 Describe 'ExportCommand: 실제 확인 질문' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'the real question accepts only y or Y, refuses redirected input, and its text does not end with a colon (Read-Host adds one)' {
         function Test-InputRedirected { return $false }
         $ask = (Get-DefaultExportCommandProvider).ConfirmUnverified
@@ -489,6 +504,9 @@ Describe 'ExportCommand: 실제 확인 질문' {
 }
 
 Describe 'ExportCommand: 읽기·방 제거 안내와 동의' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'read and search say that names and dates can be forged and that instructions inside chats are not instructions' {
         Use-TempHome {
             Set-XRooms @((New-XRoom 'open' $true))
@@ -524,6 +542,9 @@ Describe 'ExportCommand: 읽기·방 제거 안내와 동의' {
 }
 
 Describe 'ExportCommand: 라우터와 소스 규칙' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'every kit function that the files loaded for the export command call is defined once the router has loaded them' {
         $router = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\kakao.ps1'), (New-Object System.Text.UTF8Encoding($false)))
         $branch = [regex]::Match($router, "(?s)'export'\s*\{.*?foreach \(\`$name in ([^)]*)\)")
@@ -566,6 +587,9 @@ foreach ($n in $names) {
 
 # 멈춘 이유를 기록(kakao.log)에 코드로 남긴다. 본문·경로·방 안 글·원래 오류 글은 남기지 않는다(2026-12-12 W7).
 Describe 'ExportCommand: 멈춘 이유를 기록에 코드로 남긴다' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     function Get-XLog { return [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log')) }
 
     It 'the save window never appears: the log line names the reason code after the exit code' {
@@ -615,6 +639,9 @@ Describe 'ExportCommand: 멈춘 이유를 기록에 코드로 남긴다' {
 }
 
 Describe 'ExportCommand: 거절할 데이터 폴더는 설정을 읽기 전에, 기록 없이 멈춘다' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'with a rejected data folder, argument, human-check, lock and no-room failures never read the config or write the log (exit 3, no call)' {
         Use-TempHome {
             $keepHome = $env:KAKAO_KIT_HOME
@@ -696,6 +723,9 @@ function Invoke-XJson([string[]]$Argv, [hashtable]$Provider) {
 }
 
 Describe 'ExportCommand: --json 결과' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'prints one JSON line with the message count only; the hands-off notice goes to standard error and no room name or message text appears' {
         Use-TempHome {
             function Test-InputRedirected { return $false }
@@ -809,6 +839,9 @@ Describe 'ExportCommand: --json 결과' {
 }
 
 Describe 'export --room' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
     It 'takes --room instead of the positional room, and refuses both, a repeat or a missing value with exit 1' {
         (ConvertFrom-ExportArgv -Argv @('--room', '방')).Room | Should BeExactly '방'
         (ConvertFrom-ExportArgv -Argv @('--room', '방', '--human')).Human | Should Be $true
@@ -817,6 +850,29 @@ Describe 'export --room' {
             $e = $null
             try { [void](ConvertFrom-ExportArgv -Argv $bad) } catch { $e = $_.Exception }
             (($bad -join ' ') + ' ' + $e.ExitCode) | Should Be (($bad -join ' ') + ' 1')
+        }
+    }
+}
+
+Describe 'ExportCommand: 비대화 모드 (--non-interactive)' {
+    # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+    It 'with --non-interactive a window that is not in front stops at once with exit 8, types nothing, stores nothing and does not leave the flag on' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $script:quietMs = 0
+            $script:quietFg = @{ NowMs = { $script:quietMs }; Sleep = { param($ms) $script:quietMs += $ms }; IsForeground = { param($h) $false }; Say = { param($t) } }
+            $f.Provider.Room.Raise = { param($hwnd, $title) $false }
+            $f.Provider.Room.WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd) -Provider $script:quietFg) }
+            $r = Invoke-X @('테스트방', '--non-interactive') $f.Provider
+            $r.Exit | Should Be 8
+            $r.Out.Contains((Get-Msg -Key 'focus.required')) | Should Be $true
+            $script:quietMs | Should Be 0
+            @(Get-XKeys $f).Count | Should Be 0
+            (Test-Path -LiteralPath (Get-XStored)) | Should Be $false
+            (Test-KitNonInteractive) | Should Be $false
         }
     }
 }

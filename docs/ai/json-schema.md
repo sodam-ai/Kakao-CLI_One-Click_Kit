@@ -47,7 +47,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.7.0","updateCheck":"manual"}
+{"kitVersion":"1.8.0","updateCheck":"manual"}
 ```
 
 ### status
@@ -71,7 +71,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.7.0","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.8.0","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -194,7 +194,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `permissions[].summary` | string | 설명 |
 
 ```json
-{"kitVersion":"1.7.0","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.8.0","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall
@@ -235,7 +235,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 ### open
 
-`kakao open --room <방> [--human] --json`. 결과에 방 이름을 담지 않습니다.
+`kakao open --room <방> [--human] [--non-interactive] --json`. 결과에 방 이름을 담지 않습니다.
 
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |
@@ -249,7 +249,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 ### export
 
-`kakao export <방> [--human] --json` (`--room <방>` 도 같습니다. 둘 다 주면 거절합니다). 결과에 방 이름·파일 이름·본문을 담지 않습니다.
+`kakao export <방> [--human] [--non-interactive] --json` (`--room <방>` 도 같습니다. 둘 다 주면 거절합니다). 결과에 방 이름·파일 이름·본문을 담지 않습니다.
 
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |
@@ -290,7 +290,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 ### send
 
-`kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] --json`. 결과에 방 이름·본문을 담지 않고, `--json` 실행은 로그에도 방 이름을 적지 않습니다. 사람 전용 `kakao send resolve` 는 `--json` 을 거절합니다(종료 7, `data` null).
+`kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] [--non-interactive] --json`. 결과에 방 이름·본문을 담지 않고, `--json` 실행은 로그에도 방 이름을 적지 않습니다. 사람 전용 `kakao send resolve` 는 `--json` 을 거절합니다(종료 7, `data` null).
 
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |
@@ -307,8 +307,8 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | 경우 | `stage` | `retry` |
 | --- | --- | --- |
 | 미리보기(`--dry-run`) 성공 | `beforeAttempt` | `same` |
-| 동의·권한·방·준비 상태·읽기 전용 모드·`--yes` 없음·2초 간격에서 멈춤 | `beforeAttempt` | `same` |
-| 글·시도 번호의 모양 오류, 이미 쓴 번호, 90초 안의 같은 글, 미해결 방(`send.unresolvedAttempt`), 상태 파일 문제, 실행 잠금(`guard.locked`), `--human` 을 `--json` 과 함께 씀(`usage.invalid`, 사람에게 묻기 전에 멈춤) | `beforeAttempt` | `never` |
+| 동의·권한·방·준비 상태·읽기 전용 모드·`--yes` 없음·2초 간격·실행 잠금(`guard.locked`)에서 멈춤 | `beforeAttempt` | `same` |
+| 글·시도 번호의 모양 오류, 이미 쓴 번호, 90초 안의 같은 글, 미해결 방(`send.unresolvedAttempt`), 상태 파일 문제, `--human` 을 `--json` 과 함께 씀(`usage.invalid`, 사람에게 묻기 전에 멈춤) | `beforeAttempt` | `never` |
 | 번호를 저장한 뒤의 모든 결과(확인됨·불명·멈춤) | `attempt` | `never` |
 
 `retry` 가 `never` 이면 다시 보내지 말고 `next` 를 사람에게 전하세요. 응답을 못 받았을 때도 같습니다(같은 번호로도, 새 번호로도 다시 부르지 않습니다).
@@ -322,3 +322,18 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | 보내기 사이 간격 | 2초 |
 | 같은 방에 같은 글을 다시 보낼 수 있기까지 | 90초 |
 | 기록한 뒤 키를 보낼 수 있는 시간 | 25초 |
+
+## 비대화 모드(종료 코드 8)
+
+카카오톡 창을 눌러 줄 사람이 없는 실행(AI·스크립트)은 `open`·`export`·`send` 에 `--non-interactive` 를 붙이거나 환경 변수 `KAKAO_NON_INTERACTIVE` 를 `1` 로 둡니다(다른 값은 무시합니다).
+
+- 키트는 지금처럼 먼저 카카오톡 창을 올려 봅니다(최대 3번). 올라오면 바로 진행합니다. 건너뛰는 검사는 없습니다.
+- 올리지 못해 대기 단계에 들어간 뒤에도 카카오톡이 맨 앞 창이 아닐 때만, 평소의 최대 120초 기다림 없이 바로 멈춥니다: 종료 코드 `8`, `code` 는 `focus.required`, `needsHuman` 은 `focusKakao`. 그 뒤로는 아무것도 입력하지 않습니다. 대기 단계에서 맨 앞인 것이 보이면 지금처럼 2초 연속인지 확인합니다.
+
+| 멈춘 명령 | `retry` | `next` |
+| --- | --- | --- |
+| `open`·`export` | `same` | 카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행 |
+| `send`(`stage` 는 `attempt`) | `never` | 카카오톡에서 직접 확인 |
+
+- `send` 는 시도 번호를 저장한 뒤에 멈춥니다. 보낼 글은 입력하지 않았지만 그 방은 미해결로 남아, 사람이 `kakao send resolve --room <방> --human` 으로 풀기 전에는 AI 가 다시 보내지 못합니다.
+- 보내기의 Enter 를 누른 뒤의 확인이 실패하면(창을 올리지 못한 경우 포함) 종료 8 이 아니라 결과 불명(`send.unknownResult`, 종료 2)입니다.

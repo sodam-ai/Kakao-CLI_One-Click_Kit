@@ -601,10 +601,15 @@ function Send-KakaoMessage {
         }
     }
     catch {
+        # 시도 번호를 저장한 뒤의 비대화 포커스 멈춤은 "같은 명령을 다시 실행"이라고 안내하면 안 된다. 보내기 전용 열쇠(직접 확인)로 바꾼다.
+        $stop = $_.Exception
+        $replaced = $attemptSaved -and [string]$stop.Data['kitReason'] -ceq 'focus.required'
+        if ($replaced) { $stop = New-KitError -Key 'send.focusRequired' -ExitCode 8 }
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
-        $code = if ($_.Exception -is [KakaoKitException]) { $_.Exception.ExitCode } else { 'error' }
-        if ($attemptSaved) { $_.Exception.Data['kitAfterAttempt'] = $true; $_.Exception.Data['kitAttemptId'] = $id }
-        Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $_.Exception))
+        $code = if ($stop -is [KakaoKitException]) { $stop.ExitCode } else { 'error' }
+        if ($attemptSaved) { $stop.Data['kitAfterAttempt'] = $true; $stop.Data['kitAttemptId'] = $id }
+        Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $stop))
+        if ($replaced) { throw $stop }
         throw
     }
 }
