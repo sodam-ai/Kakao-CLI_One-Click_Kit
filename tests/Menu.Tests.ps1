@@ -1,4 +1,5 @@
 ﻿$libs = @('Config','Log','Parse','Export','Search','InfoCommands','Menu')
+$libs += 'Guard','Status','Send','SendCommand','ExportCommand'
 . (Join-Path $PSScriptRoot '_Load.ps1')
 . (Join-Path $kitRoot 'src\kakao.ps1')
 
@@ -60,18 +61,92 @@ Describe '번호 메뉴 표시와 선택' {
         $r.Text | Should Not Match '선택한 항목'
     }
 
-    It '뒤로를 거친 뒤에도 같은 번호는 첫 화면 항목으로 처리한다' {
-        $r = Invoke-TestMenu @(7,7,7,7,4)
-        $r.Exit | Should Be 0
-        $r.Text | Should Match '선택한 항목.*\(export\)'
+    It '뒤로를 거친 뒤 4번은 방 이름 한 개로 사람용 export를 한 번 부르고 종료 코드를 돌려준다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-KakaoCommand { param($Argv) Write-Host ('fixture:' + ($Argv -join '|')); return 6 }
+            $r = Invoke-TestMenu @(7,7,7,7,4) @('가상 방')
+            $r.Exit | Should Be 6
+            $r.Keys | Should Be '12345670,1234560,12345670,1234560,12345670'
+            [regex]::Matches($r.Text,'fixture:').Count | Should Be 1
+            ($r.Text -split '\r?\n' | Where-Object { $_ -like 'fixture:*' }) | Should BeExactly 'fixture:export|--room|가상 방|--human'
+        }
     }
 
-    It '보내기는 메뉴 미지원 표시만 하고 방이나 본문을 묻지 않는다' {
-        $r = Invoke-TestMenu @(1)
-        $r.Keys | Should Be '12345670'
-        $r.Exit | Should Be 0
-        $r.Text | Should Match '선택한 항목.*\(send\).*메뉴 미지원'
-        $r.Text | Should Not Match '방 이름|본문|받는 사람'
+    It '4번도 미검증 버전이면 y 확인을 거치고 거절하면 저장 전에 멈춘다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','open','변경')).Exit | Should Be 0
+            function Invoke-KakaoCommand {
+                param($Argv)
+                $fake = Get-DefaultExportCommandProvider
+                $fake.Room = @{}
+                $fake.Exporter = @{}
+                $fake.Mode = { 'readonly' }
+                return (Invoke-ExportCommand -Argv $Argv[1..3] -Provider $fake)
+            }
+            function Enter-KitLock {}
+            function Exit-KitLock {}
+            $r = Invoke-TestMenu @(4) @('가상','n')
+            $r.Exit | Should Be 1
+            $r.Text.Contains((Get-Msg -Key 'export.unverifiedWarn')) | Should Be $true
+            $r.Text.Contains((Get-Msg -Key 'export.declined')) | Should Be $true
+        }
+    }
+
+    It '4번에서 옵션이나 빈 방 이름을 받으면 명령을 부르지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-KakaoCommand { throw 'unexpected command' }
+            foreach ($bad in ' ','--yes','-h') { (Invoke-TestMenu @(4) @($bad)).Exit | Should Be 1 }
+        }
+    }
+
+    It '1번은 방이나 본문을 묻거나 명령을 실행하지 않고 호출 이름에 맞춘 두 줄만 안내한다' {
+        Use-TempHome {
+            Set-TestConsent
+            function Invoke-KakaoCommand { throw 'unexpected command' }
+            function Invoke-SendCommand { throw 'unexpected send' }
+            function Get-CallName { return $callNameFixture }
+            $before = Get-TestHomeSnapshot
+            foreach ($callNameFixture in 'kakao','.\kakao.cmd') {
+                $r = Invoke-TestMenu @(1)
+                $r.Keys | Should Be '12345670'
+                $r.Exit | Should Be 0
+                $r.Text | Should Not Match '방 이름|본문|받는 사람|메뉴 미지원'
+                $lines = @($r.Text -split '\r?\n' | Where-Object { $_ -match ' send ' })
+                $lines.Count | Should Be 2
+                $lines[0] | Should BeExactly ($callNameFixture + ' send --room "<방>" --file <파일> --dry-run --human')
+                $lines[1] | Should BeExactly ($callNameFixture + ' send --room "<방>" --file <파일> --human --yes')
+                $r.Text.Contains((Get-Msg -Key 'tail.sendDryRun')) | Should Be $true
+                $r.Text | Should Match '--yes .*사람이 직접 입력할 때만'
+            }
+            Get-TestHomeSnapshot | Should BeExactly $before
+        }
+    }
+
+    It '표시된 명령 두 줄을 send가 해석하며 실제 보내기에서 --yes를 빼면 send.confirmRequired로 멈춘다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','open','변경')).Exit | Should Be 0
+            function Invoke-KakaoCommand { throw 'unexpected command' }
+            $lines = @((Invoke-TestMenu @(1)).Text -split '\r?\n' | Where-Object { $_ -match ' send ' })
+            $lines.Count | Should Be 2
+            for ($i = 0; $i -lt 2; $i++) {
+                # 명령 이름과 셸에서 벗겨지는 큰따옴표만 제외한다.
+                $tokens = @(($lines[$i] -split ' ') | Select-Object -Skip 2 | ForEach-Object { $_.Trim('"') })
+                $o = ConvertFrom-SendArgv -Argv $tokens
+                $o.Room | Should BeExactly '<방>'
+                $o.File | Should BeExactly '<파일>'
+                $o.Human | Should Be $true
+                $o.DryRun | Should Be ($i -eq 0)
+                $o.Yes | Should Be ($i -eq 1)
+            }
+            $o = ConvertFrom-SendArgv -Argv @($tokens | Where-Object { $_ -cne '--yes' })
+            $fake = @{ Ready = { $true }; Mode = { 'full' }; LockHeld = { $false } }
+            $e = Get-ThrownError { Send-KakaoMessage -Room '가상' -Caller 'human' -Text 'fixture' -DryRun:$o.DryRun -Yes:$o.Yes -Provider $fake }
+            $e.Data['kitReason'] | Should BeExactly 'send.confirmRequired'
+        }
     }
 
     It '점검은 한 번 실행하고 명령의 종료 코드를 돌려준다' {

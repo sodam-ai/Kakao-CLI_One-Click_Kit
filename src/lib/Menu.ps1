@@ -37,6 +37,13 @@ function Invoke-MenuAction([string]$Action) {
         }
         Assert-KitReady
         switch ($Action) {
+            'main.1' {
+                Write-Host (Get-Msg -Key 'tail.sendDryRun')
+                Write-Host (Get-Msg -Key 'menu.sendHint')
+                Write-Host (Get-Msg -Key 'menu.sendPreview')
+                Write-Host (Get-Msg -Key 'menu.sendActual')
+                return 0
+            }
             'more.1'  { return (Invoke-KakaoCommand -Argv @('version')) }
             'more.2'  { return (Invoke-KakaoCommand -Argv @('update')) }
             'more.3'  { return (Invoke-KakaoCommand -Argv @('help')) }
@@ -56,6 +63,10 @@ function Invoke-MenuAction([string]$Action) {
             'main.3' {
                 $word = Read-MenuValue 'word'
                 return (Invoke-SearchCommand -Argv @($word,'--room',$room,'--human') -ForMenu)
+            }
+            'main.4' {
+                if ($room -ceq '-h') { throw (New-KitError -Key 'menu.invalid') }
+                return (Invoke-KakaoCommand -Argv @('export','--room',$room,'--human'))
             }
             'rooms.2' {
                 $type = Read-MenuValue 'type'
@@ -134,12 +145,6 @@ function Invoke-MenuCommand {
             $page = if ($key -eq '5') { 'rooms' } else { 'more' }
             continue
         }
-        $action = "$page.$key"
-        if ($action -in 'main.2','main.3','main.6','more.1','more.2','more.3','more.4','more.5','more.6','rooms.1','rooms.2','rooms.3','rooms.4') {
-            return (Invoke-MenuAction $action)
-        }
-        $label = Get-Msg -Key "menu.$page.$key"
-        Write-Host (Get-Msg -Key 'menu.selected' -FormatArgs @($label))
-        return 0
+        return (Invoke-MenuAction "$page.$key")
     }
 }
