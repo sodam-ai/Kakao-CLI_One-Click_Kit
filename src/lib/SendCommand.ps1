@@ -96,8 +96,46 @@ function Read-SendTextFile {
     catch { throw (New-KitError -Key 'send.fileInvalid' -ExitCode 1) }
 }
 
+# 시도 번호를 저장한 뒤(kitAfterAttempt·결과 불명·확정 반환)에 허용하는 경고 키 목록.
+# 목록 밖이거나 키가 없는 경고는 원문을 내지 않고 고정 경고(send.afterAttempt.unknownWarning)를 정확히 1회만 낸다.
+$script:SendAfterAttemptAllowedWarningKeys = @(
+    'send.enterTooLate',
+    'send.closeFailed',
+    'clip.restoreFailed',
+    'export.tempFileLeft',
+    'export.strayWindow',
+    'export.closeFailed',
+    'export.tempMayRemain',
+    'room.searchLeftOpen',
+    'warn.logFailed',
+    'warn.manifestFailed'
+)
+
+function Get-SendAfterAttemptWarnings {
+    $out = @()
+    $hasUnknown = $false
+    $entries = if (Get-Command -Name 'Get-KitWarningEntries' -CommandType Function -ErrorAction SilentlyContinue) { @(Get-KitWarningEntries) } else { @(Get-KitWarnings | ForEach-Object { [pscustomobject]@{ Key = ''; Text = [string]$_ } }) }
+    foreach ($entry in $entries) {
+        $k = [string]$entry.Key
+        $t = [string]$entry.Text
+        if (-not [string]::IsNullOrEmpty($k) -and ($script:SendAfterAttemptAllowedWarningKeys -ccontains $k)) {
+            if ($out -cnotcontains $t) { $out += $t }
+        }
+        else {
+            $hasUnknown = $true
+        }
+    }
+    if ($hasUnknown) {
+        $fallback = Get-Msg -Key 'send.afterAttempt.unknownWarning'
+        if ($out -cnotcontains $fallback) { $out += $fallback }
+    }
+    return @($out)
+}
+
 function Write-SendWarnings {
-    foreach ($w in @(Get-KitWarnings)) { Write-Host $w }
+    param([switch]$AfterAttempt)
+    $list = if ($AfterAttempt) { @(Get-SendAfterAttemptWarnings) } else { @(Get-KitWarnings) }
+    foreach ($w in $list) { Write-Host $w }
     Clear-KitWarnings
 }
 
@@ -195,15 +233,69 @@ function New-SendData([string]$Stage, [AllowNull()]$AttemptId, [AllowNull()]$Sta
     return [ordered]@{ stage = $Stage; attemptId = $AttemptId; status = $Status }
 }
 
-# 시도 번호를 저장한 뒤의 멈춤에서는 같은 명령을 다시 치라고 말하면 안 된다(이미 보냈을 수 있다).
-# 멈춘 이유 문구가 "다시 하라"는 말이면 빼고, 늘 "직접 확인" 문구를 붙인다. next 는 표의 값이 이미 "직접 확인"이면 그대로, 아니면 미해결 방의 값(사람만 send resolve).
+# 시도 번호를 저장한 뒤의 멈춤에서는 같은 명령을 다시 치거나 기록 파일을 지우라고 말하면 안 된다(이미 보냈을 수 있다).
+# 키별 허용 목록: 'raw' 는 원문 자체에 재시도·삭제 권고가 없어 그대로 허용하고, 그 외는 재시도·삭제 권고를 뺀 전용 문구를 보여 준다.
+# 목록에 없거나 키가 비어 있으면 원문을 숨기고 고정 안내(send.afterAttempt)만 보여 준다.
+$script:SendAfterAttemptCauseMap = @{
+    'send.focusRequired'       = 'raw'
+    'send.unknownResult'       = 'raw'
+    'send.enterTooLate'        = 'raw'
+    'error.unexpected'         = 'raw'
+    'guard.keyNotAllowed'      = 'raw'
+    'guard.noExpectedTitle'    = 'raw'
+    'guard.processMismatch'    = 'raw'
+    'guard.titleMismatch'      = 'raw'
+    'guard.notForeground'      = 'raw'
+    'guard.clickWaitTimeout'   = 'raw'
+    'guard.clickRange'         = 'raw'
+    'guard.clickCovered'       = 'raw'
+    'guard.userInterference'   = 'raw'
+    'guard.noBaseline'         = 'raw'
+    'guard.keysHeld'           = 'raw'
+    'guard.keyNotAllowedNative'= 'raw'
+    'guard.cursorMoved'        = 'raw'
+    'guard.sendFailed'         = 'raw'
+    'guard.closeNotKakao'      = 'raw'
+    'room.mainNotFound'        = 'raw'
+    'room.ambiguousWindows'    = 'raw'
+    'room.ocrUnavailable'      = 'raw'
+    'room.searchNotOpened'     = 'raw'
+    'room.openTimeout'         = 'raw'
+    'clip.notSta'              = 'raw'
+    'clip.setFailed'           = 'raw'
+    'export.stopped'           = 'raw'
+    'guard.userBusy'           = '키보드나 마우스를 쓰는 중이라 시작하지 못했습니다.'
+    'send.stateUnusable'       = '보내기 간격·시도 기록을 읽거나 쓸 수 없어 보내지 않았습니다.'
+    'send.alreadyOpen'         = '이미 열려 있는 방이라 보내지 않았습니다. 아무것도 보내지 않았습니다.'
+    'send.draftFound'          = '방 창의 입력란에 쓰다 만 글이 있어 보내지 않았습니다. 그 글 뒤에 덧붙어 잘못 전송될 수 있어서입니다. 아무것도 보내지 않았습니다.'
+    'send.draftNotConfirmed'   = '입력란이 비어 있다는 확인을 받지 못해 보내지 않았습니다. 아무것도 보내지 않았습니다.'
+    'send.noInputFocus'        = '방 창은 앞으로 가져왔지만 입력란에 키보드 포커스가 있다고 확인되지 않아 보내지 않았습니다. 아무것도 입력하지 않았습니다.'
+    'send.baselineFailed'      = '보내기 전에 방의 대화 내용을 읽어 두지 못해 보내지 않았습니다. 보낸 뒤에 정말 보내졌는지 확인하려면 보내기 전 내용이 필요합니다. 아무것도 보내지 않았습니다.'
+    'send.draftRecheck'        = '붙여넣기 직전에 입력란이 비어 있는지 다시 확인하지 못해 보내지 않았습니다. 아무것도 보내지 않았습니다.'
+    'send.keyTooLate'          = '키를 보내기 전 준비가 25초를 넘겨 보내지 않았습니다(늦게 보내면 같은 글이 중복될 수 있어서). 아무것도 보내지 않았습니다.'
+    'room.unknownScreen'       = '카카오톡 메인 창이 확인된 채팅 목록 화면이 아니어서 방을 열지 않았습니다. 지금은 채팅 탭에서만 열 수 있습니다. 아무것도 입력하지 않았습니다.'
+    'room.searchNotClosed'     = '이전 검색 화면이 닫히지 않아 방을 열지 않았습니다. 보낸 입력은 검색을 닫으려는 Esc 한 번뿐입니다.'
+    'room.originUnclear'       = '방을 여는 중에 키트가 연 것인지 알 수 없는 카카오톡 창이 나타나 멈췄습니다. 어떤 창도 닫지 않았습니다.'
+    'clip.nonText'             = '클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다.'
+    'clip.busy'                = '클립보드를 다른 프로그램이 쓰고 있어 작업하지 못했습니다.'
+    'guard.locked'             = '다른 키트 작업이 이미 실행 중입니다.'
+}
+
 function Get-SendAfterAttemptLines {
-    param([AllowNull()][string]$Cause)
+    param(
+        [AllowNull()][string]$Cause,
+        [AllowNull()][AllowEmptyString()][string]$Key = ''
+    )
     $lines = @()
-    # 원인 문구에서는 다시 실행을 권하는 문장만 빼고, 왜 멈췄는지 알려 주는 문장은 남긴다.
-    $retry = '다시\s*(해|하세요|실행|시도|하려면)'
-    if ($Cause -match $retry) { $Cause = @($Cause -split '(?<=[.?!])\s+' | Where-Object { $_ -notmatch $retry }) -join ' ' }
-    if (-not [string]::IsNullOrWhiteSpace($Cause)) { $lines += $Cause }
+    if (-not [string]::IsNullOrEmpty($Key) -and $script:SendAfterAttemptCauseMap.ContainsKey($Key)) {
+        $mapped = [string]$script:SendAfterAttemptCauseMap[$Key]
+        if ($mapped -ceq 'raw') {
+            if (-not [string]::IsNullOrWhiteSpace($Cause)) { $lines += $Cause }
+        }
+        else {
+            $lines += $mapped
+        }
+    }
     $lines += (Get-Msg -Key 'send.afterAttempt')
     return $lines
 }
@@ -217,7 +309,7 @@ function Get-SendAfterAttemptNext {
 # 사람 화면: 위 문구와 "다음:" 한 줄만 낸다(공용 꼬리는 붙이지 않는다).
 function Write-SendAfterAttempt {
     param([AllowNull()][string]$Cause, [AllowNull()][AllowEmptyString()][string]$Key)
-    foreach ($line in @(Get-SendAfterAttemptLines -Cause $Cause)) { Write-Host $line }
+    foreach ($line in @(Get-SendAfterAttemptLines -Cause $Cause -Key $Key)) { Write-Host $line }
     # 오류 코드 표가 불러와져 있을 때만 "다음:" 을 낸다(Write-KitNextHint 와 같은 규칙).
     if (-not (Get-Command -Name 'Get-KitErrorInfo' -CommandType Function -ErrorAction SilentlyContinue)) { return }
     $line = Get-Msg -Key 'error.next' -FormatArgs @(Convert-KitCallText -Text (Get-SendAfterAttemptNext -Key $Key))
@@ -229,12 +321,12 @@ function Write-SendJsonFailure($ErrorRecord, [int]$Exit) {
     $after = [bool]$ErrorRecord.Exception.Data['kitAfterAttempt']
     $data = if ($after) { New-SendData 'attempt' ([string]$ErrorRecord.Exception.Data['kitAttemptId']) $null } else { New-SendData 'beforeAttempt' $null $null }
     $safe = Get-KitSafeNotice -Exception $ErrorRecord.Exception
-    $notes = @(Get-KitWarnings)
+    $notes = if ($after) { @(Get-SendAfterAttemptWarnings) } else { @(Get-KitWarnings) }
     Clear-KitWarnings
     $p = @{ Key = $safe.Key; Json = $true; Message = $safe.Text; Exit = $Exit; Warnings = $notes; Data = $data }
     if ($after) {
         $p.AfterAttempt = $true
-        $p.Message = @(Get-SendAfterAttemptLines -Cause $safe.Text) -join ' '
+        $p.Message = @(Get-SendAfterAttemptLines -Cause $safe.Text -Key $safe.Key) -join ' '
         $p.Next = Get-SendAfterAttemptNext -Key $safe.Key
     }
     return (Write-KitFailure @p)
@@ -283,8 +375,9 @@ function Invoke-SendCommand {
         # --stdin 과 --json 실행은 기록에도 방 이름을 적지 않는다.
         if ($o.Stdin -or $Json) { $params.HideRoom = $true }
         $res = Send-KakaoMessage @params
+        $isAfterStatus = ($res.Status -cne 'preview')
         if ($Json) {
-            $notes = @(Get-KitWarnings)
+            $notes = if ($isAfterStatus) { @(Get-SendAfterAttemptWarnings) } else { @(Get-KitWarnings) }
             Clear-KitWarnings
             switch ($res.Status) {
                 'preview' { return (Write-InfoJson -Code 0 -Data (New-SendData 'beforeAttempt' $null 'preview') -Warnings $notes -Retry 'same') }
@@ -297,7 +390,7 @@ function Invoke-SendCommand {
                 default { return (Write-InfoJson -Code 2 -Data (New-SendData 'attempt' $res.AttemptId 'unknown') -Notice $res.Message -Warnings $notes -Key 'send.unknownResult' -AfterAttempt) }
             }
         }
-        Write-SendWarnings
+        Write-SendWarnings -AfterAttempt:$isAfterStatus
         switch ($res.Status) {
             'preview' { Write-Host (Get-Msg -Key 'send.preview' -FormatArgs @($res.Room)); return 0 }
             'confirmed' {
@@ -310,8 +403,9 @@ function Invoke-SendCommand {
     }
     catch [KakaoKitException] {
         if ($Json) { return (Write-SendJsonFailure $_ ([int]$_.Exception.ExitCode)) }
-        Write-SendWarnings
-        if ($_.Exception.Data['kitAfterAttempt']) {
+        $after = [bool]$_.Exception.Data['kitAfterAttempt']
+        Write-SendWarnings -AfterAttempt:$after
+        if ($after) {
             $cause = if ($o.Stdin) { (Get-KitSafeNotice -Exception $_.Exception).Text } else { $_.Exception.Message }
             Write-SendAfterAttempt -Cause $cause -Key ([string]$_.Exception.Data['kitReason'])
             return [int]$_.Exception.ExitCode
@@ -329,8 +423,9 @@ function Invoke-SendCommand {
     catch {
         # 알 수 없는 오류: 원문(본문이 섞였을 수 있음)을 화면에 내지 않는다.
         if ($Json) { return (Write-SendJsonFailure $_ 3) }
-        Write-SendWarnings
-        if ($_.Exception.Data['kitAfterAttempt']) {
+        $after = [bool]$_.Exception.Data['kitAfterAttempt']
+        Write-SendWarnings -AfterAttempt:$after
+        if ($after) {
             Write-SendAfterAttempt -Cause (Get-Msg -Key 'error.unexpected') -Key 'error.unexpected'
             return 3
         }

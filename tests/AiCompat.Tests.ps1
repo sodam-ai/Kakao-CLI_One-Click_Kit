@@ -179,4 +179,12 @@ Describe 'AI 안내서와 스킬' {
             $copy | Should BeExactly $common
         }
     }
+
+    It 'AGENTS 와 세 도구 안내서 모두 code 원문과 needsHuman 문자열·null 보존 규칙을 적는다' {
+        foreach ($file in @('AGENTS.md', 'docs\ai\claude.md', 'docs\ai\codex.md', 'docs\ai\agy.md')) {
+            $doc = [IO.File]::ReadAllText((Join-Path $kitRoot $file))
+            $doc | Should Match 'code.*점과 대소문자.*원문 그대로'
+            $doc | Should Match 'needsHuman.*문자열 또는 .*null.*그대로.*불리언'
+        }
+    }
 }

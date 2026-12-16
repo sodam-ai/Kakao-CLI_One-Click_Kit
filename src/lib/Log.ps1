@@ -3,14 +3,22 @@
 . (Join-Path $PSScriptRoot 'Manifest.ps1')   # 새로 만든 것의 목록
 
 $script:KitWarnings = @()
+$script:KitWarningEntries = @()
 
-# 상태 화면(status)에 보여줄 경고 모음. 같은 경고는 한 번만 담는다.
+# 상태 화면(status)에 보여줄 경고 모음. 같은 경고는 한 번만 담는다. 키도 함께 보관해 번호 저장 뒤 허용 목록 판정에 쓴다.
 function Add-KitWarning {
-    param([Parameter(Mandatory)][string]$Warning)
-    if ($script:KitWarnings -cnotcontains $Warning) { $script:KitWarnings += $Warning }
+    param(
+        [Parameter(Mandatory)][string]$Warning,
+        [AllowNull()][AllowEmptyString()][string]$Key = ''
+    )
+    if ($script:KitWarnings -cnotcontains $Warning) {
+        $script:KitWarnings += $Warning
+        $script:KitWarningEntries += [pscustomobject]@{ Key = [string]$Key; Text = $Warning }
+    }
 }
 function Get-KitWarnings { return @($script:KitWarnings) }
-function Clear-KitWarnings { $script:KitWarnings = @() }
+function Get-KitWarningEntries { return @($script:KitWarningEntries) }
+function Clear-KitWarnings { $script:KitWarnings = @(); $script:KitWarningEntries = @() }
 
 # 한 줄을 깨뜨리는 문자(줄바꿈, 구분자 |)를 없애고 길이를 자른다. 긴 글이 통째로 남지 않게 하는 안전망.
 function ConvertTo-LogField {
@@ -56,7 +64,7 @@ function Write-KitLog {
         [System.IO.File]::AppendAllText($file, $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
         if ($newLogs) { Add-KitManifestItem -Item 'logs' -CreatedDataDir $newDataDir }
     }
-    catch { Add-KitWarning -Warning (Get-Msg -Key 'warn.logFailed') }
+    catch { Add-KitWarning -Warning (Get-Msg -Key 'warn.logFailed') -Key 'warn.logFailed' }
 }
 
 # 저장이 실패했을 때 원인을 찾을 단서만 남긴다: 어느 저장의 어느 단계에서 어떤 종류·번호의 오류였나.

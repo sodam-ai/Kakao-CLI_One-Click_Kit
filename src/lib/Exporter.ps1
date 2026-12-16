@@ -223,7 +223,7 @@ function Export-KakaoRoomMessages {
             $strays = @($now | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
             if ($strays.Count -gt 0) { $warnStray = $true }
             if ($warnStray) {
-                [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow'))
+                [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow') -Key 'export.strayWindow')
                 if ($Provider.ContainsKey('LogStray')) {
                     try { [void](& $Provider.LogStray (Get-ExporterStrayLogLine -Strays $strays -DialogLeft $dialogLeft)) }
                     catch { }
@@ -235,7 +235,7 @@ function Export-KakaoRoomMessages {
         # 파일이 아직 없으면 지우기는 예외 없이 끝나므로, 예외가 났다는 것은 실제로 지우지 못했다는 뜻이다. 결과와 종료 코드는 바꾸지 않는다.
         $deleteFailed = $false
         try { & $Provider.DeleteFile $path } catch { $deleteFailed = $true }
-        if ($deleteFailed) { try { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft')) } catch { } }
+        if ($deleteFailed) { try { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') } catch { } }
     }
 }
 

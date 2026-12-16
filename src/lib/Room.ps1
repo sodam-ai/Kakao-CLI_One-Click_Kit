@@ -165,7 +165,7 @@ function Open-KakaoRoom {
         # 성공하든 멈추든 메인 창의 검색을 닫아 다음 사용을 막지 않는다. 여기서 실패해도 원래의 결과(성공 또는 멈춘 이유)를 바꾸지 않고 경고만 남긴다.
         $closed = $false
         try { $closed = [bool](Close-KakaoMainSearch -Main $main -Provider $Provider) } catch { $closed = $false }
-        if (-not $closed) { [void](Add-KitWarning -Warning (Get-Msg -Key 'room.searchLeftOpen')) }
+        if (-not $closed) { [void](Add-KitWarning -Warning (Get-Msg -Key 'room.searchLeftOpen') -Key 'room.searchLeftOpen') }
     }
 }
 

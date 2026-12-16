@@ -107,7 +107,7 @@ function Invoke-InfoGuarded {
 
 function Get-MessageJsonData {
     param([object[]]$Messages, [string]$Command)
-    if ($Messages.Count -gt 0) { Add-KitWarning -Warning (Get-Msg -Key 'read.untrustedNotice') }
+    if ($Messages.Count -gt 0) { Add-KitWarning -Warning (Get-Msg -Key 'read.untrustedNotice') -Key 'read.untrustedNotice' }
     $items = @(foreach ($m in $Messages) {
         $item = [ordered]@{
             timestamp = if ($null -ne $m.Timestamp) { ([datetime]$m.Timestamp).ToString('yyyy-MM-ddTHH:mm', [System.Globalization.CultureInfo]::InvariantCulture) } else { $null }
@@ -307,7 +307,7 @@ function Invoke-SearchCommand {
             $truncated = $total -gt $s.Limit
             if ($truncated) {
                 $found = @(Select-NewestMessages -Messages $found -Count $s.Limit)
-                [void](Add-KitWarning -Warning (Get-Msg -Key 'search.truncated' -FormatArgs @($found.Count, $total, $script:SearchLimitMax)))
+                [void](Add-KitWarning -Warning (Get-Msg -Key 'search.truncated' -FormatArgs @($found.Count, $total, $script:SearchLimitMax)) -Key 'search.truncated')
             }
             if ($Json) {
                 $data = Get-MessageJsonData -Messages $found -Command 'search'

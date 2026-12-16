@@ -140,7 +140,7 @@ function Invoke-ExportCommand {
         }
         catch {
             # 저장이 늦으면 부품이 지우기를 마친 뒤에 파일이 생길 수 있다.
-            [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempMayRemain'))
+            [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempMayRemain') -Key 'export.tempMayRemain')
             throw
         }
         finally {
@@ -151,9 +151,9 @@ function Invoke-ExportCommand {
                 [void](Close-KitOpenedWindow @closeParams)
                 $roomProvider = $Provider.Room
                 if ($null -eq $roomProvider) { $roomProvider = Get-DefaultRoomProvider }
-                if (-not (Test-ExportRoomWindowGone -Hwnd ([long]$opened.Hwnd) -RoomProvider $roomProvider)) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed')) }
+                if (-not (Test-ExportRoomWindowGone -Hwnd ([long]$opened.Hwnd) -RoomProvider $roomProvider)) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
             }
-            catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed')) }
+            catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
             Remove-LeftoverExportTemps
         }
 
