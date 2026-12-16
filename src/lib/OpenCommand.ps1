@@ -7,7 +7,7 @@
 function ConvertFrom-OpenArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
-    $o = @{ Room = $null; Human = $false }
+    $o = @{ Room = $null; Human = $false; NonInteractive = $false }
     $seen = @()
     $i = 0
     while ($i -lt $Argv.Count) {
@@ -17,6 +17,12 @@ function ConvertFrom-OpenArgv {
         if ($a -ceq '--human') {
             $seen += $a
             $o.Human = $true
+            $i += 1
+            continue
+        }
+        if ($a -ceq '--non-interactive') {
+            $seen += $a
+            $o.NonInteractive = $true
             $i += 1
             continue
         }
@@ -57,6 +63,7 @@ function Invoke-OpenCommand {
     $script:KitNoticeToStderr = [bool]$Json
     try {
         $o = ConvertFrom-OpenArgv -Argv $Argv
+        $script:KitNonInteractive = [bool]$o.NonInteractive
         $caller = 'ai'
         if ($o.Human) {
             Assert-HumanPath -Human
@@ -115,6 +122,7 @@ function Invoke-OpenCommand {
     }
     finally {
         $script:KitNoticeToStderr = $false
+        $script:KitNonInteractive = $false
         if ($locked) { Exit-KitLock }
     }
 }

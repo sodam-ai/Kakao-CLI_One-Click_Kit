@@ -354,3 +354,27 @@ Describe 'OpenCommand: --json 결과' {
         }
     }
 }
+
+Describe 'OpenCommand: 비대화 모드 (--non-interactive)' {
+    It 'with --non-interactive a window that is not in front stops at once with exit 8 (focus.required, focusKakao, retry same) and types nothing; the flag does not stay on' {
+        Use-TempHome {
+            Set-OpenRooms @((New-OpenRoom '테스트방' 'open' $true))
+            $f = New-OpenFlow
+            $script:quietMs = 0
+            $script:quietFg = @{ NowMs = { $script:quietMs }; Sleep = { param($ms) $script:quietMs += $ms }; IsForeground = { param($h) $false }; Say = { param($t) } }
+            $f.Provider.Raise = { param($hwnd, $title) $false }
+            $f.Provider.WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd) -Provider $script:quietFg) }
+            $r = Invoke-OpenJson @('--room', '테스트방', '--non-interactive') $f.Provider
+            $r.Exit | Should Be 8
+            $r.Json.exitCode | Should Be 8
+            $r.Json.code | Should BeExactly 'focus.required'
+            $r.Json.needsHuman | Should BeExactly 'focusKakao'
+            $r.Json.retry | Should BeExactly 'same'
+            $r.Json.retryable | Should Be $false
+            $r.Json.next | Should BeExactly '카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'
+            $script:quietMs | Should Be 0
+            @(Get-OpenInputCalls $f).Count | Should Be 0
+            (Test-KitNonInteractive) | Should Be $false
+        }
+    }
+}

@@ -11,8 +11,8 @@ function ConvertFrom-SendArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
     $valueOptions = @('--room', '--file', '--attempt-id')
-    $flagOptions = @('--dry-run', '--yes', '--human')
-    $o = @{ Room = $null; File = $null; Stdin = $false; AttemptId = $null; DryRun = $false; Yes = $false; Human = $false }
+    $flagOptions = @('--dry-run', '--yes', '--human', '--non-interactive')
+    $o = @{ Room = $null; File = $null; Stdin = $false; AttemptId = $null; DryRun = $false; Yes = $false; Human = $false; NonInteractive = $false }
     $seen = @()
     $i = 0
     while ($i -lt $Argv.Count) {
@@ -28,7 +28,7 @@ function ConvertFrom-SendArgv {
         }
         if ($a -cin $flagOptions) {
             $seen += $a
-            switch ($a) { '--dry-run' { $o.DryRun = $true } '--yes' { $o.Yes = $true } '--human' { $o.Human = $true } }
+            switch ($a) { '--dry-run' { $o.DryRun = $true } '--yes' { $o.Yes = $true } '--human' { $o.Human = $true } '--non-interactive' { $o.NonInteractive = $true } }
             $i += 1
             continue
         }
@@ -221,6 +221,7 @@ function Invoke-SendCommand {
     $o = $null
     try {
         $o = ConvertFrom-SendArgv -Argv $Argv
+        $script:KitNonInteractive = [bool]$o.NonInteractive
         # 사람에게 묻는 문구(방 이름 포함)가 --json 출력에 섞이지 않게, 글을 읽기 전에 거절한다.
         if ($Json -and $o.Human) { throw (New-KitError -Key 'send.argInvalid' -ExitCode 1) }
         if ($o.Stdin) {
@@ -293,6 +294,7 @@ function Invoke-SendCommand {
     }
     finally {
         $script:KitNoticeToStderr = $false
+        $script:KitNonInteractive = $false
         if ($locked) { Exit-KitLock }
     }
 }

@@ -313,10 +313,14 @@ function Invoke-SimScene($Case) {
         Reset-InputBaseline
         $exits = @()
         $runs = 1; if ($Case.Then) { $runs = 2 }
+        $oldEnv = $env:KAKAO_NON_INTERACTIVE
+        if ($Case.EnvNonInteractive) { $env:KAKAO_NON_INTERACTIVE = '1' }
         for ($run = 1; $run -le $runs; $run++) {
             $argv = @('--room', $script:SimRoom)
             if ($Case.Cmd -eq 'export') { $argv = @($script:SimRoom) }
             if ($Case.Human) { $argv += '--human' }
+            # NonInteractive = 'first' 면 첫 실행에만 붙인다(다음 실행이 다시 대화형인지 본다).
+            if ($Case.NonInteractive -and ($run -eq 1 -or $Case.NonInteractive -ne 'first')) { $argv += '--non-interactive' }
             switch ($Case.Cmd) {
                 'open' { $exits += Invoke-OpenCommand -Argv $argv -Provider $script:SimRoomProvider }
                 'export' {
@@ -336,7 +340,8 @@ function Invoke-SimScene($Case) {
                     }
                     if ($Case.DryRun) { $argv += '--dry-run' }
                     if (-not $Case.NoYes) { $argv += '--yes' }
-                    if (-not $Case.NoId) { $argv += @('--attempt-id', 'sim-1') }
+                    $attempt = 'sim-1'; if ($run -eq 2 -and $Case.RetryId) { $attempt = $Case.RetryId }
+                    if (-not $Case.NoId) { $argv += @('--attempt-id', $attempt) }
                     $exits += Invoke-SendCommand -Argv $argv -Provider $script:SimSend
                     if (Test-Path -LiteralPath $file) { [System.IO.File]::Delete($file) }
                 }
@@ -355,6 +360,7 @@ function Invoke-SimScene($Case) {
                 Out    = @($sim.Out.ToArray() | Select-Object -Skip $base.Out)
             }
         }
+        $env:KAKAO_NON_INTERACTIVE = $oldEnv
         $files = Read-SimArtifacts
         $exportsDir = [System.IO.Path]::Combine($data, 'exports')
         $result.Stored = [bool]((Test-Path -LiteralPath $exportsDir) -and @(Get-ChildItem -LiteralPath $exportsDir -Recurse -File -Filter 'latest.txt').Count -gt 0)
@@ -430,7 +436,8 @@ function Assert-SimScene($Case) {
         $msgArgs = @(); if ($Case.MsgArgs) { $msgArgs = @($Case.MsgArgs) }
         ($r.Out -ccontains (Get-Msg -Key $Case.Msg -FormatArgs $msgArgs)) | Should Be $true
         # 보낸 결과를 모르거나 같은 시도 번호를 반복한 경우, 사람 화면에는 고정 안내 한 줄이 더 나온다(카카오톡에서 직접 확인).
-        if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡에서 직접 확인' }).Count) | Should Be 1 }
+        if ($Case.Msg -in 'send.unknownResult', 'send.attemptRepeated', 'send.focusRequired') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡에서 직접 확인' }).Count -ge 1) | Should Be $true }
+        if ($Case.Msg -eq 'focus.required') { (@($r.Out | Where-Object { $_ -ceq '다음: 카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행' }).Count) | Should Be 1 }
     }
     if ($Case.Reason) { (@($r.Log | Where-Object { $_.EndsWith('reason=' + $Case.Reason) }).Count -gt 0) | Should Be $true }
     if ($Case.Cmd -eq 'export') { $r.Stored | Should Be ([bool](([string]$Case.Exit).EndsWith('0') -or $Case.Stored)) }
@@ -601,6 +608,19 @@ Describe '압축 시험(가짜 카카오톡)' {
     }
     It '창 가림·클릭 대기: <name>' -TestCases $click { param($name, $c) Assert-SimScene $c }
 
+    # 비대화 모드(--non-interactive, KAKAO_NON_INTERACTIVE=1): 맨 앞이 아니면 사람을 기다리지 않고 종료 8. 곧 클릭될 상황이어도 기다리지 않는다.
+    $quiet = @()
+    foreach ($cmd in $SimCommands) {
+        $quiet += New-SimCase "front ok $($cmd.Label)" $cmd.Base @{ Exit = '0'; Said = 0; NonInteractive = $true }
+        $quiet += New-SimCase "main-covered $($cmd.Label)" $cmd.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'focus.required'; Reason = 'focus.required'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
+        $quiet += New-SimCase "main-covered env-only $($cmd.Label)" $cmd.Base @{ Exit = '8'; EnvNonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'focus.required'; Reason = 'focus.required'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
+        $quiet += New-SimCase "flag-does-not-leak $($cmd.Label)" $cmd.Base @{ Exit = '8,0'; NonInteractive = 'first'; Said = 1; Msg = 'focus.required'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 }; Then = { param($w) } }
+    }
+    foreach ($cmd in $SimExports) {
+        $quiet += New-SimCase "room-covered $($cmd.Label)" $cmd.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; Msg = 'focus.required'; Reason = 'focus.required'; World = @{ After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
+    }
+    It '비대화 모드(열기·내보내기): <name>' -TestCases $quiet { param($name, $c) Assert-SimScene $c }
+
     # 지연
     $delay = @()
     foreach ($cmd in $SimCommands) {
@@ -729,6 +749,20 @@ Describe '압축 시험(가짜 카카오톡)' {
     $send += New-SimCase 'human-says-input-not-empty' @{ Cmd = 'send'; Via = 'file'; Human = $true } @{ Exit = '2'; Msg = 'send.draftNotConfirmed'; World = @{ EmptyAnswer = $false } }
     $send += New-SimCase 'human-option-with-stdin' @{ Cmd = 'send'; Via = 'stdin'; Human = $true } @{ Exit = '1'; NoKeys = $true; Redirected = $true }
     It '보내기(가짜 환경): <name>' -TestCases $send { param($name, $c) Assert-SimScene $c }
+
+    # 보내기의 비대화 모드: 번호를 저장한 뒤에 멈추므로 안내는 "직접 확인"이고, 그 방은 미해결로 남는다.
+    $quietSend = @()
+    foreach ($way in $ways) {
+        $shown = if ($way.Base.Via -eq 'stdin') { '-' } else { $SimRoom }
+        $quietSend += New-SimCase "front ok $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Said = 0; NonInteractive = $true; Msg = 'send.confirmed'; MsgArgs = @($shown) }
+        $quietSend += New-SimCase "main-covered $($way.Label)" $way.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'send.focusRequired'; Reason = 'send.focusRequired'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
+        $quietSend += New-SimCase "input-step-covered $($way.Label)" $way.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoRoomKeys = $true; Msg = 'send.focusRequired'; Reason = 'send.focusRequired'; World = @{ CoverAtFocus = $true; ClickAfterMs = 200 } }
+        # Enter 뒤의 확인 단계에서 가려지면 기다리지 않고 결과 불명이다(보냈다고 하지 않는다).
+        $quietSend += New-SimCase "covered-after-enter $($way.Label)" $way.Base @{ Exit = '2'; Sent = 1; NonInteractive = $true; Said = 0; Msg = 'send.unknownResult'; World = @{ After = @{ 'room:Enter' = $script:SimCoverRoom } } }
+        # 창을 앞에 둔 뒤 새 시도 번호로 다시 해도, 남은 미해결 표시가 AI 를 막는다(사람의 --human 보내기는 원래대로 직접 확인 뒤 가능).
+        if (-not $way.Base.Human) { $quietSend += New-SimCase "new-attempt-after-exit8 $($way.Label)" $way.Base @{ Exit = '8,2'; NonInteractive = $true; RetryId = 'sim-2'; NoKeys = $true; Msg = 'send.focusRequired'; World = @{ Covered = @([long]100); Fg = [long]1 }; Then = { param($w) $w.Covered = @(); $w.Fg = [long]100; Step-SimClock 100000 } } }
+    }
+    It '비대화 모드(보내기): <name>' -TestCases $quietSend { param($name, $c) Assert-SimScene $c }
 
     # K-071(2026-12-15): 사용자 승인으로 제품의 Ready 가 참이 되었다. 제품의 실제 제공자는 부르지 않고(실제 카카오톡 입력으로 이어질 수 있다),
     # 가짜 환경 제공자에 제품의 Ready 값만 끼워 넣어 가드가 그대로 막는지 본다.

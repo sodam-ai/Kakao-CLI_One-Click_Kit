@@ -82,7 +82,8 @@ function Read-OneJson($Result) {
 
 $script:EnvelopeOrder = 'schemaVersion,ok,exitCode,code,data,error,next,needsHuman,retry,retryable,warnings'
 # 보낼 시도 번호를 저장하기 전에 거절되는 키만 same 이다(원인을 없앤 뒤 같은 명령을 다시 해도 같은 글이 두 번 나가지 않는다).
-$script:SameKeys = @('error.consentRequired', 'error.roomNotFound', 'error.sendLocked', 'room.notAllowed', 'send.confirmRequired', 'send.draftUnknown', 'send.lockNotHeld', 'send.notReady', 'send.tooSoon')
+# guard.locked 는 명령 시작에서 아무것도 입력하기 전에 막힌 것이고, focus.required 는 열기·내보내기 전용이다(보내기는 send.focusRequired: never).
+$script:SameKeys = @('error.consentRequired', 'error.roomNotFound', 'error.sendLocked', 'focus.required', 'guard.locked', 'room.notAllowed', 'send.confirmRequired', 'send.draftUnknown', 'send.lockNotHeld', 'send.notReady', 'send.tooSoon')
 
 Describe 'ErrorCodes: 표 모양' {
     It 'every row has a unique key that exists in the Korean messages, a dotted code, an exit 1 to 8, retry same or never and a known needsHuman' {
@@ -104,11 +105,25 @@ Describe 'ErrorCodes: 표 모양' {
         $script:KitErrorTable.Count | Should Be $keys.Count
     }
 
-    It 'the exit code names cover 0 to 8, and exit 8 is reserved: no row and no thrower uses it yet' {
+    It 'the exit code names cover 0 to 8, and exit 8 is only the non-interactive focus stop: two rows, two files, nothing reserved' {
         ($script:KitExitCodeNames.Keys | Sort-Object) -join ',' | Should Be '0,1,2,3,4,5,6,7,8'
-        @($script:KitErrorTable.Values | Where-Object { $_.Exit -eq 8 }).Count | Should Be 0
-        @($script:KitReservedExitCodes) -join ',' | Should Be '8'
-        foreach ($name in $script:SrcText.Keys) { $script:SrcText[$name] | Should Not Match 'ExitCode\s+8\b' }
+        (@($script:KitErrorTable.Values | Where-Object { $_.Exit -eq 8 } | ForEach-Object { $_.Key } | Sort-Object) -join ',') | Should BeExactly 'focus.required,send.focusRequired'
+        @($script:KitReservedExitCodes).Count | Should Be 0
+        (@($script:SrcText.Keys | Where-Object { $script:SrcText[$_] -match 'ExitCode\s+8\b' } | Sort-Object) -join ',') | Should BeExactly 'Foreground.ps1,Send.ps1'
+    }
+
+    It 'the focus rows need the KakaoTalk window: open and export may rerun the same command, a send stop is never and says check by hand' {
+        $open = Get-KitErrorInfo -Key 'focus.required'
+        $open.Code | Should BeExactly 'focus.required'
+        $open.Human | Should BeExactly 'focusKakao'
+        $open.Retry | Should BeExactly 'same'
+        (Get-KitNextLine -Key 'focus.required' -Message '') | Should BeExactly '다음: 카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'
+        $send = Get-KitErrorInfo -Key 'send.focusRequired'
+        $send.Code | Should BeExactly 'focus.required'
+        $send.Human | Should BeExactly 'focusKakao'
+        $send.Retry | Should BeExactly 'never'
+        $send.Next | Should BeExactly '카카오톡에서 직접 확인'
+        (Get-KitErrorInfo -Key 'focus.required' -AfterAttempt).Retry | Should BeExactly 'never'
     }
 
     It 'a key that is not in the table has no info, and an unclassified key is never retryable' {
@@ -221,7 +236,8 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
             (Get-KitErrorInfo -Key $k).Retry | Should BeExactly 'never'
         }
         foreach ($row in $script:KitErrorTable.Values) {
-            if ($row.Key -like 'guard.*' -or $row.Key -like 'clip.*') { $row.Retry | Should BeExactly 'never' }
+            # 실행 잠금(guard.locked)만 예외다: 다른 kakao 작업이 도는 중이라 아무것도 하지 않고 끝난 것이다.
+            if (($row.Key -like 'guard.*' -and $row.Key -cne 'guard.locked') -or $row.Key -like 'clip.*') { $row.Retry | Should BeExactly 'never' }
             if ($row.Exit -in 2, 3, 4 -and $row.Key -notin $script:SameKeys) { $row.Retry | Should BeExactly 'never' }
         }
     }
@@ -233,7 +249,7 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
             if ($row.Exit -in 5, 7) { ($null -ne $row.Human) | Should Be $true }
         }
         $retryableKeys = @($script:KitErrorTable.Values | Where-Object { $_.Retry -ceq 'same' -and $null -eq $_.Human } | ForEach-Object { $_.Key } | Sort-Object)
-        ($retryableKeys -join ',') | Should BeExactly 'error.roomNotFound,error.sendLocked,room.notAllowed,send.draftUnknown,send.lockNotHeld,send.notReady,send.tooSoon'
+        ($retryableKeys -join ',') | Should BeExactly 'error.roomNotFound,error.sendLocked,guard.locked,room.notAllowed,send.draftUnknown,send.lockNotHeld,send.notReady,send.tooSoon'
     }
 
     It 'next is one short line that never holds a send command, --yes, an attempt option, a path or a room name' {
@@ -244,6 +260,8 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
                 $row.Next | Should BeExactly '카카오톡에서 그 방을 직접 확인한 뒤 사람이 kakao send resolve --room <방 이름> --human'
                 continue
             }
+            # 비대화 포커스 멈춤(열기·내보내기)은 고정 한 줄이다(계획 §2-6). 글자 전체를 고정해 본다.
+            if ($row.Key -ceq 'focus.required') { $row.Next | Should BeExactly '카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'; continue }
             # 다음 안내는 "kakao 명령" 한 줄이거나, 사람이 카카오톡에서 직접 확인하라는 고정 한 줄이다(보낸 결과를 모를 때).
             if ($row.Next -cne '카카오톡에서 직접 확인') { $row.Next | Should Match '\Akakao [a-z]' }
             $row.Next | Should Not Match '[\r\n]'

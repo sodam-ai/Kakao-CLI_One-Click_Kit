@@ -159,3 +159,52 @@ Describe 'Foreground: Wait-KakaoFrontBeforeKey (첫 키 직전, 입력 0)' {
         $f.Calls.Count | Should Be 0
     }
 }
+
+# 비대화 모드(--non-interactive, KAKAO_NON_INTERACTIVE=1): 사람을 기다리는 시간만 0 이 된다. 맨 앞 2초 연속 확인은 그대로다.
+Describe 'Foreground: 비대화 모드는 기다리지 않고 종료 8' {
+    It 'non-interactive: a window that is not in front stops at once with exit 8 (one look, no waiting, no guidance)' {
+        $f = New-FakeFgProvider @(, @(200, 999999))
+        try {
+            $script:KitNonInteractive = $true
+            $e = Get-ThrownError { Wait-KakaoForeground -Hwnd 20 -Provider $f.Provider }
+        }
+        finally { $script:KitNonInteractive = $false }
+        $e.GetType().Name | Should Be 'KakaoKitException'
+        $e.ExitCode | Should Be 8
+        $e.Data['kitReason'] | Should BeExactly 'focus.required'
+        $f.Ms | Should Be 0
+        $f.Polls | Should Be 1
+        $f.Said | Should Be 0
+    }
+
+    It 'non-interactive: a window already in front still needs 2 seconds in a row; losing the front in between stops with exit 8' {
+        $ok = New-FakeFgProvider @(, @(0, 999999))
+        $lost = New-FakeFgProvider @(@(0, 1500), @(3000, 999999))
+        try {
+            $script:KitNonInteractive = $true
+            (Wait-KakaoForeground -Hwnd 20 -Provider $ok.Provider) | Should Be $true
+            $e = Get-ThrownError { Wait-KakaoForeground -Hwnd 20 -Provider $lost.Provider }
+        }
+        finally { $script:KitNonInteractive = $false }
+        ($ok.Ms -ge 2000) | Should Be $true
+        $e.ExitCode | Should Be 8
+        ($lost.Ms -ge 1500) | Should Be $true
+        ($lost.Ms -lt 2000) | Should Be $true
+    }
+
+    It 'the environment variable turns it on only when it is exactly 1' {
+        $old = $env:KAKAO_NON_INTERACTIVE
+        try {
+            foreach ($v in $null, '', '0', 'true', 'yes', ' 1') {
+                $env:KAKAO_NON_INTERACTIVE = $v
+                (Test-KitNonInteractive) | Should Be $false
+            }
+            $env:KAKAO_NON_INTERACTIVE = '1'
+            (Test-KitNonInteractive) | Should Be $true
+            $f = New-FakeFgProvider @()
+            (Get-ThrownError { Wait-KakaoForeground -Hwnd 20 -Provider $f.Provider }).ExitCode | Should Be 8
+            $f.Ms | Should Be 0
+        }
+        finally { $env:KAKAO_NON_INTERACTIVE = $old }
+    }
+}

@@ -820,3 +820,23 @@ Describe 'export --room' {
         }
     }
 }
+
+Describe 'ExportCommand: 비대화 모드 (--non-interactive)' {
+    It 'with --non-interactive a window that is not in front stops at once with exit 8, types nothing, stores nothing and does not leave the flag on' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $script:quietMs = 0
+            $script:quietFg = @{ NowMs = { $script:quietMs }; Sleep = { param($ms) $script:quietMs += $ms }; IsForeground = { param($h) $false }; Say = { param($t) } }
+            $f.Provider.Room.Raise = { param($hwnd, $title) $false }
+            $f.Provider.Room.WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd) -Provider $script:quietFg) }
+            $r = Invoke-X @('테스트방', '--non-interactive') $f.Provider
+            $r.Exit | Should Be 8
+            $r.Out.Contains((Get-Msg -Key 'focus.required')) | Should Be $true
+            $script:quietMs | Should Be 0
+            @(Get-XKeys $f).Count | Should Be 0
+            (Test-Path -LiteralPath (Get-XStored)) | Should Be $false
+            (Test-KitNonInteractive) | Should Be $false
+        }
+    }
+}

@@ -3,12 +3,12 @@
 #
 # 한 줄 = 키|점 코드(영문)|종료 코드|retry|사람 필요(needsHuman)|다음에 할 일(next)    '-' 는 없음(null)
 #  - 종료 코드: 0 성공, 1 사용법, 2 안전장치 중단·보내기 불명, 3 환경 문제, 4 미검증 버전 잠금, 5 사용 동의 필요, 6 권한 없음, 7 사람만 할 수 있는 일,
-#    8 비대화 모드 포커스 필요(예약: 아직 던지는 곳이 없다. 사용은 K-075 PR 07).
+#    8 비대화 모드 포커스 필요(--non-interactive 또는 KAKAO_NON_INTERACTIVE=1 에서 카카오톡이 맨 앞이 아님).
 #  - retry: same(원인을 없앤 뒤 같은 명령을 다시 해도 된다. 보낼 시도 번호를 저장하기 전의 거절만) | never(그 밖 전부, 표에 없는 키도 never).
 #    같은 키라도 단계로 갈린다: 시도 번호를 저장한 뒤(AfterAttempt)에 난 멈춤은 표가 same 이어도 never 다(예: 저장 뒤 방 권한이 바뀌어 room.notAllowed).
 #    Get-KitErrorInfo -AfterAttempt 가 그 규칙을 한 곳에서 적용하고, Send.ps1 이 저장 직전에 예외에 표시(Data['kitAfterAttempt'])를 붙인다.
 #  - 사람 필요: consent | human | focusKakao | approval | -
-#  - next: 한 줄. 명령(kakao 로 시작)이거나, 보냈는지 알 수 없을 때의 고정 안내 한 줄('카카오톡에서 직접 확인'). 보내기 명령(kakao send)과 --yes 는 절대 담지 않는다(같은 글을 다시 보내게 하지 않는다). 방 이름·경로·대화 글은 담지 않는다.
+#  - next: 한 줄. 명령(kakao 로 시작)이거나, 보냈는지 알 수 없을 때의 고정 안내 한 줄('카카오톡에서 직접 확인'), 비대화 포커스 멈춤의 고정 안내 한 줄('카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'). 보내기 명령(kakao send)과 --yes 는 절대 담지 않는다(같은 글을 다시 보내게 하지 않는다). 방 이름·경로·대화 글은 담지 않는다.
 $script:KitErrorRows = @(
     'cmd.argInvalid|usage.invalid|1|never|-|kakao help'
     'open.argInvalid|usage.invalid|1|never|-|kakao help'
@@ -116,12 +116,14 @@ $script:KitErrorRows = @(
     'guard.clickCovered|guard.blocked|2|never|-|-'
     'guard.clickRange|guard.blocked|2|never|-|-'
     'guard.clickWaitTimeout|guard.blocked|2|never|-|-'
+    'focus.required|focus.required|8|same|focusKakao|카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'
+    'send.focusRequired|focus.required|8|never|focusKakao|카카오톡에서 직접 확인'
     'guard.closeNotKakao|guard.blocked|2|never|-|-'
     'guard.cursorMoved|guard.blocked|2|never|-|-'
     'guard.keyNotAllowed|guard.blocked|2|never|-|-'
     'guard.keyNotAllowedNative|guard.blocked|2|never|-|-'
     'guard.keysHeld|guard.blocked|2|never|-|-'
-    'guard.locked|guard.locked|2|never|-|-'
+    'guard.locked|guard.locked|2|same|-|-'
     'guard.noBaseline|guard.blocked|2|never|-|-'
     'guard.noExpectedTitle|guard.blocked|2|never|-|-'
     'guard.notForeground|guard.blocked|2|never|-|-'
@@ -137,9 +139,9 @@ $script:KitErrorRows = @(
     'clip.setFailed|clipboard.failed|3|never|-|-'
 )
 
-# 점 코드와 종료 코드로 쓰이는 이름. 8 은 예약이다.
+# 점 코드와 종료 코드로 쓰이는 이름. 예약해 둔 번호는 지금 없다.
 $script:KitExitCodeNames = @{ 0 = 'ok'; 1 = 'usage'; 2 = 'guard'; 3 = 'environment'; 4 = 'versionLock'; 5 = 'consent'; 6 = 'permission'; 7 = 'human'; 8 = 'focus' }
-$script:KitReservedExitCodes = @(8)
+$script:KitReservedExitCodes = @()
 
 $script:KitErrorTable = @{}
 foreach ($row in $script:KitErrorRows) {

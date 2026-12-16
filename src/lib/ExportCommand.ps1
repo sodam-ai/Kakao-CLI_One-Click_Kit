@@ -5,19 +5,20 @@
 # 이미 열려 있던 방 창에서는 내보내지 않는다(실물로 확인한 순서가 "키트가 연 창에서 내보내기"뿐이다).
 # 필요한 부품: Errors, Win32, Guard, Config, Log, Clip, Status, Room, InputProbe, Parse, Export, Exporter.
 
-$script:UsageExport = 'kakao export (<방> | --room <방>) [--human] [--json]'
+$script:UsageExport = 'kakao export (<방> | --room <방>) [--human] [--non-interactive] [--json]'
 
-# 인자를 해석한다. 방 이름 하나와 --human 만 받는다. 그 밖의 옵션(--out 포함)과 중복은 사용법 오류(종료 코드 1)다.
+# 인자를 해석한다. 방 이름 하나와 --human·--non-interactive 만 받는다. 그 밖의 옵션(--out 포함)과 중복은 사용법 오류(종료 코드 1)다.
 function ConvertFrom-ExportArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
-    $o = @{ Room = $null; Human = $false }
+    $o = @{ Room = $null; Human = $false; NonInteractive = $false }
     $positional = @()
     $list = @($Argv)
     for ($i = 0; $i -lt $list.Count; $i++) {
         $a = [string]$list[$i]
         # 옵션 이름은 대소문자를 구분한다(-ceq)
         if ($a -ceq '--human' -and -not $o.Human) { $o.Human = $true; continue }
+        if ($a -ceq '--non-interactive' -and -not $o.NonInteractive) { $o.NonInteractive = $true; continue }
         # --room <방> 은 자리 인자 <방> 과 같은 뜻이다. 둘 다 주면 아래의 개수 검사에서 거절한다.
         if ($a -ceq '--room' -and ($i + 1 -lt $list.Count) -and -not ([string]$list[$i + 1]).StartsWith('--', [System.StringComparison]::Ordinal)) { $i++; $positional += [string]$list[$i]; continue }
         if ($a.StartsWith('--', [System.StringComparison]::Ordinal)) { throw (New-KitError -Key 'cmd.argInvalid' -FormatArgs @($script:UsageExport) -ExitCode 1) }
@@ -87,6 +88,7 @@ function Invoke-ExportCommand {
         $logAllowed = $true
 
         $o = ConvertFrom-ExportArgv -Argv $Argv
+        $script:KitNonInteractive = [bool]$o.NonInteractive
         if ($null -ne $Provider) {
             foreach ($member in 'Room', 'Exporter', 'Mode', 'ConfirmUnverified') {
                 if ($null -eq $Provider[$member]) { throw 'incomplete provider' }
@@ -187,6 +189,7 @@ function Invoke-ExportCommand {
     }
     finally {
         $script:KitNoticeToStderr = $false
+        $script:KitNonInteractive = $false
         if ($locked) { Exit-KitLock }
     }
 }
