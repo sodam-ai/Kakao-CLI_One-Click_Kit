@@ -997,6 +997,13 @@ Describe '전역 등록(PATH): 등록과 해제' {
             # 재등록 전에 확인: PATH 값은 지워졌지만 키트가 Env 키 자체를 지우지 않아 빈 Env 키가 그대로 남는다.
             Test-FakeKeyPresent $s 'Env' | Should Be $true
             (Get-FakePath $s).Exists | Should Be $false
+            $envHandle = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey((Get-KitRegistrySubKey -Path $s.EnvironmentKey))
+            try {
+                $envHandle | Should Not Be $null
+                @($envHandle.GetValueNames()).Count | Should Be 0
+                @($envHandle.GetSubKeyNames()).Count | Should Be 0
+            }
+            finally { if ($null -ne $envHandle) { $envHandle.Dispose() } }
             Test-FakeKeyPresent $s 'Record' | Should Be $true
             (Get-FakeRecord $s 'PathEntry').Exists | Should Be $true
             (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
