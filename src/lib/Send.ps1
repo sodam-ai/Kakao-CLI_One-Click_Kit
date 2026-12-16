@@ -298,6 +298,106 @@ function Save-SendState {
     }
 }
 
+# 방별 미해결 시도 표시(state\send-unresolved.json). 불명·진행 중·응답 유실인 시도가 남은 방에는 AI 가 다시 보내지 못하게 막는다.
+# 방 이름과 본문은 적지 않는다(방 지문만). 표시는 쓸 때마다 새 mark 를 받고, 지울 때는 mark 로만 고른다.
+# 표시를 지우는 길은 둘뿐이다: 확인됨 결과가 화면에 나간 직후(Clear-SendUnresolvedAfterOutput)와 사람이 치는 kakao send resolve.
+function Get-SendUnresolvedPath { return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-unresolved.json') }
+
+function Get-SendRoomKey {
+    param([Parameter(Mandatory)][string]$Room)
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes("room`n" + $Room)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = $sha.ComputeHash($bytes) } finally { $sha.Dispose() }
+    return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+
+# 표시 파일의 글자를 변환 전에 본다. PS 5.1 ConvertFrom-Json 은 같은 키가 두 번 있으면 뒤의 것만 남기고 작은따옴표·따옴표 없는 키도 받으므로,
+# 뒤에 붙은 빈 목록이 잠금을 지울 수 있다. 키트가 쓰는 모양(큰따옴표 글자·숫자·괄호, 역슬래시 0, 한 객체에 같은 키 0)이 아니면 거짓이다.
+function Test-SendUnresolvedRaw {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Raw)
+    if ($Raw.IndexOf('\') -ge 0) { return $false }
+    if ([regex]::Replace($Raw, '"[^"]*"', '') -cnotmatch '\A[\s{}\[\]:,0-9]*\z') { return $false }
+    $open = New-Object System.Collections.Stack
+    foreach ($token in [regex]::Matches($Raw, '("[^"]*")(\s*:)?|[{}]')) {
+        if ($token.Value -ceq '{') { $open.Push((New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase))) }
+        elseif ($token.Value -ceq '}') { if ($open.Count -eq 0) { return $false }; [void]$open.Pop() }
+        elseif ($token.Groups[2].Success) { if ($open.Count -eq 0 -or -not $open.Peek().Add($token.Groups[1].Value)) { return $false } }
+    }
+    return $true
+}
+
+# 표시 목록. 파일이 없으면 빈 목록이고, 읽을 수 없거나 모양이 틀리거나 임시 파일만 남았으면 멈춘다(모르면 보내지 않는다).
+function Read-SendUnresolved {
+    $ErrorActionPreference = 'Stop'
+    $path = Get-SendUnresolvedPath
+    if (-not (Test-Path -LiteralPath $path)) {
+        if (Test-Path -LiteralPath ($path + '.tmp')) { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path + '.tmp') -ExitCode 2) }
+        return @()
+    }
+    try {
+        $raw = [System.IO.File]::ReadAllText($path, (New-Object System.Text.UTF8Encoding($false)))
+        if (-not (Test-SendUnresolvedRaw -Raw $raw)) { throw 'shape' }
+        $json = $raw | ConvertFrom-Json -ErrorAction Stop
+        if ($null -eq $json -or $json -isnot [System.Management.Automation.PSCustomObject]) { throw 'shape' }
+        if ((@($json.PSObject.Properties.Name) -join ',') -cne 'schemaVersion,unresolved') { throw 'shape' }
+        if ($json.schemaVersion -isnot [int] -or $json.schemaVersion -ne 1 -or $json.unresolved -isnot [System.Array]) { throw 'shape' }
+        $list = @()
+        # 해제와 확인됨 뒤 지우기는 mark 로 지운다. 같은 mark 가 둘이면 다른 방까지 풀리므로 파일 전체를 쓰지 않는다.
+        $marks = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+        foreach ($e in @($json.unresolved)) {
+            if ($e -isnot [System.Management.Automation.PSCustomObject]) { throw 'shape' }
+            if ((@($e.PSObject.Properties.Name) -join ',') -cne 'id,room,at,mark') { throw 'shape' }
+            if ($e.id -isnot [string] -or $e.id -cnotmatch '\A[A-Za-z0-9_-]{1,64}\z') { throw 'shape' }
+            if ($e.room -isnot [string] -or $e.room -cnotmatch '\A[0-9a-f]{64}\z') { throw 'shape' }
+            if ($e.at -isnot [string] -or $e.at -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z\z') { throw 'shape' }
+            if ($e.mark -isnot [string] -or $e.mark -cnotmatch '\A[0-9a-f]{32}\z') { throw 'shape' }
+            if (-not $marks.Add($e.mark)) { throw 'shape' }
+            $list += [pscustomobject]@{ Id = [string]$e.id; Room = [string]$e.room; At = [string]$e.at; Mark = [string]$e.mark }
+        }
+        return $list
+    }
+    catch { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path) -ExitCode 2) }
+}
+
+# 표시 목록 전체를 바꿔 쓴다. 반드시 실행 잠금 안에서, 방금 읽은 목록으로 부른다. 쓰지 못하면 멈춘다.
+function Save-SendUnresolved {
+    param([AllowEmptyCollection()][object[]]$Entries = @())
+    $ErrorActionPreference = 'Stop'
+    $path = Get-SendUnresolvedPath
+    $step = 'write-temp'
+    try {
+        $dir = Split-Path -Parent $path
+        $newDataDir = -not (Test-Path -LiteralPath (Get-KitPaths).DataDir)
+        $newFile = -not [System.IO.File]::Exists($path)
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $items = @($Entries | ForEach-Object { [ordered]@{ id = [string]$_.Id; room = [string]$_.Room; at = [string]$_.At; mark = [string]$_.Mark } })
+        $json = ConvertTo-Json -InputObject ([ordered]@{ schemaVersion = 1; unresolved = $items }) -Depth 4
+        $tmp = $path + '.tmp'
+        [System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
+        $step = 'replace'
+        Move-KitTempIntoPlace -Temp $tmp -Target $path -Area 'send-unresolved'
+        if ($newFile) { Add-KitManifestItem -Item 'send-unresolved' -CreatedDataDir $newDataDir }
+    }
+    catch {
+        if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area 'send-unresolved' -Step $step -Exception $_.Exception } catch { } }
+        throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path) -ExitCode 2)
+    }
+}
+
+# 확인됨 결과가 표준 출력으로 나간 뒤에 부른다(실행 잠금 안). 이 시도가 만든 mark 하나만 지운다.
+# 이미 없으면 아무것도 쓰지 않고, 읽거나 쓰지 못하면 표시를 남긴 채 기록에 한 줄만 남긴다(막힌 쪽이 안전하다).
+function Clear-SendUnresolvedAfterOutput {
+    param([AllowNull()][string]$Mark, [string]$AttemptId)
+    if ([string]::IsNullOrEmpty($Mark)) { return }
+    try {
+        $all = @(Read-SendUnresolved)
+        $rest = @($all | Where-Object { $_.Mark -cne $Mark })
+        if ($rest.Count -eq $all.Count) { return }
+        Save-SendUnresolved -Entries $rest
+    }
+    catch { Write-KitLog -Level 'warn' -Command 'send' -Room '-' -Result ('unresolvedClearSkipped id={0}' -f $AttemptId) }
+}
+
 # 한 방에 한 글을 보낸다. 키가 나가기 전의 모든 검사는 "하나라도 틀리면 입력 0"이다.
 #   -Caller         : human 또는 ai. 반드시 정확히 써야 한다(기본값 없음): 빠뜨린 호출이 사람 권한을 얻으면 안 되기 때문이다.
 #   -DryRun         : 검사만 하고 미리보기 결과를 돌려준다(입력·기록 없음).
@@ -324,6 +424,7 @@ function Send-KakaoMessage {
     $logRoom = '-'
     # 보낼 시도 번호를 저장하기 시작한 뒤에는 true. 이 뒤에 나는 모든 멈춤은 같은 명령을 되풀이해도 안전하다고 말할 수 없으므로 예외에 표시를 붙여 retry 를 never 로 고정한다.
     $attemptSaved = $false
+    $id = $null
     try {
         # --- 입력 전의 검사(여기서 멈추면 입력 0) ---
         if ($Caller -cne 'human' -and $Caller -cne 'ai') { throw (New-KitError -Key 'send.callerRequired' -ExitCode 1) }
@@ -345,6 +446,11 @@ function Send-KakaoMessage {
         if (-not $HideRoom) { $logRoom = $title }
 
         if ($DryRun) {
+            # 잠긴 방이면 AI 미리보기도 실제 보내기와 같은 이유로 멈춘다(읽기만 한다).
+            if ($Caller -ceq 'ai') {
+                $previewKey = Get-SendRoomKey -Room $title
+                if (@(Read-SendUnresolved | Where-Object { $_.Room -ceq $previewKey }).Count -gt 0) { throw (New-KitError -Key 'send.unresolvedAttempt' -ExitCode 2) }
+            }
             return [pscustomobject]@{ Status = 'preview'; Sent = $false; Reason = 'dryRun'; AttemptId = $null; Room = $logRoom; Message = $null }
         }
         if (-not $Yes) { throw (New-KitError -Key 'send.confirmRequired' -ExitCode 1) }
@@ -354,12 +460,21 @@ function Send-KakaoMessage {
         # --- 간격과 시도 번호: 입력 전에 기록한다(입력 뒤에 멈춰도 같은 시도가 반복되지 않게) ---
         $now = ([datetime](& $Provider.Now)).ToUniversalTime()
         $state = Read-SendState
+        # AI 는 이 방에 미해결 시도 표시가 하나라도 있으면 간격·번호 검사보다 먼저 멈춘다. 시간·시도 번호·건수와 무관하고 아무 파일도 쓰지 않는다.
+        $roomKey = Get-SendRoomKey -Room $title
+        $unresolved = @()
+        if ($Caller -ceq 'ai') {
+            $unresolved = @(Read-SendUnresolved)
+            if (@($unresolved | Where-Object { $_.Room -ceq $roomKey }).Count -gt 0) { throw (New-KitError -Key 'send.unresolvedAttempt' -ExitCode 2) }
+        }
         if ($null -ne $state.LastAttemptUtc) {
             # 시계가 거꾸로 갔으면(차이가 음수) 안전 쪽으로 너무 이르다고 본다.
             if (($now - $state.LastAttemptUtc).TotalSeconds -lt $script:SendMinIntervalSeconds) { throw (New-KitError -Key 'send.tooSoon' -ExitCode 2) }
         }
         $id = if ($hasId) { $AttemptId } else { [guid]::NewGuid().ToString('N') }
         if ($state.Attempts -ccontains $id) { throw (New-KitError -Key 'send.attemptRepeated' -ExitCode 2) }
+        # 다른 방의 미해결 표시가 쓰는 번호도 다시 쓸 수 없다(최근 100건에서 밀려난 뒤에도).
+        if (@($unresolved | Where-Object { $_.Id -ceq $id }).Count -gt 0) { throw (New-KitError -Key 'send.attemptRepeated' -ExitCode 2) }
         # 같은 방에 같은 글을 90초 안에 다시 보내려 하면 키를 하나도 보내지 않고 멈춘다. 기록은 바꾸지 않으므로 시도 번호도 쓰이지 않는다.
         # 시계가 거꾸로 갔으면(차이가 음수) 안전 쪽으로 "아직 90초 안"으로 본다. 옛 기록의 시도(key 없음)는 여기서 빠진다.
         # 지문(key)과 시각(at)은 키가 나가기 바로 전에 기록하고(아래), 키가 나간 뒤 시각을 한 번 더 늦춰 적는다. 그래서 90초는 "시도를 시작한 때"가 아니라
@@ -371,6 +486,11 @@ function Send-KakaoMessage {
                 throw (New-KitError -Key 'send.sameTextRecent' -ExitCode 2)
             }
         }
+        # 번호를 저장하기 전에 이 시도의 미해결 표시를 먼저 적는다(AI·사람 모두). 못 적으면 키도 번호 저장도 없이 멈춘다.
+        if ($Caller -cne 'ai') { $unresolved = @(Read-SendUnresolved) }
+        $mark = [guid]::NewGuid().ToString('N')
+        $markedAt = $now.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+        Save-SendUnresolved -Entries (@($unresolved) + [pscustomobject]@{ Id = $id; Room = $roomKey; At = $markedAt; Mark = $mark })
         # 저장이 도중에 실패해도 번호가 쓰였는지 알 수 없으므로 저장을 시작하기 전에 표시한다(안전한 쪽).
         $attemptSaved = $true
         Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $null; At = $null })
@@ -464,15 +584,15 @@ function Send-KakaoMessage {
                 Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $afterUtc })
             }
             catch { Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('repeatTimeNotUpdated id={0}' -f $id) }
-            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom) }
+            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
             try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt $baseline) } catch { $verified = @() }
             if ($verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) {
-                return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $logRoom)
+                return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $logRoom -Mark $mark)
             }
-            return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $logRoom)
+            return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $logRoom -Mark $mark)
         }
         finally {
             if ($opened.OpenedByKit) {
@@ -483,7 +603,7 @@ function Send-KakaoMessage {
     catch {
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($_.Exception -is [KakaoKitException]) { $_.Exception.ExitCode } else { 'error' }
-        if ($attemptSaved) { $_.Exception.Data['kitAfterAttempt'] = $true }
+        if ($attemptSaved) { $_.Exception.Data['kitAfterAttempt'] = $true; $_.Exception.Data['kitAttemptId'] = $id }
         Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $_.Exception))
         throw
     }
@@ -491,9 +611,10 @@ function Send-KakaoMessage {
 
 # 키가 나간 뒤의 결과 객체를 만들고 기록한다(본문 없음).
 function New-SendResult {
-    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room)
+    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark)
     $message = $null
     if ($Status -ceq 'unknown') { $message = Get-Msg -Key 'send.unknownResult' }
     Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}' -f $Status, $AttemptId)
-    return [pscustomobject]@{ Status = $Status; Sent = $true; Reason = $Reason; AttemptId = $AttemptId; Room = $Room; Message = $message }
+    # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).
+    return [pscustomobject]@{ Status = $Status; Sent = $true; Reason = $Reason; AttemptId = $AttemptId; Room = $Room; Message = $message; UnresolvedMark = $Mark }
 }

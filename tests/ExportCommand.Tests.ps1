@@ -807,3 +807,16 @@ Describe 'ExportCommand: --json 결과' {
         $err.ToString().Contains((Get-Msg -Key 'export.unverifiedAsk')) | Should Be $true
     }
 }
+
+Describe 'export --room' {
+    It 'takes --room instead of the positional room, and refuses both, a repeat or a missing value with exit 1' {
+        (ConvertFrom-ExportArgv -Argv @('--room', '방')).Room | Should BeExactly '방'
+        (ConvertFrom-ExportArgv -Argv @('--room', '방', '--human')).Human | Should Be $true
+        (ConvertFrom-ExportArgv -Argv @('방')).Room | Should BeExactly '방'
+        foreach ($bad in @(, @('방', '--room', '방')) + @(, @('--room', '가', '--room', '나')) + @(, @('--room'))) {
+            $e = $null
+            try { [void](ConvertFrom-ExportArgv -Argv $bad) } catch { $e = $_.Exception }
+            (($bad -join ' ') + ' ' + $e.ExitCode) | Should Be (($bad -join ' ') + ' 1')
+        }
+    }
+}

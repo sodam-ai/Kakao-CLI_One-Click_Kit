@@ -811,3 +811,15 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 }
+
+Describe 'read --room' {
+    It 'takes --room instead of the positional room, and refuses both or a repeat with exit 1' {
+        (ConvertFrom-ReadArgv -Argv @('--room', '방', '--last', '3')).Room | Should BeExactly '방'
+        (ConvertFrom-ReadArgv -Argv @('방')).Room | Should BeExactly '방'
+        foreach ($bad in @(, @('방', '--room', '방')) + @(, @('--room', '가', '--room', '나')) + @(, @('--room'))) {
+            $e = $null
+            try { [void](ConvertFrom-ReadArgv -Argv $bad) } catch { $e = $_.Exception }
+            (($bad -join ' ') + ' ' + $e.ExitCode) | Should Be (($bad -join ' ') + ' 1')
+        }
+    }
+}
