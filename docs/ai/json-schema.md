@@ -290,7 +290,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 ### send
 
-`kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] [--human] --json`. 결과에 방 이름·본문을 담지 않고, `--json` 실행은 로그에도 방 이름을 적지 않습니다. 사람 전용 `kakao send resolve` 는 `--json` 을 거절합니다(종료 7, `data` null).
+`kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] --json`. 결과에 방 이름·본문을 담지 않고, `--json` 실행은 로그에도 방 이름을 적지 않습니다. 사람 전용 `kakao send resolve` 는 `--json` 을 거절합니다(종료 7, `data` null).
 
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |

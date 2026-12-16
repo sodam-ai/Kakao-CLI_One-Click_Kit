@@ -258,6 +258,22 @@ Describe 'SendUnresolved: 잠긴 방의 미리보기' {
             (Get-UFiles) | Should BeExactly $before
         }
     }
+
+    It 'the refusal log line of a locked AI preview has no room name with --json, and a plain --file run logs the room as before' {
+        Use-TempHome {
+            Set-URooms
+            [void](Add-UMark 'u-1' $Room)
+            $file = New-UBodyFile
+            (Invoke-UJson @('--room', $Room, '--file', $file, '--dry-run') (New-UFake 100).Provider).Exit | Should Be 2
+            $lines = @(Get-TestLogLines | Where-Object { $_ -match 'send\.unresolvedAttempt' })
+            $lines.Count | Should Be 1
+            $lines[0] | Should Not Match ([regex]::Escape($Room))
+            (Invoke-UScreen @('--room', $Room, '--file', $file, '--dry-run') (New-UFake 100).Provider).Exit | Should Be 2
+            $lines = @(Get-TestLogLines | Where-Object { $_ -match 'send\.unresolvedAttempt' })
+            $lines.Count | Should Be 2
+            $lines[1] | Should Match ([regex]::Escape($Room))
+        }
+    }
 }
 
 Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
