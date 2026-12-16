@@ -2,7 +2,7 @@
 name: kakao-kit-claude
 description: Claude에서 카카오 키트 상태를 조회하고 오류가 나면 사람이 할 일을 안내합니다.
 metadata:
-  version: "1.10.0"
+  version: "1.10.1"
   requirements: Windows PowerShell 5.1과 카카오 키트의 kakao.cmd
 ---
 

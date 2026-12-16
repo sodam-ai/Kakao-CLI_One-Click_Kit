@@ -309,7 +309,7 @@ Describe 'README: 내용이 실제와 같다' {
         foreach ($d in $docs.Values) {
             $text = Read-Utf8 $d.Md
             $text.Contains($version) | Should Be $true
-            # 목록의 모든 버전이 문서에 나와야 한다(K-073: 26.9.0.5337 과 26.10.0.5364).
+            # 목록의 모든 버전이 문서에 나와야 한다(K-081: 26.9.0.5337, 26.10.0.5364, 26.11.0.5380).
             foreach ($v in $verified) { $text.Contains($v) | Should Be $true }
             # 현재 안내 문구도 본다(K-073 검토): 맨 위 기준일 줄이 지금 키트 버전을 말하고, 전제 조건 표의 카카오톡 줄이 목록의 모든 버전을 적는다.
             $head = (($text -split "`n") | Select-Object -First 14) -join "`n"

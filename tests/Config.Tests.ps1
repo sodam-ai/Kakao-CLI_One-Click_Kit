@@ -485,11 +485,12 @@ Describe 'Config: 손으로 고친 설정 파일 (이상한 값은 항상 거부
 }
 
 Describe 'Config: 검증된 카카오톡 버전' {
-    It 'Get-VerifiedKakaoVersions lists exactly 26.9.0.5337 and 26.10.0.5364 (the user added 26.10 on 2026-12-15)' {
+    It 'Get-VerifiedKakaoVersions lists exactly 26.9.0.5337, 26.10.0.5364, and 26.11.0.5380 (the user added 26.11 on 2026-12-17)' {
         $list = @(Get-VerifiedKakaoVersions)
-        $list.Count | Should Be 2
+        $list.Count | Should Be 3
         $list[0] | Should BeExactly '26.9.0.5337'
         $list[1] | Should BeExactly '26.10.0.5364'
+        $list[2] | Should BeExactly '26.11.0.5380'
     }
 }
 
