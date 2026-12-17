@@ -3161,6 +3161,64 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
         }
     }
 
+    It 'an unknown after a recycle says so in the log (reason, reopened, ms, end, comparison state) and in the guidance; the result column has no room name or text and fits in 240 characters; the guidance never says the message was sent' {
+        Use-TempHome {
+            $i = 0
+            foreach ($case in 'true', 'false', 'threw') {
+                $i++
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                $script:rcCase = $case
+                $f.Provider.VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline) if ($script:rcCase -ceq 'threw') { throw 'verify failed' }; return @([bool]($script:rcCase -ceq 'true')) }
+                $o = Invoke-RecycleSend $f
+                $o.Error | Should BeNullOrEmpty
+                $o.Result.Status | Should Be 'unknown'
+                $o.Result.Reason | Should Be $(if ($case -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' })
+                $o.Result.Message | Should BeExactly (Get-Msg -Key 'send.unknownReopened')
+                $o.Result.Message.Contains('다시 열었기 때문에') | Should Be $true
+                $o.Result.Message.Contains('직접 확인') | Should Be $true
+                $o.Result.Message.Contains('다시 보내지 마세요') | Should Be $true
+                $o.Result.Message.Contains('확인하지 못했습니다') | Should Be $true
+                $o.Result.Message.Contains('보내졌습니다') | Should Be $false
+                $unk = @(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)
+                $unk.Count | Should Be 1
+                $result = ($unk[0] -split ' \| ')[4]
+                $reasonWord = $(if ($case -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' })
+                $result | Should Match ('^unknown id=\S+ reason=' + $reasonWord + ' reopened=1 reopenMs=\d+ end=ok verify=' + $case + '$')
+                $result.Length | Should BeLessThan 240
+                $result -match '테스트방|hi' | Should Be $false
+            }
+        }
+    }
+
+    It 'an unknown without a recycle keeps the old guidance and adds only the reason and the comparison state (no reopened field); a confirmed line is unchanged' {
+        Use-TempHome {
+            $script:rcOld = [pscustomobject]@{ Timestamp = [datetime]'2026-11-13 08:00:00'; Sender = 'me'; Text = 'old' }
+            $i = 0
+            foreach ($ok in $false, $true) {
+                $i++
+                $f = New-RecycleFake -Popup $false
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                $f.Verify = $ok
+                $o = Invoke-RecycleSend $f
+                $f.R.Opens | Should Be 1
+                $line = @(Get-RecycleLog | Select-Object -Last 3 | Where-Object { $_ -match ' \| (unknown|confirmed) id=' } | Select-Object -Last 1)
+                $line.Count | Should Be 1
+                $result = ($line[0] -split ' \| ')[4]
+                if ($ok) {
+                    $o.Result.Status | Should Be 'confirmed'
+                    $result | Should Match '^confirmed id=\S+$'
+                }
+                else {
+                    $o.Result.Status | Should Be 'unknown'
+                    $o.Result.Message | Should BeExactly (Get-Msg -Key 'send.unknownResult')
+                    $result | Should Match '^unknown id=\S+ reason=notVerified verify=false$'
+                    $result.Contains('reopened') | Should Be $false
+                }
+            }
+        }
+    }
+
     It 'the same real comparison without a recycle still confirms (the stricter rule is only for a recycled send), and one extra same-minute same-text message makes it unknown' {
         Use-TempHome {
             $script:rcOld = [pscustomobject]@{ Timestamp = [datetime]'2026-11-13 08:00:00'; Sender = 'me'; Text = 'old' }

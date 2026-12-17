@@ -244,6 +244,9 @@ function Invoke-KitRoomRecycleOnce {
         Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=openFailed ms={0} notOpenedByKit' -f $ms)
         throw (New-KitError -Key 'send.alreadyOpen' -ExitCode 2)
     }
+    # 보낸 뒤 결과 기록(불명 줄)이 쓸 걸린 시간과 끝 상태. 본문·이름은 없다.
+    $Ctx.RecycleMs = $ms
+    $Ctx.RecycleEnd = 'ok'
     Write-KitLog -Level 'info' -Command 'send' -Result ('recycle result=ok ms={0}' -f $ms)
     return $new
 }
@@ -805,16 +808,21 @@ function Send-KakaoMessage {
                 Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $afterUtc })
             }
             catch { Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('repeatTimeNotUpdated id={0}' -f $id) }
-            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark) }
+            $recycleMs = if ($recycled -and $ctx.ContainsKey('RecycleMs')) { [int]$ctx.RecycleMs } else { -1 }
+            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
-            try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt $baseline) } catch { $verified = @() }
+            $verifyState = 'false'
+            try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt $baseline) } catch { $verified = @(); $verifyState = 'threw' }
+            if ($verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) { $verifyState = 'true' }
             # 방을 한 번 재순환했으면 기준 목록을 읽은 뒤 방이 닫혔다 열린 시간이 끼어 있어, 그 사이 다른 곳에서 올라온 같은 글(같은 분·같은 본문)과 보낸 글을 구별할 증거가 없다. 확인됨으로 올리지 않고 불명으로 둔다.
             if (-not $recycled -and $verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) {
                 return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $logRoom -Mark $mark)
             }
-            return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $logRoom -Mark $mark)
+            # 재순환 때문에 확인됨으로 올리지 않은 경우(비교는 참)를 일반 불명과 기록에서 구별한다. 판정은 위 조건 그대로다.
+            $unknownReason = if ($recycled -and $verifyState -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' }
+            return (New-SendResult -Status 'unknown' -Reason $unknownReason -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -VerifyState $verifyState)
         }
         finally {
             $toClose = $ctx.Close
@@ -843,10 +851,19 @@ function Send-KakaoMessage {
 
 # 키가 나간 뒤의 결과 객체를 만들고 기록한다(본문 없음).
 function New-SendResult {
-    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark)
+    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark, [bool]$Reopened = $false, [int]$ReopenMs = -1, [string]$VerifyState = '')
     $message = $null
     if ($Status -ceq 'unknown') { $message = Get-Msg -Key 'send.unknownResult' }
-    Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}' -f $Status, $AttemptId)
+    # 방을 한 번 닫았다 다시 열었으면 자동 확인을 하지 않았다는 것을 안내문에 덧붙인다(보내졌다고 단정하지 않는다).
+    if ($Status -ceq 'unknown' -and $Reopened) { $message = Get-Msg -Key 'send.unknownReopened' }
+    # 불명 줄에는 이유 코드와 방을 다시 열었는지·걸린 시간·비교 결과 상태만 더한다(방 이름·제목·본문 없음, 고정 낱말과 숫자뿐). 확인됨 줄은 그대로다.
+    $detail = ''
+    if ($Status -ceq 'unknown') {
+        $detail = ' reason=' + ($Reason -replace '[^A-Za-z0-9_.-]', '?')
+        if ($Reopened) { $detail += ' reopened=1'; if ($ReopenMs -ge 0) { $detail += (' reopenMs=' + $ReopenMs + ' end=ok') } }
+        if ($VerifyState -cin 'true', 'false', 'threw') { $detail += ' verify=' + $VerifyState }
+    }
+    Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}{2}' -f $Status, $AttemptId, $detail)
     # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).
     return [pscustomobject]@{ Status = $Status; Sent = $true; Reason = $Reason; AttemptId = $AttemptId; Room = $Room; Message = $message; UnresolvedMark = $Mark }
 }

@@ -112,6 +112,7 @@ $script:KitErrorRows = @(
     'send.noInputFocus|send.noInputFocus|2|never|-|-'
     'send.sameTextRecent|send.sameTextRecent|2|never|human|카카오톡에서 직접 확인'
     'send.unknownResult|send.unknownResult|2|never|human|카카오톡에서 직접 확인'
+    'send.unknownReopened|send.unknownResult|2|never|human|카카오톡에서 직접 확인'
     'send.stateUnusable|send.stateUnusable|2|never|-|kakao status'
     'send.tooSoon|send.tooSoon|2|same|-|-'
     'guard.clickCovered|guard.blocked|2|never|-|-'
