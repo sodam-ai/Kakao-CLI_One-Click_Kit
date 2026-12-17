@@ -9,7 +9,7 @@
 `v1.10.2`(2026-12-17 시험판 게시됨) 다음 변경이며, 아직 병합·게시 전 후보판입니다. 화면에 보이는 키트 버전은 `카카오톡 키트 1.10.3` 입니다. 선언된 자동 시험은 1298개이며, 격리 전체 시험(Test-All)은 아직 실행하지 않았습니다.
 
 ### 이 번호에 들어 있는 것
-- **쓰기 불가 환경에서 예외 로드 개선:** `src\lib\Errors.ps1`이 `%TEMP%`에 임시 파일을 쓰는 `Add-Type -TypeDefinition` 대신 메모리 안에서 PowerShell 네이티브 `class`로 `KakaoKitException` 계층을 1회 정의하도록 바꿨습니다. 읽기 전용 샌드박스처럼 임시 폴더 쓰기가 막힌 환경에서도 `read --json` 등이 `internal.unexpected`(종료 3)로 멈추지 않고 원래 판정(동의 전 `consent.required`·종료 5 등)을 정확히 돌려줍니다.
+- **쓰기 불가 환경에서 예외 로드 개선:** `src\lib\Errors.ps1`이 `%TEMP%`에 임시 파일을 쓰는 `Add-Type -TypeDefinition` 대신 메모리 안에서 PowerShell 네이티브 `class`로 `KakaoKitException` 계층을 1회 정의하도록 바꿨습니다. `FullLanguage` 모드에서 폴더 쓰기만 막힌 읽기 전용 샌드박스에서도 `read --json` 등이 `internal.unexpected`(종료 3)로 멈추지 않고 원래 판정(동의 전 `consent.required`·종료 5 등)을 정확히 돌려줍니다(`ConstrainedLanguage` 모드에서는 `ScriptBlock.Create` 자체가 막혀 지원하지 않습니다).
 - **회귀 시험 추가:** 쓰기가 막힌 임시 `%TEMP%`·`KAKAO_KIT_HOME`에서 `read --json`(종료 5·`consent.required`), 평문 `read`(종료 5), `rooms list --json`(종료 0)과 `Errors.ps1`의 `Add-Type` 미사용·반복 로드 일관성을 검증하는 시험 2개를 더했습니다(선언 시험 1296개 → 1298개).
 - **바뀌지 않은 것:** 보내기 안전 가드, 동의 판정 규칙, `config\verified-versions.json`, `LICENSE`는 바뀌지 않았습니다.
 

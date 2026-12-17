@@ -473,10 +473,24 @@ Describe '쓰기가 막힌 환경(읽기 전용 샌드박스)에서도 기본 �
         $roHome = Join-Path $tmpRoot 'rohome'
         New-Item -ItemType Directory -Force -Path $roTemp, $roHome | Out-Null
         $me = "$env:USERDOMAIN\$env:USERNAME"
-        & icacls $roTemp /deny "${me}:(OI)(CI)(W)" | Out-Null
-        & icacls $roHome /deny "${me}:(OI)(CI)(W)" | Out-Null
         $oldHome = $env:KAKAO_KIT_HOME; $oldTemp = $env:TEMP; $oldTmp = $env:TMP
         try {
+            & icacls $roTemp /deny "${me}:(OI)(CI)(W)" | Out-Null
+            $LASTEXITCODE | Should Be 0
+            & icacls $roHome /deny "${me}:(OI)(CI)(W)" | Out-Null
+            $LASTEXITCODE | Should Be 0
+            foreach ($roDir in @($roTemp, $roHome)) {
+                $probe = Join-Path $roDir 'probe.tmp'
+                $writeBlocked = $false
+                try {
+                    [System.IO.File]::WriteAllText($probe, 'x')
+                }
+                catch [System.UnauthorizedAccessException] {
+                    $writeBlocked = $true
+                }
+                $writeBlocked | Should Be $true
+                (Test-Path -LiteralPath $probe) | Should Be $false
+            }
             $env:KAKAO_KIT_HOME = $roHome
             $env:TEMP = $roTemp
             $env:TMP = $roTemp
