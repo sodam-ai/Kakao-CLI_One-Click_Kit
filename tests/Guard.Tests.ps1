@@ -513,8 +513,6 @@ Describe 'Guard: 실제 Win32 (입력은 보내지 않는다)' {
             $down = $set
             [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure())) | Should Be 0
         }
-        $down = @(0x15)
-        [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure())) | Should Be 0
     }
 
     It 'HeldKeyFrom still reports any other key (Ctrl 0x11, letter 0x41) even while the Hangul and Hanja keys are down' {
