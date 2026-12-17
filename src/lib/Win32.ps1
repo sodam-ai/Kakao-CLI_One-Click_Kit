@@ -136,10 +136,10 @@ public static class KakaoWin32 {
         GetLastInputInfo(ref li);
         return unchecked((uint)Environment.TickCount - li.dwTime);
     }
-    // 눌려 있어도 "사람이 키를 눌렀다"로 세지 않는 키. 한/영 키(VK_HANGUL 0x15)만 해당한다.
-    // 키보드·입력기에 따라 이 키는 손을 떼도 계속 눌린 것으로 읽힌다(실측: 마지막 입력 후 30초가 지나도 20번 중 20번). 이 키를 막으면 그런 PC에서는 키트가 입력을 한 번도 못 보낸다.
-    // 모드 전환 키라서 눌린 채 Ctrl+V·클릭이 가도 엉뚱한 단축키가 되지 않는다. 다른 키는 여기에 넣지 않는다(시험이 정확히 1개인지 확인한다).
-    public static int[] IgnoredHeldKeys() { return new int[] { 0x15 }; }
+    // 눌려 있어도 "사람이 키를 눌렀다"로 세지 않는 키. 한/영 키(VK_HANGUL 0x15)와 한자 키(VK_HANJA 0x19)만 해당한다.
+    // 키보드·입력기에 따라 이 키는 손을 떼도 계속 눌린 것으로 읽힌다(실측: 마지막 입력 후 30초가 지나도 20번 중 20번). 이 두 키를 막으면 그런 PC에서는 키트가 입력을 한 번도 못 보낸다. 한자 키(0x19)는 손을 뗀 뒤 5번 읽어 5번 모두 0x15와 함께 눌린 것으로 관측했다(한/영 키의 20번과 별개).
+    // 한/영 키는 눌린 채 Ctrl+V·클릭이 가도 문제없던 것을 실제로 확인했다(2026-10-30). 한자 키는 같은 확인을 하지 못했고 모드·변환 키라는 성격에 근거한 판단이다. 검사 범위 0x08~0xDF 의 다른 키는 여기에 넣지 않는다(시험이 정확히 0x15·0x19 2개인지 확인한다).
+    public static int[] IgnoredHeldKeys() { return new int[] { 0x15, 0x19 }; }
     // isDown(vk) 로 키 상태를 물어 눌린 키 하나를 돌려준다(없으면 0). 시험이 가짜 isDown 을 끼워 넣을 수 있게 따로 뺐다.
     public static int HeldKeyFrom(Func<int, bool> isDown) {
         int[] ignored = IgnoredHeldKeys();

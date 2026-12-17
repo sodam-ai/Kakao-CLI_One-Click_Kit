@@ -507,21 +507,27 @@ Describe 'Guard: 실제 Win32 (입력은 보내지 않는다)' {
         ([KakaoWin32]::HeldKey() -is [int]) | Should Be $true
     }
 
-    # 한/영 키(0x15)는 키보드·입력기에 따라 손을 떼도 계속 눌린 것으로 읽힌다(이 PC 실측). 그 키만 "손이 닿음"으로 세지 않는다.
-    It 'HeldKeyFrom does not count the Hangul key (0x15) as a held key' {
+    # 한/영 키(0x15)와 한자 키(0x19)는 키보드·입력기에 따라 손을 떼도 계속 눌린 것으로 읽힌다(이 PC 실측: 손을 뗀 뒤 5회 모두 0x15·0x19 만 눌림). 그 두 키만 "손이 닿음"으로 세지 않는다.
+    It 'HeldKeyFrom does not count the Hangul key (0x15) or the Hanja key (0x19), alone or together, as a held key' {
+        foreach ($set in @(0x15), @(0x19), @(0x15, 0x19)) {
+            $down = $set
+            [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure())) | Should Be 0
+        }
         $down = @(0x15)
         [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure())) | Should Be 0
     }
 
-    It 'HeldKeyFrom still reports any other key even while the Hangul key is down' {
-        $down = @(0x15, 0x11)
-        [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure())) | Should Be 0x11
+    It 'HeldKeyFrom still reports any other key (Ctrl 0x11, letter 0x41) even while the Hangul and Hanja keys are down' {
+        foreach ($other in 0x11, 0x41) {
+            $down = @(0x15, 0x19, $other)
+            [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure())) | Should Be $other
+        }
     }
 
     It 'HeldKeyFrom reports every other scanned key one by one (Ctrl, Shift, Alt, Esc, Delete, Win, letters, Enter ...)' {
         $wrong = @()
         foreach ($key in 0x08..0xDF) {
-            if ($key -eq 0x15) { continue }
+            if ($key -eq 0x15 -or $key -eq 0x19) { continue }
             $down = @($key)
             $got = [KakaoWin32]::HeldKeyFrom([Func[int, bool]]({ param($vk) $down -contains $vk }.GetNewClosure()))
             if ($got -ne $key) { $wrong += $key }
@@ -529,10 +535,11 @@ Describe 'Guard: 실제 Win32 (입력은 보내지 않는다)' {
         ($wrong -join ',') | Should Be ''
     }
 
-    It 'the ignore list is exactly the Hangul key and nothing else' {
+    It 'the ignore list is exactly the Hangul key (0x15) and the Hanja key (0x19) and nothing else' {
         $ignored = @([KakaoWin32]::IgnoredHeldKeys())
-        $ignored.Count | Should Be 1
+        $ignored.Count | Should Be 2
         $ignored[0] | Should Be 0x15
+        $ignored[1] | Should Be 0x19
     }
 }
 
