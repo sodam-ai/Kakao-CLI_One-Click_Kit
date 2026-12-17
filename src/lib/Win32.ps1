@@ -60,6 +60,13 @@ public static class KakaoWin32 {
         EnumWindows(delegate (IntPtr h, IntPtr l) { list.Add(h.ToInt64()); return true; }, IntPtr.Zero);
         return list.ToArray();
     }
+    // 숨은 창까지 센 전체 목록. 열거 자체가 실패하면 던진다(실패를 "창이 없다"로 오해하지 않게). 읽기만 한다.
+    public static long[] TopLevelWindowsStrict() {
+        List<long> list = new List<long>();
+        bool ok = EnumWindows(delegate (IntPtr h, IntPtr l) { list.Add(h.ToInt64()); return true; }, IntPtr.Zero);
+        if (!ok) { throw new InvalidOperationException("EnumWindows failed"); }
+        return list.ToArray();
+    }
     public static bool IsVisible(long h) { return IsWindowVisible(new IntPtr(h)); }
     // 창이 입력을 받을 수 있는 상태인가(WS_DISABLED 가 아님). 읽기만 한다.
     public static bool IsEnabled(long h) { return IsWindowEnabled(new IntPtr(h)); }
@@ -179,7 +186,7 @@ public static class KakaoWin32 {
     public static int HeldKey() {
         return HeldKeyFrom(delegate (int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; });
     }
-    public static void PostClose(long h) { PostMessageW(new IntPtr(h), 0x0010, IntPtr.Zero, IntPtr.Zero); }
+    public static bool PostClose(long h) { return PostMessageW(new IntPtr(h), 0x0010, IntPtr.Zero, IntPtr.Zero); }
     // 지금 이 스레드의 DPI 인식 상태: 2 = 모니터별(MonitorDpi 를 믿을 수 있음), 1 = 시스템, 0 = 인식 안 함, -1 = 모름. 읽기만 한다.
     // GetDpiForMonitor 의 결과는 호출한 스레드의 DPI 인식을 따르므로 프로세스가 아니라 스레드 값을 읽는다.
     // 한계: Microsoft 문서는 모니터별 인식 스레드에서 GetDpiForMonitor 대신 GetDpiForWindow 를 권한다. 그러나 카카오톡 창은 시스템 인식이라
@@ -280,7 +287,7 @@ function Get-DefaultInputProvider {
         LastInputTick = { [KakaoWin32]::LastInputTick() }
         IdleMs        = { [KakaoWin32]::IdleMs() }
         Sleep         = { param($ms) Start-Sleep -Milliseconds $ms }
-        PostClose     = { param($h) [KakaoWin32]::PostClose($h) }
+        PostClose     = { param($h) [bool][KakaoWin32]::PostClose($h) }
     }
 }
 
@@ -390,6 +397,16 @@ function Get-KakaoWindows {
             Rect        = [pscustomobject]@{ Left = $r[0]; Top = $r[1]; Right = $r[2]; Bottom = $r[3] }
         }
     }
+    return $found
+}
+
+# 화면의 모든 최상위 창 번호(숨은 창 포함, 프로세스로 걸러내지 않음). 창이 정말 사라졌는지 확인하는 데만 쓴다. 읽기 전용.
+# 열거나 프로세스 목록 읽기가 실패하면 던진다(빈 목록을 돌려주지 않는다). 카카오톡 프로세스가 하나도 없는 것은 실패가 아니다.
+function Get-KakaoWindowHandlesStrict {
+    $ErrorActionPreference = 'Stop'
+    # 프로세스 이름으로 걸러내지 않는다: 닫힘 판정은 대상 창 번호 두 개가 목록에 있는지를 직접 보는 것이므로, 프로세스 목록 스냅샷에 기대지 않는다.
+    $found = @()
+    foreach ($h in [KakaoWin32]::TopLevelWindowsStrict()) { $found += [pscustomobject]@{ Hwnd = [long]$h } }
     return $found
 }
 

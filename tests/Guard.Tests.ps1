@@ -316,6 +316,20 @@ Describe 'Guard: Close-KakaoWindow' {
     }
 }
 
+Describe 'Guard: Close-KakaoWindow 닫기 요청이 전달되지 않음' {
+    It 'PostClose that returns an explicit false is a stop (guard.closeFailed, exit 2); true and "nothing returned" are still fine' {
+        $base = @{ ProcessName = { 'KakaoTalk' }; Title = { '비밀방' } }
+        $bad = $base.Clone(); $bad.PostClose = { $false }
+        $e = Get-ThrownError { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $bad }
+        $e.ExitCode | Should Be 2
+        [string]$e.Data['kitReason'] | Should Be 'guard.closeFailed'
+        $ok = $base.Clone(); $ok.PostClose = { $true }
+        { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $ok } | Should Not Throw
+        $none = $base.Clone(); $none.PostClose = { }
+        { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $none } | Should Not Throw
+    }
+}
+
 Describe 'Guard: 사용자 간섭' {
     It 'lets two kit inputs follow each other when nobody else touched anything' {
         $f = New-FakeProvider
@@ -696,5 +710,32 @@ Describe 'Guard: Esc 는 메인 창 제목일 때만 (검색을 닫는 용도)' 
         foreach ($combo in @(@(0x11, 0x41), @(0x2E), @(0x08), @(0x11, 0x31), @(0x1B, 0x1B), @(0x11, 0x1B))) {
             [KakaoWin32]::SendCombo(0, '카카오톡', [byte[]]$combo, 0) | Should Be 6
         }
+    }
+}
+
+Describe 'Guard: Close-KakaoWindow PreClose (방 재순환 전용 최종 확인)' {
+    It 'PreClose runs after the name and title lookups and right before the close request; anything but a single true sends no request' {
+        foreach ($case in @(@{ V = { $true }; Posts = 1 }, @{ V = { $false }; Posts = 0 }, @{ V = { 1 }; Posts = 0 }, @{ V = { 'true' }; Posts = 0 }, @{ V = { }; Posts = 0 }, @{ V = { $true; $true }; Posts = 0 }, @{ V = { throw 'x' }; Posts = 0 })) {
+            $script:pcOrder = New-Object System.Collections.ArrayList
+            $script:pcV = $case.V
+            $prov = @{
+                ProcessName = { param($h) [void]$script:pcOrder.Add('name'); 'KakaoTalk' }
+                Title = { param($h) [void]$script:pcOrder.Add('title'); '비밀방' }
+                PostClose = { param($h) [void]$script:pcOrder.Add('post'); $true }
+            }
+            $pre = { [void]$script:pcOrder.Add('pre'); & $script:pcV }
+            $e = $null
+            try { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $prov -PreClose $pre } catch { $e = $_.Exception }
+            @($script:pcOrder | Where-Object { $_ -eq 'post' }).Count | Should Be $case.Posts
+            if ($case.Posts -eq 1) { $e | Should BeNullOrEmpty; ($script:pcOrder -join ',') | Should Be 'name,title,pre,post' }
+            else { $e.ExitCode | Should Be 2; [string]$e.Data['kitReason'] | Should Be 'guard.closeFailed'; ($script:pcOrder -join ',') | Should Be 'name,title,pre' }
+        }
+    }
+
+    It 'without PreClose the close path is unchanged (name, title, then the request)' {
+        $script:pcOrder = New-Object System.Collections.ArrayList
+        $prov = @{ ProcessName = { param($h) [void]$script:pcOrder.Add('name'); 'KakaoTalk' }; Title = { param($h) [void]$script:pcOrder.Add('title'); '비밀방' }; PostClose = { param($h) [void]$script:pcOrder.Add('post'); $true } }
+        Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $prov
+        ($script:pcOrder -join ',') | Should Be 'name,title,post'
     }
 }

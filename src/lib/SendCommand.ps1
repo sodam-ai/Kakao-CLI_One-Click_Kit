@@ -256,6 +256,7 @@ $script:SendAfterAttemptCauseMap = @{
     'guard.cursorMoved'        = 'raw'
     'guard.sendFailed'         = 'raw'
     'guard.closeNotKakao'      = 'raw'
+    'guard.closeFailed'        = 'raw'
     'room.mainNotFound'        = 'raw'
     'room.ambiguousWindows'    = 'raw'
     'room.ocrUnavailable'      = 'raw'

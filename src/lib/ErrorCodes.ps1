@@ -120,6 +120,7 @@ $script:KitErrorRows = @(
     'focus.required|focus.required|8|same|focusKakao|카카오톡 창을 한 번 클릭한 뒤 같은 명령을 다시 실행'
     'send.focusRequired|focus.required|8|never|focusKakao|카카오톡에서 직접 확인'
     'guard.closeNotKakao|guard.blocked|2|never|-|-'
+    'guard.closeFailed|guard.blocked|2|never|-|-'
     'guard.cursorMoved|guard.blocked|2|never|-|-'
     'guard.keyNotAllowed|guard.blocked|2|never|-|-'
     'guard.keyNotAllowedNative|guard.blocked|2|never|-|-'
@@ -158,7 +159,7 @@ $script:KitNoNextReasons['room.unknownScreen'] = '사람이 카카오톡 메인 
 $script:KitNoNextReasons['room.searchNotOpened'] = '사람이 카카오톡 화면을 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'
 $script:KitNoNextReasons['export.stopped'] = '멈춘 원인이 화면 상태라 사람이 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'
 $script:KitNoNextReasons['send.resolve.changed'] = '사람이 방을 다시 확인해야 하며, 확인 뒤의 명령은 문구가 말한 그 명령 그대로다.'
-foreach ($k in 'guard.clickCovered', 'guard.clickRange', 'guard.clickWaitTimeout', 'guard.closeNotKakao', 'guard.cursorMoved', 'guard.keyNotAllowed', 'guard.keyNotAllowedNative', 'guard.keysHeld', 'guard.noBaseline', 'guard.noExpectedTitle', 'guard.notForeground', 'guard.processMismatch', 'guard.titleMismatch', 'guard.userBusy', 'guard.userInterference') {
+foreach ($k in 'guard.clickCovered', 'guard.clickRange', 'guard.clickWaitTimeout', 'guard.closeNotKakao', 'guard.closeFailed', 'guard.cursorMoved', 'guard.keyNotAllowed', 'guard.keyNotAllowedNative', 'guard.keysHeld', 'guard.noBaseline', 'guard.noExpectedTitle', 'guard.notForeground', 'guard.processMismatch', 'guard.titleMismatch', 'guard.userBusy', 'guard.userInterference') {
     $script:KitNoNextReasons[$k] = '안전장치 멈춤은 사람이 손을 떼고 창을 정리하는 것이 먼저다(공용 꼬리로 안내).'
 }
 foreach ($k in 'clip.busy', 'clip.nonText', 'clip.restoreFailed', 'clip.setFailed') {

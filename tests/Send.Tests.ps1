@@ -1283,6 +1283,7 @@ Describe 'Send: 입력란을 읽어서 초안이 보이면 멈춘다 (UI 자동�
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '사람방' -NoDraft $false), (New-TestRoom 'AI방' -AiSend $true -NoDraft $true))
             $minutes = 0
+            $script:caseNo = 0
             foreach ($case in @(@('human', '사람방'), @('ai', 'AI방'))) {
                 $f = New-FakeSendProvider
                 $f.Now = $f.Now.AddMinutes($minutes); $minutes += 5
@@ -2734,5 +2735,603 @@ Describe 'Send 상태 손상 방어와 입력·해제 경계 시험 (K-088)' {
             $caughtRes.ExitCode | Should Be 1
             [string]$caughtRes.Data['kitReason'] | Should BeExactly 'send.resolveArgInvalid'
         }
+    }
+}
+
+
+# 방 재순환(기준 내보내기가 남긴 완료 창): 가짜 창 모형. 메인 창 10, 첫 방 창 20, 다시 연 방 창 30, 완료 창 500(방 창 20 소유). 시계는 쉼으로만 흐른다.
+# 닫기(CloseRoom)가 통하면 방 창과 그 소유 완료 창이 함께 사라진다(실제 카카오톡에서 눈으로 확인한 동작). 키·클릭 함정은 따로 없고, 키는 PasteEnter 호출 수로 센다.
+function New-RecycleFake {
+    param([bool]$Popup = $true, [string]$PopupTitle = '', [long]$PopupOwner = 20, [bool]$CloseWorks = $true, [bool]$ReopenByKit = $true, [bool]$SecondOpenThrows = $false, [bool]$PopupBeforeBaseline = $false, [bool]$Readers = $true, [bool]$FirstByKit = $true)
+    $f = New-FakeSendProvider
+    $f.OpenedByKit = $FirstByKit
+    $f.Verify = $true
+    $r = @{ Ms = 0; Opens = 0; Wins = (New-Object System.Collections.ArrayList); CloseWorks = $CloseWorks
+        # 숨은 창(보이는 목록에는 없지만 전체 목록에는 있음), 전체 목록 읽기 실패, 사람 손, 프로세스 번호·맨 앞 창의 호출 횟수, 닫은 뒤 시계 점프를 시험이 정한다.
+        Hidden = (New-Object System.Collections.ArrayList); AllThrows = $false; AllThrowsAfterClose = $false; HideOnClose = $false; Touched = $false
+        PidCalls = 0; PidFlipAt = 0; PidFirstThrows = $false; FrontCalls = 0; FrontChangeAt = 0; JumpOnClose = 0; PopupHiddenFromAll = $false; AllCalls = 0; AllThrowsFrom = 0; GoneAtMs = 0; PopNotVisible = $false }
+    [void]$r.Wins.Add([long]10)
+    $f.R = $r
+    $f.Provider.OpenRoom = { param($name, $caller)
+        $r.Opens++
+        [void]$f.Calls.Add(('Open:{0}:{1}' -f $name, $caller))
+        if ($r.Opens -eq 2 -and $SecondOpenThrows) { throw (New-Object KakaoKitException -ArgumentList @('open timeout', 3)) }
+        $h = if ($r.Opens -eq 1) { 20 } else { 30 }
+        [void]$r.Wins.Add([long]$h)
+        if ($r.Opens -eq 1 -and $PopupBeforeBaseline) { [void]$r.Wins.Add([long]500) }
+        [pscustomobject]@{ Hwnd = $h; Title = $name; OpenedByKit = $(if ($r.Opens -eq 1) { $FirstByKit } else { $ReopenByKit }) } }.GetNewClosure()
+    $f.Provider.CloseRoom = { param($opened)
+        [void]$f.Calls.Add(('Close:{0}' -f $opened.Hwnd))
+        if ($f.CloseThrows) { throw 'close failed' }
+        if ($r.JumpOnClose -gt 0) { $r.Ms += $r.JumpOnClose }
+        if ($r.AllThrowsAfterClose) { $r.AllThrows = $true }
+        if ($r.HideOnClose) { $r.Wins.Remove([long]$opened.Hwnd); [void]$r.Hidden.Add([long]$opened.Hwnd); return }
+        if ($r.CloseWorks) { $r.Wins.Remove([long]$opened.Hwnd); if ([long]$opened.Hwnd -eq 20) { $r.Wins.Remove([long]500) } } }.GetNewClosure()
+    $f.OnBaseline = { if ($Popup -and -not $PopupBeforeBaseline) { [void]$r.Wins.Add([long]500) } }.GetNewClosure()
+    $f.Provider.NewKeyTimer = { [void]$f.Calls.Add('KeyTimer'); [pscustomobject]@{ Elapsed = [timespan]::Zero } }.GetNewClosure()
+    if ($Readers) {
+        $f.Provider.Windows = { @($r.Wins | Where-Object { -not ($r.PopNotVisible -and $_ -eq 500) } | ForEach-Object { [pscustomobject]@{ Hwnd = [long]$_; Title = $(if ($_ -eq 20 -or $_ -eq 30) { '테스트방' } else { '' }) } }) }.GetNewClosure()
+        $f.Provider.AllWindows = { $r.AllCalls++; if ($r.AllThrows -or ($r.AllThrowsFrom -gt 0 -and $r.AllCalls -ge $r.AllThrowsFrom)) { throw 'enum failed' }; if ($r.GoneAtMs -gt 0 -and $r.Ms -ge $r.GoneAtMs) { $r.Wins.Remove([long]20); $r.Wins.Remove([long]500) }; @(@($r.Wins) + @($r.Hidden) | Where-Object { -not ($r.PopupHiddenFromAll -and $_ -eq 500) } | ForEach-Object { [pscustomobject]@{ Hwnd = [long]$_ } }) }.GetNewClosure()
+        $f.Provider.InputUntouched = { [void]$f.Calls.Add('Untouched'); -not $r.Touched }.GetNewClosure()
+        $f.Provider.FrontInfo = {
+            $r.FrontCalls++
+            if ($r.Wins -contains [long]500) { if ($r.FrontChangeAt -gt 0 -and $r.FrontCalls -ge $r.FrontChangeAt) { return [pscustomobject]@{ Hwnd = [long]501; ProcessId = 100; ProcessName = 'KakaoTalk'; Class = 'EVA_Window_Dblclk'; Title = ''; Width = 300; Height = 227; Owner = $PopupOwner } }
+                return [pscustomobject]@{ Hwnd = [long]500; ProcessId = 100; ProcessName = 'KakaoTalk'; Class = 'EVA_Window_Dblclk'; Title = $PopupTitle; Width = 300; Height = 227; Owner = $PopupOwner } }
+            $room = if ($r.Wins -contains [long]30) { 30 } else { 20 }
+            [pscustomobject]@{ Hwnd = [long]$room; ProcessId = 100; ProcessName = 'KakaoTalk'; Class = 'EVA_Window_Dblclk'; Title = '테스트방'; Width = 400; Height = 600; Owner = 0 } }.GetNewClosure()
+        $f.Provider.RoomPid = { param($h) $r.PidCalls++; if ($r.PidFirstThrows -and $r.PidCalls -eq 1) { throw 'pid unreadable' }; if ($r.PidFlipAt -gt 0 -and $r.PidCalls -ge $r.PidFlipAt) { 101 } else { 100 } }.GetNewClosure()
+        $f.Provider.MainHwnd = { [long]10 }
+        $f.Provider.NowMs = { $r.Ms }.GetNewClosure()
+        $f.Provider.Sleep = { param($ms) $r.Ms += [int]$ms }.GetNewClosure()
+    }
+    return $f
+}
+function Get-RecycleSeq($f) { return (@($f.Calls | Where-Object { $_ -match '^(Open|Baseline|Close|ReadInput|Confirm|Focus|KeyTimer|PasteEnter|Verify)' }) -join ' | ') }
+function Get-RecycleLog { return @([System.IO.File]::ReadAllLines((Join-Path (Get-KitPaths).LogsDir 'kakao.log'), [System.Text.Encoding]::UTF8)) }
+function Invoke-RecycleSend($f, [string]$Caller = 'human') {
+    Set-TestRooms @((New-TestRoom '테스트방' -AiSend $true -NoDraft $true))
+    $p = @{ Room = '테스트방'; Text = 'hi'; Yes = $true; Caller = $Caller; Provider = $f.Provider }
+    if ($Caller -eq 'ai') { $p.AttemptId = 'ai-recycle-0001' }
+    $err = $null; $res = $null
+    try { $res = Send-KakaoMessage @p } catch { $err = $_.Exception }
+    return [pscustomobject]@{ Error = $err; Result = $res }
+}
+
+Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창, K-100)' {
+    It 'a leftover completion window owned by the kit-opened room: closes that room once, reopens it, re-checks the box, then focus, timer and keys, in this order' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $o = Invoke-RecycleSend $f
+            $o.Error | Should BeNullOrEmpty
+            $o.Result.Status | Should Be 'unknown'
+            Get-RecycleSeq $f | Should Be 'Open:테스트방:human | ReadInput | Confirm:테스트방 | Baseline:테스트방 | Close:20 | Open:테스트방:human | ReadInput | Confirm:테스트방 | Focus:30:테스트방 | ReadInput | KeyTimer | PasteEnter:30:테스트방 | Verify | Close:30'
+        }
+    }
+
+    It 'the 25 second key timer starts only after the reopened room passed focus and the final box re-read (never before the recycle)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            [void](Invoke-RecycleSend $f)
+            $calls = @($f.Calls)
+            $timer = [array]::IndexOf($calls, 'KeyTimer')
+            $closeOld = [array]::IndexOf($calls, 'Close:20')
+            $focus = [array]::IndexOf($calls, 'Focus:30:테스트방')
+            $closeOld | Should BeGreaterThan -1
+            $focus | Should BeGreaterThan $closeOld
+            $timer | Should BeGreaterThan $focus
+            @($calls | Where-Object { $_ -eq 'KeyTimer' }).Count | Should Be 1
+        }
+    }
+
+    It 'recycles at most once and never closes the same room window twice (the old window is not closed again at the end)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            [void](Invoke-RecycleSend $f)
+            $f.R.Opens | Should Be 2
+            @($f.Calls | Where-Object { $_ -eq 'Close:20' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+        }
+    }
+
+    It 'the baseline list is read once, before the recycle, and the same list is handed to the check (a message that arrived in between makes it unknown, never confirmed)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $f.Baseline = @([pscustomobject]@{ Marker = 'old' })
+            $f.Verify = $false
+            $o = Invoke-RecycleSend $f
+            $o.Result.Status | Should Be 'unknown'
+            @($f.Calls | Where-Object { $_ -like 'Baseline:*' }).Count | Should Be 1
+            @($f.VerifyBaseline).Count | Should Be 1
+            @($f.VerifyBaseline)[0].Marker | Should Be 'old'
+        }
+    }
+
+    It 'a person is asked "is the box empty" again for the reopened room, and a "no" stops with no key' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            [void](Invoke-RecycleSend $f)
+            @($f.Calls | Where-Object { $_ -like 'Confirm:*' }).Count | Should Be 2
+            $f2 = New-RecycleFake
+            $f2.Now = $f.Now.AddSeconds(300)
+            $answers = New-Object System.Collections.ArrayList
+            $f2.Provider.ConfirmInputEmpty = { param($title) [void]$f2.Calls.Add(('Confirm:{0}' -f $title)); [void]$answers.Add(1); if ($answers.Count -eq 1) { $true } else { $false } }.GetNewClosure()
+            $o = Invoke-RecycleSend $f2
+            $o.Error.ExitCode | Should Be 2
+            [string]$o.Error.Data['kitReason'] | Should Be 'send.draftNotConfirmed'
+            @($f2.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            @($f2.Calls | Where-Object { $_ -like 'Focus:*' }).Count | Should Be 0
+            @($f2.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 1
+        }
+    }
+
+    It 'a draft found in the reopened room stops with no key and the reopened (kit-opened) room is closed' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $reads = New-Object System.Collections.ArrayList
+            $f.Provider.ReadInputState = { param($hwnd, $title) [void]$f.Calls.Add('ReadInput'); [void]$reads.Add(1); if ($reads.Count -eq 2) { 'draft' } else { 'empty' } }.GetNewClosure()
+            $o = Invoke-RecycleSend $f
+            [string]$o.Error.Data['kitReason'] | Should Be 'send.draftFound'
+            $o.Error.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Focus:*' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 1
+        }
+    }
+
+    It 'when the room window or its completion window is still there after the close, it stops with exit 8 and sends no message key' {
+        Use-TempHome {
+            $f = New-RecycleFake -CloseWorks $false
+            $o = Invoke-RecycleSend $f
+            $o.Error.ExitCode | Should Be 8
+            [string]$o.Error.Data['kitFocusSite'] | Should Be 'send-recycle'
+            [string]$o.Error.Data['kitPopupEnd'] | Should Be 'stillOpen'
+            $f.R.Opens | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+            $f.R.Ms | Should BeGreaterThan 4999
+        }
+    }
+
+    It 'a close that throws is the same as a window that did not go away: exit 8, no message key, no second open' {
+        Use-TempHome {
+            $f = New-RecycleFake -CloseWorks $false
+            $f.CloseThrows = $true
+            $o = Invoke-RecycleSend $f
+            $o.Error.ExitCode | Should Be 8
+            $f.R.Opens | Should Be 1
+            [string]$o.Error.Data['kitPopupEnd'] | Should Be 'closeFailed'
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'when opening again fails it stops with exit 8 (openFailed), sends no message key, and does not touch any other window' {
+        Use-TempHome {
+            $f = New-RecycleFake -SecondOpenThrows $true
+            $o = Invoke-RecycleSend $f
+            $o.Error.ExitCode | Should Be 8
+            [string]$o.Error.Data['kitPopupEnd'] | Should Be 'openFailed'
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+        }
+    }
+
+    It 'if the reopened window turns out not to be opened by the kit, it is not closed and no key is sent (already-open stop)' {
+        Use-TempHome {
+            $f = New-RecycleFake -ReopenByKit $false
+            $o = Invoke-RecycleSend $f
+            [string]$o.Error.Data['kitReason'] | Should Be 'send.alreadyOpen'
+            $o.Error.ExitCode | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 0
+        }
+    }
+
+    It 'a room that a person had already opened is never recycled (it is not closed; the send stops with no key as before)' {
+        Use-TempHome {
+            $f = New-RecycleFake -FirstByKit $false
+            $o = Invoke-RecycleSend $f
+            [string]$o.Error.Data['kitReason'] | Should Be 'send.alreadyOpen'
+            $f.R.Opens | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'Close:*' -or $_ -like 'Baseline:*' -or $_ -like 'PasteEnter:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'no recycle when there is no completion window in front: the normal path with one open and one final close' {
+        Use-TempHome {
+            $f = New-RecycleFake -Popup $false
+            $o = Invoke-RecycleSend $f
+            $o.Result.Status | Should Be 'confirmed'
+            $f.R.Opens | Should Be 1
+            Get-RecycleSeq $f | Should Be 'Open:테스트방:human | ReadInput | Confirm:테스트방 | Baseline:테스트방 | Focus:20:테스트방 | ReadInput | KeyTimer | PasteEnter:20:테스트방 | Verify | Close:20'
+        }
+    }
+
+    It 'no recycle for a small window that is not a fresh one owned by this room: other owner, owned by the main window, no owner, a title, already there before the baseline' {
+        Use-TempHome {
+            foreach ($case in @(
+                    @{ Owner = 99 }, @{ Owner = 10 }, @{ Owner = 0 }, @{ Title = '알림' }, @{ Before = $true })) {
+                $owner = if ($case.ContainsKey('Owner')) { [long]$case.Owner } else { [long]20 }
+                $title = if ($case.ContainsKey('Title')) { [string]$case.Title } else { '' }
+                $before = $case.ContainsKey('Before')
+                $f = New-RecycleFake -PopupOwner $owner -PopupTitle $title -PopupBeforeBaseline $before
+                $script:caseNo++
+                $f.Now = ([datetime]::SpecifyKind([datetime]'2026-11-13T09:00:00', [System.DateTimeKind]::Utc)).AddSeconds(300 * $script:caseNo)
+                # 앞에 방 창이 없는 이 모형에서 입력란 확인은 popup 이 맨 앞이라 실패할 수 있다: 여기서는 재순환이 없었는지(열기 1번, 키 0)만 본다.
+                $f.Provider.FocusInput = { param($hwnd, $t) [void]$f.Calls.Add(('Focus:{0}:{1}' -f $hwnd, $t)) }.GetNewClosure()
+                [void](Invoke-RecycleSend $f)
+                $f.R.Opens | Should Be 1
+                @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            }
+        }
+    }
+
+    It 'a provider without the window readers keeps the old behaviour (no recycle)' {
+        Use-TempHome {
+            $f = New-RecycleFake -Readers $false
+            $o = Invoke-RecycleSend $f
+            $o.Result.Status | Should Be 'confirmed'
+            $f.R.Opens | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+        }
+    }
+
+    It 'the key calls are unchanged by a recycle: exactly one paste call, the same one a normal send makes, and none before the final check' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            [void](Invoke-RecycleSend $f)
+            $keyCalls = @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' })
+            $keyCalls.Count | Should Be 1
+            @($f.Bodies).Count | Should Be 1
+            $f.Bodies[0] | Should Be 'hi'
+        }
+    }
+
+    It 'the log keeps only the attempt, the result and the milliseconds for the recycle (no room name, no title, no text)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            [void](Invoke-RecycleSend $f)
+            $lines = @(Get-RecycleLog | Where-Object { $_ -match 'recycle' })
+            $lines.Count | Should Be 2
+            @($lines | Where-Object { $_ -match 'recycle start' }).Count | Should Be 1
+            @($lines | Where-Object { $_ -match 'recycle result=ok ms=\d+' }).Count | Should Be 1
+            @($lines | Where-Object { $_ -match '테스트방|hi' }).Count | Should Be 0
+        }
+    }
+
+    It 'the stop log names the result (stillOpen) and the site, still without the room name' {
+        Use-TempHome {
+            $f = New-RecycleFake -CloseWorks $false
+            [void](Invoke-RecycleSend $f)
+            $log = Get-RecycleLog
+            @($log | Where-Object { $_ -match 'recycle result=stillOpen ms=\d+' }).Count | Should Be 1
+            @($log | Where-Object { $_ -match 'stopped exit=8 .*site=send-recycle.*end=stillOpen' }).Count | Should Be 1
+            @($log | Where-Object { $_ -match 'recycle' -and (($_ -split ' \| ')[4]) -match '테스트방' }).Count | Should Be 0
+            @($log | Where-Object { $_ -match 'recycle result' -and $_ -match '테스트방' }).Count | Should Be 0
+        }
+    }
+
+    It 'the AI caller recycles the same way (same checks; the box is known to be draft-free)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $o = Invoke-RecycleSend $f 'ai'
+            $o.Result.Status | Should Be 'unknown'
+            $f.R.Opens | Should Be 2
+            @($f.Calls | Where-Object { $_ -like 'Confirm:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'a real input-focus stop through Send (popup stays 30 s) writes site, tries, popup, size, owner, roomEnabled, popupMs, raised and end on the single stop log line, with no room name or title in the reason' {
+        Use-TempHome {
+            . (Join-Path $kitLibDir 'Foreground.ps1')
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $script:pc = @{ Ms = 0; Raises = 0 }
+            $script:popupWin = [pscustomobject]@{ Hwnd = [long]500; ProcessId = 100; ProcessName = 'KakaoTalk'; Class = 'EVA_Window_Dblclk'; Title = ''; Width = 300; Height = 227; Owner = [long]20 }
+            $script:focusProv = @{
+                Raise          = { param($hwnd, $title) $script:pc.Raises++; $false }
+                WaitForeground = { param($hwnd) }
+                WaitIdle       = { }
+                HasFocus       = { param($hwnd) $false }
+                FrontInfo      = { $script:popupWin }
+                RoomPid        = { param($hwnd) 100 }
+                MainHwnd       = { [long]10 }
+                RoomEnabled    = { param($hwnd) $false }
+                NowMs          = { [long]$script:pc.Ms }
+                Sleep          = { param($ms) $script:pc.Ms += [int]$ms }
+            }
+            $f = New-FakeSendProvider
+            $f.Provider.FocusInput = { param($hwnd, $title) [void](Confirm-InputFocus -Hwnd ([long]$hwnd) -Title $title -Provider $script:focusProv) }
+            $script:KitNonInteractive = $true
+            try { $e = Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '테스트방' -Text 'hi' -Yes $true -AttemptId 'popup-log-1' -Provider $f.Provider } }
+            finally { $script:KitNonInteractive = $false }
+            $e.ExitCode | Should Be 8
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+            $line = @(Get-RecycleLog | Where-Object { $_ -match 'stopped exit=8' })
+            $line.Count | Should Be 1
+            $line[0] | Should Match 'reason=send\.focusRequired site=input-focus-popup tries=3 popup=EVA_Window_Dblclk size=300x227 owner=room roomEnabled=0 popupMs=\d+ raised=0 end=timeout'
+            ($line[0] -split 'stopped exit=8', 2)[1] | Should Not Match '테스트방'
+        }
+    }
+
+    It 'before the close, an uncertain old room stops with exit 8, sends no key, and no close request at all goes to it (not from the recycle, not from the final cleanup)' {
+        Use-TempHome {
+            $cases = @(
+                @{ Name = 'pid changed'; Set = { param($r) $r.PidFlipAt = 3 } },
+                @{ Name = 'pid unreadable at binding'; Set = { param($r) $r.PidFirstThrows = $true } },
+                @{ Name = 'hand on the input'; Set = { param($r) $r.Touched = $true } },
+                @{ Name = 'window list unreadable'; Set = { param($r) $r.AllThrowsFrom = 2 } },
+                @{ Name = 'completion window not in the full list'; Set = { param($r) $r.PopupHiddenFromAll = $true } }
+            )
+            $i = 0
+            foreach ($c in $cases) {
+                $i++
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                & $c.Set $f.R
+                $o = Invoke-RecycleSend $f
+                $o.Error.ExitCode | Should Be 8
+                [string]$o.Error.Data['kitPopupEnd'] | Should Be 'unsafe'
+                $f.R.Opens | Should Be 1
+                @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+                # 거절한 경로는 닫기 요청을 한 번도 보내지 않는다(마지막 정리도 같은 방을 닫지 않는다).
+                @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'a completion window that changed in front just before the close stops with exit 8 and no key (the recycle never closes on a different picture)' {
+        Use-TempHome {
+            $unsafe = 0
+            foreach ($n in 1..14) {
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $n)
+                $f.R.FrontChangeAt = $n
+                $o = Invoke-RecycleSend $f
+                @($f.Calls | Where-Object { $_ -eq 'Close:20' }).Count | Should BeLessThan 2
+                @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should BeLessThan 2
+                if ($f.R.Opens -eq 1 -and $null -ne $o.Error -and [string]$o.Error.Data['kitPopupEnd'] -eq 'unsafe') {
+                    $unsafe++
+                    $o.Error.ExitCode | Should Be 8
+                    @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+                }
+            }
+            $unsafe | Should BeGreaterThan 0
+        }
+    }
+
+    It 'a close request that fails is sent once: no polling, no reopen, and the final cleanup does not send a second close to the old window' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $f.CloseThrows = $true
+            $o = Invoke-RecycleSend $f
+            $o.Error.ExitCode | Should Be 8
+            @($f.Calls | Where-Object { $_ -eq 'Close:20' }).Count | Should Be 1
+            $f.R.Opens | Should Be 1
+            $f.R.Ms | Should BeLessThan 100
+        }
+    }
+
+    It 'a window that is only hidden after the close, a failed window enumeration, or a close that finished after the deadline is NOT "both closed": exit 8, no reopen, no second close' {
+        Use-TempHome {
+            $cases = @(
+                @{ Name = 'hidden'; Set = { param($r) $r.HideOnClose = $true } },
+                @{ Name = 'enumeration fails'; Set = { param($r) $r.AllThrowsAfterClose = $true } },
+                @{ Name = 'late'; Set = { param($r) $r.JumpOnClose = 600000 } }
+            )
+            $i = 0
+            foreach ($c in $cases) {
+                $i++
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                & $c.Set $f.R
+                $o = Invoke-RecycleSend $f
+                $o.Error.ExitCode | Should Be 8
+                [string]$o.Error.Data['kitPopupEnd'] | Should Be 'stillOpen'
+                $f.R.Opens | Should Be 1
+                @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+                @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'after a recycle the sent message is never confirmed, even when the real comparison sees exactly one new matching message (a person cannot tell where a new message came from)' {
+        Use-TempHome {
+            $script:rcOld = [pscustomobject]@{ Timestamp = [datetime]'2026-11-13 08:00:00'; Sender = 'me'; Text = 'old' }
+            $i = 0
+            foreach ($extra in 0, 1) {
+                $i++
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                $f.Baseline = @($script:rcOld)
+                $script:rcF = $f
+                $script:rcExtra = $extra
+                # 가짜 내보내기가 돌려주는 "보낸 뒤 목록": 낡은 글 + 같은 분의 같은 글 1개(extra=1 은 키를 보내지 못했는데 다른 기기의 같은 글이 있는 경우와 겉모습이 같다).
+                $f.Provider.VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline)
+                    [void]$script:rcF.Calls.Add('Verify')
+                    $script:rcAfter = @($script:rcOld, ([pscustomobject]@{ Timestamp = $sentAt; Sender = 'me'; Text = $text }))
+                    $exp = { param($r, $s) $script:rcAfter }
+                    Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $true -Export $exp -Baseline $baseline
+                }
+                $o = Invoke-RecycleSend $f
+                $o.Error | Should BeNullOrEmpty
+                $f.R.Opens | Should Be 2
+                @($f.Calls | Where-Object { $_ -eq 'Verify' }).Count | Should Be 1
+                $o.Result.Status | Should Be 'unknown'
+            }
+        }
+    }
+
+    It 'the same real comparison without a recycle still confirms (the stricter rule is only for a recycled send), and one extra same-minute same-text message makes it unknown' {
+        Use-TempHome {
+            $script:rcOld = [pscustomobject]@{ Timestamp = [datetime]'2026-11-13 08:00:00'; Sender = 'me'; Text = 'old' }
+            $i = 0
+            foreach ($extra in 0, 1) {
+                $i++
+                $f = New-RecycleFake -Popup $false
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                $f.Baseline = @($script:rcOld)
+                $script:rcF = $f
+                $script:rcExtra = $extra
+                $f.Provider.VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline)
+                    [void]$script:rcF.Calls.Add('Verify')
+                    $mk = { param($ts, $tx) [pscustomobject]@{ Timestamp = $ts; Sender = 'me'; Text = $tx } }
+                    $list = @($script:rcOld, (& $mk $sentAt $text))
+                    if ($script:rcExtra -eq 1) { $list = @($script:rcOld, (& $mk $sentAt $text), (& $mk $sentAt $text)) }
+                    $script:rcAfter = $list
+                    $exp = { param($r, $s) $script:rcAfter }
+                    Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $true -Export $exp -Baseline $baseline
+                }
+                $o = Invoke-RecycleSend $f
+                $f.R.Opens | Should Be 1
+                $o.Result.Status | Should Be $(if ($extra -eq 0) { 'confirmed' } else { 'unknown' })
+            }
+        }
+    }
+
+    It 'a box that was empty before the recycle but is only "unknown" after the reopen stops with no key (draftRecheck); the reopened room is closed once' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $reads = New-Object System.Collections.ArrayList
+            $f.Provider.ReadInputState = { param($hwnd, $title) [void]$f.Calls.Add('ReadInput'); [void]$reads.Add(1); if ($reads.Count -eq 1) { 'empty' } else { 'unknown' } }.GetNewClosure()
+            $o = Invoke-RecycleSend $f
+            $o.Error.ExitCode | Should Be 2
+            [string]$o.Error.Data['kitReason'] | Should Be 'send.draftRecheck'
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+            @($f.Calls | Where-Object { $_ -eq 'Close:20' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 1
+        }
+    }
+
+    It 'source: the "gone" check reads the full window list (hidden windows included) and treats an enumeration failure as a failure; the real provider uses it' {
+        $win = Get-Content -Raw -Encoding UTF8 (Join-Path (Split-Path -Parent $here) 'src\lib\Win32.ps1')
+        $win | Should Match 'TopLevelWindowsStrict'
+        $win | Should Match 'function Get-KakaoWindowHandlesStrict'
+        $win | Should Match 'InvalidOperationException'
+        $snd = Get-Content -Raw -Encoding UTF8 (Join-Path (Split-Path -Parent $here) 'src\lib\Send.ps1')
+        $snd | Should Match 'AllWindows\s*=\s*\{\s*Get-KakaoWindowHandlesStrict'
+        $snd | Should Match 'function Get-SendRecycleCloseBlocker'
+    }
+
+    It 'a close request that the system did not accept (PostClose returned false) is closeFailed: no wait, no reopen, no second close' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $script:rcF = $f
+            $f.Provider.CloseRoom = { param($opened)
+                [void]$script:rcF.Calls.Add(('Close:{0}' -f $opened.Hwnd))
+                $guard = @{ ProcessName = { 'KakaoTalk' }; Title = { '테스트방' }; PostClose = { $false } }
+                $room = @{ CloseWindow = { param($h, $ti) Close-KakaoWindow -Hwnd $h -ExpectedTitle $ti -Provider $guard } }
+                [void](Close-KitOpenedWindow -Opened $opened -Provider $room)
+            }
+            $o = Invoke-RecycleSend $f
+            $o.Error.ExitCode | Should Be 8
+            [string]$o.Error.Data['kitPopupEnd'] | Should Be 'closeFailed'
+            $f.R.Opens | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+            $f.R.Ms | Should BeLessThan 100
+        }
+    }
+
+    It 'a window still there at the 5 second line: the kit sleeps only the time that is left, looks once more at the deadline, and a window gone exactly then still counts; one moment later it does not' {
+        Use-TempHome {
+            $f = New-RecycleFake -CloseWorks $false
+            $f.R.JumpOnClose = 4900
+            $sleeps = New-Object System.Collections.ArrayList
+            $script:rcSleeps = $sleeps
+            $script:rcR = $f.R
+            $f.Provider.Sleep = { param($ms) [void]$script:rcSleeps.Add([int]$ms); $script:rcR.Ms += [int]$ms }
+            $f.R.GoneAtMs = 5000
+            $o = Invoke-RecycleSend $f
+            $o.Error | Should BeNullOrEmpty
+            $f.R.Opens | Should Be 2
+            @($sleeps | Where-Object { $_ -gt 100 }).Count | Should BeLessThan 99
+            ($sleeps | Select-Object -Last 1) | Should Be 100
+
+            $g = New-RecycleFake -CloseWorks $false
+            $g.Now = $g.Now.AddSeconds(300)
+            $g.R.JumpOnClose = 4900
+            $g.R.GoneAtMs = 5001
+            $o2 = Invoke-RecycleSend $g
+            $o2.Error.ExitCode | Should Be 8
+            [string]$o2.Error.Data['kitPopupEnd'] | Should Be 'stillOpen'
+            $g.R.Opens | Should Be 1
+            $g.R.Ms | Should Be 5000
+        }
+    }
+
+    It 'the window list taken before the baseline export is the strict full list: a hidden window that was already there is not a new completion window, and a failed list read means no recycle' {
+        Use-TempHome {
+            $f = New-RecycleFake -PopupBeforeBaseline $true
+            $f.R.PopNotVisible = $true
+            $o = Invoke-RecycleSend $f
+            $f.R.Opens | Should Be 1
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should BeLessThan 2
+
+            $g = New-RecycleFake
+            $g.Now = $g.Now.AddSeconds(300)
+            $g.R.AllThrowsFrom = 1
+            $o2 = Invoke-RecycleSend $g
+            $g.R.Opens | Should Be 1
+            # 재순환 없이 기존 순서 그대로다: 방 한 번 열기, 닫기는 마지막 정리의 한 번뿐.
+            @($g.Calls | Where-Object { $_ -like 'Open:*' }).Count | Should Be 1
+            (@($g.Calls | Where-Object { $_ -like 'Close:*' }) -join ',') | Should Be 'Close:20'
+            (@($g.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Close:*' })[0]) | Should Match '^PasteEnter'
+        }
+    }
+
+    It 'the last guard runs right before the close request, after the name and title lookups: a hand, a front change or a different process that shows up during those lookups sends no close request (exit 8, unsafe)' {
+        Use-TempHome {
+            $cases = @(
+                @{ Name = 'hand'; Hook = { $script:rcR.Touched = $true } },
+                @{ Name = 'front changed'; Hook = { $script:rcR.FrontChangeAt = 1 } },
+                @{ Name = 'process changed'; Hook = { $script:rcR.PidFlipAt = 1 } },
+                @{ Name = 'none (control)'; Hook = { } }
+            )
+            $i = 0
+            foreach ($c in $cases) {
+                $i++
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                $script:rcF = $f; $script:rcR = $f.R
+                $script:rcHook = $c.Hook; $script:rcFired = $false
+                $script:rcPosts = New-Object System.Collections.ArrayList
+                $script:rcGuard = @{
+                    ProcessName = { param($h) if (-not $script:rcFired) { $script:rcFired = $true; & $script:rcHook }; 'KakaoTalk' }
+                    Title = { param($h) '테스트방' }
+                    PostClose = { param($h) [void]$script:rcPosts.Add([long]$h); $script:rcR.Wins.Remove([long]$h); if ([long]$h -eq 20) { $script:rcR.Wins.Remove([long]500) }; $true }
+                }
+                $script:rcRoom = @{ CloseWindow = { param($h, $ti, $pre)
+                    if ($null -ne $pre) { Close-KakaoWindow -Hwnd $h -ExpectedTitle $ti -Provider $script:rcGuard -PreClose $pre }
+                    else { Close-KakaoWindow -Hwnd $h -ExpectedTitle $ti -Provider $script:rcGuard } } }
+                $f.Provider.CloseRoom = { param($opened, $preClose)
+                    if ($null -ne $preClose) { [void](Close-KitOpenedWindow -Opened $opened -Provider $script:rcRoom -PreClose $preClose) }
+                    else { [void](Close-KitOpenedWindow -Opened $opened -Provider $script:rcRoom) } }
+                $o = Invoke-RecycleSend $f
+                if ($c.Name -like 'none*') {
+                    $o.Error | Should BeNullOrEmpty
+                    $f.R.Opens | Should Be 2
+                    @($script:rcPosts | Where-Object { $_ -eq 20 }).Count | Should Be 1
+                }
+                else {
+                    $o.Error.ExitCode | Should Be 8
+                    [string]$o.Error.Data['kitPopupEnd'] | Should Be 'unsafe'
+                    @($script:rcPosts).Count | Should Be 0
+                    $f.R.Opens | Should Be 1
+                    @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+                }
+            }
+        }
+    }
+
+    It 'source: the recycle adds no key, click, close request or window API of its own (only the existing close and open paths)' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Send.ps1'))
+        $start = $text.IndexOf('function Invoke-KitRoomRecycleOnce')
+        $end = $text.IndexOf('# 방 창을 앞으로 올리고 입력란에 키보드 포커스가 있는지', $start)
+        $body = $text.Substring($start, $end - $start)
+        $body | Should Not Match 'Send-KeyCombo|Close-KakaoWindow|PostClose|SendInput|mouse_event|Invoke-RelClick|Set-KakaoWindowFront'
+        $body | Should Match '\$Provider\.CloseRoom'
+        # 닫기 호출은 이 함수 안 한 곳뿐이다.
+        ([regex]::Matches($body, '\$Provider\.CloseRoom')).Count | Should Be 1
+        $body | Should Match '\$Provider\.OpenRoom'
     }
 }

@@ -28,6 +28,7 @@ function Get-KitWarningEntries { return @($script:KitWarningEntries) }
 function Clear-KitWarnings { $script:KitWarnings = @(); $script:KitWarningEntries = @() }
 
 # 한 줄을 깨뜨리는 문자(줄바꿈, 구분자 |)를 없애고 길이를 자른다. 긴 글이 통째로 남지 않게 하는 안전망.
+# 결과 칸은 240자까지 남긴다(다른 칸은 120자): 멈춤 줄(stopped exit=… reason=… site=… popup=… owner=… popupMs=… end=…)이 120자에서 잘려 뒤의 popupMs·raised·end 가 빠졌던 것을 고쳤다.
 function ConvertTo-LogField {
     param([string]$Value, [int]$Max = 120)
     $s = ($Value -replace '[\r\n|]+', ' ').Trim()
@@ -67,7 +68,7 @@ function Write-KitLog {
         $file = Join-Path $dir 'kakao.log'
         Invoke-KitLogRotation -Path $file
         $time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
-        $line = '{0} | {1} | {2} | {3} | {4}' -f $time, $Level, (ConvertTo-LogField $Command), (ConvertTo-LogField $Room), (ConvertTo-LogField $Result)
+        $line = '{0} | {1} | {2} | {3} | {4}' -f $time, $Level, (ConvertTo-LogField $Command), (ConvertTo-LogField $Room), (ConvertTo-LogField $Result -Max 240)
         [System.IO.File]::AppendAllText($file, $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
         if ($newLogs) { Add-KitManifestItem -Item 'logs' -CreatedDataDir $newDataDir }
     }
