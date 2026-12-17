@@ -1,4 +1,4 @@
-﻿<a id="top"></a>
+<a id="top"></a>
 # KakaoTalk Kit (Kakao-CLI One-Click Kit)
 
 [한국어](README.md) · [English](README.en.md)
@@ -958,7 +958,7 @@ Opening a room can show a "read" mark to the other person and cannot be undone, 
 - `Esc` is sent only to the main window (title exactly `카카오톡`), and only when the search reads as open (user approval, 2026-11-15). In KakaoTalk `Esc` closes a chat window (a mistake that really happened), so the title is checked on both sides of the code (PowerShell and C#) to keep it from ever reaching a room window, and a test enforces this.
 - The ≡ menu at the top right of the window is never clicked. Inside it, "Delete all chat content" and "Leave chat room" sit right next to each other.
 - "Check" and "input" are bundled into one action, so there is no gap between checking and typing in which the window could change.
-- If any key is held down right before input, nothing is sent: a Ctrl combination sent while a person holds a key would turn into a wrong shortcut. **Only the Hangul/English key and the Hanja key are exempt.** On some keyboards and input methods those keys are read as held down even with hands off (confirmed on this PC), and blocking them would mean nothing could ever be sent. No other key has an exception.
+- If any key is held down right before input, nothing is sent: a Ctrl combination sent while a person holds a key would turn into a wrong shortcut. **Only the Hangul/English key and the Hanja key are exempt.** On some keyboards and input methods those keys are read as held down even with hands off (confirmed on this PC), and blocking them would mean nothing could ever be sent. No other key in the checked range (0x08..0xDF) has an exception.
 
 <a id="workflow"></a>
 ## 10. Workflows
@@ -1265,7 +1265,7 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 
 | Period | Main flow |
 |---|---|
-| 2026-12-17 | `v1.10.5` (pre-release to be published after the merge). The gatekeeper pressed-key check now also leaves out the Hanja key (0x19) in addition to the Hangul/English key (0x15). With hands off, this PC keeps reading only those two keys as held, which blocked `send` with `guard.keysHeld`. Every other key is still blocked, and no test was added (existing tests were updated). Tests 1308 → 1308 |
+| 2026-12-17 | `v1.10.5` (pre-release to be published after the merge). The gatekeeper pressed-key check now also leaves out the Hanja key (0x19) in addition to the Hangul/English key (0x15). With hands off (5 of 5 reads), this PC reads only those two keys as held, which blocked `send` with `guard.keysHeld`. Every other key in the checked range (0x08..0xDF) is still blocked, and no test was added (existing tests were updated). Tests 1308 → 1308 |
 | 2026-12-17 | `v1.10.4` (pre-release published). Unified unknown top-level command + `--json` to return a single `usage.unknownCommand` JSON line (exit 1, `retry: never`, with `next`), added a `--human` next hint on consented `rooms add` plain output and `rooms add --type … --human` before `rooms set … --human` (both person-only) on unallowed-room `send`, trimmed `AGENTS.md` under 8KB (7.6KB) while keeping its safety sentences, with details moved to `docs\ai\dev-guide.md`, and added 10 regression and safety-branch tests. Tests 1298 → 1308 |
 | 2026-12-17 | `v1.10.3` (pre-release published). Replaced `Add-Type -TypeDefinition` in `Errors.ps1` with an in-memory PowerShell `class` so `read --json` in `FullLanguage` environments where only folder writes are blocked returns `consent.required` (exit 5) instead of `internal.unexpected` (exit 3) (`ConstrainedLanguage` is unsupported because `ScriptBlock.Create` is blocked). Tests 1296 → 1298 |
 | 2026-12-17 | `v1.10.2` (pre-release published). Replaced post-attempt reason/warning text filtering with key-based allowlists (safe non-retry text for `clip.notSta`/`room.notAllowed`/`error.configCorrupt`, unified `export.stopped`, empty `[]` warnings in JSON, single fallback warning for unlisted keys), added verbatim `code`/`needsHuman` rule to AI guides, and updated postponed data-migration wording. Tests 1287 → 1296 |

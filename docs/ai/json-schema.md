@@ -1,4 +1,4 @@
-﻿# kakao `--json` 출력 모양
+# kakao `--json` 출력 모양
 
 AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 여기 적은 필드 목록·순서·형은 `tests\JsonSchema.Tests.ps1` 이 실제 출력과 비교합니다.
 

@@ -993,7 +993,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 </li>
 <li>"확인"과 "입력"을 한 번의 동작으로 묶어서, 확인한 뒤 입력하기 전 사이에 창이 바뀌는 틈이 없게 했습니다.
 </li>
-<li>입력 직전에 눌려 있는 키가 있으면 입력하지 않습니다. 사람이 키를 누른 채 Ctrl 조합이 나가면 엉뚱한 단축키가 되기 때문입니다. <strong>한/영 키와 한자 키만은 예외</strong>입니다. 일부 키보드·입력기에서는 손을 떼도 이 두 키가 계속 눌린 것으로 읽혀서(이 PC에서 확인), 이 키들까지 막으면 아무것도 보낼 수 없기 때문입니다. 다른 키는 예외가 없습니다.
+<li>입력 직전에 눌려 있는 키가 있으면 입력하지 않습니다. 사람이 키를 누른 채 Ctrl 조합이 나가면 엉뚱한 단축키가 되기 때문입니다. <strong>한/영 키와 한자 키만은 예외</strong>입니다. 일부 키보드·입력기에서는 손을 떼도 이 두 키가 계속 눌린 것으로 읽혀서(이 PC에서 확인), 이 키들까지 막으면 아무것도 보낼 수 없기 때문입니다. 검사 범위(0x08~0xDF)의 다른 키는 예외가 없습니다.
 </li></ul>
 <a id="workflow"></a>
 <h2>10. 워크플로우 (작업 흐름)</h2>
@@ -1273,7 +1273,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 <div class="table-wrap"><table>
 <thead><tr><th>시기</th><th>큰 흐름</th></tr></thead>
 <tbody>
-<tr><td>2026-12-17</td><td><code>v1.10.5</code>(병합 뒤 시험판 게시 예정). 문지기의 눌린 키 검사에서 한/영 키(0x15)에 더해 한자 키(0x19)도 뺐습니다. 손을 뗀 상태에서도 이 PC는 두 키만 계속 눌린 것으로 읽혀 <code>send</code>가 <code>guard.keysHeld</code>로 막혔기 때문입니다. 다른 키는 그대로 막고, 시험은 새로 늘리지 않고 기존 시험을 고쳤습니다. 시험 1308개 → 1308개</td></tr>
+<tr><td>2026-12-17</td><td><code>v1.10.5</code>(병합 뒤 시험판 게시 예정). 문지기의 눌린 키 검사에서 한/영 키(0x15)에 더해 한자 키(0x19)도 뺐습니다. 손을 뗀 뒤 5번 읽어도 이 PC는 두 키만 눌린 것으로 읽혀 <code>send</code>가 <code>guard.keysHeld</code>로 막혔기 때문입니다. 검사 범위(0x08~0xDF)의 다른 키는 그대로 막고, 시험은 새로 늘리지 않고 기존 시험을 고쳤습니다. 시험 1308개 → 1308개</td></tr>
 <tr><td>2026-12-17</td><td><code>v1.10.4</code>(시험판 게시됨). 모르는 최상위 명령 + <code>--json</code>을 <code>usage.unknownCommand</code> JSON 한 줄(종료 1·<code>retry: never</code>·<code>next</code> 포함)로 통일하고, 동의 후 <code>rooms add</code> 평문 안내에 <code>--human</code> 명령 한 줄, 미허용 방 <code>send</code> 안내에 <code>--type</code>이 든 <code>rooms add --human</code> 뒤 <code>rooms set --human</code>(모두 사람 전용) 순서를 반영했습니다. <code>AGENTS.md</code>를 8KB 이하(7.6KB)로 줄이되 안전 문장은 유지하고 상세 시험 예시는 <code>docs\ai\dev-guide.md</code>로 분리했으며, 안전·경계 시험 10건을 더했습니다. 시험 1298개 → 1308개</td></tr>
 <tr><td>2026-12-17</td><td><code>v1.10.3</code>(시험판 게시됨). <code>Errors.ps1</code>의 예외 정의를 <code>%TEMP%</code>에 쓰지 않는 메모리 <code>class</code>로 바꿔, <code>FullLanguage</code>에서 폴더 쓰기만 막힌 읽기 전용 샌드박스에서도 <code>read --json</code> 등이 <code>internal.unexpected</code>(종료 3) 대신 <code>consent.required</code>(종료 5)를 정확히 돌려주도록 개선(<code>ConstrainedLanguage</code>는 <code>ScriptBlock.Create</code> 제한으로 미지원). 시험 1296개 → 1298개</td></tr>
 <tr><td>2026-12-17</td><td><code>v1.10.2</code>(시험판 게시됨). 보내기 시도 번호 저장 뒤 원인·경고 처리를 키별 허용 목록으로 교체(<code>clip.notSta</code>·<code>room.notAllowed</code>·<code>error.configCorrupt</code> 안전 문구, <code>export.stopped</code> 통일, 경고 0개 <code>[]</code> 보장, 미등록 경고 1회 고정 출력), AI 안내서에 <code>code</code>·<code>needsHuman</code> 원문 유지 규칙 추가, 기존 자료 이전 보류 문구 정리. 시험 1287개 → 1296개</td></tr>

@@ -1,4 +1,4 @@
-﻿---
+---
 name: kakao-kit
 description: 카카오 키트 공통 스킬에서 카카오 키트 상태를 조회하고 오류가 나면 사람이 할 일을 안내합니다.
 metadata:
