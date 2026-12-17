@@ -32,6 +32,16 @@ function Get-DefaultForegroundProvider {
 function New-KitFocusRequiredError {
     param([hashtable]$Provider)
     $e = New-KitError -Key 'focus.required' -ExitCode 8
+    # 맨 앞 프로세스 이름은 한 번만 읽는다(문구와 기록이 같은 값을 쓴다).
+    $name = ''
+    if ($Provider -and $Provider.ContainsKey('FrontProcess')) {
+        try { $name = [string](& $Provider.FrontProcess) } catch { $name = '' }
+    }
+    # 맨 앞이 Windows 의 "열기" 선택 창(OpenWith)이면 안내 한 줄만 문구에 덧붙인다. 종료 코드·멈춘 이유 키·Raise·입력은 그대로다(이 창은 닫지 않는다).
+    if ($name -cmatch '\A(?i:OpenWith(\.exe)?)\z') {
+        $e = New-Object KakaoKitException -ArgumentList @(($e.Message + ' ' + (Get-Msg -Key 'focus.openWithNote')), 8)
+        $e.Data['kitReason'] = 'focus.required'
+    }
     $trace = $script:KitFocusTrace
     $script:KitFocusTrace = $null
     if ($null -ne $trace) {
@@ -43,8 +53,6 @@ function New-KitFocusRequiredError {
         }
     }
     if ($Provider -and $Provider.ContainsKey('FrontProcess')) {
-        $name = ''
-        try { $name = [string](& $Provider.FrontProcess) } catch { $name = '' }
         if ($name -cmatch '\A[A-Za-z0-9_.-]{1,40}\z') { $e.Data['kitFocusFront'] = $name } else { $e.Data['kitFocusFront'] = 'unknown' }
     }
     return $e
