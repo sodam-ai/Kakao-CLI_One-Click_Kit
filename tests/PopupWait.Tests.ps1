@@ -77,7 +77,44 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
         finally { $script:KitNonInteractive = $false }
     }
 
-    It '2: it never vanishes, so it stops with exit 8 within the 5 second limit, new site wording, zero key calls' {
+    It '1b: a small window that stays for 20 seconds and then vanishes is waited out (no key, no click, no close), and the log fields hold the waited ms and the result' {
+        try {
+            $script:KitNonInteractive = $true
+            $f = New-FakePopupProvider 20900
+            (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider -Site 'input-focus') | Should Be $false
+            $f.Waits | Should Be 1
+            Assert-NoInput $f
+            ($f.Ms -ge 20900) | Should Be $true
+            ($f.Ms -lt 30000) | Should Be $true
+            (@($f.Sleeps | Where-Object { $_ -eq 250 }).Count -ge 79) | Should Be $true
+        }
+        finally { $script:KitNonInteractive = $false }
+    }
+
+    It '1c: a small window that vanishes only after the 30 second limit still stops with exit 8, timeout, the waited ms recorded, and no key' {
+        $f = New-FakePopupProvider 31500
+        $e = Invoke-PopupRun $f
+        $e.ExitCode | Should Be 8
+        $e.Data['kitPopupEnd'] | Should BeExactly 'timeout'
+        ($e.Data['kitPopupMs'] -ge 30000) | Should Be $true
+        (Get-KitStopReason $e).Contains('popupMs=') | Should Be $true
+        $f.Waits | Should Be 0
+        Assert-NoInput $f
+    }
+
+    It '1d: another window comes to the front after 20 seconds of waiting: the wait stops at once with front-changed and the waited ms are recorded' {
+        $f = New-FakePopupProvider
+        $f.FrontFn = { if ($f.Ms -ge 900 + 20000) { return (New-FakeWin 600 777 'notepad' '다른 창' 800 600) }; return $f.Popup }.GetNewClosure()
+        $e = Invoke-PopupRun $f
+        $e.ExitCode | Should Be 8
+        $e.Data['kitPopupEnd'] | Should BeExactly 'front-changed'
+        ($e.Data['kitPopupMs'] -ge 20000) | Should Be $true
+        ($e.Data['kitPopupMs'] -lt 30000) | Should Be $true
+        $f.Waits | Should Be 0
+        Assert-NoInput $f
+    }
+
+    It '2: it never vanishes, so it stops with exit 8 within the 30 second limit, new site wording, zero key calls' {
         $f = New-FakePopupProvider 999999 $null 240
         $e = Invoke-PopupRun $f '비밀방이름'
         $e.ExitCode | Should Be 8
@@ -88,11 +125,11 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
         $e.Data['kitRoomEnabled'] | Should BeExactly '0'
         $e.Data['kitPopupRaised'] | Should Be 0
         $e.Data['kitPopupEnd'] | Should BeExactly 'timeout'
-        # 시간 상한: 기다림은 5000ms 에서 끝나고, 마지막 올리기 한 번(240ms)을 넘지 않는다. 마감 뒤에는 올리기를 시작하지 않는다.
-        ($e.Data['kitPopupMs'] -ge 5000) | Should Be $true
-        ($e.Data['kitPopupMs'] -le 5000 + 240) | Should Be $true
+        # 시간 상한: 기다림은 30000ms 에서 끝나고, 마지막 올리기 한 번(240ms)을 넘지 않는다. 마감 뒤에는 올리기를 시작하지 않는다.
+        ($e.Data['kitPopupMs'] -ge 30000) | Should Be $true
+        ($e.Data['kitPopupMs'] -le 30000 + 240) | Should Be $true
         $waitStart = $f.Ms - $e.Data['kitPopupMs']
-        foreach ($at in $f.RaiseAt) { ($at -lt $waitStart + 5000) | Should Be $true }
+        foreach ($at in $f.RaiseAt) { ($at -lt $waitStart + 30000) | Should Be $true }
         Assert-NoInput $f
         $f.Waits | Should Be 0
         $reason = Get-KitStopReason $e
@@ -140,7 +177,7 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
     }
 
     It '6: the wait limit, interval and size limits are fixed' {
-        $script:PopupWaitMaxMs | Should Be 5000
+        $script:PopupWaitMaxMs | Should Be 30000
         $script:PopupWaitPollMs | Should Be 250
         $script:PopupMaxWidth | Should Be 600
         $script:PopupMaxHeight | Should Be 600
@@ -200,12 +237,12 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
     }
 
     It '10: a raise that only succeeds after the deadline is never a success, and it does not hand over to the normal front wait' {
-        # 올리기 한 번이 300ms 걸리고 마감 직전(4750ms)에 시작한다. 끝났을 때는 마감 뒤이므로 성공으로 치지 않는다.
-        $f = New-FakePopupProvider (900 + 4750 + 300) $null 300
+        # 올리기 한 번이 300ms 걸리고 마감 직전(29750ms)에 시작한다. 끝났을 때는 마감 뒤이므로 성공으로 치지 않는다.
+        $f = New-FakePopupProvider (900 + 29750 + 300) $null 300
         $f.Provider.Raise = {
             param($hwnd, $title)
             $f.Raises++
-            if ($f.Raises -gt 3) { if ($f.Ms -ge 900 + 4750) { $f.Ms += 300 }; return ($f.Ms -ge $f.Gone) }
+            if ($f.Raises -gt 3) { if ($f.Ms -ge 900 + 29750) { $f.Ms += 300 }; return ($f.Ms -ge $f.Gone) }
             return $false
         }.GetNewClosure()
         $e = Invoke-PopupRun $f
@@ -285,28 +322,28 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
     It '16: the front window is sampled only once per round and the same sample decides' {
         $f = New-FakePopupProvider 999999
         $e = Invoke-PopupRun $f
-        # 시작 때 1번 + 라운드마다 1번(250ms 간격으로 마감 전까지 19번). 라운드 안에서 다시 읽지 않는다.
-        $f.FrontCalls | Should Be (1 + 19)
+        # 시작 때 1번 + 라운드마다 1번(250ms 간격으로 마감 전까지 119번). 라운드 안에서 다시 읽지 않는다.
+        $f.FrontCalls | Should Be (1 + 119)
         $e.Data['kitPopupEnd'] | Should BeExactly 'timeout'
     }
 
     It '17: a slow front lookup that crosses the deadline ends with timeout and zero raises (the clock is read again just before the raise)' {
         $f = New-FakePopupProvider
-        # 라운드 19(경과 4750ms)의 전경 조회가 300ms 걸려 5050ms 가 된다.
-        $f.FrontFn = { if ($f.Ms -ge 900 + 4750) { $f.Ms += 300 }; return $f.Popup }.GetNewClosure()
+        # 라운드 119(경과 29750ms)의 전경 조회가 300ms 걸려 30050ms 가 된다.
+        $f.FrontFn = { if ($f.Ms -ge 900 + 29750) { $f.Ms += 300 }; return $f.Popup }.GetNewClosure()
         $e = Invoke-PopupRun $f
         $e.ExitCode | Should Be 8
         $e.Data['kitFocusSite'] | Should BeExactly 'input-focus-popup'
         $e.Data['kitPopupEnd'] | Should BeExactly 'timeout'
         $e.Data['kitPopupRaised'] | Should Be 0
-        # 앞 18라운드는 올렸고(3 + 18), 조회가 마감을 넘긴 19번째 라운드에서는 올리지 않는다.
-        $f.Raises | Should Be (3 + 18)
-        (($f.RaiseAt | Measure-Object -Maximum).Maximum) | Should BeLessThan (900 + 4750)
+        # 앞 118라운드는 올렸고(3 + 118), 조회가 마감을 넘긴 119번째 라운드에서는 올리지 않는다.
+        $f.Raises | Should Be (3 + 118)
+        (($f.RaiseAt | Measure-Object -Maximum).Maximum) | Should BeLessThan (900 + 29750)
         $f.Waits | Should Be 0
         Assert-NoInput $f
         # 첫 라운드의 조회가 마감을 넘기면 올리기는 0번(앞의 3번뿐).
         $g = New-FakePopupProvider
-        $g.FrontFn = { if ($g.Ms -ge 900 + 250) { $g.Ms += 5000 }; return $g.Popup }.GetNewClosure()
+        $g.FrontFn = { if ($g.Ms -ge 900 + 250) { $g.Ms += 30000 }; return $g.Popup }.GetNewClosure()
         $e2 = Invoke-PopupRun $g
         $e2.Data['kitPopupEnd'] | Should BeExactly 'timeout'
         $g.Raises | Should Be 3
