@@ -396,4 +396,33 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
         $f.Raises | Should Be 3
         Assert-NoInput $f
     }
+
+    It '23: a leftover error value does not turn a normal untitled window into a lookup failure, while an invalid window still fails' {
+        $root = Split-Path -Parent $here
+        $win = Get-Content -LiteralPath (Join-Path $root 'src\lib\Win32.ps1') -Raw -Encoding UTF8
+        $m = [regex]::Match($win, '(?s)public static string TitleStrict.*?\n    \}')
+        $m.Value.Contains('SetLastError(0)') | Should Be $true
+        $win -match 'kernel32\.dll"\)\] static extern void SetLastError' | Should Be $true
+        $untitled = 0
+        foreach ($w in [KakaoWin32]::TopLevelWindows()) { if ([KakaoWin32]::IsVisible($w) -and [KakaoWin32]::Title($w) -eq '') { $untitled = $w; break } }
+        $untitled | Should Not Be 0
+        [KakaoWin32]::PrimeLastError(1400)
+        [KakaoWin32]::TitleStrict($untitled) | Should BeExactly ''
+        [KakaoWin32]::PrimeLastError(0)
+        $threw = $false
+        try { [void][KakaoWin32]::TitleStrict(305419896) } catch { $threw = $true }
+        $threw | Should Be $true
+    }
+
+    It '24: a front window that exists but whose root window cannot be found is a lookup failure, while no front window at all is null' {
+        $mk = {
+            param($fgv, $rootv)
+            @{ Foreground = { [long]$fgv }.GetNewClosure(); Root = { param($x) [long]$rootv }.GetNewClosure(); ProcessId = { param($x) 100 }; NameByPid = { param($p) 'KakaoTalk' }
+               Rect = { param($x) @(0, 0, 300, 227) }; ClassName = { param($x) 'C' }; Title = { param($x) '' }; Owner = { param($x) [long]0 } }
+        }
+        $threw = $false
+        try { [void](Get-KakaoFrontInfo -Api (& $mk 500 0)) } catch { $threw = $true }
+        $threw | Should Be $true
+        (Get-KakaoFrontInfo -Api (& $mk 0 0)) | Should BeNullOrEmpty
+    }
 }

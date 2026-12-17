@@ -25,6 +25,7 @@ public static class KakaoWin32 {
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int max);
+    [DllImport("kernel32.dll")] static extern void SetLastError(uint code);
     [DllImport("user32.dll", SetLastError = true)] static extern int GetWindowTextLengthW(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int max);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -73,16 +74,20 @@ public static class KakaoWin32 {
     // 제목을 읽는다. 글자가 있다고 했는데 못 읽으면 빈 제목으로 착각하지 않고 예외를 낸다(맨 앞 창 판별을 fail-closed 로 하려는 용도). 읽기만 한다.
     public static string TitleStrict(long h) {
         IntPtr p = new IntPtr(h);
+        // .NET Framework 는 부르기 직전에 오류 번호를 지우지 않는다: 앞선 호출이 남긴 값을 실패로 오해하지 않도록 직접 0 으로 비운다.
+        SetLastError(0);
         int n = GetWindowTextLengthW(p);
-        // SetLastError = true 인 호출은 부르기 전에 마지막 오류 번호를 0 으로 비운다.
         // 0 은 빈 제목일 수도, 조회 실패일 수도 있다: 오류 번호가 남았으면 실패로 보고 예외를 낸다(빈 제목으로 단정하지 않는다).
         if (n == 0) { if (Marshal.GetLastWin32Error() != 0) throw new InvalidOperationException("title length"); return ""; }
         if (n < 0) throw new InvalidOperationException("title length");
         StringBuilder sb = new StringBuilder(n + 1);
+        SetLastError(0);
         int got = GetWindowTextW(p, sb, sb.Capacity);
         if (got <= 0) throw new InvalidOperationException("title");
         return sb.ToString();
     }
+    // 시험용: 마지막 오류 번호를 일부러 남긴다(앞선 호출이 남긴 값이 있는 상태를 만든다). 읽기·창 조작 없음.
+    public static void PrimeLastError(uint code) { SetLastError(code); }
     public static string ClassName(long h) {
         StringBuilder sb = new StringBuilder(256);
         GetClassNameW(new IntPtr(h), sb, sb.Capacity);
@@ -307,7 +312,11 @@ function Get-KakaoFrontInfo {
     }
     $fg = [long](& $Api.Foreground)
     $h = [long](& $Api.Root $fg)
-    if ($h -eq 0) { return $null }
+    # 맨 앞 창 자체가 없으면 $null(올리기를 다시 해도 된다). 맨 앞 창은 있는데 최상위 창을 못 구하면 조회 실패이므로 예외(거절, 종료 8 경로).
+    if ($h -eq 0) {
+        if ($fg -ne 0) { throw 'front root window unreadable' }
+        return $null
+    }
     # 읽기에 실패하면(프로세스 번호·이름·크기·제목) 빈 값으로 얼버무리지 않고 예외를 낸다. 부르는 쪽(Read-KitFront)은 예외를 fail 로 보고 기다리지 않는다.
     # 프로세스 번호는 창 번호로 한 번만 읽고, 이름은 그 번호로 읽는다(창 번호를 두 번 조회하지 않는다).
     $procId = [int](& $Api.ProcessId $h)
