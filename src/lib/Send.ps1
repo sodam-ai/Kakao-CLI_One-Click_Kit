@@ -68,8 +68,8 @@ function Confirm-InputFocus {
     param([Parameter(Mandatory)][long]$Hwnd, [string]$Title, [hashtable]$Provider)
     $ErrorActionPreference = 'Stop'
     if (-not $Provider) { $Provider = Get-DefaultFocusProvider }
-    $raised = @(& $Provider.Raise $Hwnd $Title)
-    $front = ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true)
+    # 비대화 모드에서만 올리기를 짧게 쉬며 최대 2번 더 한다(Invoke-KitRaiseWithRecheck). 정지하면 지점 input-focus 가 오류에 남는다.
+    $front = [bool](Invoke-KitRaiseWithRecheck -Hwnd $Hwnd -Title $Title -Provider $Provider -Site 'input-focus')
     if (-not $front) {
         # 사람이 창을 눌러 준 것은 키보드·마우스 사용으로 잡히므로, 손을 뗄 때까지 기다려 사람 손 감지 기준을 다시 잡는다(방 열기·내보내기의 Wait-KakaoFrontBeforeKey 와 같은 순서).
         # 손 떼기를 확인할 장치가 없으면 건너뛰지 않고 키 없이 멈춘다.
@@ -604,7 +604,11 @@ function Send-KakaoMessage {
         # 시도 번호를 저장한 뒤의 비대화 포커스 멈춤은 "같은 명령을 다시 실행"이라고 안내하면 안 된다. 보내기 전용 열쇠(직접 확인)로 바꾼다.
         $stop = $_.Exception
         $replaced = $attemptSaved -and [string]$stop.Data['kitReason'] -ceq 'focus.required'
-        if ($replaced) { $stop = New-KitError -Key 'send.focusRequired' -ExitCode 8 }
+        if ($replaced) {
+            $old = $stop
+            $stop = New-KitError -Key 'send.focusRequired' -ExitCode 8
+            foreach ($k in 'kitFocusSite', 'kitFocusTries', 'kitFocusFront') { if ($old.Data.Contains($k)) { $stop.Data[$k] = $old.Data[$k] } }
+        }
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($stop -is [KakaoKitException]) { $stop.ExitCode } else { 'error' }
         if ($attemptSaved) { $stop.Data['kitAfterAttempt'] = $true; $stop.Data['kitAttemptId'] = $id }

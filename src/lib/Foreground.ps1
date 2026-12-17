@@ -23,7 +23,27 @@ function Get-DefaultForegroundProvider {
         # Guard 와 같은 읽기: 맨 앞 창의 최상위 창 번호. 네이티브 호출은 Win32.ps1 한 곳에만 둔다(시험이 강제).
         IsForeground = { param($hwnd) [long](& (Get-DefaultInputProvider).Foreground) -eq [long]$hwnd }
         Say          = { param($text) Write-KitNotice -Text $text }
+        # 정지 때 맨 앞에 있던 창의 프로세스 이름만(제목은 읽지 않는다). 읽지 못하면 빈 글자.
+        FrontProcess = { try { $h = [long](& (Get-DefaultInputProvider).Foreground); [string](& (Get-DefaultInputProvider).ProcessName $h) } catch { '' } }
     }
+}
+
+# 비대화 정지 오류(종료 코드 8). 지점·시도 횟수·맨 앞 프로세스 이름만 Data 에 붙인다(제목·방 이름·본문 금지). 기록 문구는 Get-KitStopReason 이 만든다.
+function New-KitFocusRequiredError {
+    param([hashtable]$Provider)
+    $e = New-KitError -Key 'focus.required' -ExitCode 8
+    $trace = $script:KitFocusTrace
+    $script:KitFocusTrace = $null
+    if ($null -ne $trace) {
+        $e.Data['kitFocusSite'] = [string]$trace.Site
+        $e.Data['kitFocusTries'] = [int]$trace.Tries
+    }
+    if ($Provider -and $Provider.ContainsKey('FrontProcess')) {
+        $name = ''
+        try { $name = [string](& $Provider.FrontProcess) } catch { $name = '' }
+        if ($name -cmatch '\A[A-Za-z0-9_.-]{1,40}\z') { $e.Data['kitFocusFront'] = $name } else { $e.Data['kitFocusFront'] = 'unknown' }
+    }
+    return $e
 }
 
 # 대상 창($Hwnd)이 2초 연속 맨 앞이 될 때까지 기다린다. 성공하면 $true, 시간 안에 안 되면 가드 예외(종료 코드 2).
@@ -50,7 +70,7 @@ function Wait-KakaoForeground {
         }
         else {
             $stableSince = $null
-            if (Test-KitNonInteractive) { throw (New-KitError -Key 'focus.required' -ExitCode 8) }
+            if (Test-KitNonInteractive) { throw (New-KitFocusRequiredError -Provider $Provider) }
             if (-not $said) {
                 $said = $true
                 & $Provider.Say (Get-Msg -Key 'wait.clickKakao' -FormatArgs @([int]($script:ForegroundMaxWaitMs / 1000)))
@@ -68,15 +88,14 @@ function Wait-KakaoForeground {
 # Raise 의 결과는 진짜 불리언 $true 하나일 때만 "맨 앞"으로 인정한다. 기다려도 맨 앞이 안 되면 WaitForeground 가 던진다(종료 코드 2).
 function Wait-KakaoFrontBeforeKey {
     # -NoWait: 한 번 기다린 뒤 다시 읽은 두 번째 실행에서 쓴다. 올려도 맨 앞이 아니면 다시 기다리지 않고 멈춘다(종료 코드 2).
-    param([long]$Hwnd, [string]$Title, [hashtable]$Provider, [switch]$NoWait)
+    param([long]$Hwnd, [string]$Title, [hashtable]$Provider, [switch]$NoWait, [string]$Site = 'room-main')
     $ErrorActionPreference = 'Stop'
     foreach ($member in 'Raise', 'WaitForeground', 'WaitIdle') {
         if (-not $Provider -or -not $Provider.ContainsKey($member)) { throw (New-GuardError -Key 'guard.notForeground') }
     }
     if ($Hwnd -le 0) { throw (New-GuardError -Key 'guard.notForeground') }
     if ([string]::IsNullOrEmpty($Title)) { throw (New-GuardError -Key 'guard.noExpectedTitle') }
-    $raised = @(& $Provider.Raise $Hwnd $Title)
-    if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $false }
+    if (Invoke-KitRaiseWithRecheck -Hwnd $Hwnd -Title $Title -Provider $Provider -Site $Site) { return $false }
     if ($NoWait) { throw (New-GuardError -Key 'guard.notForeground') }
     [void](& $Provider.WaitForeground $Hwnd)
     [void](& $Provider.WaitIdle)
