@@ -403,11 +403,27 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
         $m = [regex]::Match($win, '(?s)public static string TitleStrict.*?\n    \}')
         $m.Value.Contains('SetLastError(0)') | Should Be $true
         $win -match 'kernel32\.dll"\)\] static extern void SetLastError' | Should Be $true
-        $untitled = 0
-        foreach ($w in [KakaoWin32]::TopLevelWindows()) { if ([KakaoWin32]::IsVisible($w) -and [KakaoWin32]::Title($w) -eq '') { $untitled = $w; break } }
-        $untitled | Should Not Be 0
-        [KakaoWin32]::PrimeLastError(1400)
-        [KakaoWin32]::TitleStrict($untitled) | Should BeExactly ''
+        # 실행 당시 화면에 보이는 창에 기대지 않는다: 시험이 직접 제목 없는 숨은 창을 만들고(키트 코드와 같은 user32 호출 경로로 읽는다), 끝나면 없앤다.
+        if (-not ('PopupWaitTestWin' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class PopupWaitTestWin {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateWindowExW(int ex, string cls, string title, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool DestroyWindow(IntPtr h);
+    public static long Create() { return CreateWindowExW(0, "STATIC", "", 0, 0, 0, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero).ToInt64(); }
+    public static void Destroy(long h) { DestroyWindow(new IntPtr(h)); }
+}
+"@
+        }
+        $untitled = [PopupWaitTestWin]::Create()
+        try {
+            $untitled | Should Not Be 0
+            [KakaoWin32]::Title($untitled) | Should BeExactly ''
+            [KakaoWin32]::PrimeLastError(1400)
+            [KakaoWin32]::TitleStrict($untitled) | Should BeExactly ''
+        }
+        finally { if ($untitled -ne 0) { [PopupWaitTestWin]::Destroy($untitled) } }
         [KakaoWin32]::PrimeLastError(0)
         $threw = $false
         try { [void][KakaoWin32]::TitleStrict(305419896) } catch { $threw = $true }
