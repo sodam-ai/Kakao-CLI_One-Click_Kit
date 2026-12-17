@@ -22,9 +22,11 @@ public static class KakaoWin32 {
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int max);
-    [DllImport("user32.dll")] static extern int GetWindowTextLengthW(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int max);
+    [DllImport("kernel32.dll")] static extern void SetLastError(uint code);
+    [DllImport("user32.dll", SetLastError = true)] static extern int GetWindowTextLengthW(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int max);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -59,6 +61,8 @@ public static class KakaoWin32 {
         return list.ToArray();
     }
     public static bool IsVisible(long h) { return IsWindowVisible(new IntPtr(h)); }
+    // 창이 입력을 받을 수 있는 상태인가(WS_DISABLED 가 아님). 읽기만 한다.
+    public static bool IsEnabled(long h) { return IsWindowEnabled(new IntPtr(h)); }
     public static string Title(long h) {
         IntPtr p = new IntPtr(h);
         int n = GetWindowTextLengthW(p);
@@ -67,6 +71,23 @@ public static class KakaoWin32 {
         GetWindowTextW(p, sb, sb.Capacity);
         return sb.ToString();
     }
+    // 제목을 읽는다. 글자가 있다고 했는데 못 읽으면 빈 제목으로 착각하지 않고 예외를 낸다(맨 앞 창 판별을 fail-closed 로 하려는 용도). 읽기만 한다.
+    public static string TitleStrict(long h) {
+        IntPtr p = new IntPtr(h);
+        // .NET Framework 는 부르기 직전에 오류 번호를 지우지 않는다: 앞선 호출이 남긴 값을 실패로 오해하지 않도록 직접 0 으로 비운다.
+        SetLastError(0);
+        int n = GetWindowTextLengthW(p);
+        // 0 은 빈 제목일 수도, 조회 실패일 수도 있다: 오류 번호가 남았으면 실패로 보고 예외를 낸다(빈 제목으로 단정하지 않는다).
+        if (n == 0) { if (Marshal.GetLastWin32Error() != 0) throw new InvalidOperationException("title length"); return ""; }
+        if (n < 0) throw new InvalidOperationException("title length");
+        StringBuilder sb = new StringBuilder(n + 1);
+        SetLastError(0);
+        int got = GetWindowTextW(p, sb, sb.Capacity);
+        if (got <= 0) throw new InvalidOperationException("title");
+        return sb.ToString();
+    }
+    // 시험용: 마지막 오류 번호를 일부러 남긴다(앞선 호출이 남긴 값이 있는 상태를 만든다). 읽기·창 조작 없음.
+    public static void PrimeLastError(uint code) { SetLastError(code); }
     public static string ClassName(long h) {
         StringBuilder sb = new StringBuilder(256);
         GetClassNameW(new IntPtr(h), sb, sb.Capacity);
@@ -79,6 +100,11 @@ public static class KakaoWin32 {
     }
     public static string ProcessName(long h) {
         try { return Process.GetProcessById(ProcessId(h)).ProcessName; } catch { return ""; }
+    }
+    // 이미 읽은 프로세스 번호로 이름을 읽는다(창 번호를 다시 조회하지 않는다). 못 읽으면 "".
+    public static string ProcessNameByPid(int pid) {
+        if (pid <= 0) return "";
+        try { return Process.GetProcessById(pid).ProcessName; } catch { return ""; }
     }
     public static int[] Rect(long h) {
         RECT r = new RECT();
@@ -265,6 +291,69 @@ function Enable-KitDpiAwareness { [KakaoWin32]::EnableDpiAwareness() }
 function Get-KakaoWindowOwner {
     param([Parameter(Mandatory)][long]$Hwnd)
     return [long][KakaoWin32]::Owner($Hwnd)
+}
+
+# 지금 맨 앞인 창(최상위)의 읽기 전용 요약(맨 앞 확인이 실패했을 때 "무엇이 앞에 있는지" 보려는 용도). 읽기만 하며 창·키·클릭을 건드리지 않는다.
+# 제목은 "비었는가"만 판단하려고 담고, 기록에는 쓰지 않는다(호출한 쪽이 제목을 어디에도 남기지 않는다). 맨 앞 창이 없으면 $null.
+function Get-KakaoFrontInfo {
+    param([hashtable]$Api = $null)
+    $ErrorActionPreference = 'Stop'
+    if ($null -eq $Api) {
+        $Api = @{
+            Foreground = { [long][KakaoWin32]::Foreground() }
+            Root       = { param($x) [long][KakaoWin32]::Root($x) }
+            ProcessId  = { param($x) [int][KakaoWin32]::ProcessId($x) }
+            NameByPid  = { param($p) [string][KakaoWin32]::ProcessNameByPid($p) }
+            Rect       = { param($x) [KakaoWin32]::Rect($x) }
+            ClassName  = { param($x) [string][KakaoWin32]::ClassName($x) }
+            Title      = { param($x) [string][KakaoWin32]::TitleStrict($x) }
+            Owner      = { param($x) [long][KakaoWin32]::Owner($x) }
+        }
+    }
+    $fg = [long](& $Api.Foreground)
+    $h = [long](& $Api.Root $fg)
+    # 맨 앞 창 자체가 없으면 $null(올리기를 다시 해도 된다). 맨 앞 창은 있는데 최상위 창을 못 구하면 조회 실패이므로 예외(거절, 종료 8 경로).
+    if ($h -eq 0) {
+        if ($fg -ne 0) { throw 'front root window unreadable' }
+        return $null
+    }
+    # 읽기에 실패하면(프로세스 번호·이름·크기·제목) 빈 값으로 얼버무리지 않고 예외를 낸다. 부르는 쪽(Read-KitFront)은 예외를 fail 로 보고 기다리지 않는다.
+    # 프로세스 번호는 창 번호로 한 번만 읽고, 이름은 그 번호로 읽는다(창 번호를 두 번 조회하지 않는다).
+    $procId = [int](& $Api.ProcessId $h)
+    $name = [string](& $Api.NameByPid $procId)
+    $r = @(& $Api.Rect $h)
+    $width = [int]($r[2] - $r[0]); $height = [int]($r[3] - $r[1])
+    if ($procId -le 0 -or [string]::IsNullOrEmpty($name) -or $width -lt 1 -or $height -lt 1) { throw 'front window info unreadable' }
+    $class = [string](& $Api.ClassName $h)
+    $title = [string](& $Api.Title $h)
+    $owner = [long](& $Api.Owner $h)
+    # 표본 끝에 창 번호·프로세스 번호·맨 앞 창을 다시 확인한다: 읽는 사이에 달라졌으면 섞인 표본이므로 거절(예외)한다.
+    $fg2 = [long](& $Api.Foreground)
+    $h2 = [long](& $Api.Root $fg2)
+    $pid2 = [int](& $Api.ProcessId $h)
+    if ($fg2 -ne $fg -or $h2 -ne $h -or $pid2 -ne $procId) { throw 'front window changed while reading' }
+    return [pscustomobject]@{
+        Hwnd        = $h
+        ProcessId   = $procId
+        ProcessName = $name
+        Class       = $class
+        Title       = $title
+        Width       = $width
+        Height      = $height
+        Owner       = $owner
+    }
+}
+
+# 창의 프로세스 번호(읽기만). 읽지 못하면 0.
+function Get-KakaoWindowProcessId {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    return [int][KakaoWin32]::ProcessId($Hwnd)
+}
+
+# 창이 입력을 받을 수 있는 상태인지 읽는다(읽기만). 읽지 못하면 $false 가 아니라 예외가 나므로 부르는 쪽이 감싼다.
+function Test-KakaoWindowEnabled {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    return [bool][KakaoWin32]::IsEnabled($Hwnd)
 }
 
 # 창 DPI 와 모니터 DPI 중 쓸 값을 고른다. 모니터 값이 우선이다: 카카오톡 창은 "시스템 DPI 인식"이라 150% 모니터에서도 창 DPI 가 96 으로 나오지만 화면에는 150% 크기로 보인다(D-24).

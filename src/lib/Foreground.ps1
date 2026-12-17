@@ -37,6 +37,10 @@ function New-KitFocusRequiredError {
     if ($null -ne $trace) {
         $e.Data['kitFocusSite'] = [string]$trace.Site
         $e.Data['kitFocusTries'] = [int]$trace.Tries
+        # 작은 창을 기다리다 멈춘 경우에만 있는 항목(종류·크기·소유 관계·방 창 활성 여부·보인 시간). 제목·방 이름·본문은 없다.
+        foreach ($pair in @(@('PopupClass', 'kitPopupClass'), @('PopupSize', 'kitPopupSize'), @('PopupOwner', 'kitPopupOwner'), @('RoomEnabled', 'kitRoomEnabled'), @('PopupMs', 'kitPopupMs'), @('PopupRaised', 'kitPopupRaised'), @('PopupEnd', 'kitPopupEnd'))) {
+            if ($trace.ContainsKey($pair[0])) { $e.Data[$pair[1]] = $trace[$pair[0]] }
+        }
     }
     if ($Provider -and $Provider.ContainsKey('FrontProcess')) {
         $name = ''

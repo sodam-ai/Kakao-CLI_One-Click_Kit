@@ -97,6 +97,11 @@ function Get-DefaultFocusProvider {
         WaitForeground = { param($hwnd) [void](Wait-KakaoForeground -Hwnd ([long]$hwnd)) }
         WaitIdle       = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
         HasFocus      = { param($hwnd) Get-KakaoInputFocus -Hwnd ([long]$hwnd) }
+        # 올리기가 3번 실패했을 때 맨 앞에 무엇이 있는지 읽기만 한다(비대화 모드에서 작은 창을 기다릴지 판단). 제목은 기록하지 않는다.
+        FrontInfo      = { Get-KakaoFrontInfo }
+        RoomPid        = { param($hwnd) Get-KakaoWindowProcessId -Hwnd ([long]$hwnd) }
+        MainHwnd       = { $m = @(Get-KakaoWindows | Where-Object { [string]$_.Title -ceq '카카오톡' }); if ($m.Count -eq 1) { [long]$m[0].Hwnd } else { [long]0 } }
+        RoomEnabled    = { param($hwnd) Test-KakaoWindowEnabled -Hwnd ([long]$hwnd) }
         NowMs          = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
         Sleep          = { param($ms) Start-Sleep -Milliseconds ([int]$ms) }
     }
@@ -607,7 +612,7 @@ function Send-KakaoMessage {
         if ($replaced) {
             $old = $stop
             $stop = New-KitError -Key 'send.focusRequired' -ExitCode 8
-            foreach ($k in 'kitFocusSite', 'kitFocusTries', 'kitFocusFront') { if ($old.Data.Contains($k)) { $stop.Data[$k] = $old.Data[$k] } }
+            foreach ($k in $script:KitFocusDataKeys) { if ($old.Data.Contains($k)) { $stop.Data[$k] = $old.Data[$k] } }
         }
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($stop -is [KakaoKitException]) { $stop.ExitCode } else { 'error' }
