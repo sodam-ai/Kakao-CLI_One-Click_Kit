@@ -253,7 +253,7 @@ $script:ForegroundRecheckSleepMs = 450
 # 마지막 올리기 결과(지점·시도 횟수와, 작은 창을 기다렸다면 그 창의 종류·크기·소유 관계 등). 비대화 정지 오류의 Data 에만 쓴다(방 이름·제목·본문은 담지 않는다).
 $script:KitFocusTrace = $null
 # 정지 오류 Data 로 옮겨 기록(kakao.log)에 남는 항목 이름. 제목·방 이름·본문은 여기에 없다.
-$script:KitFocusDataKeys = @('kitFocusSite', 'kitFocusTries', 'kitFocusFront', 'kitPopupClass', 'kitPopupSize', 'kitPopupOwner', 'kitRoomEnabled', 'kitPopupMs', 'kitPopupGone')
+$script:KitFocusDataKeys = @('kitFocusSite', 'kitFocusTries', 'kitFocusFront', 'kitPopupClass', 'kitPopupSize', 'kitPopupOwner', 'kitRoomEnabled', 'kitPopupMs', 'kitPopupRaised', 'kitPopupEnd')
 # 맨 앞을 잡은 "제목 없는 작은 카카오톡 창"을 입력 0 으로 기다리는 한도와 간격(비대화 모드, 올리기 3라운드가 실패한 뒤에만).
 $script:PopupWaitMaxMs = 5000
 $script:PopupWaitPollMs = 250
@@ -265,6 +265,7 @@ $script:PopupMaxHeight = 600
 # 이 함수는 키·클릭을 보내지 않고, 맨 앞 2초 연속 확인·유휴·키 직전 가드를 건드리지 않는다. 돌려주는 값: 맨 앞이면 $true, 아니면 $false(지점·시도 횟수를 기록해 둔다).
 function Invoke-KitRaiseWithRecheck {
     param([long]$Hwnd, [string]$Title, [hashtable]$Provider, [string]$Site)
+    $ErrorActionPreference = 'Stop'
     $script:KitFocusTrace = $null
     $popup = $null
     $tries = 1
@@ -278,31 +279,52 @@ function Invoke-KitRaiseWithRecheck {
             if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $true }
         }
         # 3라운드가 실패했고 맨 앞이 "제목 없는 작은 카카오톡 창"이면 그 창이 사라지기를 잠깐 입력 0 으로 기다린다(Wait-KitTransientPopup). 제공자에 읽기 장치가 없으면 이 단계는 없다.
-        if ($Provider.ContainsKey('FrontInfo') -and $Provider.ContainsKey('NowMs')) {
+        if ($Provider.ContainsKey('FrontInfo') -and $Provider.ContainsKey('NowMs') -and $Provider.ContainsKey('RoomPid')) {
             $popup = Wait-KitTransientPopup -Hwnd $Hwnd -Title $Title -Provider $Provider
             if ($popup.Ok) { return $true }
+            if ($null -ne $popup.Trace) {
+                # 작은 창을 기다리기 시작했는데 끝내 방 창을 못 되찾았다: 여기서 곧바로 종료 8 로 끝낸다. 기존 맨 앞 대기로 넘기면 마감 뒤에 올라온 방 창을 성공으로 받아 줄 수 있다.
+                $script:KitFocusTrace = @{ Site = ($Site + '-popup'); Tries = $tries }
+                foreach ($k in $popup.Trace.Keys) { $script:KitFocusTrace[$k] = $popup.Trace[$k] }
+                throw (New-KitFocusRequiredError -Provider $Provider)
+            }
         }
     }
     $script:KitFocusTrace = @{ Site = $Site; Tries = $tries }
-    if ($null -ne $popup -and $null -ne $popup.Trace) {
-        $script:KitFocusTrace.Site = ($Site + '-popup')
-        foreach ($k in $popup.Trace.Keys) { $script:KitFocusTrace[$k] = $popup.Trace[$k] }
-    }
     return $false
 }
 
-# 맨 앞 창이 방 창이 아니고, 같은 카카오톡 프로세스의 제목 없는 작은 창이면 그 요약을 돌려준다(아니면 $null). 메인 창·방 창은 제목이 있으므로 여기에 걸리지 않는다.
-function Get-KitTransientPopup {
-    param([long]$Hwnd, [hashtable]$Provider)
-    $info = $null
-    try { $info = @(& $Provider.FrontInfo) } catch { return $null }
-    if ($info.Count -ne 1 -or $null -eq $info[0]) { return $null }
-    $w = $info[0]
-    if ([long]$w.Hwnd -eq $Hwnd) { return $null }
-    if ([string]$w.ProcessName -ine 'KakaoTalk') { return $null }
-    if (-not [string]::IsNullOrEmpty([string]$w.Title)) { return $null }
-    if ([int]$w.Width -lt 1 -or [int]$w.Height -lt 1 -or [int]$w.Width -gt $script:PopupMaxWidth -or [int]$w.Height -gt $script:PopupMaxHeight) { return $null }
-    return $w
+# 맨 앞 창 표본 하나를 분류한다(읽기만). 돌려주는 값: none(맨 앞 창 없음) | room(방 창) | popup(같은 카카오톡 프로세스의 제목 없는 작은 창) | other(그 밖의 창) | fail(읽지 못함).
+# 판별 조건은 모두 채워져야 popup 이다: 방 창·메인 창 번호가 아님, 창의 프로세스 번호가 대상 방 창의 프로세스 번호와 같음(이름만 같은 다른 프로세스는 거절), 제목이 빔, 크기가 1..600.
+# 프로세스 번호·크기·필드를 읽지 못하면(또는 방 창의 프로세스 번호를 모르면) popup 이 아니라 fail 이다: 호출한 쪽은 기다리지 않는다.
+function Get-KitFrontKind {
+    param($Sample, [long]$Hwnd, [long]$Main, [long]$RoomPid)
+    if ($null -eq $Sample) { return 'none' }
+    foreach ($name in 'Hwnd', 'ProcessId', 'ProcessName', 'Title', 'Width', 'Height') {
+        if ($null -eq $Sample.PSObject.Properties[$name]) { return 'fail' }
+    }
+    try {
+        $h = [long]$Sample.Hwnd; $pid2 = [long]$Sample.ProcessId; $w = [int]$Sample.Width; $ht = [int]$Sample.Height
+    }
+    catch { return 'fail' }
+    if ($h -le 0) { return 'fail' }
+    if ($h -eq $Hwnd) { return 'room' }
+    if ($Main -gt 0 -and $h -eq $Main) { return 'other' }
+    if ($pid2 -le 0 -or $RoomPid -le 0 -or $w -lt 1 -or $ht -lt 1) { return 'fail' }
+    if ($pid2 -ne $RoomPid) { return 'other' }
+    if ([string]$Sample.ProcessName -ine 'KakaoTalk') { return 'other' }
+    if (-not [string]::IsNullOrEmpty([string]$Sample.Title)) { return 'other' }
+    if ($w -gt $script:PopupMaxWidth -or $ht -gt $script:PopupMaxHeight) { return 'other' }
+    return 'popup'
+}
+
+# 맨 앞 창 표본을 한 번 읽는다. 읽다가 예외가 나면 fail. 돌려주는 값: @{ Kind = ...; Sample = ... }.
+function Read-KitFront {
+    param([long]$Hwnd, [long]$Main, [long]$RoomPid, [hashtable]$Provider)
+    $sample = $null
+    try { $got = @(& $Provider.FrontInfo); if ($got.Count -gt 1) { return @{ Kind = 'fail'; Sample = $null } }; if ($got.Count -eq 1) { $sample = $got[0] } }
+    catch { return @{ Kind = 'fail'; Sample = $null } }
+    return @{ Kind = (Get-KitFrontKind -Sample $sample -Hwnd $Hwnd -Main $Main -RoomPid $RoomPid); Sample = $sample }
 }
 
 # 작은 창의 주인이 방 창인지·메인 창인지·없는지·그 밖인지(room|main|none|other). 번호만 비교한다.
@@ -315,36 +337,55 @@ function Get-KitPopupOwnerRelation {
 }
 
 # 올리기 3라운드가 실패했을 때, 맨 앞이 제목 없는 작은 카카오톡 창이면 그 창이 사라지기를 최대 PopupWaitMaxMs 동안 입력 0 으로 기다린다.
-# 매 간격(PopupWaitPollMs)마다 창을 다시 올리며(Raise 는 부를 때마다 사람 손 감지부터 하고 손댔으면 던진다: 여기서 삼키지 않는다), 방 창이 맨 앞이 되면 뒤이은 맨 앞 확인(WaitForeground: 2초 연속)을 거쳐 진행한다.
-# 키·클릭·창 닫기를 하지 않고, 아무것도 건드리지 않는다. 돌려주는 값: @{ Ok = 방 창이 맨 앞이 되고 연속 확인까지 통과 ; Trace = 기록용 항목(작은 창이 아니면 $null) }.
+# 한 바퀴: 쉼(PopupWaitPollMs) → 마감 검사 → 맨 앞 표본 한 번 읽어 분류 → (기다리던 그 작은 창·방 창·맨 앞 없음이 아니면 Raise 없이 곧바로 끝) → Raise(내부 80ms 대기 포함) → 마감 검사.
+# 마감(PopupWaitMaxMs)이 지난 뒤에는 Raise 가 성공해도 성공으로 치지 않는다. 성공은 마감 안에 방 창이 맨 앞이 된 경우뿐이고, 그때 기존 연속 확인(WaitForeground: 2초)을 거친다.
+# Raise 는 부를 때마다 사람 손 감지부터 하고 손댔으면 던진다: 여기서 삼키지 않는다. 키·클릭·창 닫기를 하지 않는다.
+# 돌려주는 값: @{ Ok ; Trace } (Trace 는 기다리기 시작하지 않았으면 $null). Trace 의 End 는 timeout | front-changed | lookup-failed | raised, Raised 는 Raise 가 성공했는지(창이 닫혔다는 뜻이 아니다).
 function Wait-KitTransientPopup {
     param([long]$Hwnd, [string]$Title, [hashtable]$Provider)
-    $popup = Get-KitTransientPopup -Hwnd $Hwnd -Provider $Provider
-    if ($null -eq $popup) { return @{ Ok = $false; Trace = $null } }
+    $roomPid = 0
+    try { $roomPid = [long](@(& $Provider.RoomPid $Hwnd)[0]) } catch { $roomPid = 0 }
     $main = 0
     if ($Provider.ContainsKey('MainHwnd')) { try { $main = [long](@(& $Provider.MainHwnd)[0]) } catch { $main = 0 } }
+    $first = Read-KitFront -Hwnd $Hwnd -Main $main -RoomPid $roomPid -Provider $Provider
+    if ($first.Kind -ne 'popup') { return @{ Ok = $false; Trace = $null } }
+    $popup = $first.Sample
+    $popupHwnd = [long]$popup.Hwnd
     $enabled = 'unknown'
     if ($Provider.ContainsKey('RoomEnabled')) {
         try { $en = @(& $Provider.RoomEnabled $Hwnd); if ($en.Count -eq 1 -and $en[0] -is [bool]) { $enabled = [string][int]$en[0] } } catch { }
     }
     $class = [regex]::Replace([string]$popup.Class, '[^A-Za-z0-9_.-]', '?')
     if ($class.Length -gt 24) { $class = $class.Substring(0, 24) }
+    $owner = 0
+    try { $owner = [long]$popup.Owner } catch { $owner = 0 }
     $trace = @{
         PopupClass = $class
         PopupSize = ('{0}x{1}' -f [int]$popup.Width, [int]$popup.Height)
-        PopupOwner = (Get-KitPopupOwnerRelation -Owner ([long]$popup.Owner) -Room $Hwnd -Main $main)
+        PopupOwner = (Get-KitPopupOwnerRelation -Owner $owner -Room $Hwnd -Main $main)
         RoomEnabled = $enabled
         PopupMs = 0
-        PopupGone = 0
+        PopupRaised = 0
+        PopupEnd = 'timeout'
     }
     $start = [long](& $Provider.NowMs)
     while ($true) {
         & $Provider.Sleep $script:PopupWaitPollMs
         $elapsed = [long](& $Provider.NowMs) - $start
+        $trace.PopupMs = [int]$elapsed
+        if ($elapsed -ge $script:PopupWaitMaxMs) { $trace.PopupEnd = 'timeout'; return @{ Ok = $false; Trace = $trace } }
+        $now = Read-KitFront -Hwnd $Hwnd -Main $main -RoomPid $roomPid -Provider $Provider
+        if ($now.Kind -eq 'fail') { $trace.PopupEnd = 'lookup-failed'; return @{ Ok = $false; Trace = $trace } }
+        $same = ($now.Kind -eq 'popup' -and [long]$now.Sample.Hwnd -eq $popupHwnd)
+        if (-not ($same -or $now.Kind -eq 'room' -or $now.Kind -eq 'none')) { $trace.PopupEnd = 'front-changed'; return @{ Ok = $false; Trace = $trace } }
         $raised = @(& $Provider.Raise $Hwnd $Title)
+        $elapsed = [long](& $Provider.NowMs) - $start
+        $trace.PopupMs = [int]$elapsed
         if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) {
-            $trace.PopupMs = [int]$elapsed; $trace.PopupGone = 1
-            # 방 창이 맨 앞이 됐다. 이어서 기존 연속 확인(2초)을 거친다: 못 하면 그 확인이 종료 8 로 던진다(그 오류에 기록 항목이 붙도록 미리 달아 둔다).
+            $trace.PopupRaised = 1
+            if ($elapsed -gt $script:PopupWaitMaxMs) { $trace.PopupEnd = 'timeout'; return @{ Ok = $false; Trace = $trace } }
+            $trace.PopupEnd = 'raised'
+            # 마감 안에 방 창이 맨 앞이 됐다. 이어서 기존 연속 확인(2초)을 거친다: 못 하면 그 확인이 종료 8 로 던진다(그 오류에 기록 항목이 붙도록 미리 달아 둔다).
             if ($Provider.ContainsKey('WaitForeground')) {
                 $script:KitFocusTrace = @{ Site = 'input-focus-popup'; Tries = 3 }
                 foreach ($k in $trace.Keys) { $script:KitFocusTrace[$k] = $trace[$k] }
@@ -353,11 +394,6 @@ function Wait-KitTransientPopup {
             }
             return @{ Ok = $true; Trace = $trace }
         }
-        $trace.PopupMs = [int]$elapsed
-        if ($elapsed -ge $script:PopupWaitMaxMs) { return @{ Ok = $false; Trace = $trace } }
-        # 맨 앞이 이제 다른 창(작은 창이 아님)이면 기다려도 의미가 없다. 맨 앞 창이 잠깐 없는 경우(null)는 계속 기다린다.
-        $now = $null
-        try { $now = @(& $Provider.FrontInfo) } catch { $now = @($null) }
-        if ($now.Count -eq 1 -and $null -ne $now[0] -and $null -eq (Get-KitTransientPopup -Hwnd $Hwnd -Provider $Provider)) { return @{ Ok = $false; Trace = $trace } }
+        if ($elapsed -ge $script:PopupWaitMaxMs) { $trace.PopupEnd = 'timeout'; return @{ Ok = $false; Trace = $trace } }
     }
 }

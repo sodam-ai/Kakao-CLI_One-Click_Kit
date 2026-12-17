@@ -70,6 +70,16 @@ public static class KakaoWin32 {
         GetWindowTextW(p, sb, sb.Capacity);
         return sb.ToString();
     }
+    // 제목을 읽는다. 글자가 있다고 했는데 못 읽으면 빈 제목으로 착각하지 않고 예외를 낸다(맨 앞 창 판별을 fail-closed 로 하려는 용도). 읽기만 한다.
+    public static string TitleStrict(long h) {
+        IntPtr p = new IntPtr(h);
+        int n = GetWindowTextLengthW(p);
+        if (n <= 0) return "";
+        StringBuilder sb = new StringBuilder(n + 1);
+        int got = GetWindowTextW(p, sb, sb.Capacity);
+        if (got <= 0) throw new InvalidOperationException("title");
+        return sb.ToString();
+    }
     public static string ClassName(long h) {
         StringBuilder sb = new StringBuilder(256);
         GetClassNameW(new IntPtr(h), sb, sb.Capacity);
@@ -273,18 +283,31 @@ function Get-KakaoWindowOwner {
 # 지금 맨 앞인 창(최상위)의 읽기 전용 요약(맨 앞 확인이 실패했을 때 "무엇이 앞에 있는지" 보려는 용도). 읽기만 하며 창·키·클릭을 건드리지 않는다.
 # 제목은 "비었는가"만 판단하려고 담고, 기록에는 쓰지 않는다(호출한 쪽이 제목을 어디에도 남기지 않는다). 맨 앞 창이 없으면 $null.
 function Get-KakaoFrontInfo {
+    $ErrorActionPreference = 'Stop'
     $h = [long][KakaoWin32]::Root([KakaoWin32]::Foreground())
     if ($h -eq 0) { return $null }
+    # 읽기에 실패하면(프로세스 번호·이름·크기·제목) 빈 값으로 얼버무리지 않고 예외를 낸다. 부르는 쪽(Read-KitFront)은 예외를 fail 로 보고 기다리지 않는다.
+    $procId = [int][KakaoWin32]::ProcessId($h)
+    $name = [KakaoWin32]::ProcessName($h)
     $r = [KakaoWin32]::Rect($h)
+    $width = [int]($r[2] - $r[0]); $height = [int]($r[3] - $r[1])
+    if ($procId -le 0 -or [string]::IsNullOrEmpty($name) -or $width -lt 1 -or $height -lt 1) { throw 'front window info unreadable' }
     return [pscustomobject]@{
         Hwnd        = $h
-        ProcessName = [KakaoWin32]::ProcessName($h)
+        ProcessId   = $procId
+        ProcessName = $name
         Class       = [KakaoWin32]::ClassName($h)
-        Title       = [KakaoWin32]::Title($h)
-        Width       = [int]($r[2] - $r[0])
-        Height      = [int]($r[3] - $r[1])
+        Title       = [KakaoWin32]::TitleStrict($h)
+        Width       = $width
+        Height      = $height
         Owner       = [long][KakaoWin32]::Owner($h)
     }
+}
+
+# 창의 프로세스 번호(읽기만). 읽지 못하면 0.
+function Get-KakaoWindowProcessId {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    return [int][KakaoWin32]::ProcessId($Hwnd)
 }
 
 # 창이 입력을 받을 수 있는 상태인지 읽는다(읽기만). 읽지 못하면 $false 가 아니라 예외가 나므로 부르는 쪽이 감싼다.
