@@ -38,7 +38,7 @@ function New-KitFocusRequiredError {
         try { $name = [string](& $Provider.FrontProcess) } catch { $name = '' }
     }
     # 맨 앞이 Windows 의 "열기" 선택 창(OpenWith)이면 안내 한 줄만 문구에 덧붙인다. 종료 코드·멈춘 이유 키·Raise·입력은 그대로다(이 창은 닫지 않는다).
-    if ($name -cmatch '\A(?i:OpenWith)(\.exe)?\z') {
+    if ($name -cmatch '\A(?i:OpenWith(\.exe)?)\z') {
         $e = New-Object KakaoKitException -ArgumentList @(($e.Message + ' ' + (Get-Msg -Key 'focus.openWithNote')), 8)
         $e.Data['kitReason'] = 'focus.required'
     }

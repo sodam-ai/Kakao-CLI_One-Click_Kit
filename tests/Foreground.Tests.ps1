@@ -300,7 +300,7 @@ Describe 'Foreground: 비대화 모드의 창 올리기 재확인 (최대 2번, 
             $script:KitNonInteractive = $true
             $plain = Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider (New-FakeRaiseSeqProvider @($false, $false, $false) 'notepad.exe').Provider }
             $plain.Message.Contains((Get-Msg -Key 'focus.openWithNote')) | Should Be $false
-            foreach ($front in 'OpenWith.exe', 'openwith', 'OpenWith') {
+            foreach ($front in 'OpenWith.exe', 'OpenWith.EXE', 'openwith.Exe', 'openwith', 'OpenWith') {
                 $f = New-FakeRaiseSeqProvider @($false, $false, $false) $front
                 $e = Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider }
                 $e.ExitCode | Should Be 8
@@ -314,6 +314,9 @@ Describe 'Foreground: 비대화 모드의 창 올리기 재확인 (최대 2번, 
                 ($keys -join ',') | Should BeExactly 'kitFocusFront,kitFocusSite,kitFocusTries,kitReason'
                 (Get-KitStopReason $e) | Should BeExactly ('reason=focus.required site=room-main tries=3 front={0}' -f $front)
             }
+            # --json 문구는 문구 키로 다시 만들므로 추가 안내 문장이 들어가지 않는다.
+            $je = Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider (New-FakeRaiseSeqProvider @($false, $false, $false) 'OpenWith.exe').Provider }
+            (Get-KitSafeNotice $je).Text.Contains((Get-Msg -Key 'focus.openWithNote')) | Should Be $false
             # 이름이 비슷할 뿐인 프로세스에는 붙이지 않는다.
             foreach ($front in 'OpenWithX.exe', 'myopenwith.exe') {
                 $g = New-FakeRaiseSeqProvider @($false, $false, $false) $front

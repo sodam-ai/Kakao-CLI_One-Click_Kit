@@ -2303,6 +2303,22 @@ Describe 'Send: 권한 확인 전에 멈추면 입력받은 방 이름을 기록
 }
 
 Describe 'Send: 비대화 포커스 멈춤 (번호를 저장한 뒤)' {
+    It 'drops the OpenWith note once the attempt number is saved: the send key (exit 8) with its fixed text only' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $f = New-FakeSendProvider
+            $f.OpenThrows = New-Object KakaoKitException -ArgumentList @(((New-KitError -Key 'focus.required' -ExitCode 8).Message + ' ' + (Get-Msg -Key 'focus.openWithNote')), 8)
+            $f.OpenThrows.Data['kitReason'] = 'focus.required'
+            $f.OpenThrows.Message.Contains((Get-Msg -Key 'focus.openWithNote')) | Should Be $true
+            $e = Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room '테스트방' -Text '비대화본문' -Yes $true -AttemptId 'quiet-ow' -Provider $f.Provider }
+            $e.ExitCode | Should Be 8
+            $e.Data['kitReason'] | Should BeExactly 'send.focusRequired'
+            $e.Message | Should BeExactly (Get-Msg -Key 'send.focusRequired')
+            $e.Message.Contains((Get-Msg -Key 'focus.openWithNote')) | Should Be $false
+            @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+        }
+    }
+
     It 'turns the focus stop into the send key (exit 8, after the attempt number, logged) and the room stays blocked for a new attempt' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방' $true))
