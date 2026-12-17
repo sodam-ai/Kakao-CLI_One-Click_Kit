@@ -60,6 +60,13 @@ public static class KakaoWin32 {
         EnumWindows(delegate (IntPtr h, IntPtr l) { list.Add(h.ToInt64()); return true; }, IntPtr.Zero);
         return list.ToArray();
     }
+    // 숨은 창까지 센 전체 목록. 열거 자체가 실패하면 던진다(실패를 "창이 없다"로 오해하지 않게). 읽기만 한다.
+    public static long[] TopLevelWindowsStrict() {
+        List<long> list = new List<long>();
+        bool ok = EnumWindows(delegate (IntPtr h, IntPtr l) { list.Add(h.ToInt64()); return true; }, IntPtr.Zero);
+        if (!ok) { throw new InvalidOperationException("EnumWindows failed"); }
+        return list.ToArray();
+    }
     public static bool IsVisible(long h) { return IsWindowVisible(new IntPtr(h)); }
     // 창이 입력을 받을 수 있는 상태인가(WS_DISABLED 가 아님). 읽기만 한다.
     public static bool IsEnabled(long h) { return IsWindowEnabled(new IntPtr(h)); }
@@ -389,6 +396,26 @@ function Get-KakaoWindows {
             ProcessName = [KakaoWin32]::ProcessName($h)
             Rect        = [pscustomobject]@{ Left = $r[0]; Top = $r[1]; Right = $r[2]; Bottom = $r[3] }
         }
+    }
+    return $found
+}
+
+# 카카오톡 프로세스가 가진 모든 최상위 창 번호(숨은 창 포함). 창이 정말 사라졌는지 확인하는 데만 쓴다. 읽기 전용.
+# 열거나 프로세스 목록 읽기가 실패하면 던진다(빈 목록을 돌려주지 않는다). 카카오톡 프로세스가 하나도 없는 것은 실패가 아니다.
+function Get-KakaoWindowHandlesStrict {
+    $ErrorActionPreference = 'Stop'
+    $kakaoPids = @()
+    try { $kakaoPids = @(Get-Process -Name KakaoTalk -ErrorAction Stop | ForEach-Object { $_.Id }) }
+    catch {
+        if ([string]$_.FullyQualifiedErrorId -notlike 'NoProcessFoundForGivenName*') { throw }
+        $kakaoPids = @()
+    }
+    $found = @()
+    foreach ($h in [KakaoWin32]::TopLevelWindowsStrict()) {
+        $owner = [KakaoWin32]::ProcessId($h)
+        # 주인 프로세스를 알 수 없는 창(0)은 카카오톡 것이 아니라고 단정하지 않는다.
+        if ($owner -ne 0 -and $kakaoPids -notcontains $owner) { continue }
+        $found += [pscustomobject]@{ Hwnd = [long]$h }
     }
     return $found
 }

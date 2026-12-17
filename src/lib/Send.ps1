@@ -89,7 +89,7 @@ function Assert-SendBoxClear {
 # 방 재순환을 쓸 수 있는 제공자인가: 읽기 장치(창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼)가 모두 있고 판별 함수가 있을 때만 참. 하나라도 없으면 재순환 없이 기존 동작이다.
 function Test-SendRecycleReady {
     param([hashtable]$Provider)
-    foreach ($member in 'Windows', 'FrontInfo', 'RoomPid', 'MainHwnd', 'NowMs', 'Sleep', 'CloseRoom', 'OpenRoom') {
+    foreach ($member in 'Windows', 'AllWindows', 'FrontInfo', 'RoomPid', 'MainHwnd', 'InputUntouched', 'NowMs', 'Sleep', 'CloseRoom', 'OpenRoom') {
         if (-not $Provider.ContainsKey($member)) { return $false }
     }
     return [bool](Get-Command Read-KitFront -ErrorAction SilentlyContinue)
@@ -132,27 +132,73 @@ function New-SendRecycleStop {
     return $e
 }
 
+# 닫기 직전 재검사(읽기만): 하나라도 확인되지 않으면 이유 낱말을, 모두 확인되면 $null 을 돌려준다(모르면 닫지 않는다).
+#  - 방: 처음 연 방의 창 번호·프로세스 번호(방을 연 직후에 적어 둔 $Bind)와 지금이 같고, 키트가 연 창이며, 지금 보이는 창 목록에서 제목이 정확히 같다.
+#  - 완료 창: 지금도 맨 앞이고 같은 창이며(이 방 소유·새 창·작은 제목 없는 창) 숨은 창까지 센 전체 목록에도 방 창과 함께 있다(목록을 못 읽으면 실패).
+#  - 사람 손: 마지막 키 뒤로 키보드·마우스에 손댄 흔적이 없다(진짜 불리언 true 하나일 때만).
+function Get-SendRecycleCloseBlocker {
+    param([hashtable]$Provider, $Opened, [string]$Title, $Bind, $Popup, $BeforeHwnds)
+    $ErrorActionPreference = 'Stop'
+    try {
+        if ($null -eq $Bind -or $null -eq $Popup) { return 'noBinding' }
+        if ($Opened.OpenedByKit -isnot [bool] -or $Opened.OpenedByKit -ne $true) { return 'notOpenedByKit' }
+        $hwnd = [long]$Opened.Hwnd
+        if ($hwnd -le 0 -or $hwnd -ne [long]$Bind.Hwnd -or [long]$Bind.Pid -le 0) { return 'binding' }
+        $nowPid = [long](@(& $Provider.RoomPid $hwnd)[0])
+        if ($nowPid -ne [long]$Bind.Pid) { return 'pidChanged' }
+        $visible = @(& $Provider.Windows)
+        $mine = @($visible | Where-Object { [long]$_.Hwnd -eq $hwnd })
+        if ($mine.Count -ne 1 -or -not [string]::Equals([string]$mine[0].Title, $Title, [System.StringComparison]::Ordinal)) { return 'roomTitle' }
+        $all = @(@(& $Provider.AllWindows) | ForEach-Object { [long]$_.Hwnd })
+        if ($all -notcontains $hwnd -or $all -notcontains [long]$Popup.Hwnd) { return 'notListed' }
+        $again = Get-SendRecyclePopup -Provider $Provider -Hwnd $hwnd -BeforeHwnds $BeforeHwnds
+        if ($null -eq $again -or [long]$again.Hwnd -ne [long]$Popup.Hwnd) { return 'popupChanged' }
+        $touch = @(& $Provider.InputUntouched)
+        if ($touch.Count -ne 1 -or $touch[0] -isnot [bool] -or $touch[0] -ne $true) { return 'userTouched' }
+        return $null
+    }
+    catch { return 'unreadable' }
+}
+
 # 방 한 번 재순환: 기준 내보내기가 남긴 완료 창은 스스로 사라지지 않고 소유자인 방 창이 닫힐 때 같이 사라진다. 그래서 키트가 연 그 방 창을 기존 닫기(Close-KitOpenedWindow:
-# 방 이름과 정확히 같은 제목에만 닫기 요청 하나)로 닫고, 방 창과 완료 창이 모두 사라진 것을 창 목록으로 확인한 뒤, 기존 Open-KakaoRoom 으로 다시 연다. 새 키·클릭·창 닫기 수단은 없다.
-# 호출하는 쪽이 이미 확인한 것: 방이 키트가 연 창이고, 완료 창이 이 방 소유다. 최대 1번(이 함수를 한 번만 부른다).
-# 결과는 ok / stillOpen / openFailed 와 걸린 ms 만 기록한다(방 이름·제목 없음). 못 하면 종료 8 로 멈추고 메시지 키는 하나도 나가지 않았다(방 열기 키는 기존 방 열기와 같다).
-# $Ctx.Close 는 호출한 쪽이 마지막에 닫을 방 창이다: 닫힘이 확인되면 $null(이미 닫았으므로), 다시 열었으면 새 창.
+# 방 이름과 정확히 같은 제목에만 닫기 요청 하나)로 닫고, 방 창과 완료 창이 모두 사라진 것을 숨은 창까지 센 전체 창 목록으로 확인한 뒤, 기존 Open-KakaoRoom 으로 다시 연다. 새 키·클릭·창 닫기 수단은 없다.
+# 닫기 직전에 Get-SendRecycleCloseBlocker 로 다시 확인하고, 하나라도 불확실하면 닫지 않고 종료 8(키 0)로 멈춘다. 닫기 요청은 이 함수에서 한 번만 보내고, 그 뒤에는 어떤 결과여도
+# 같은 창에 두 번째 닫기 요청을 보내지 않는다(호출한 쪽의 마지막 닫기도 비운다). 창이 남거나 닫기가 실패하거나 목록을 못 읽으면 다시 열지도 않는다. 최대 1번(이 함수를 한 번만 부른다).
+# 결과는 ok / stillOpen / openFailed / closeFailed / unsafe 와 걸린 ms 만 기록한다(방 이름·제목 없음). 못 하면 종료 8 로 멈추고 메시지 키는 하나도 나가지 않았다(방 열기 키는 기존 방 열기와 같다).
+# $Ctx.Close 는 호출한 쪽이 마지막에 닫을 방 창이다: 닫기 요청을 보내는 순간 $null(두 번 닫지 않으려고), 다시 열었으면 새 창.
 function Invoke-SendRoomRecycle {
-    param([hashtable]$Provider, $Opened, [string]$Title, [string]$Caller, $Popup, [hashtable]$Ctx)
+    param([hashtable]$Provider, $Opened, [string]$Title, [string]$Caller, $Popup, [hashtable]$Ctx, $Bind, $BeforeHwnds)
     $ErrorActionPreference = 'Stop'
     $start = [long](& $Provider.NowMs)
     Write-KitLog -Level 'info' -Command 'send' -Result 'recycle start'
-    # 닫기 요청은 기존 경로 하나뿐이다. 던져도(제목이 어긋나 닫지 않음 등) 아래의 "사라졌는가" 확인이 정하므로 여기서는 삼킨다.
-    try { [void](& $Provider.CloseRoom $Opened) } catch { }
+    $blocker = Get-SendRecycleCloseBlocker -Provider $Provider -Opened $Opened -Title $Title -Bind $Bind -Popup $Popup -BeforeHwnds $BeforeHwnds
+    if ($null -ne $blocker) {
+        $ms = [int]([long](& $Provider.NowMs) - $start)
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=unsafe ms={0} why={1}' -f $ms, $blocker)
+        throw (New-SendRecycleStop -End 'unsafe' -Ms $ms -Popup $Popup)
+    }
+    # 닫기 요청은 이 한 번뿐이다. 보내기 전에 비워 두어, 이 요청이 실패하거나 창이 남아도 마지막 정리에서 같은 창에 두 번째 요청이 가지 않는다.
+    $Ctx.Close = $null
+    $closeSent = $false
+    # 실제 닫기 함수는 값을 돌려주지 않는다: 던지지 않고 돌아오면 요청을 보낸 것이다.
+    try { [void](& $Provider.CloseRoom $Opened); $closeSent = $true } catch { $closeSent = $false }
+    if (-not $closeSent) {
+        $ms = [int]([long](& $Provider.NowMs) - $start)
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=closeFailed ms={0}' -f $ms)
+        throw (New-SendRecycleStop -End 'closeFailed' -Ms $ms -Popup $Popup)
+    }
+    # 사라졌는지는 숨은 창까지 센 전체 목록이 정한다. 목록을 못 읽은 회차는 "사라짐"이 아니다. 마감 확인이 성공 판정보다 먼저다: 마감을 넘겨서 본 것은 성공이 아니다.
     $gone = $false
     while ($true) {
+        $seenGone = $false
         try {
-            $present = @(@(& $Provider.Windows) | ForEach-Object { [long]$_.Hwnd })
-            $gone = ($present -notcontains [long]$Opened.Hwnd -and $present -notcontains [long]$Popup.Hwnd)
+            $present = @(@(& $Provider.AllWindows) | ForEach-Object { [long]$_.Hwnd })
+            $seenGone = ($present -notcontains [long]$Opened.Hwnd -and $present -notcontains [long]$Popup.Hwnd)
         }
-        catch { $gone = $false }
-        if ($gone) { break }
-        if (([long](& $Provider.NowMs) - $start) -ge $script:SendRecycleGoneMs) { break }
+        catch { $seenGone = $false }
+        $elapsed = [long](& $Provider.NowMs) - $start
+        if ($elapsed -gt $script:SendRecycleGoneMs) { break }
+        if ($seenGone) { $gone = $true; break }
         & $Provider.Sleep $script:SendRecyclePollMs
     }
     if (-not $gone) {
@@ -160,8 +206,6 @@ function Invoke-SendRoomRecycle {
         Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=stillOpen ms={0}' -f $ms)
         throw (New-SendRecycleStop -End 'stillOpen' -Ms $ms -Popup $Popup)
     }
-    # 방 창은 닫혔다. 마지막에 같은 창을 또 닫지 않도록 비운다.
-    $Ctx.Close = $null
     $new = $null
     try { $new = & $Provider.OpenRoom $Title $Caller }
     catch {
@@ -304,6 +348,10 @@ function Get-DefaultSendProvider {
         CloseRoom  = { param($opened) [void](Close-KitOpenedWindow -Opened $opened) }
         # 방 재순환(Invoke-SendRoomRecycle)이 읽기만 하는 장치: 창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼. 키·클릭 없음.
         Windows    = { Get-KakaoWindows }
+        # 숨은 창까지 센 전체 창 목록(창이 정말 사라졌는지 확인용). 열거에 실패하면 던진다. 읽기만.
+        AllWindows = { Get-KakaoWindowHandlesStrict }
+        # 마지막 키 뒤로 사람이 키보드·마우스에 손댔는지(읽기만). 손댔거나 알 수 없으면 거짓.
+        InputUntouched = { try { Assert-NoUserInterference -Provider (Get-DefaultInputProvider); $true } catch { $false } }
         FrontInfo  = { Get-KakaoFrontInfo }
         RoomPid    = { param($hwnd) Get-KakaoWindowProcessId -Hwnd ([long]$hwnd) }
         MainHwnd   = { $m = @(Get-KakaoWindows | Where-Object { [string]$_.Title -ceq '카카오톡' }); if ($m.Count -eq 1) { [long]$m[0].Hwnd } else { [long]0 } }
@@ -643,6 +691,14 @@ function Send-KakaoMessage {
 
         # --- 방 열기와 입력 ---
         $opened = & $Provider.OpenRoom $title $Caller
+        # 처음 연 방의 창 번호·프로세스 번호를 열자마자 적어 둔다(재순환이 닫기 전에 같은 창인지 다시 확인한다). 못 읽으면 0: 재순환이 필요해져도 닫지 않는다.
+        $bind = $null
+        if (Test-SendRecycleReady -Provider $Provider) {
+            $bindPid = [long]0
+            try { $bindPid = [long](@(& $Provider.RoomPid ([long]$opened.Hwnd))[0]) } catch { $bindPid = [long]0 }
+            $bind = @{ Hwnd = [long]$opened.Hwnd; Pid = $bindPid }
+        }
+        $recycled = $false
         # 마지막에 닫을 방 창. 재순환이 방을 닫고 다시 열면 따라서 바뀐다(키트가 연 창만 닫는다).
         $ctx = @{ Close = $opened }
         try {
@@ -676,8 +732,13 @@ function Send-KakaoMessage {
             if ($null -ne $beforeBaseline) {
                 $leftover = Get-SendRecyclePopup -Provider $Provider -Hwnd ([long]$opened.Hwnd) -BeforeHwnds $beforeBaseline
                 if ($null -ne $leftover) {
-                    $opened = Invoke-SendRoomRecycle -Provider $Provider -Opened $opened -Title $title -Caller $Caller -Popup $leftover -Ctx $ctx
+                    $preKind = Get-SendBoxStateKind -States $inputStates
+                    $opened = Invoke-SendRoomRecycle -Provider $Provider -Opened $opened -Title $title -Caller $Caller -Popup $leftover -Ctx $ctx -Bind $bind -BeforeHwnds $beforeBaseline
+                    $recycled = $true
                     $inputStates = @((Assert-SendBoxClear -Provider $Provider -Opened $opened -Title $title -Caller $Caller).States)
+                    # 재열기 전에 분명히 비어 있다고 읽었다면 재열기 뒤에도 분명히 비어 있어야 한다(못 읽거나 애매하면 멈춘다). 전후 근거를 모두 지킨다: 둘 중 하나라도 비었다고 읽었으면 붙여넣기 직전 확인도 비었어야 한다.
+                    $postKind = Get-SendBoxStateKind -States $inputStates
+                    if ($preKind -ceq 'empty' -and $postKind -cne 'empty') { throw (New-KitError -Key 'send.draftRecheck' -ExitCode 2) }
                 }
             }
             [void](& $Provider.FocusInput ([long]$opened.Hwnd) $title)
@@ -732,7 +793,8 @@ function Send-KakaoMessage {
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
             try { $verified = @(& $Provider.VerifySent $title $Text $id $sentAt $baseline) } catch { $verified = @() }
-            if ($verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) {
+            # 방을 한 번 재순환했으면 기준 목록을 읽은 뒤 방이 닫혔다 열린 시간이 끼어 있어, 그 사이 다른 곳에서 올라온 같은 글(같은 분·같은 본문)과 보낸 글을 구별할 증거가 없다. 확인됨으로 올리지 않고 불명으로 둔다.
+            if (-not $recycled -and $verified.Count -eq 1 -and $verified[0] -is [bool] -and $verified[0] -eq $true) {
                 return (New-SendResult -Status 'confirmed' -Reason 'verified' -AttemptId $id -Room $logRoom -Mark $mark)
             }
             return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $logRoom -Mark $mark)
