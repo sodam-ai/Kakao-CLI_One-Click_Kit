@@ -1,18 +1,20 @@
 ﻿# 키트 전용 예외. ExitCode 는 CLI 종료 코드: 1 사용법/권한, 2 가드 중단, 3 환경 문제, 4 미검증 버전 잠금.
+# 동적 C# 컴파일은 Windows PowerShell 5.1 에서 %TEMP% 에 임시 파일을 쓰므로,
+# 쓰기가 막힌 샌드박스에서도 동작하도록 PowerShell 네이티브 class 를 메모리에서만 1회 정의한다.
 if (-not ('KakaoKitException' -as [type])) {
-    Add-Type -TypeDefinition @"
-using System;
-public class KakaoKitException : Exception {
-    public int ExitCode;
-    public KakaoKitException(string message, int exitCode) : base(message) { ExitCode = exitCode; }
+    $kitExceptionDef = @'
+class KakaoKitException : System.Exception {
+    [int]$ExitCode
+    KakaoKitException([string]$message, [int]$exitCode) : base($message) { $this.ExitCode = $exitCode }
 }
-public class KakaoGuardException : KakaoKitException {
-    public KakaoGuardException(string message) : base(message, 2) { }
+class KakaoGuardException : KakaoKitException {
+    KakaoGuardException([string]$message) : base($message, 2) { }
 }
-public class KakaoClipboardException : KakaoKitException {
-    public KakaoClipboardException(string message) : base(message, 3) { }
+class KakaoClipboardException : KakaoKitException {
+    KakaoClipboardException([string]$message) : base($message, 3) { }
 }
-"@
+'@
+    . ([scriptblock]::Create($kitExceptionDef))
 }
 
 # 한글 문구 사전의 키로 예외를 만든다. 사용: throw (New-KitError -Key 'error.xxx' -FormatArgs @(...) -ExitCode 1)
