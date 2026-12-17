@@ -279,7 +279,7 @@ function Invoke-KitRaiseWithRecheck {
             if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $true }
         }
         # 3라운드가 실패했고 맨 앞이 "제목 없는 작은 카카오톡 창"이면 그 창이 사라지기를 잠깐 입력 0 으로 기다린다(Wait-KitTransientPopup). 제공자에 읽기 장치가 없으면 이 단계는 없다.
-        if ($Provider.ContainsKey('FrontInfo') -and $Provider.ContainsKey('NowMs') -and $Provider.ContainsKey('RoomPid')) {
+        if ($Provider.ContainsKey('FrontInfo') -and $Provider.ContainsKey('NowMs') -and $Provider.ContainsKey('RoomPid') -and $Provider.ContainsKey('MainHwnd')) {
             $popup = Wait-KitTransientPopup -Hwnd $Hwnd -Title $Title -Provider $Provider
             if ($popup.Ok) { return $true }
             if ($null -ne $popup.Trace) {
@@ -308,7 +308,11 @@ function Get-KitFrontKind {
     }
     catch { return 'fail' }
     if ($h -le 0) { return 'fail' }
-    if ($h -eq $Hwnd) { return 'room' }
+    if ($h -eq $Hwnd) {
+        # 방 창 번호여도 프로세스 번호가 방 창의 것과 같을 때만 방 창으로 친다(모르거나 다르면 fail).
+        if ($pid2 -gt 0 -and $RoomPid -gt 0 -and $pid2 -eq $RoomPid) { return 'room' }
+        return 'fail'
+    }
     if ($Main -gt 0 -and $h -eq $Main) { return 'other' }
     if ($pid2 -le 0 -or $RoomPid -le 0 -or $w -lt 1 -or $ht -lt 1) { return 'fail' }
     if ($pid2 -ne $RoomPid) { return 'other' }
@@ -345,8 +349,11 @@ function Wait-KitTransientPopup {
     param([long]$Hwnd, [string]$Title, [hashtable]$Provider)
     $roomPid = 0
     try { $roomPid = [long](@(& $Provider.RoomPid $Hwnd)[0]) } catch { $roomPid = 0 }
+    # 메인 창 번호를 모르면(제공자에 없음·예외·0 이하) 판별을 이어 가지 않고 기다리지 않는다(기존 경로: 곧바로 종료 8).
+    if (-not $Provider.ContainsKey('MainHwnd')) { return @{ Ok = $false; Trace = $null } }
     $main = 0
-    if ($Provider.ContainsKey('MainHwnd')) { try { $main = [long](@(& $Provider.MainHwnd)[0]) } catch { $main = 0 } }
+    try { $main = [long](@(& $Provider.MainHwnd)[0]) } catch { $main = 0 }
+    if ($main -le 0) { return @{ Ok = $false; Trace = $null } }
     $first = Read-KitFront -Hwnd $Hwnd -Main $main -RoomPid $roomPid -Provider $Provider
     if ($first.Kind -ne 'popup') { return @{ Ok = $false; Trace = $null } }
     $popup = $first.Sample
@@ -378,6 +385,10 @@ function Wait-KitTransientPopup {
         if ($now.Kind -eq 'fail') { $trace.PopupEnd = 'lookup-failed'; return @{ Ok = $false; Trace = $trace } }
         $same = ($now.Kind -eq 'popup' -and [long]$now.Sample.Hwnd -eq $popupHwnd)
         if (-not ($same -or $now.Kind -eq 'room' -or $now.Kind -eq 'none')) { $trace.PopupEnd = 'front-changed'; return @{ Ok = $false; Trace = $trace } }
+        # 전경 조회가 오래 걸렸을 수 있다: Raise 바로 전에 시계를 다시 읽어 마감을 넘겼으면 Raise 없이 끝낸다.
+        $elapsed = [long](& $Provider.NowMs) - $start
+        $trace.PopupMs = [int]$elapsed
+        if ($elapsed -ge $script:PopupWaitMaxMs) { $trace.PopupEnd = 'timeout'; return @{ Ok = $false; Trace = $trace } }
         $raised = @(& $Provider.Raise $Hwnd $Title)
         $elapsed = [long](& $Provider.NowMs) - $start
         $trace.PopupMs = [int]$elapsed

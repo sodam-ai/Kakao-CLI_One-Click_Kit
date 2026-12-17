@@ -289,4 +289,111 @@ Describe 'Foreground: 작은 새 창을 입력 0 으로 기다린다 (비대화 
         $f.FrontCalls | Should Be (1 + 19)
         $e.Data['kitPopupEnd'] | Should BeExactly 'timeout'
     }
+
+    It '17: a slow front lookup that crosses the deadline ends with timeout and zero raises (the clock is read again just before the raise)' {
+        $f = New-FakePopupProvider
+        # 라운드 19(경과 4750ms)의 전경 조회가 300ms 걸려 5050ms 가 된다.
+        $f.FrontFn = { if ($f.Ms -ge 900 + 4750) { $f.Ms += 300 }; return $f.Popup }.GetNewClosure()
+        $e = Invoke-PopupRun $f
+        $e.ExitCode | Should Be 8
+        $e.Data['kitFocusSite'] | Should BeExactly 'input-focus-popup'
+        $e.Data['kitPopupEnd'] | Should BeExactly 'timeout'
+        $e.Data['kitPopupRaised'] | Should Be 0
+        # 앞 18라운드는 올렸고(3 + 18), 조회가 마감을 넘긴 19번째 라운드에서는 올리지 않는다.
+        $f.Raises | Should Be (3 + 18)
+        (($f.RaiseAt | Measure-Object -Maximum).Maximum) | Should BeLessThan (900 + 4750)
+        $f.Waits | Should Be 0
+        Assert-NoInput $f
+        # 첫 라운드의 조회가 마감을 넘기면 올리기는 0번(앞의 3번뿐).
+        $g = New-FakePopupProvider
+        $g.FrontFn = { if ($g.Ms -ge 900 + 250) { $g.Ms += 5000 }; return $g.Popup }.GetNewClosure()
+        $e2 = Invoke-PopupRun $g
+        $e2.Data['kitPopupEnd'] | Should BeExactly 'timeout'
+        $g.Raises | Should Be 3
+        Assert-NoInput $g
+    }
+
+    It '18: an unknown main window (missing, throwing or zero) means no waiting at all: old path, exit 8, no front lookup' {
+        $variants = @(
+            { param($p) $p.Remove('MainHwnd') },
+            { param($p) $p.MainHwnd = { throw 'main unreadable' } },
+            { param($p) $p.MainHwnd = { [long]0 } })
+        foreach ($v in $variants) {
+            $f = New-FakePopupProvider
+            & $v $f.Provider
+            $e = Invoke-PopupRun $f
+            $e.ExitCode | Should Be 8
+            $e.Data['kitFocusSite'] | Should BeExactly 'input-focus'
+            $f.Raises | Should Be 3
+            $f.FrontCalls | Should Be 0
+            (($f.Sleeps | Measure-Object -Sum).Sum) | Should Be 900
+            Assert-NoInput $f
+        }
+    }
+
+    It '19: a title length of 0 is not taken as an empty title: the last error is checked (source scan and a real invalid window)' {
+        $root = Split-Path -Parent $here
+        $win = Get-Content -LiteralPath (Join-Path $root 'src\lib\Win32.ps1') -Raw -Encoding UTF8
+        $m = [regex]::Match($win, '(?s)public static string TitleStrict.*?\n    \}')
+        $m.Success | Should Be $true
+        $win -match 'SetLastError = true\)\] static extern int GetWindowTextW|CharSet = CharSet.Unicode, SetLastError = true\)\] static extern int GetWindowTextW' | Should Be $true
+        $m.Value.Contains('Marshal.GetLastWin32Error()') | Should Be $true
+        $win -match 'GetWindowTextLengthW\(IntPtr h\)' | Should Be $true
+        $win -match 'SetLastError = true\)\] static extern int GetWindowTextLengthW' | Should Be $true
+        # 없는 창 번호: 길이 0 + 오류 번호 -> 빈 제목이 아니라 예외.
+        $threw = $false
+        try { [void][KakaoWin32]::TitleStrict(305419896) } catch { $threw = $true }
+        $threw | Should Be $true
+    }
+
+    It '20: front info reads the process id once from the window and the name by that id (no second window lookup)' {
+        $log = New-Object System.Collections.ArrayList
+        $api = @{
+            Foreground = { [void]$log.Add('fg'); [long]500 }.GetNewClosure()
+            Root       = { param($x) [long]$x }
+            ProcessId  = { param($x) [void]$log.Add("pid:$x"); 100 }.GetNewClosure()
+            NameByPid  = { param($p) [void]$log.Add("name:$p"); 'KakaoTalk' }.GetNewClosure()
+            Rect       = { param($x) @(0, 0, 300, 227) }
+            ClassName  = { param($x) 'EVA_Window_Dblclk' }
+            Title      = { param($x) '' }
+            Owner      = { param($x) [long]20 }
+        }
+        $i = Get-KakaoFrontInfo -Api $api
+        $i.Hwnd | Should Be 500
+        $i.ProcessId | Should Be 100
+        $i.ProcessName | Should BeExactly 'KakaoTalk'
+        @($log | Where-Object { $_ -like 'name:*' }).Count | Should Be 1
+        $log -contains 'name:100' | Should Be $true
+        $log -contains 'name:500' | Should Be $false
+    }
+
+    It '21: a sample whose window, process id or front window changes during the reading is rejected' {
+        foreach ($case in 'fg', 'pid', 'root') {
+            $n = @{ fg = 0; pid = 0 }
+            $api = @{
+                Foreground = { $n.fg++; if ($case -eq 'fg' -and $n.fg -ge 2) { [long]501 } else { [long]500 } }.GetNewClosure()
+                Root       = { param($x) if ($case -eq 'root' -and $n.fg -ge 2) { [long]777 } else { [long]$x } }.GetNewClosure()
+                ProcessId  = { param($x) $n.pid++; if ($case -eq 'pid' -and $n.pid -ge 2) { 999 } else { 100 } }.GetNewClosure()
+                NameByPid  = { param($p) 'KakaoTalk' }
+                Rect       = { param($x) @(0, 0, 300, 227) }
+                ClassName  = { param($x) 'EVA_Window_Dblclk' }
+                Title      = { param($x) '' }
+                Owner      = { param($x) [long]0 }
+            }
+            $threw = $false
+            try { [void](Get-KakaoFrontInfo -Api $api) } catch { $threw = $true }
+            $threw | Should Be $true
+        }
+    }
+
+    It '22: the room window number only counts as the room when the process id matches the room process id' {
+        (Get-KitFrontKind -Sample (New-FakeWin 20 999 'KakaoTalk' '' 300 227) -Hwnd 20 -Main 10 -RoomPid 100) | Should BeExactly 'fail'
+        (Get-KitFrontKind -Sample (New-FakeWin 20 0 'KakaoTalk' '' 300 227) -Hwnd 20 -Main 10 -RoomPid 100) | Should BeExactly 'fail'
+        (Get-KitFrontKind -Sample (New-FakeWin 20 100 'KakaoTalk' '' 300 227) -Hwnd 20 -Main 10 -RoomPid 0) | Should BeExactly 'fail'
+        $f = New-FakePopupProvider 999999 (New-FakeWin 20 999 'KakaoTalk' '' 300 227)
+        $e = Invoke-PopupRun $f
+        $e.Data['kitFocusSite'] | Should BeExactly 'input-focus'
+        $f.Raises | Should Be 3
+        Assert-NoInput $f
+    }
 }
