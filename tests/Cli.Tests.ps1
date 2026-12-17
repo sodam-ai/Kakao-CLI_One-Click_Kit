@@ -576,19 +576,27 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
         }
     }
 
-    It '허용 목록에 없는 방으로 send --dry-run 을 부르면 평문·JSON 모두 --type 이 든 rooms add --human 뒤 rooms set --human 순서를 안내하고 안내대로 쳐도 사용법 오류가 아니다' {
+    foreach ($callCase in @(@{ Label = 'PATH 에 키트 폴더가 없을 때'; OnPath = $false; Call = '.\kakao.cmd' }, @{ Label = 'PATH 에 키트 폴더가 있을 때'; OnPath = $true; Call = 'kakao' })) {
+    It ('허용 목록에 없는 방으로 send --dry-run 을 부르면 평문·JSON 모두 --type 이 든 rooms add --human 뒤 rooms set --human 순서를 안내하고 안내대로 쳐도 사용법 오류가 아니다 (' + $callCase.Label + ')') {
         $tmpHome = Join-Path $env:TEMP ('kakao-k088-snd-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
         $msgFile = Join-Path $tmpHome 'msg.txt'
         [System.IO.File]::WriteAllText($msgFile, 'hello', [System.Text.UTF8Encoding]::new($false))
         $oldHome = $env:KAKAO_KIT_HOME
+        $oldPath = $env:PATH
         try {
             $env:KAKAO_KIT_HOME = $tmpHome
+            # 호출 이름은 Paths.ps1 규칙 그대로: PATH 에 키트 폴더가 있으면 kakao, 없으면 .\kakao.cmd. 두 경우를 각각 만든다.
+            $rootNorm = $kitRoot.TrimEnd('\')
+            $others = @(([string]$oldPath).Split(';') | Where-Object { $_.Trim().Trim('"').TrimEnd('\') -ine $rootNorm })
+            $env:PATH = if ($callCase.OnPath) { (@($rootNorm) + $others) -join ';' } else { $others -join ';' }
             Set-TestConsent
+            $call = [regex]::Escape($callCase.Call)
+            $sentence = '사람만 직접 입력합니다: ' + $call + ' rooms add <방> --type <open\|self\|normal> --human, 그 뒤 ' + $call + ' rooms set <방> <권한> <on\|off> --human'
             $cli = Join-Path $PSScriptRoot '..\src\kakao.ps1'
             $outPlain = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_01 --dry-run 2>&1
             $LASTEXITCODE | Should Be 6
-            ($outPlain -join "`n") | Should Match '사람만 직접 입력합니다: kakao rooms add <방> --type <open\|self\|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on\|off> --human'
+            ($outPlain -join "`n") | Should Match $sentence
 
             $outJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_02 --dry-run --json 2>&1
             $LASTEXITCODE | Should Be 6
@@ -596,20 +604,22 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
             $doc.ok | Should Be $false
             $doc.exitCode | Should Be 6
             $doc.code | Should BeExactly 'permission.denied'
-            $doc.next | Should Match '사람만 직접 입력합니다: kakao rooms add <방> --type <open\|self\|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on\|off> --human'
+            $doc.next | Should Match $sentence
 
             # 안내 문장을 그대로 치되 --human 만 뺀다(AI 호출 모양). 사용법 오류(종료 1)가 아니라 사람 전용 거절(종료 7)이어야 한다.
-            foreach ($step in @('kakao rooms add <방> --type <open|self|normal> --human', 'kakao rooms set <방> <권한> <on|off> --human')) {
+            foreach ($step in @(($callCase.Call + ' rooms add <방> --type <open|self|normal> --human'), ($callCase.Call + ' rooms set <방> <권한> <on|off> --human'))) {
                 $doc.next.Contains($step) | Should Be $true
-                $argText = (($step.Substring('kakao '.Length) -replace ' --human$', '') -replace '<open\|self\|normal>', 'normal') -replace '<on\|off>', 'on'
+                $argText = (($step.Substring($callCase.Call.Length + 1) -replace ' --human$', '') -replace '<open\|self\|normal>', 'normal') -replace '<on\|off>', 'on'
                 $argText = ($argText -replace '<권한>', 'aiRead') -replace '<방>', '시험방'
                 $null = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli ($argText -split ' ') 2>&1
                 $LASTEXITCODE | Should Be 7
             }
         }
         finally {
+            $env:PATH = $oldPath
             if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
             Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
         }
+    }
     }
 }
