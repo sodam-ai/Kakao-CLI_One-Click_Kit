@@ -47,7 +47,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.10.8","updateCheck":"manual"}
+{"kitVersion":"1.10.9","updateCheck":"manual"}
 ```
 
 ### status
@@ -71,7 +71,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.10.8","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.10.9","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -194,7 +194,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `permissions[].summary` | string | 설명 |
 
 ```json
-{"kitVersion":"1.10.8","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.10.9","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall
@@ -357,4 +357,5 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `send`(`stage` 는 `attempt`) | `never` | 카카오톡에서 직접 확인 |
 
 - `send` 는 시도 번호를 저장한 뒤에 멈춥니다. 보낼 글은 입력하지 않았지만 그 방은 미해결로 남아, 사람이 `kakao send resolve --room <방> --human` 으로 풀기 전에는 AI 가 다시 보내지 못합니다.
+- 기준 내보내기 뒤 남은 내보내기 완료 창(방 창이 소유한 작은 새 창)이 맨 앞이면, 키트가 연 방에 한해 그 방을 한 번만 닫았다가 다시 열고 입력란 초안을 다시 확인한 뒤 모든 가드를 처음부터 다시 거칩니다. 창이 남거나 다시 열지 못하면 종료 코드 8(`send.focusRequired`)이고 메시지 키는 0 입니다. 사람이 연 방은 닫지 않습니다. 사람이 완료 창의 [확인]을 눌러도 됩니다. 기록에는 재순환 시도·결과(`ok`·`stillOpen`·`openFailed`)와 걸린 시간(ms)만 남고 창 제목·방 이름은 없습니다.
 - 보내기의 Enter 를 누른 뒤의 확인이 실패하면(창을 올리지 못한 경우 포함) 종료 8 이 아니라 결과 불명(`send.unknownResult`, 종료 2)입니다.

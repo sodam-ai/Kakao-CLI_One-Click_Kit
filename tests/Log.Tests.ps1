@@ -19,6 +19,17 @@ Describe 'Log: 본문은 기록하지 않는다' {
             $line | Should Not Match ('A' * 300)
         }
     }
+
+    It 'keeps a stop line of up to 240 characters whole (the popup trace fields at its end were cut at 120) and still cuts the result field at 240' {
+        Use-TempHome {
+            $tail = 'popupMs=30000 raised=0 end=timeout'
+            Write-KitLog -Level warn -Command 'send' -Room 'r' -Result (('x' * 150) + ' ' + $tail)
+            Write-KitLog -Level warn -Command 'send' -Room 'r' -Result ('B' * 1000)
+            $lines = @([System.IO.File]::ReadAllLines((Join-Path (Get-KitPaths).LogsDir 'kakao.log')))
+            $lines[0].EndsWith($tail) | Should Be $true
+            ($lines[1] -split ' \| ')[4].Length | Should Be 240
+        }
+    }
 }
 
 Describe 'Log: 한 줄 형식' {

@@ -34,6 +34,9 @@ $script:SendSettleMs = 800
 # 입력란이 키보드 포커스를 갖기를 기다리는 시간과 확인 간격(밀리초). 포커스 확인은 읽기만 하며 키·클릭은 없다.
 $script:SendFocusWaitMs = 2000
 $script:SendFocusPollMs = 100
+# 방 재순환(기준 내보내기가 남긴 완료 창 정리): 키트가 연 방 창과 그 소유 창이 사라지기를 기다리는 한도와 간격(밀리초). 읽기만 하며 키·클릭은 없다.
+$script:SendRecycleGoneMs = 5000
+$script:SendRecyclePollMs = 250
 # Ready(실제 보내기 열기)의 두 조건. 둘 다 참으로 출고한다(SendReadyApproved 는 2026-12-15 사용자 승인으로 참이 되었다).
 #  - SendVerifySentImplemented: 보낸 글을 방에서 확인하는 일(VerifySent)이 만들어지고 실제로 시험된 뒤에만 참. 없으면 모든 전송이 "불명"이 되어 같은 글을 다시 보내게 된다.
 #    (2026-11-20 참으로 바꿈: 내보내기 제공자를 명령 계층(SendCommand)에서 연결했고, 실제 카카오톡 D3 에서 "확인됨, 정확히 1건 일치"를 1회 확인했다.)
@@ -59,6 +62,129 @@ function Get-SendBoxStateKind {
     if (@($list | Where-Object { $_ -is [string] -and [string]::Equals($_, 'draft', [System.StringComparison]::Ordinal) }).Count -gt 0) { return 'draft' }
     if ($list.Count -eq 1 -and $list[0] -is [string] -and [string]::Equals($list[0], 'empty', [System.StringComparison]::Ordinal)) { return 'empty' }
     return 'other'
+}
+
+# 방을 연 직후(그리고 재순환으로 다시 연 직후)의 입력란 확인. 쓰다 만 글(draft)이 보이면 사람·AI 모두 키 0 으로 멈추고, 사람이 보내면 방을 연 뒤 y/N 으로 묻는다.
+# 돌려주는 값: States(입력란 읽기 결과 전부. 뒤에서 붙여넣기 직전 다시 읽은 값과 비교한다).
+function Assert-SendBoxClear {
+    param([hashtable]$Provider, $Opened, [string]$Title, [string]$Caller)
+    $ErrorActionPreference = 'Stop'
+    # 돌려준 값 중 하나라도 draft 면 멈춘다(앞에 다른 출력이 끼어도 초안을 놓치지 않게 첫 값만 보지 않는다).
+    $inputStates = @()
+    try { $inputStates = @(& $Provider.ReadInputState ([long]$Opened.Hwnd) $Title) } catch { $inputStates = @() }
+    # 글자일 때만 비교한다: 배열 비교는 다른 형(예: 참/거짓)을 글자로 바꿔 우연히 같다고 볼 수 있다.
+    if (@($inputStates | Where-Object { $_ -is [string] -and [string]::Equals($_, 'draft', [System.StringComparison]::Ordinal) }).Count -gt 0) { throw (New-KitError -Key 'send.draftFound' -ExitCode 2) }
+    # 키트가 새로 연 창에도 이전 초안이 남아 있을 수 있다. 사람이 보내면 방을 연 뒤, 입력란을 건드리기 전에 사람에게 묻는다.
+    # 진짜 true 하나일 때만 "예"다. 물음이 실패하거나(키보드 없음 등) 다른 답이면 키를 하나도 보내지 않고 멈춘다.
+    if ($Caller -ceq 'human') {
+        $emptyAnswer = @(& $Provider.ConfirmInputEmpty $Title)
+        if ($emptyAnswer.Count -ne 1 -or $emptyAnswer[0] -isnot [bool] -or $emptyAnswer[0] -ne $true) {
+            throw (New-KitError -Key 'send.draftNotConfirmed' -ExitCode 2)
+        }
+        & $Provider.WaitIdle
+    }
+    return [pscustomobject]@{ States = @($inputStates) }
+}
+
+# 방 재순환을 쓸 수 있는 제공자인가: 읽기 장치(창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼)가 모두 있고 판별 함수가 있을 때만 참. 하나라도 없으면 재순환 없이 기존 동작이다.
+function Test-SendRecycleReady {
+    param([hashtable]$Provider)
+    foreach ($member in 'Windows', 'FrontInfo', 'RoomPid', 'MainHwnd', 'NowMs', 'Sleep', 'CloseRoom', 'OpenRoom') {
+        if (-not $Provider.ContainsKey($member)) { return $false }
+    }
+    return [bool](Get-Command Read-KitFront -ErrorAction SilentlyContinue)
+}
+
+# 기준 내보내기 뒤 맨 앞에 "이 방 창이 소유한, 방금 새로 생긴 제목 없는 작은 카카오톡 창"(내보내기 완료 창)이 남았는지 읽기만 한다.
+# 기존 판별(Get-KitFrontKind 의 popup: 같은 프로세스·제목 없음·600x600 이하·방/메인 창 아님)에 두 조건을 더한다: 주인이 바로 이 방 창이고, 기준 내보내기 전 창 목록에 없던 창이다.
+# 하나라도 읽지 못하거나 어긋나면 $null(재순환 없음). 키·클릭·창 닫기 없음.
+function Get-SendRecyclePopup {
+    param([hashtable]$Provider, [long]$Hwnd, $BeforeHwnds)
+    $ErrorActionPreference = 'Stop'
+    try {
+        $roomPid = [long](@(& $Provider.RoomPid $Hwnd)[0])
+        $main = [long](@(& $Provider.MainHwnd)[0])
+        if ($roomPid -le 0 -or $main -le 0) { return $null }
+        $front = Read-KitFront -Hwnd $Hwnd -Main $main -RoomPid $roomPid -Provider $Provider
+        if ($front.Kind -cne 'popup') { return $null }
+        $popup = $front.Sample
+        $popupHwnd = [long]$popup.Hwnd
+        if ((Get-KitPopupOwnerRelation -Owner ([long]$popup.Owner) -Room $Hwnd -Main $main) -cne 'room') { return $null }
+        if (@($BeforeHwnds) -contains $popupHwnd) { return $null }
+        $class = [regex]::Replace([string]$popup.Class, '[^A-Za-z0-9_.-]', '?')
+        if ($class.Length -gt 24) { $class = $class.Substring(0, 24) }
+        return [pscustomobject]@{ Hwnd = $popupHwnd; Class = $class; Size = ('{0}x{1}' -f [int]$popup.Width, [int]$popup.Height) }
+    }
+    catch { return $null }
+}
+
+# 재순환이 끝내 안 됐을 때의 정지 오류(종료 8, 메시지 키 0). 종류·크기·시간·결과만 Data 에 붙인다(제목·방 이름·본문 없음).
+function New-SendRecycleStop {
+    param([string]$End, [int]$Ms, $Popup)
+    $e = New-KitError -Key 'focus.required' -ExitCode 8
+    $e.Data['kitFocusSite'] = 'send-recycle'
+    $e.Data['kitFocusTries'] = 1
+    $e.Data['kitPopupClass'] = [string]$Popup.Class
+    $e.Data['kitPopupSize'] = [string]$Popup.Size
+    $e.Data['kitPopupOwner'] = 'room'
+    $e.Data['kitPopupMs'] = $Ms
+    $e.Data['kitPopupEnd'] = $End
+    return $e
+}
+
+# 방 한 번 재순환: 기준 내보내기가 남긴 완료 창은 스스로 사라지지 않고 소유자인 방 창이 닫힐 때 같이 사라진다. 그래서 키트가 연 그 방 창을 기존 닫기(Close-KitOpenedWindow:
+# 방 이름과 정확히 같은 제목에만 닫기 요청 하나)로 닫고, 방 창과 완료 창이 모두 사라진 것을 창 목록으로 확인한 뒤, 기존 Open-KakaoRoom 으로 다시 연다. 새 키·클릭·창 닫기 수단은 없다.
+# 호출하는 쪽이 이미 확인한 것: 방이 키트가 연 창이고, 완료 창이 이 방 소유다. 최대 1번(이 함수를 한 번만 부른다).
+# 결과는 ok / stillOpen / openFailed 와 걸린 ms 만 기록한다(방 이름·제목 없음). 못 하면 종료 8 로 멈추고 메시지 키는 하나도 나가지 않았다(방 열기 키는 기존 방 열기와 같다).
+# $Ctx.Close 는 호출한 쪽이 마지막에 닫을 방 창이다: 닫힘이 확인되면 $null(이미 닫았으므로), 다시 열었으면 새 창.
+function Invoke-SendRoomRecycle {
+    param([hashtable]$Provider, $Opened, [string]$Title, [string]$Caller, $Popup, [hashtable]$Ctx)
+    $ErrorActionPreference = 'Stop'
+    $start = [long](& $Provider.NowMs)
+    Write-KitLog -Level 'info' -Command 'send' -Result 'recycle start'
+    # 닫기 요청은 기존 경로 하나뿐이다. 던져도(제목이 어긋나 닫지 않음 등) 아래의 "사라졌는가" 확인이 정하므로 여기서는 삼킨다.
+    try { [void](& $Provider.CloseRoom $Opened) } catch { }
+    $gone = $false
+    while ($true) {
+        try {
+            $present = @(@(& $Provider.Windows) | ForEach-Object { [long]$_.Hwnd })
+            $gone = ($present -notcontains [long]$Opened.Hwnd -and $present -notcontains [long]$Popup.Hwnd)
+        }
+        catch { $gone = $false }
+        if ($gone) { break }
+        if (([long](& $Provider.NowMs) - $start) -ge $script:SendRecycleGoneMs) { break }
+        & $Provider.Sleep $script:SendRecyclePollMs
+    }
+    if (-not $gone) {
+        $ms = [int]([long](& $Provider.NowMs) - $start)
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=stillOpen ms={0}' -f $ms)
+        throw (New-SendRecycleStop -End 'stillOpen' -Ms $ms -Popup $Popup)
+    }
+    # 방 창은 닫혔다. 마지막에 같은 창을 또 닫지 않도록 비운다.
+    $Ctx.Close = $null
+    $new = $null
+    try { $new = & $Provider.OpenRoom $Title $Caller }
+    catch {
+        $ex = $_.Exception
+        $ms = [int]([long](& $Provider.NowMs) - $start)
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=openFailed ms={0} {1}' -f $ms, (Get-KitStopReason $ex))
+        # 사람 손 감지 같은 종료 8 은 그 이유 그대로 알린다. 그 밖은 종료 8 로 모은다(키트가 보낸 방 열기 키 말고 메시지 키는 없다).
+        if ($ex -is [KakaoKitException] -and $ex.ExitCode -eq 8) { throw }
+        throw (New-SendRecycleStop -End 'openFailed' -Ms $ms -Popup $Popup)
+    }
+    $ms = [int]([long](& $Provider.NowMs) - $start)
+    if ($null -eq $new -or $null -eq $new.PSObject.Properties['Hwnd'] -or $null -eq $new.PSObject.Properties['OpenedByKit']) {
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=openFailed ms={0}' -f $ms)
+        throw (New-SendRecycleStop -End 'openFailed' -Ms $ms -Popup $Popup)
+    }
+    if ($new.OpenedByKit -is [bool] -and $new.OpenedByKit -eq $true) { $Ctx.Close = $new }
+    else {
+        # 다시 열려는 사이 누군가 같은 방을 열어 두었다: 그 창은 키트가 연 것이 아니므로 닫지 않고 키도 보내지 않는다(기존 "이미 열려 있음" 정지).
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=openFailed ms={0} notOpenedByKit' -f $ms)
+        throw (New-KitError -Key 'send.alreadyOpen' -ExitCode 2)
+    }
+    Write-KitLog -Level 'info' -Command 'send' -Result ('recycle result=ok ms={0}' -f $ms)
+    return $new
 }
 
 # 방 창을 앞으로 올리고 입력란에 키보드 포커스가 있는지 읽어 확인한다. 키도 클릭도 하지 않고, 포커스를 직접 옮기지도 않는다(읽기만).
@@ -176,6 +302,13 @@ function Get-DefaultSendProvider {
             $self = ($null -ne $cfgRoom -and $cfgRoom.selfOnly -is [bool] -and $cfgRoom.selfOnly -eq $true)
             Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $self -Export $script:SendExporter -Baseline $baseline }
         CloseRoom  = { param($opened) [void](Close-KitOpenedWindow -Opened $opened) }
+        # 방 재순환(Invoke-SendRoomRecycle)이 읽기만 하는 장치: 창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼. 키·클릭 없음.
+        Windows    = { Get-KakaoWindows }
+        FrontInfo  = { Get-KakaoFrontInfo }
+        RoomPid    = { param($hwnd) Get-KakaoWindowProcessId -Hwnd ([long]$hwnd) }
+        MainHwnd   = { $m = @(Get-KakaoWindows | Where-Object { [string]$_.Title -ceq '카카오톡' }); if ($m.Count -eq 1) { [long]$m[0].Hwnd } else { [long]0 } }
+        NowMs      = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
+        Sleep      = { param($ms) Start-Sleep -Milliseconds ([int]$ms) }
     }
 }
 
@@ -510,23 +643,18 @@ function Send-KakaoMessage {
 
         # --- 방 열기와 입력 ---
         $opened = & $Provider.OpenRoom $title $Caller
+        # 마지막에 닫을 방 창. 재순환이 방을 닫고 다시 열면 따라서 바뀐다(키트가 연 창만 닫는다).
+        $ctx = @{ Close = $opened }
         try {
             # 이미 열려 있던 창에는 보내지 않는다: 입력란에 쓰다 만 글이 있는지 확인할 방법이 없다(설계서 13.2). 그 창은 닫지도 않는다.
             if (-not $opened.OpenedByKit) { throw (New-KitError -Key 'send.alreadyOpen' -ExitCode 2) }
             # 입력란을 읽어서 쓰다 만 글이 보이면 사람·AI 모두 키를 하나도 보내지 않고 멈춘다. 못 읽으면(unknown) 이 확인만 건너뛰고 아래 확인은 그대로 한다.
-            # 돌려준 값 중 하나라도 draft 면 멈춘다(앞에 다른 출력이 끼어도 초안을 놓치지 않게 첫 값만 보지 않는다).
-            $inputStates = @()
-            try { $inputStates = @(& $Provider.ReadInputState ([long]$opened.Hwnd) $title) } catch { $inputStates = @() }
-            # 글자일 때만 비교한다: 배열 비교는 다른 형(예: 참/거짓)을 글자로 바꿔 우연히 같다고 볼 수 있다.
-            if (@($inputStates | Where-Object { $_ -is [string] -and [string]::Equals($_, 'draft', [System.StringComparison]::Ordinal) }).Count -gt 0) { throw (New-KitError -Key 'send.draftFound' -ExitCode 2) }
-            # 키트가 새로 연 창에도 이전 초안이 남아 있을 수 있다. 사람이 보내면 방을 연 뒤, 입력란을 건드리기 전에 사람에게 묻는다.
-            # 진짜 true 하나일 때만 "예"다. 물음이 실패하거나(키보드 없음 등) 다른 답이면 키를 하나도 보내지 않고 멈춘다.
-            if ($Caller -ceq 'human') {
-                $emptyAnswer = @(& $Provider.ConfirmInputEmpty $title)
-                if ($emptyAnswer.Count -ne 1 -or $emptyAnswer[0] -isnot [bool] -or $emptyAnswer[0] -ne $true) {
-                    throw (New-KitError -Key 'send.draftNotConfirmed' -ExitCode 2)
-                }
-                & $Provider.WaitIdle
+            # 사람이 보내면 방을 연 뒤 사람에게 비었는지 묻는다(Assert-SendBoxClear).
+            $inputStates = @((Assert-SendBoxClear -Provider $Provider -Opened $opened -Title $title -Caller $Caller).States)
+            # 기준 내보내기 전의 창 목록(완료 창이 이때 없던 새 창인지 가리는 데 쓴다). 읽을 수 없거나 재순환을 쓸 수 없는 제공자면 $null: 재순환 없이 기존 동작이다.
+            $beforeBaseline = $null
+            if (Test-SendRecycleReady -Provider $Provider) {
+                try { $beforeBaseline = @(@(& $Provider.Windows) | ForEach-Object { [long]$_.Hwnd }) } catch { $beforeBaseline = $null }
             }
             # 보낼 글을 입력하기 전에 방의 대화 목록을 읽어 둔다. 보낸 뒤 목록과 비교해야만 확인됨이 되기 때문이다(한 번의 내보내기로는 확인하지 않는다).
             # 주의: 목록을 읽는 일 자체가 내보내기라서 Ctrl+S·붙여넣기·Enter 를 쓴다(글 입력 키가 아니다). 저장 창이 닫힌 뒤 입력란 포커스가 돌아오는지는 실제 카카오톡에서 확인하지 못했다(돌아오지 않으면 바로 아래 FocusInput 의 포커스 확인이 키 0 으로 멈춘다: 시험 'regain focus').
@@ -541,6 +669,16 @@ function Send-KakaoMessage {
             # @() 로 감싸면 $null 이나 글자 하나도 "1개짜리 목록"이 되므로, 항목이 모두 메시지 객체일 때만 읽은 것으로 본다(아니면 키 0 으로 멈춤).
             foreach ($item in $baseline) {
                 if ($null -eq $item -or $item -is [string] -or $item -is [ValueType]) { throw (New-KitError -Key 'send.baselineFailed' -ExitCode 2) }
+            }
+            # 기준 내보내기가 남긴 "내보내기 완료" 창이 맨 앞을 잡고 있으면(이 방 소유의 새 작은 창) 입력란 확인이 30초를 기다려도 소용없다: 완료 창은 방 창이 닫힐 때 같이 사라진다.
+            # 키트가 연 방일 때만(위에서 보장) 방을 한 번 닫고 다시 연다. 다시 연 뒤에는 입력란 확인·포커스·붙여넣기 직전 확인을 처음과 똑같이 거친다. 재순환 뒤에 키 제한 타이머가 켜진다.
+            # 기준 목록은 재순환 전에 읽은 그대로 쓴다(새로 내보내면 또 완료 창이 남는다). 그 사이 도착한 글은 보낸 뒤 목록에서 "더 늘어남"이라 확인됨이 되지 않고 불명이 된다(안전한 쪽).
+            if ($null -ne $beforeBaseline) {
+                $leftover = Get-SendRecyclePopup -Provider $Provider -Hwnd ([long]$opened.Hwnd) -BeforeHwnds $beforeBaseline
+                if ($null -ne $leftover) {
+                    $opened = Invoke-SendRoomRecycle -Provider $Provider -Opened $opened -Title $title -Caller $Caller -Popup $leftover -Ctx $ctx
+                    $inputStates = @((Assert-SendBoxClear -Provider $Provider -Opened $opened -Title $title -Caller $Caller).States)
+                }
             }
             [void](& $Provider.FocusInput ([long]$opened.Hwnd) $title)
 
@@ -600,8 +738,9 @@ function Send-KakaoMessage {
             return (New-SendResult -Status 'unknown' -Reason 'notVerified' -AttemptId $id -Room $logRoom -Mark $mark)
         }
         finally {
-            if ($opened.OpenedByKit) {
-                try { & $Provider.CloseRoom $opened } catch { Add-KitWarning -Warning (Get-Msg -Key 'send.closeFailed') -Key 'send.closeFailed' }
+            $toClose = $ctx.Close
+            if ($null -ne $toClose -and $toClose.OpenedByKit) {
+                try { & $Provider.CloseRoom $toClose } catch { Add-KitWarning -Warning (Get-Msg -Key 'send.closeFailed') -Key 'send.closeFailed' }
             }
         }
     }
