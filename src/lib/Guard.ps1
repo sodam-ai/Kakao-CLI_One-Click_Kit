@@ -250,8 +250,15 @@ function Exit-KitLock {
 # 비대화 모드에서만: 창을 키 없이 올렸는데 맨 앞이 아니면 짧게 쉬고 다시 올려 본다(최대 2번). 새로 생긴 방 창·저장 창이 닫힌 뒤의 창은 활성화가 0.25초보다 늦을 수 있다.
 $script:ForegroundRecheckMax = 2
 $script:ForegroundRecheckSleepMs = 450
-# 마지막 올리기 결과(지점·시도 횟수). 비대화 정지 오류의 Data 에만 쓴다(방 이름·제목·본문은 담지 않는다).
+# 마지막 올리기 결과(지점·시도 횟수와, 작은 창을 기다렸다면 그 창의 종류·크기·소유 관계 등). 비대화 정지 오류의 Data 에만 쓴다(방 이름·제목·본문은 담지 않는다).
 $script:KitFocusTrace = $null
+# 정지 오류 Data 로 옮겨 기록(kakao.log)에 남는 항목 이름. 제목·방 이름·본문은 여기에 없다.
+$script:KitFocusDataKeys = @('kitFocusSite', 'kitFocusTries', 'kitFocusFront', 'kitPopupClass', 'kitPopupSize', 'kitPopupOwner', 'kitRoomEnabled', 'kitPopupMs', 'kitPopupGone')
+# 맨 앞을 잡은 "제목 없는 작은 카카오톡 창"을 입력 0 으로 기다리는 한도와 간격(비대화 모드, 올리기 3라운드가 실패한 뒤에만).
+$script:PopupWaitMaxMs = 5000
+$script:PopupWaitPollMs = 250
+$script:PopupMaxWidth = 600
+$script:PopupMaxHeight = 600
 
 # 창을 키 없이 올린다(Raise). 비대화 모드에서만, 맨 앞이 안 되면 400~500ms 쉬고 다시 올려 본다(최대 2번 더). 대화형은 한 번만 올리고 기존대로 사람의 클릭을 기다린다.
 # Raise(Set-KakaoWindowFront)는 부를 때마다 사람 손 감지부터 하고 손댔으면 던진다(여기서 삼키지 않는다). 결과는 진짜 불리언 $true 하나일 때만 "맨 앞"이다.
@@ -259,6 +266,7 @@ $script:KitFocusTrace = $null
 function Invoke-KitRaiseWithRecheck {
     param([long]$Hwnd, [string]$Title, [hashtable]$Provider, [string]$Site)
     $script:KitFocusTrace = $null
+    $popup = $null
     $tries = 1
     $raised = @(& $Provider.Raise $Hwnd $Title)
     if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $true }
@@ -269,7 +277,87 @@ function Invoke-KitRaiseWithRecheck {
             $raised = @(& $Provider.Raise $Hwnd $Title)
             if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $true }
         }
+        # 3라운드가 실패했고 맨 앞이 "제목 없는 작은 카카오톡 창"이면 그 창이 사라지기를 잠깐 입력 0 으로 기다린다(Wait-KitTransientPopup). 제공자에 읽기 장치가 없으면 이 단계는 없다.
+        if ($Provider.ContainsKey('FrontInfo') -and $Provider.ContainsKey('NowMs')) {
+            $popup = Wait-KitTransientPopup -Hwnd $Hwnd -Title $Title -Provider $Provider
+            if ($popup.Ok) { return $true }
+        }
     }
     $script:KitFocusTrace = @{ Site = $Site; Tries = $tries }
+    if ($null -ne $popup -and $null -ne $popup.Trace) {
+        $script:KitFocusTrace.Site = ($Site + '-popup')
+        foreach ($k in $popup.Trace.Keys) { $script:KitFocusTrace[$k] = $popup.Trace[$k] }
+    }
     return $false
+}
+
+# 맨 앞 창이 방 창이 아니고, 같은 카카오톡 프로세스의 제목 없는 작은 창이면 그 요약을 돌려준다(아니면 $null). 메인 창·방 창은 제목이 있으므로 여기에 걸리지 않는다.
+function Get-KitTransientPopup {
+    param([long]$Hwnd, [hashtable]$Provider)
+    $info = $null
+    try { $info = @(& $Provider.FrontInfo) } catch { return $null }
+    if ($info.Count -ne 1 -or $null -eq $info[0]) { return $null }
+    $w = $info[0]
+    if ([long]$w.Hwnd -eq $Hwnd) { return $null }
+    if ([string]$w.ProcessName -ine 'KakaoTalk') { return $null }
+    if (-not [string]::IsNullOrEmpty([string]$w.Title)) { return $null }
+    if ([int]$w.Width -lt 1 -or [int]$w.Height -lt 1 -or [int]$w.Width -gt $script:PopupMaxWidth -or [int]$w.Height -gt $script:PopupMaxHeight) { return $null }
+    return $w
+}
+
+# 작은 창의 주인이 방 창인지·메인 창인지·없는지·그 밖인지(room|main|none|other). 번호만 비교한다.
+function Get-KitPopupOwnerRelation {
+    param([long]$Owner, [long]$Room, [long]$Main)
+    if ($Owner -eq 0) { return 'none' }
+    if ($Owner -eq $Room) { return 'room' }
+    if ($Main -gt 0 -and $Owner -eq $Main) { return 'main' }
+    return 'other'
+}
+
+# 올리기 3라운드가 실패했을 때, 맨 앞이 제목 없는 작은 카카오톡 창이면 그 창이 사라지기를 최대 PopupWaitMaxMs 동안 입력 0 으로 기다린다.
+# 매 간격(PopupWaitPollMs)마다 창을 다시 올리며(Raise 는 부를 때마다 사람 손 감지부터 하고 손댔으면 던진다: 여기서 삼키지 않는다), 방 창이 맨 앞이 되면 뒤이은 맨 앞 확인(WaitForeground: 2초 연속)을 거쳐 진행한다.
+# 키·클릭·창 닫기를 하지 않고, 아무것도 건드리지 않는다. 돌려주는 값: @{ Ok = 방 창이 맨 앞이 되고 연속 확인까지 통과 ; Trace = 기록용 항목(작은 창이 아니면 $null) }.
+function Wait-KitTransientPopup {
+    param([long]$Hwnd, [string]$Title, [hashtable]$Provider)
+    $popup = Get-KitTransientPopup -Hwnd $Hwnd -Provider $Provider
+    if ($null -eq $popup) { return @{ Ok = $false; Trace = $null } }
+    $main = 0
+    if ($Provider.ContainsKey('MainHwnd')) { try { $main = [long](@(& $Provider.MainHwnd)[0]) } catch { $main = 0 } }
+    $enabled = 'unknown'
+    if ($Provider.ContainsKey('RoomEnabled')) {
+        try { $en = @(& $Provider.RoomEnabled $Hwnd); if ($en.Count -eq 1 -and $en[0] -is [bool]) { $enabled = [string][int]$en[0] } } catch { }
+    }
+    $class = [regex]::Replace([string]$popup.Class, '[^A-Za-z0-9_.-]', '?')
+    if ($class.Length -gt 24) { $class = $class.Substring(0, 24) }
+    $trace = @{
+        PopupClass = $class
+        PopupSize = ('{0}x{1}' -f [int]$popup.Width, [int]$popup.Height)
+        PopupOwner = (Get-KitPopupOwnerRelation -Owner ([long]$popup.Owner) -Room $Hwnd -Main $main)
+        RoomEnabled = $enabled
+        PopupMs = 0
+        PopupGone = 0
+    }
+    $start = [long](& $Provider.NowMs)
+    while ($true) {
+        & $Provider.Sleep $script:PopupWaitPollMs
+        $elapsed = [long](& $Provider.NowMs) - $start
+        $raised = @(& $Provider.Raise $Hwnd $Title)
+        if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) {
+            $trace.PopupMs = [int]$elapsed; $trace.PopupGone = 1
+            # 방 창이 맨 앞이 됐다. 이어서 기존 연속 확인(2초)을 거친다: 못 하면 그 확인이 종료 8 로 던진다(그 오류에 기록 항목이 붙도록 미리 달아 둔다).
+            if ($Provider.ContainsKey('WaitForeground')) {
+                $script:KitFocusTrace = @{ Site = 'input-focus-popup'; Tries = 3 }
+                foreach ($k in $trace.Keys) { $script:KitFocusTrace[$k] = $trace[$k] }
+                [void](& $Provider.WaitForeground $Hwnd)
+                $script:KitFocusTrace = $null
+            }
+            return @{ Ok = $true; Trace = $trace }
+        }
+        $trace.PopupMs = [int]$elapsed
+        if ($elapsed -ge $script:PopupWaitMaxMs) { return @{ Ok = $false; Trace = $trace } }
+        # 맨 앞이 이제 다른 창(작은 창이 아님)이면 기다려도 의미가 없다. 맨 앞 창이 잠깐 없는 경우(null)는 계속 기다린다.
+        $now = $null
+        try { $now = @(& $Provider.FrontInfo) } catch { $now = @($null) }
+        if ($now.Count -eq 1 -and $null -ne $now[0] -and $null -eq (Get-KitTransientPopup -Hwnd $Hwnd -Provider $Provider)) { return @{ Ok = $false; Trace = $trace } }
+    }
 }

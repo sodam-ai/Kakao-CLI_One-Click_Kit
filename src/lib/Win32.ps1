@@ -22,6 +22,7 @@ public static class KakaoWin32 {
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int max);
     [DllImport("user32.dll")] static extern int GetWindowTextLengthW(IntPtr h);
@@ -59,6 +60,8 @@ public static class KakaoWin32 {
         return list.ToArray();
     }
     public static bool IsVisible(long h) { return IsWindowVisible(new IntPtr(h)); }
+    // 창이 입력을 받을 수 있는 상태인가(WS_DISABLED 가 아님). 읽기만 한다.
+    public static bool IsEnabled(long h) { return IsWindowEnabled(new IntPtr(h)); }
     public static string Title(long h) {
         IntPtr p = new IntPtr(h);
         int n = GetWindowTextLengthW(p);
@@ -265,6 +268,29 @@ function Enable-KitDpiAwareness { [KakaoWin32]::EnableDpiAwareness() }
 function Get-KakaoWindowOwner {
     param([Parameter(Mandatory)][long]$Hwnd)
     return [long][KakaoWin32]::Owner($Hwnd)
+}
+
+# 지금 맨 앞인 창(최상위)의 읽기 전용 요약(맨 앞 확인이 실패했을 때 "무엇이 앞에 있는지" 보려는 용도). 읽기만 하며 창·키·클릭을 건드리지 않는다.
+# 제목은 "비었는가"만 판단하려고 담고, 기록에는 쓰지 않는다(호출한 쪽이 제목을 어디에도 남기지 않는다). 맨 앞 창이 없으면 $null.
+function Get-KakaoFrontInfo {
+    $h = [long][KakaoWin32]::Root([KakaoWin32]::Foreground())
+    if ($h -eq 0) { return $null }
+    $r = [KakaoWin32]::Rect($h)
+    return [pscustomobject]@{
+        Hwnd        = $h
+        ProcessName = [KakaoWin32]::ProcessName($h)
+        Class       = [KakaoWin32]::ClassName($h)
+        Title       = [KakaoWin32]::Title($h)
+        Width       = [int]($r[2] - $r[0])
+        Height      = [int]($r[3] - $r[1])
+        Owner       = [long][KakaoWin32]::Owner($h)
+    }
+}
+
+# 창이 입력을 받을 수 있는 상태인지 읽는다(읽기만). 읽지 못하면 $false 가 아니라 예외가 나므로 부르는 쪽이 감싼다.
+function Test-KakaoWindowEnabled {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    return [bool][KakaoWin32]::IsEnabled($Hwnd)
 }
 
 # 창 DPI 와 모니터 DPI 중 쓸 값을 고른다. 모니터 값이 우선이다: 카카오톡 창은 "시스템 DPI 인식"이라 150% 모니터에서도 창 DPI 가 96 으로 나오지만 화면에는 150% 크기로 보인다(D-24).
