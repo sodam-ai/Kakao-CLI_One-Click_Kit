@@ -288,7 +288,7 @@ Describe 'ErrorCodes: 모든 멈춤에는 다음 명령이나 면제 이유가 �
         $note = Get-Msg -Key 'tail.sendDryRun'
         $note | Should Match '--dry-run'
         $note | Should Match '테스트방에서만'
-        $skip = 'send.unknownResult', 'send.attemptRepeated', 'send.sameTextRecent', 'send.enterTooLate', 'send.focusRequired', 'send.unresolvedAttempt', 'send.resolveArgInvalid', 'send.resolve.canceled', 'send.resolve.changed'
+        $skip = 'send.unknownResult', 'send.unknownReopened', 'send.attemptRepeated', 'send.sameTextRecent', 'send.enterTooLate', 'send.focusRequired', 'send.unresolvedAttempt', 'send.resolveArgInvalid', 'send.resolve.canceled', 'send.resolve.changed'
         $seen = 0
         foreach ($row in $script:KitErrorTable.Values) {
             if (-not ($row.Key -like 'send.*' -or $row.Key -ceq 'error.sendLocked')) { continue }
