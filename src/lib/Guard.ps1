@@ -211,12 +211,19 @@ function Invoke-RelClick {
 
 # 창 닫기 요청(WM_CLOSE)만 보낸다. 카카오톡 창이 아니거나 제목이 지정과 다르면 닫지 않는다. 키를 누르지 않는다.
 function Close-KakaoWindow {
-    param([Parameter(Mandatory)][long]$Hwnd, [string]$ExpectedTitle, [hashtable]$Provider)
+    param([Parameter(Mandatory)][long]$Hwnd, [string]$ExpectedTitle, [hashtable]$Provider, [scriptblock]$PreClose)
     $ErrorActionPreference = 'Stop'
     if (-not $Provider) { $Provider = Get-DefaultInputProvider }
     if ((& $Provider.ProcessName $Hwnd) -ine 'KakaoTalk') { throw (New-GuardError -Key 'guard.closeNotKakao') }
     if ($PSBoundParameters.ContainsKey('ExpectedTitle') -and -not [string]::Equals([string](& $Provider.Title $Hwnd), $ExpectedTitle, [System.StringComparison]::Ordinal)) {
         throw (New-GuardError -Key 'guard.titleMismatch' -FormatArgs @($ExpectedTitle))
+    }
+    # 방 재순환 전용 최종 확인: 위의 이름·제목 조회가 끝난 "바로 뒤", 닫기 요청 바로 앞에서 부르는 쪽이 다시 확인한다(그 사이 사람 손·맨 앞 창·프로세스가 바뀌었을 수 있다).
+    # 진짜 true 하나일 때만 이어 가고, 아니면 닫기 요청을 보내지 않고 멈춘다. 이 인자를 주지 않는 일반 경로는 그대로다.
+    if ($PSBoundParameters.ContainsKey('PreClose')) {
+        $go = $null
+        try { $go = @(& $PreClose) } catch { $go = $null }
+        if ($null -eq $go -or $go.Count -ne 1 -or $go[0] -isnot [bool] -or $go[0] -ne $true) { throw (New-GuardError -Key 'guard.closeFailed') }
     }
     # 실제 PostClose 는 요청이 창 대기열에 들어갔는지(true/false)를 돌려준다. 분명한 false 면 요청이 가지 않은 것이다: 성공으로 넘기지 않고 멈춘다(호출한 쪽이 다시 닫지 않는다).
     $posted = @(& $Provider.PostClose $Hwnd)

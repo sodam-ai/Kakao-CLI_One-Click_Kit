@@ -712,3 +712,30 @@ Describe 'Guard: Esc 는 메인 창 제목일 때만 (검색을 닫는 용도)' 
         }
     }
 }
+
+Describe 'Guard: Close-KakaoWindow PreClose (방 재순환 전용 최종 확인)' {
+    It 'PreClose runs after the name and title lookups and right before the close request; anything but a single true sends no request' {
+        foreach ($case in @(@{ V = { $true }; Posts = 1 }, @{ V = { $false }; Posts = 0 }, @{ V = { 1 }; Posts = 0 }, @{ V = { 'true' }; Posts = 0 }, @{ V = { }; Posts = 0 }, @{ V = { $true; $true }; Posts = 0 }, @{ V = { throw 'x' }; Posts = 0 })) {
+            $script:pcOrder = New-Object System.Collections.ArrayList
+            $script:pcV = $case.V
+            $prov = @{
+                ProcessName = { param($h) [void]$script:pcOrder.Add('name'); 'KakaoTalk' }
+                Title = { param($h) [void]$script:pcOrder.Add('title'); '비밀방' }
+                PostClose = { param($h) [void]$script:pcOrder.Add('post'); $true }
+            }
+            $pre = { [void]$script:pcOrder.Add('pre'); & $script:pcV }
+            $e = $null
+            try { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $prov -PreClose $pre } catch { $e = $_.Exception }
+            @($script:pcOrder | Where-Object { $_ -eq 'post' }).Count | Should Be $case.Posts
+            if ($case.Posts -eq 1) { $e | Should BeNullOrEmpty; ($script:pcOrder -join ',') | Should Be 'name,title,pre,post' }
+            else { $e.ExitCode | Should Be 2; [string]$e.Data['kitReason'] | Should Be 'guard.closeFailed'; ($script:pcOrder -join ',') | Should Be 'name,title,pre' }
+        }
+    }
+
+    It 'without PreClose the close path is unchanged (name, title, then the request)' {
+        $script:pcOrder = New-Object System.Collections.ArrayList
+        $prov = @{ ProcessName = { param($h) [void]$script:pcOrder.Add('name'); 'KakaoTalk' }; Title = { param($h) [void]$script:pcOrder.Add('title'); '비밀방' }; PostClose = { param($h) [void]$script:pcOrder.Add('post'); $true } }
+        Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $prov
+        ($script:pcOrder -join ',') | Should Be 'name,title,post'
+    }
+}

@@ -3279,6 +3279,50 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
         }
     }
 
+    It 'the last guard runs right before the close request, after the name and title lookups: a hand, a front change or a different process that shows up during those lookups sends no close request (exit 8, unsafe)' {
+        Use-TempHome {
+            $cases = @(
+                @{ Name = 'hand'; Hook = { $script:rcR.Touched = $true } },
+                @{ Name = 'front changed'; Hook = { $script:rcR.FrontChangeAt = 1 } },
+                @{ Name = 'process changed'; Hook = { $script:rcR.PidFlipAt = 1 } },
+                @{ Name = 'none (control)'; Hook = { } }
+            )
+            $i = 0
+            foreach ($c in $cases) {
+                $i++
+                $f = New-RecycleFake
+                $f.Now = $f.Now.AddSeconds(300 * $i)
+                $script:rcF = $f; $script:rcR = $f.R
+                $script:rcHook = $c.Hook; $script:rcFired = $false
+                $script:rcPosts = New-Object System.Collections.ArrayList
+                $script:rcGuard = @{
+                    ProcessName = { param($h) if (-not $script:rcFired) { $script:rcFired = $true; & $script:rcHook }; 'KakaoTalk' }
+                    Title = { param($h) '테스트방' }
+                    PostClose = { param($h) [void]$script:rcPosts.Add([long]$h); $script:rcR.Wins.Remove([long]$h); if ([long]$h -eq 20) { $script:rcR.Wins.Remove([long]500) }; $true }
+                }
+                $script:rcRoom = @{ CloseWindow = { param($h, $ti, $pre)
+                    if ($null -ne $pre) { Close-KakaoWindow -Hwnd $h -ExpectedTitle $ti -Provider $script:rcGuard -PreClose $pre }
+                    else { Close-KakaoWindow -Hwnd $h -ExpectedTitle $ti -Provider $script:rcGuard } } }
+                $f.Provider.CloseRoom = { param($opened, $preClose)
+                    if ($null -ne $preClose) { [void](Close-KitOpenedWindow -Opened $opened -Provider $script:rcRoom -PreClose $preClose) }
+                    else { [void](Close-KitOpenedWindow -Opened $opened -Provider $script:rcRoom) } }
+                $o = Invoke-RecycleSend $f
+                if ($c.Name -like 'none*') {
+                    $o.Error | Should BeNullOrEmpty
+                    $f.R.Opens | Should Be 2
+                    @($script:rcPosts | Where-Object { $_ -eq 20 }).Count | Should Be 1
+                }
+                else {
+                    $o.Error.ExitCode | Should Be 8
+                    [string]$o.Error.Data['kitPopupEnd'] | Should Be 'unsafe'
+                    @($script:rcPosts).Count | Should Be 0
+                    $f.R.Opens | Should Be 1
+                    @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -like 'Focus:*' -or $_ -eq 'KeyTimer' }).Count | Should Be 0
+                }
+            }
+        }
+    }
+
     It 'source: the recycle adds no key, click, close request or window API of its own (only the existing close and open paths)' {
         $text = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Send.ps1'))
         $start = $text.IndexOf('function Invoke-KitRoomRecycleOnce')

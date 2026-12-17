@@ -113,7 +113,7 @@ function Get-SendRecyclePopup {
         if (@($BeforeHwnds) -contains $popupHwnd) { return $null }
         $class = [regex]::Replace([string]$popup.Class, '[^A-Za-z0-9_.-]', '?')
         if ($class.Length -gt 24) { $class = $class.Substring(0, 24) }
-        return [pscustomobject]@{ Hwnd = $popupHwnd; Class = $class; Size = ('{0}x{1}' -f [int]$popup.Width, [int]$popup.Height) }
+        return [pscustomobject]@{ Hwnd = $popupHwnd; Pid = [long]$popup.ProcessId; Class = $class; Size = ('{0}x{1}' -f [int]$popup.Width, [int]$popup.Height) }
     }
     catch { return $null }
 }
@@ -153,6 +153,8 @@ function Get-SendRecycleCloseBlocker {
         if ($all -notcontains $hwnd -or $all -notcontains [long]$Popup.Hwnd) { return 'notListed' }
         $again = Get-SendRecyclePopup -Provider $Provider -Hwnd $hwnd -BeforeHwnds $BeforeHwnds
         if ($null -eq $again -or [long]$again.Hwnd -ne [long]$Popup.Hwnd) { return 'popupChanged' }
+        # 처음 적어 둔 방 프로세스 번호와 방금 읽은 완료 창 표본의 프로세스 번호를 직접 대조한다.
+        if ([long]$again.Pid -ne [long]$Bind.Pid) { return 'popupPid' }
         $touch = @(& $Provider.InputUntouched)
         if ($touch.Count -ne 1 -or $touch[0] -isnot [bool] -or $touch[0] -ne $true) { return 'userTouched' }
         return $null
@@ -182,7 +184,17 @@ function Invoke-KitRoomRecycleOnce {
     # 닫기 요청은 이 한 번뿐이다(이미 위에서 마지막 정리 대상을 비웠으므로, 요청이 실패하거나 창이 남아도 같은 창에 두 번째 요청이 가지 않는다).
     $closeSent = $false
     # 실제 닫기 함수는 값을 돌려주지 않는다: 던지지 않고 돌아오면 요청을 보낸 것이다.
-    try { [void](& $Provider.CloseRoom $Opened); $closeSent = $true } catch { $closeSent = $false }
+    # 최종 확인(rcGate)은 닫기 함수가 이름·제목을 다시 조회한 바로 뒤, 닫기 요청 바로 앞에서 불린다: 최초 PID·지금의 전경/소유·사람 손을 다시 보고 하나라도 어긋나면 요청을 보내지 않는다.
+    # 변수 이름은 닫기 함수 안의 이름과 겹치지 않게 rc 로 시작한다(불린 쪽 범위에서도 같은 값을 본다).
+    $rcProv = $Provider; $rcOpened = $Opened; $rcTitle = $Title; $rcBind = $Bind; $rcPopup = $Popup; $rcBefore = $BeforeHwnds
+    $rcInfo = @{ Why = $null }
+    $rcGate = { $rcWhy = Get-SendRecycleCloseBlocker -Provider $rcProv -Opened $rcOpened -Title $rcTitle -Bind $rcBind -Popup $rcPopup -BeforeHwnds $rcBefore; if ($null -ne $rcWhy) { $rcInfo.Why = $rcWhy; return $false }; return $true }
+    try { [void](& $Provider.CloseRoom $Opened $rcGate); $closeSent = $true } catch { $closeSent = $false }
+    if (-not $closeSent -and $null -ne $rcInfo.Why) {
+        $ms = [int]([long](& $Provider.NowMs) - $start)
+        Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=unsafe ms={0} why={1}' -f $ms, $rcInfo.Why)
+        throw (New-SendRecycleStop -End 'unsafe' -Ms $ms -Popup $Popup)
+    }
     if (-not $closeSent) {
         $ms = [int]([long](& $Provider.NowMs) - $start)
         Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=closeFailed ms={0}' -f $ms)
@@ -350,7 +362,7 @@ function Get-DefaultSendProvider {
             $cfgRoom = Find-Room -Config (Get-KitConfig) -Name $room
             $self = ($null -ne $cfgRoom -and $cfgRoom.selfOnly -is [bool] -and $cfgRoom.selfOnly -eq $true)
             Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $self -Export $script:SendExporter -Baseline $baseline }
-        CloseRoom  = { param($opened) [void](Close-KitOpenedWindow -Opened $opened) }
+        CloseRoom  = { param($opened, $preClose) if ($null -ne $preClose) { [void](Close-KitOpenedWindow -Opened $opened -PreClose $preClose) } else { [void](Close-KitOpenedWindow -Opened $opened) } }
         # 방 재순환(Invoke-KitRoomRecycleOnce)이 읽기만 하는 장치: 창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼. 키·클릭 없음.
         Windows    = { Get-KakaoWindows }
         # 숨은 창까지 센 전체 창 목록(창이 정말 사라졌는지 확인용). 열거에 실패하면 던진다. 읽기만.

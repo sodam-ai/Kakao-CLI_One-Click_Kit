@@ -39,7 +39,7 @@ function Get-DefaultRoomProvider {
         MainScreen     = { param($hwnd) Get-KakaoMainScreen -Hwnd ([long]$hwnd) }
         # 검색 닫기: Esc 한 번. 가드가 메인 창 제목("카카오톡")일 때만 보낸다. 부르는 곳은 Close-KakaoMainSearch 하나뿐이고, 거기서 검색이 열려 있다고 읽힌 뒤에만 부른다.
         CloseSearch    = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Esc' -ExpectedTitle $title }
-        CloseWindow    = { param($hwnd, $title) Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title }
+        CloseWindow    = { param($hwnd, $title, $preClose) if ($null -ne $preClose) { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title -PreClose $preClose } else { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title } }
         Sleep          = { param($ms) Start-Sleep -Milliseconds $ms }
     }
 }
@@ -171,10 +171,12 @@ function Open-KakaoRoom {
 
 # 키트가 연 창만 닫는다(닫기 요청 하나만 보낸다). 원래 열려 있던 창은 닫지 않고 거짓을 돌려준다.
 function Close-KitOpenedWindow {
-    param([Parameter(Mandatory)]$Opened, [hashtable]$Provider)
+    param([Parameter(Mandatory)]$Opened, [hashtable]$Provider, [scriptblock]$PreClose)
     $ErrorActionPreference = 'Stop'
     if (-not $Opened.OpenedByKit) { return $false }
     if (-not $Provider) { $Provider = Get-DefaultRoomProvider }
-    & $Provider.CloseWindow ([long]$Opened.Hwnd) ([string]$Opened.Title)
+    # PreClose 는 방 재순환만 준다(닫기 요청 바로 앞 최종 확인). 주지 않으면 예전 그대로 인자 두 개로 부른다.
+    if ($PSBoundParameters.ContainsKey('PreClose')) { & $Provider.CloseWindow ([long]$Opened.Hwnd) ([string]$Opened.Title) $PreClose }
+    else { & $Provider.CloseWindow ([long]$Opened.Hwnd) ([string]$Opened.Title) }
     return $true
 }
