@@ -396,3 +396,30 @@ Describe 'Uninstall: 다루지 않는 폴더' {
         }
     }
 }
+
+Describe 'Uninstall: Invoke-UninstallCommand 인프로세스 오류·안전 거절 분기 (K-088)' {
+    It 'returns exit 3 with fixed unsafeFolder or failed message in plain and json modes' {
+        $origPreview = Get-Item Function:\Get-KitUninstallPreview
+        $origJson = Get-Command Write-InfoJson -ErrorAction SilentlyContinue
+        try {
+            $script:CapturedJson = $null
+            function Write-InfoJson { param([int]$Code, $Data, [string]$Notice, [string]$Key) $script:CapturedJson = @{ Code = $Code; Notice = $Notice; Key = $Key }; return $Code }
+
+            function Get-KitUninstallPreview { throw (New-KitError -Key 'uninstall.unsafeFolder' -ExitCode 3) }
+            (Invoke-UninstallCommand) | Should Be 3
+            (Invoke-UninstallCommand -Json) | Should Be 3
+            $script:CapturedJson.Key | Should BeExactly 'uninstall.unsafeFolder'
+            $script:CapturedJson.Notice | Should BeExactly (Get-Msg -Key 'uninstall.unsafeFolder')
+
+            function Get-KitUninstallPreview { throw (New-Object System.IO.IOException 'disk err') }
+            (Invoke-UninstallCommand) | Should Be 3
+            (Invoke-UninstallCommand -Json) | Should Be 3
+            $script:CapturedJson.Key | Should BeExactly 'uninstall.failed'
+            $script:CapturedJson.Notice | Should BeExactly (Get-Msg -Key 'uninstall.failed')
+        }
+        finally {
+            Set-Item Function:\Get-KitUninstallPreview -Value $origPreview.ScriptBlock
+            if ($null -eq $origJson) { Remove-Item Function:\Write-InfoJson -ErrorAction SilentlyContinue }
+        }
+    }
+}

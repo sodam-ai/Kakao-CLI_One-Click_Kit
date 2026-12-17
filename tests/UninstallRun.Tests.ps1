@@ -574,3 +574,50 @@ Describe 'UninstallRun: 실제 경로와 카카오톡 폴더' {
         }
     }
 }
+
+Describe 'UninstallRun: Assert-KitUninstallRealFolder/File 의 uninstall.unverified 분기 (K-088)' {
+    It 'throws uninstall.unverified when Resolve-KitRealPath fails on data, exact/protected rules, or target file mismatch' {
+        $origResolve = Get-Item Function:\Resolve-KitRealPath
+        try {
+            $rules = @{ Exact = @('C:\ExactDir'); Protected = @('C:\ProtDir'); KakaoFolders = { @() }; KitRoot = $null; DefaultParent = 'C:\Parent' }
+
+            # 1) DataDir unresolvable
+            function Resolve-KitRealPath { param([string]$Path) return $null }
+            $e1 = $null
+            try { [void](Assert-KitUninstallRealFolder -DataDir 'C:\Data' -Rules $rules -CreatedDataDir $true) } catch [KakaoKitException] { $e1 = $_.Exception }
+            $e1 | Should Not BeNullOrEmpty
+            $e1.ExitCode | Should Be 3
+            [string]$e1.Data['kitReason'] | Should BeExactly 'uninstall.unverified'
+
+            # 2) Rules.Exact unresolvable
+            function Resolve-KitRealPath { param([string]$Path) if ($Path -eq 'C:\Data') { return '\\?\C:\Data\' }; return $null }
+            $e2 = $null
+            try { [void](Assert-KitUninstallRealFolder -DataDir 'C:\Data' -Rules $rules -CreatedDataDir $true) } catch [KakaoKitException] { $e2 = $_.Exception }
+            $e2 | Should Not BeNullOrEmpty
+            [string]$e2.Data['kitReason'] | Should BeExactly 'uninstall.unverified'
+
+            # 3) Rules.Protected unresolvable
+            function Resolve-KitRealPath { param([string]$Path) if ($Path -eq 'C:\Data') { return '\\?\C:\Data\' }; if ($Path -eq 'C:\ExactDir') { return '\\?\C:\ExactDir\' }; return $null }
+            $e3 = $null
+            try { [void](Assert-KitUninstallRealFolder -DataDir 'C:\Data' -Rules $rules -CreatedDataDir $true) } catch [KakaoKitException] { $e3 = $_.Exception }
+            $e3 | Should Not BeNullOrEmpty
+            [string]$e3.Data['kitReason'] | Should BeExactly 'uninstall.unverified'
+
+            # 4) Assert-KitUninstallRealFile null or mismatched real path
+            function Resolve-KitRealPath { param([string]$Path) return $null }
+            $e4 = $null
+            try { Assert-KitUninstallRealFile -Root 'C:\Data' -RealRoot '\\?\C:\Data\' -Relative 'config.json' } catch [KakaoKitException] { $e4 = $_.Exception }
+            $e4 | Should Not BeNullOrEmpty
+            [string]$e4.Data['kitReason'] | Should BeExactly 'uninstall.unverified'
+
+            function Resolve-KitRealPath { param([string]$Path) return '\\?\C:\Other\config.json\' }
+            $e5 = $null
+            try { Assert-KitUninstallRealFile -Root 'C:\Data' -RealRoot '\\?\C:\Data\' -Relative 'config.json' } catch [KakaoKitException] { $e5 = $_.Exception }
+            $e5 | Should Not BeNullOrEmpty
+            [string]$e5.Data['kitReason'] | Should BeExactly 'uninstall.unverified'
+        }
+        finally {
+            Set-Item Function:\Resolve-KitRealPath -Value $origResolve.ScriptBlock
+        }
+    }
+}

@@ -117,11 +117,11 @@ function Write-KitIntro {
 
 # 모르는 명령: 종료 1, 비슷한 명령(있으면)을 함께 알려 준다. 입력한 글자는 판정에만 쓰고 화면·JSON·기록 어디에도 되풀이하지 않는다(고정 후보 이름만 보인다).
 function Write-KitUnknownCommand {
-    param([string]$Name)
+    param([string]$Name, [switch]$Json)
     $text = Get-Msg -Key 'error.unknownCommand' -FormatArgs @(((Get-KitHelpCommandNames) -join ', '))
     $similar = @(Get-KitSimilarCommands -Name $Name)
     if ($similar.Count -gt 0) { $text += "`n" + (Get-Msg -Key 'error.didYouMean' -FormatArgs @(($similar -join ', '))) }
-    return (Write-KitFailure -Key 'error.unknownCommand' -Message $text)
+    return (Write-KitFailure -Key 'error.unknownCommand' -Message $text -Json:$Json)
 }
 
 # 도움말 요청(kakao help ..., kakao <명령> --help). 문구와 표만 보여 준다: 카카오톡·설정 파일·기록·레지스트리를 건드리지 않고, 동의 확인과 사람 전용 확인보다 먼저 처리한다.
@@ -232,7 +232,7 @@ function Invoke-KakaoCommand {
     # 3 은 rooms 만 명령 이름과 하위 명령 이름만 보고 7 로 막는다(그 호출의 옵션이 틀렸어도 7 이다: AI 에게 "사람에게 넘기라"고 먼저 말해 주는 쪽이 정직하다). path·uninstall·consent 는 낱말 모양이 틀리면 1 이 먼저다.
     $script:KitFailureData = $null
     $json = Test-InfoJsonRequest -Argv $Argv
-    if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitUnknownCommand -Name ([string]$Argv[0])) }
+    if (-not (Test-KnownCommandName -Argv $Argv)) { return (Write-KitUnknownCommand -Name ([string]$Argv[0]) -Json:($Argv -ccontains '--json')) }
     if ($Argv -ccontains '--json') {
         # 사람 전용 호출도 낱말 모양이 틀리면 사용법 오류 1 이 먼저다(모르는 옵션 검사가 3 보다 앞). rooms 는 이름만 보고 7 이다(계획서: 방 이름이 없는 rooms add --json 도 7).
         $noJson = @($Argv | Where-Object { $_ -cne '--json' })
@@ -422,7 +422,7 @@ function Invoke-KakaoCommand {
             }
             return (Invoke-UninstallRunCommand)
         }
-        default { return (Write-KitUnknownCommand -Name ([string]$Argv[0])) }
+        default { return (Write-KitUnknownCommand -Name ([string]$Argv[0]) -Json:$json) }
     }
 }
 

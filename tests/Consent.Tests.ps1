@@ -499,3 +499,42 @@ Describe 'Consent: consent status --json (조회만)' {
         }
     }
 }
+
+Describe 'Consent 게이트: 메뉴 모드와 비동의 예외 재전달 (K-088)' {
+    It 'Invoke-ConsentGate in menu mode returns exit 5 on error.consentRequired and rethrows other KakaoKitException' {
+        Use-TempHome {
+            $code = Invoke-ConsentGate -ForMenu
+            $code | Should Be 5
+
+            $cfgPath = (Get-KitPaths).ConfigFile
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $cfgPath) | Out-Null
+            [System.IO.File]::WriteAllText($cfgPath, '{bad json', [System.Text.UTF8Encoding]::new($false))
+            $caught = $null
+            try { [void](Invoke-ConsentGate -ForMenu) } catch [KakaoKitException] { $caught = $_.Exception }
+            $caught | Should Not BeNullOrEmpty
+            $caught.ExitCode | Should Be 3
+            [string]$caught.Data['kitReason'] | Should BeExactly 'error.configCorrupt'
+        }
+    }
+
+    It 'Invoke-ConsentGate handles unexpected non-KakaoKitException with exit 3 in plain mode and rethrows in menu or json mode' {
+        Use-TempHome {
+            $orig = Get-Item Function:\Assert-KitReady
+            try {
+                Set-Item Function:\Assert-KitReady -Value { throw (New-Object System.InvalidOperationException 'boom') }
+                (Invoke-ConsentGate) | Should Be 3
+
+                $menuThrew = $false
+                try { [void](Invoke-ConsentGate -ForMenu) } catch [System.InvalidOperationException] { $menuThrew = $true }
+                $menuThrew | Should Be $true
+
+                $jsonThrew = $false
+                try { [void](Invoke-ConsentGate -Json) } catch [System.InvalidOperationException] { $jsonThrew = $true }
+                $jsonThrew | Should Be $true
+            }
+            finally {
+                Set-Item Function:\Assert-KitReady -Value $orig.ScriptBlock
+            }
+        }
+    }
+}

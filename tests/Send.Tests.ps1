@@ -2608,3 +2608,115 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
         }
     }
 }
+
+Describe 'Send 상태 손상 방어와 입력·해제 경계 시험 (K-088)' {
+    It 'Read-SendState rejects malformed JSON shapes with send.stateUnusable' {
+        $tmpHome = Join-Path $env:TEMP ('kakao-k088-st-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
+        $oldHome = $env:KAKAO_KIT_HOME
+        try {
+            $env:KAKAO_KIT_HOME = $tmpHome
+            $statePath = Get-SendStatePath; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $statePath) | Out-Null
+            $badPayloads = @(
+                '[]',
+                '{}',
+                '{"lastAttemptUtc":123,"attempts":[]}',
+                '{"lastAttemptUtc":null,"attempts":"not-array"}',
+                '{"lastAttemptUtc":null,"attempts":[{"id":""}]}',
+                '{"lastAttemptUtc":null,"attempts":[{"id":"a1","extra":1}]}',
+                '{"lastAttemptUtc":null,"attempts":[{"id":"a1","key":"k"}]}'
+            )
+            foreach ($payload in $badPayloads) {
+                [System.IO.File]::WriteAllText($statePath, $payload, [System.Text.UTF8Encoding]::new($false))
+                $caught = $null
+                try { [void](Read-SendState) } catch [KakaoKitException] { $caught = $_.Exception }
+                $caught | Should Not BeNullOrEmpty
+                $caught.ExitCode | Should Be 2
+                [string]$caught.Data['kitReason'] | Should BeExactly 'send.stateUnusable'
+            }
+        }
+        finally {
+            if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
+            Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'Read-SendUnresolved rejects malformed JSON shapes and duplicate marks with send.stateUnusable' {
+        $tmpHome = Join-Path $env:TEMP ('kakao-k088-unr-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
+        $oldHome = $env:KAKAO_KIT_HOME
+        try {
+            $env:KAKAO_KIT_HOME = $tmpHome
+            $unrPath = Get-SendUnresolvedPath; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $unrPath) | Out-Null
+            $roomHex = 'a' * 64
+            $mark1 = 'b' * 32
+            $at = '2026-12-17T00:00:00.0000000Z'
+            $badPayloads = @(
+                '[]',
+                '{"unresolved":[],"schemaVersion":1}',
+                '{"schemaVersion":2,"unresolved":[]}',
+                '{"schemaVersion":1,"unresolved":"bad"}',
+                '{"schemaVersion":1,"unresolved":["str"]}',
+                ('{"schemaVersion":1,"unresolved":[{"id":"a1","room":"' + $roomHex + '","mark":"' + $mark1 + '","at":"' + $at + '"}]}'),
+                ('{"schemaVersion":1,"unresolved":[{"id":"bad space","room":"' + $roomHex + '","at":"' + $at + '","mark":"' + $mark1 + '"}]}'),
+                ('{"schemaVersion":1,"unresolved":[{"id":"a1","room":"nothex","at":"' + $at + '","mark":"' + $mark1 + '"}]}'),
+                ('{"schemaVersion":1,"unresolved":[{"id":"a1","room":"' + $roomHex + '","at":"2026-12-17","mark":"' + $mark1 + '"}]}'),
+                ('{"schemaVersion":1,"unresolved":[{"id":"a1","room":"' + $roomHex + '","at":"' + $at + '","mark":"short"}]}'),
+                ('{"schemaVersion":1,"unresolved":[{"id":"a1","room":"' + $roomHex + '","at":"' + $at + '","mark":"' + $mark1 + '"},{"id":"a2","room":"' + $roomHex + '","at":"' + $at + '","mark":"' + $mark1 + '"}]}')
+            )
+            foreach ($payload in $badPayloads) {
+                [System.IO.File]::WriteAllText($unrPath, $payload, [System.Text.UTF8Encoding]::new($false))
+                $caught = $null
+                try { [void](Read-SendUnresolved) } catch [KakaoKitException] { $caught = $_.Exception }
+                $caught | Should Not BeNullOrEmpty
+                $caught.ExitCode | Should Be 2
+                [string]$caught.Data['kitReason'] | Should BeExactly 'send.stateUnusable'
+            }
+        }
+        finally {
+            if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
+            Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'Read-SendStdin timeout, Read-SendTextFile over-8KB too big, and ConvertFrom-SendResolveArgv invalid args fail with exit 1' {
+        . (Join-Path $PSScriptRoot '..\src\lib\SendCommand.ps1')
+        # 1) stdin timeout
+        $server = New-Object System.IO.Pipes.AnonymousPipeServerStream ([System.IO.Pipes.PipeDirection]::Out)
+        $client = New-Object System.IO.Pipes.AnonymousPipeClientStream ([System.IO.Pipes.PipeDirection]::In, $server.GetClientHandleAsString())
+        try {
+            $caughtStdin = $null
+            try { [void](Read-SendStdin -Stream $client) } catch [KakaoKitException] { $caughtStdin = $_.Exception }
+            $caughtStdin | Should Not BeNullOrEmpty
+            $caughtStdin.ExitCode | Should Be 1
+            [string]$caughtStdin.Data['kitReason'] | Should BeExactly 'send.stdinInvalid'
+        }
+        finally {
+            $client.Dispose()
+            $server.Dispose()
+        }
+
+        # 2) file too big (> 8KB)
+        $bigFile = Join-Path $env:TEMP ('kakao-k088-big-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+        try {
+            [System.IO.File]::WriteAllBytes($bigFile, ([byte[]]::new(8193)))
+            $caughtFile = $null
+            try { [void](Read-SendTextFile -Path $bigFile) } catch [KakaoKitException] { $caughtFile = $_.Exception }
+            $caughtFile | Should Not BeNullOrEmpty
+            $caughtFile.ExitCode | Should Be 1
+            [string]$caughtFile.Data['kitReason'] | Should BeExactly 'send.fileInvalid'
+        }
+        finally {
+            Remove-Item -LiteralPath $bigFile -ErrorAction SilentlyContinue
+        }
+
+        # 3) send.resolveArgInvalid
+        foreach ($badArgv in @(@('--bogus'), @('--room'), @('--human'), @('--room', '--human'))) {
+            $caughtRes = $null
+            try { [void](ConvertFrom-SendResolveArgv -Argv $badArgv) } catch [KakaoKitException] { $caughtRes = $_.Exception }
+            $caughtRes | Should Not BeNullOrEmpty
+            $caughtRes.ExitCode | Should Be 1
+            [string]$caughtRes.Data['kitReason'] | Should BeExactly 'send.resolveArgInvalid'
+        }
+    }
+}
