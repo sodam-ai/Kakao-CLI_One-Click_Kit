@@ -1,4 +1,4 @@
-# kakao `--json` 출력 모양
+﻿# kakao `--json` 출력 모양
 
 AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 여기 적은 필드 목록·순서·형은 `tests\JsonSchema.Tests.ps1` 이 실제 출력과 비교합니다.
 
@@ -47,7 +47,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.10.4","updateCheck":"manual"}
+{"kitVersion":"1.10.5","updateCheck":"manual"}
 ```
 
 ### status
@@ -71,7 +71,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.10.4","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.10.5","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -194,7 +194,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `permissions[].summary` | string | 설명 |
 
 ```json
-{"kitVersion":"1.10.4","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.10.5","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall

@@ -1,8 +1,8 @@
----
+﻿---
 name: kakao-kit-codex
 description: Codex에서 카카오 키트 상태를 조회하고 오류가 나면 사람이 할 일을 안내합니다.
 metadata:
-  version: "1.10.4"
+  version: "1.10.5"
   requirements: Windows PowerShell 5.1과 카카오 키트의 kakao.cmd
 ---
 
