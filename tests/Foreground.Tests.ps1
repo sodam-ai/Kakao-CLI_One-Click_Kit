@@ -316,6 +316,18 @@ Describe 'Foreground: 비대화 모드의 창 올리기 재확인 (최대 2번, 
         $f.Sleeps.Count | Should Be 0
     }
 
+    It 'non-interactive: three raises that all say false still go on when the following front check passes (the 2-second check decides)' {
+        try {
+            $script:KitNonInteractive = $true
+            # 가짜 WaitForeground 는 던지지 않는다 = 뒤이은 맨 앞 확인(2초 연속)이 통과한 경우.
+            $f = New-FakeRaiseSeqProvider @($false, $false, $false)
+            $f.Provider.WaitForeground = { param($hwnd) [void]$f.Calls.Add('Wait') }.GetNewClosure()
+            (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $true
+            ($f.Calls -join ',') | Should Be 'Raise,Sleep,Raise,Sleep,Raise,Wait,Idle'
+        }
+        finally { $script:KitNonInteractive = $false }
+    }
+
     It 'the re-check code sends no keys or clicks and starts no new input path' {
         $src = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $here) 'src\lib\Guard.ps1') -Raw -Encoding UTF8
         $m = [regex]::Match($src, '(?s)function Invoke-KitRaiseWithRecheck.*?\n}\n')
