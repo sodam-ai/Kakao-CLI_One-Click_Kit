@@ -255,7 +255,7 @@ $script:KitFocusTrace = $null
 # 정지 오류 Data 로 옮겨 기록(kakao.log)에 남는 항목 이름. 제목·방 이름·본문은 여기에 없다.
 $script:KitFocusDataKeys = @('kitFocusSite', 'kitFocusTries', 'kitFocusFront', 'kitPopupClass', 'kitPopupSize', 'kitPopupOwner', 'kitRoomEnabled', 'kitPopupMs', 'kitPopupRaised', 'kitPopupEnd')
 # 맨 앞을 잡은 "제목 없는 작은 카카오톡 창"을 입력 0 으로 기다리는 한도와 간격(비대화 모드, 올리기 3라운드가 실패한 뒤에만).
-$script:PopupWaitMaxMs = 5000
+$script:PopupWaitMaxMs = 30000
 $script:PopupWaitPollMs = 250
 $script:PopupMaxWidth = 600
 $script:PopupMaxHeight = 600
