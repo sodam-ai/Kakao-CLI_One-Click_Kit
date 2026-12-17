@@ -10,8 +10,8 @@
 
 ### 이 번호에 들어 있는 것
 - **모르는 명령 `--json` 오류 봉투 통일:** 모르는 최상위 명령에 `--json`을 붙였을 때 평문 대신 종료 코드 1과 `code`가 `usage.unknownCommand`, `retry`가 `never`, `next`가 포함된 JSON 한 줄을 반환하도록 바꿨습니다(`--json`이 없으면 기존 평문 안내와 종료 코드 1을 그대로 유지합니다). 설계서와 안내 문구도 이에 맞췄습니다.
-- **사람 전용·미허용 방 안내 문구 보강:** 동의 후 `rooms add`를 `--human` 없이 불렀을 때 평문 `다음:` 줄에 `--human` 형태 한 줄을 안내하고, 허용 목록에 없는 방으로 `send`했을 때는 평문·`--json` 모두 `방 추가는 사람만: .\kakao.cmd rooms add <방> --human, 그 뒤 rooms set` 순서를 안내합니다(안전 가드와 거절 조건은 바꾸지 않았습니다).
-- **`AGENTS.md` 경량화(8KB 이하):** `AGENTS.md`의 안전 규칙·명령 목록·종료 코드 표·`--human` 금지 문장은 그대로 두고, 긴 시험 실행 예시와 커밋 세부 절차만 `docs\ai\dev-guide.md`로 옮겨 링크했습니다(10,222바이트 → 6,628바이트). `help --json`(약 22KB) 응답 구조 분리는 계약 변경이 필요해 이번 번호에는 포함하지 않고 추후 검토 제안으로만 남깁니다.
+- **사람 전용·미허용 방 안내 문구 보강:** 동의 후 `rooms add`를 `--human` 없이 불렀을 때 평문 `다음:` 줄에 `--human` 형태 한 줄을 안내하고, 허용 목록에 없는 방으로 `send`했을 때는 평문·`--json` 모두 `방 추가와 권한 변경은 사람만 직접 입력합니다: kakao rooms add <방> --type <open|self|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on|off> --human` 순서를 안내합니다(`rooms add`의 필수 옵션 `--type`을 넣었고, 안내대로 `--human`만 뺀 형태로 쳐도 사용법 오류(종료 1)가 아니라 사람 전용 거절(종료 7)이 됨을 시험합니다)(안전 가드와 거절 조건은 바꾸지 않았습니다).
+- **`AGENTS.md` 경량화(8KB 이하):** `AGENTS.md`의 안전 규칙·명령 목록·종료 코드 표·`--human` 금지 문장은 그대로 두고, 긴 시험 실행 예시와 커밋 세부 절차만 `docs\ai\dev-guide.md`로 옮겨 링크했습니다. 줄이는 과정에서 빠졌던 안전 문장(실행 중 `SendReadyApproved` 덮어쓰기·우회 금지, 실물 확인은 별도 승인·1회 한정, 대화 사본 열기 금지 등)은 원문 뜻 그대로 되살려 `AGENTS.md`와 `dev-guide.md` 양쪽에 두었습니다(10,222바이트 → 7,572바이트). `help --json`(약 22KB) 응답 구조 분리는 계약 변경이 필요해 이번 번호에는 포함하지 않고 추후 검토 제안으로만 남깁니다.
 - **커버리지·회귀 시험 10건 추가:** 모르는 명령 `--json`·안내 문구 2곳 회귀 시험 3건, `Send` 손상 JSON 상태 방어(`Read-SendState`·`Read-SendUnresolved`) 및 `stdin` 시간 초과·8KB 초과 파일·`send resolve` 인자 검증 3건, `Consent` 게이트 메뉴 모드·예외 재전달 2건, `Uninstall` 안전 폴더 거절 및 `UninstallRun` 실경로 미검증(`uninstall.unverified`) 2건을 더했습니다(선언 시험 1298개 → 1308개).
 - **바뀌지 않은 것:** 보내기 안전 가드, `SendReadyApproved`, `config\verified-versions.json`, `LICENSE`는 바뀌지 않았습니다.
 

@@ -332,7 +332,7 @@ function Write-SendJsonFailure($ErrorRecord, [int]$Exit) {
         $p.Next = Get-SendAfterAttemptNext -Key $safe.Key
     }
     elseif ($safe.Key -ceq 'room.notAllowed') {
-        $p.Next = '방 추가는 사람만: kakao rooms add <방> --human, 그 뒤 rooms set'
+        $p.Next = '방 추가와 권한 변경은 사람만 직접 입력합니다: kakao rooms add <방> --type <open|self|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on|off> --human'
     }
     return (Write-KitFailure @p)
 }
@@ -423,7 +423,7 @@ function Invoke-SendCommand {
             else { Write-Host (Get-Msg -Key 'error.unexpected'); Write-KitNextHint -Key 'error.unexpected' }
         }
         else { Write-Host $_.Exception.Message }
-        $hintKey = [string]$_.Exception.Data['kitReason']; $hintMsg = if ($o.Stdin) { '' } else { $_.Exception.Message }; if ($hintKey -ceq 'room.notAllowed') { Write-KitNextHint -Key $hintKey -Message $hintMsg -Next '방 추가는 사람만: kakao rooms add <방> --human, 그 뒤 rooms set' } else { Write-KitNextHint -Key $hintKey -Message $hintMsg }
+        $hintKey = [string]$_.Exception.Data['kitReason']; $hintMsg = if ($o.Stdin) { '' } else { $_.Exception.Message }; if ($hintKey -ceq 'room.notAllowed') { Write-KitNextHint -Key $hintKey -Message $hintMsg -Next '방 추가와 권한 변경은 사람만 직접 입력합니다: kakao rooms add <방> --type <open|self|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on|off> --human' } else { Write-KitNextHint -Key $hintKey -Message $hintMsg }
         return [int]$_.Exception.ExitCode
     }
     catch {

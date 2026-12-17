@@ -17,6 +17,12 @@ $env:KAKAO_KIT_HOME = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 - 전체 시험(`powershell.exe -NoProfile -Sta -File .\tools\Test-All.ps1`)과 `-Name Clip`은 실제 클립보드를 사용합니다. 사용자가 시험을 허락한 경우에만 한 담당자가 단독으로 실행합니다.
 - 실패하면 원인을 먼저 확인하고, 통과·실패·건너뜀 수와 실행하지 못한 범위를 구분해 보고합니다.
 
+## 카카오톡·사용자 데이터 보호 세부
+
+- `src/lib/Send.ps1`의 `SendReadyApproved`는 `$false`로 유지합니다. 실행 중에 값을 덮어쓰거나 다른 방식으로 보내기 잠금을 우회하지 않습니다.
+- 실물 확인은 사람이 별도로 승인하고 직접 참여하는 라운드로 분리합니다. 사용자가 혼자 있는 시험 방에서 해당 라운드의 ‘60초 시작’ 지시 한 번에 한 번만 진행하며, 자동 재시도나 전송은 허용되지 않습니다.
+- `%LOCALAPPDATA%\KakaoKit`을 읽거나 쓰지 않고 대화 사본을 열지 않습니다. 시험은 가짜 데이터와 임시 `KAKAO_KIT_HOME`을 씁니다.
+
 ## 커밋·PR·검토 절차
 
 - `git diff --check`로 확인하고 변경할 파일만 이름으로 지정해 추가합니다(`git add -A`, `git add .` 금지).

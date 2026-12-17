@@ -576,7 +576,7 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
         }
     }
 
-    It '허용 목록에 없는 방으로 send --dry-run 을 부르면 평문·JSON 모두 rooms add --human 뒤 rooms set 순서를 안내한다' {
+    It '허용 목록에 없는 방으로 send --dry-run 을 부르면 평문·JSON 모두 --type 이 든 rooms add --human 뒤 rooms set --human 순서를 안내하고 안내대로 쳐도 사용법 오류가 아니다' {
         $tmpHome = Join-Path $env:TEMP ('kakao-k088-snd-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
         $msgFile = Join-Path $tmpHome 'msg.txt'
@@ -588,7 +588,7 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
             $cli = Join-Path $PSScriptRoot '..\src\kakao.ps1'
             $outPlain = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_01 --dry-run 2>&1
             $LASTEXITCODE | Should Be 6
-            ($outPlain -join "`n") | Should Match '방 추가는 사람만: .*rooms add <방> --human, 그 뒤 rooms set'
+            ($outPlain -join "`n") | Should Match '사람만 직접 입력합니다: kakao rooms add <방> --type <open\|self\|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on\|off> --human'
 
             $outJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_02 --dry-run --json 2>&1
             $LASTEXITCODE | Should Be 6
@@ -596,7 +596,16 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
             $doc.ok | Should Be $false
             $doc.exitCode | Should Be 6
             $doc.code | Should BeExactly 'permission.denied'
-            $doc.next | Should Match '방 추가는 사람만: .*rooms add <방> --human, 그 뒤 rooms set'
+            $doc.next | Should Match '사람만 직접 입력합니다: kakao rooms add <방> --type <open\|self\|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on\|off> --human'
+
+            # 안내 문장을 그대로 치되 --human 만 뺀다(AI 호출 모양). 사용법 오류(종료 1)가 아니라 사람 전용 거절(종료 7)이어야 한다.
+            foreach ($step in @('kakao rooms add <방> --type <open|self|normal> --human', 'kakao rooms set <방> <권한> <on|off> --human')) {
+                $doc.next.Contains($step) | Should Be $true
+                $argText = (($step.Substring('kakao '.Length) -replace ' --human$', '') -replace '<open\|self\|normal>', 'normal') -replace '<on\|off>', 'on'
+                $argText = ($argText -replace '<권한>', 'aiRead') -replace '<방>', '시험방'
+                $null = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli ($argText -split ' ') 2>&1
+                $LASTEXITCODE | Should Be 7
+            }
         }
         finally {
             if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }

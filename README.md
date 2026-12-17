@@ -1265,7 +1265,7 @@ Open-KakaoRoom <방 이름>
 
 | 시기 | 큰 흐름 |
 |---|---|
-| 2026-12-17 | `v1.10.4`(시험판 병합 뒤 게시 예정). 모르는 최상위 명령 + `--json`을 `usage.unknownCommand` JSON 한 줄(종료 1·`retry: never`·`next` 포함)로 통일하고, 동의 후 `rooms add` 평문 안내에 `--human` 명령 한 줄, 미허용 방 `send` 안내에 `rooms add --human` 뒤 `rooms set` 순서를 반영했습니다. `AGENTS.md`를 8KB 이하(6.6KB)로 줄이고 상세 시험 예시는 `docs\ai\dev-guide.md`로 분리했으며, 안전·경계 시험 10건을 더했습니다. 시험 1298개 → 1308개 |
+| 2026-12-17 | `v1.10.4`(시험판 병합 뒤 게시 예정). 모르는 최상위 명령 + `--json`을 `usage.unknownCommand` JSON 한 줄(종료 1·`retry: never`·`next` 포함)로 통일하고, 동의 후 `rooms add` 평문 안내에 `--human` 명령 한 줄, 미허용 방 `send` 안내에 `--type`이 든 `rooms add --human` 뒤 `rooms set --human`(모두 사람 전용) 순서를 반영했습니다. `AGENTS.md`를 8KB 이하(7.6KB)로 줄이되 안전 문장은 유지하고 상세 시험 예시는 `docs\ai\dev-guide.md`로 분리했으며, 안전·경계 시험 10건을 더했습니다. 시험 1298개 → 1308개 |
 | 2026-12-17 | `v1.10.3`(시험판 게시됨). `Errors.ps1`의 예외 정의를 `%TEMP%`에 쓰지 않는 메모리 `class`로 바꿔, `FullLanguage`에서 폴더 쓰기만 막힌 읽기 전용 샌드박스에서도 `read --json` 등이 `internal.unexpected`(종료 3) 대신 `consent.required`(종료 5)를 정확히 돌려주도록 개선(`ConstrainedLanguage`는 `ScriptBlock.Create` 제한으로 미지원). 시험 1296개 → 1298개 |
 | 2026-12-17 | `v1.10.2`(시험판 게시됨). 보내기 시도 번호 저장 뒤 원인·경고 처리를 키별 허용 목록으로 교체(`clip.notSta`·`room.notAllowed`·`error.configCorrupt` 안전 문구, `export.stopped` 통일, 경고 0개 `[]` 보장, 미등록 경고 1회 고정 출력), AI 안내서에 `code`·`needsHuman` 원문 유지 규칙 추가, 기존 자료 이전 보류 문구 정리. 시험 1287개 → 1296개 |
 | 2026-12-17 | `v1.10.1`(시험판 게시됨). 사용자 승인으로 시험해 본 카카오톡 버전 목록(`config\verified-versions.json`)에 `26.11.0.5380` 을 추가(창 구조 14개 항목 대조: 일치 13 / 불일치 0 / 확인 못 함 1, 항목 8 메인 창 검색은 설계상 제외, 저장·실제 전송 없음). 시험 1287개 유지 |
