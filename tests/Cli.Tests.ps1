@@ -522,3 +522,85 @@ Describe '쓰기가 막힌 환경(읽기 전용 샌드박스)에서도 기본 �
         }
     }
 }
+
+Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
+    It '모르는 명령에 --json 을 붙이면 종료 1과 usage.unknownCommand JSON 한 줄을 내고, --json 이 없으면 평문으로 안내한다' {
+        $tmpHome = Join-Path $env:TEMP ('kakao-k088-unk-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
+        $oldHome = $env:KAKAO_KIT_HOME
+        try {
+            $env:KAKAO_KIT_HOME = $tmpHome
+            $cli = Join-Path $PSScriptRoot '..\src\kakao.ps1'
+            $outJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli unknowncmd --json 2>&1
+            $LASTEXITCODE | Should Be 1
+            $rawJson = ($outJson -join "`n").Trim()
+            $rawJson | Should Not Match 'unknowncmd'
+            $doc = $rawJson | ConvertFrom-Json
+            $doc.ok | Should Be $false
+            $doc.exitCode | Should Be 1
+            $doc.code | Should BeExactly 'usage.unknownCommand'
+            $doc.retry | Should BeExactly 'never'
+            $doc.retryable | Should Be $false
+            $doc.next | Should Match 'help'
+
+            $outPlain = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli unknowncmd 2>&1
+            $LASTEXITCODE | Should Be 1
+            $rawPlain = ($outPlain -join "`n").Trim()
+            $rawPlain | Should Match '알 수 없는 명령입니다'
+            $rawPlain.StartsWith('{') | Should Be $false
+        }
+        finally {
+            if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
+            Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
+        }
+    }
+
+    It '동의 후 rooms add 를 --human 없이 부르면 평문 종료 7과 함께 다음 줄에 --human 형태를 안내한다' {
+        $tmpHome = Join-Path $env:TEMP ('kakao-k088-rm-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
+        $oldHome = $env:KAKAO_KIT_HOME
+        try {
+            $env:KAKAO_KIT_HOME = $tmpHome
+            Set-TestConsent
+            $cli = Join-Path $PSScriptRoot '..\src\kakao.ps1'
+            $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli rooms add 테스트방 --type normal 2>&1
+            $LASTEXITCODE | Should Be 7
+            $text = ($out -join "`n")
+            $text | Should Match '사람이 직접 해야 합니다'
+            $text | Should Match '다음: .*rooms add <방 이름> --type normal --human'
+            $text | Should Not Match '테스트방'
+        }
+        finally {
+            if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
+            Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
+        }
+    }
+
+    It '허용 목록에 없는 방으로 send --dry-run 을 부르면 평문·JSON 모두 rooms add --human 뒤 rooms set 순서를 안내한다' {
+        $tmpHome = Join-Path $env:TEMP ('kakao-k088-snd-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Force -Path $tmpHome | Out-Null
+        $msgFile = Join-Path $tmpHome 'msg.txt'
+        [System.IO.File]::WriteAllText($msgFile, 'hello', [System.Text.UTF8Encoding]::new($false))
+        $oldHome = $env:KAKAO_KIT_HOME
+        try {
+            $env:KAKAO_KIT_HOME = $tmpHome
+            Set-TestConsent
+            $cli = Join-Path $PSScriptRoot '..\src\kakao.ps1'
+            $outPlain = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_01 --dry-run 2>&1
+            $LASTEXITCODE | Should Be 6
+            ($outPlain -join "`n") | Should Match '방 추가는 사람만: .*rooms add <방> --human, 그 뒤 rooms set'
+
+            $outJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_02 --dry-run --json 2>&1
+            $LASTEXITCODE | Should Be 6
+            $doc = (($outJson -join "`n").Trim() | ConvertFrom-Json)
+            $doc.ok | Should Be $false
+            $doc.exitCode | Should Be 6
+            $doc.code | Should BeExactly 'permission.denied'
+            $doc.next | Should Match '방 추가는 사람만: .*rooms add <방> --human, 그 뒤 rooms set'
+        }
+        finally {
+            if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
+            Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
+        }
+    }
+}

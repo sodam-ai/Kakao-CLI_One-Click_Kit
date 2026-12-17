@@ -18,7 +18,7 @@ AI 도구나 사람이 `kakao`에 명령을 주면 [진입점](../../../src/kaka
 | 종료 | 분류 | 대표 코드 | 판단 |
 | --- | --- | --- | --- |
 | 0 | ok | `ok` | 요청한 단계가 끝났다. 미리보기 성공은 전송 확인과 다르다. |
-| 1 | usage | `usage.unknownCommand`, `usage.invalid` | 모르는 최상위 명령은 평문으로 안내한다. JSON 응답에서 모르는 도움말 주제는 `usage.unknownCommand`, 잘못된 옵션·인자는 `usage.invalid`다. |
+| 1 | usage | `usage.unknownCommand`, `usage.invalid` | 모르는 최상위 명령과 모르는 도움말 주제 모두 `--json`이면 `usage.unknownCommand` JSON 한 줄(`retry: "never"`, `next` 포함)을 반환하고, `--json`이 없으면 평문으로 안내한다. 잘못된 옵션·인자는 `usage.invalid`다. |
 | 2 | guard | `guard.blocked`, `send.unknownResult`, `send.unresolvedAttempt` | 안전 검사 중단, 이번 전송 결과 불명, 이전 시도의 미해결 잠금을 구분한다. |
 | 3 | environment | `export.pathNotAscii` | 내보내기 경로 문제라면 `kakao home check`로 확인한다. |
 | 4 | versionLock | `send.versionLocked`, `export.unverifiedAi` | 카카오톡 버전과 사용 가능 범위를 확인한다. |
@@ -29,7 +29,7 @@ AI 도구나 사람이 `kakao`에 명령을 주면 [진입점](../../../src/kaka
 
 ### AI가 읽는 결과와 중단 기준
 
-**JSON 한 줄 보장 범위.** 키트가 명령을 인식하고 `--json` 요청을 지원하는 경우에만 표준 출력에 UTF-8 JSON 한 줄을 보장한다. `kakao bogus --json`은 최상위 명령 `bogus`를 인식하지 못해 종료 코드 1과 평문 안내를 반환한다. `kakao help bogus --json`은 `help`가 인식되므로 종료 코드 1과 함께 `code`가 `usage.unknownCommand`인 JSON 한 줄을 반환한다.
+**JSON 한 줄 보장 범위.** `--json` 요청을 지원하는 명령과 모르는 최상위 명령(`kakao bogus --json`)·모르는 도움말 주제(`kakao help bogus --json`) 모두 표준 출력에 UTF-8 JSON 한 줄을 보장한다. 둘 다 종료 코드 1과 함께 `code`가 `usage.unknownCommand`, `retry`가 `never`인 JSON 한 줄을 반환하며, `--json`이 없을 때만 평문으로 안내한다.
 
 JSON 응답의 안내는 표준 오류 또는 `warnings`로 보낸다. [JSON 봉투와 명령별 필드](../../ai/json-schema.md)의 공통 순서는 `schemaVersion`(1), `ok`, `exitCode`, `code`, `data`, `error`, `next`, `needsHuman`, `retry`, `retryable`, `warnings`다. `exitCode`는 프로세스 종료 코드와 같다. 사람 전용 변경 명령은 JSON으로 요청해도 실행하지 않고 7로 멈춘다.
 

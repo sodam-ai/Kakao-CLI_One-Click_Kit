@@ -1,0 +1,25 @@
+# 카카오 키트 개발·시험 상세 안내
+
+`AGENTS.md`의 핵심 개발 규칙을 보조하는 실행 예시와 세부 절차입니다.
+
+## 시험 실행 예시
+
+저장소 루트에서 시험 전용 PowerShell 5.1 창을 열고 아래 예시처럼 실행합니다. `-Name`에는 시험 파일 이름에서 `.Tests.ps1`을 뺀 값을 넣습니다.
+
+```powershell
+$env:KAKAO_E2E = '0'
+$env:KAKAO_KIT_HOME = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
+.\tools\Write-Bom.ps1 -All
+.\tools\Build-Readme.ps1 -Check
+.\tools\Test-All.ps1 -Name Readme
+```
+
+- 전체 시험(`powershell.exe -NoProfile -Sta -File .\tools\Test-All.ps1`)과 `-Name Clip`은 실제 클립보드를 사용합니다. 사용자가 시험을 허락한 경우에만 한 담당자가 단독으로 실행합니다.
+- 실패하면 원인을 먼저 확인하고, 통과·실패·건너뜀 수와 실행하지 못한 범위를 구분해 보고합니다.
+
+## 커밋·PR·검토 절차
+
+- `git diff --check`로 확인하고 변경할 파일만 이름으로 지정해 추가합니다(`git add -A`, `git add .` 금지).
+- 작성자는 GitHub noreply 주소를 쓰고, 커밋 메시지는 BOM 없는 UTF-8 파일로 준비해 `git commit -F`로 읽어 들입니다.
+- 작업 가지에만 올리고 `main`을 대상으로 초안 PR을 만듭니다. 변경 범위와 시험 결과를 적습니다. 직접 `main`에 올리거나 강제로 푸시하지 않습니다.
+- 병합과 릴리스는 별도 배정이 필요합니다. 병합 전에는 전체 시험 통과와 독립 검토 승인을 확인합니다.

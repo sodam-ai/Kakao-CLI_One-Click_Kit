@@ -74,7 +74,7 @@ function Write-InfoWarnings {
 
 # 명령 본문을 실행하고 종료 코드를 돌려준다. 키트 예외는 그 한글 문구와 종료 코드로, 알 수 없는 오류는 원문 없이 한 문장으로 보인다.
 function Invoke-InfoGuarded {
-    param([string]$Name, [scriptblock]$Body, [switch]$Json, [switch]$ForMenu)
+    param([string]$Name, [scriptblock]$Body, [switch]$Json, [switch]$ForMenu, [AllowNull()][string]$HumanNext)
     $ErrorActionPreference = 'Stop'
     Clear-KitWarnings
     try {
@@ -90,7 +90,7 @@ function Invoke-InfoGuarded {
         if ($Json) { return (Write-InfoJsonError -Name $Name -Exception $_.Exception) }
         Write-InfoWarnings
         Write-Host $_.Exception.Message
-        Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
+        $reason = [string]$_.Exception.Data['kitReason']; if ($reason -ceq 'error.humanOnly' -and -not [string]::IsNullOrEmpty($HumanNext)) { Write-KitNextHint -Key $reason -Message $_.Exception.Message -Next $HumanNext } else { Write-KitNextHint -Key $reason -Message $_.Exception.Message }
         # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록을 남기지 않는다(W15/A7).
         if ($_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $_.Exception.ExitCode) }
         return [int]$_.Exception.ExitCode
@@ -215,7 +215,8 @@ function ConvertFrom-SearchArgv {
 function Invoke-RoomsCommand {
     param([string[]]$Argv = @(), [switch]$Json, [switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
-    return (Invoke-InfoGuarded -Name 'rooms' -Json:$Json -ForMenu:$ForMenu -Body {
+    $humanNext = if (Test-Path -Path Function:\Get-HumanOnlyNext) { Get-HumanOnlyNext -Argv (@('rooms') + $Argv) } else { $null }
+    return (Invoke-InfoGuarded -Name 'rooms' -Json:$Json -ForMenu:$ForMenu -HumanNext $humanNext -Body {
             $parsed = ConvertFrom-RoomsArgv -Argv $Argv -Json ([bool]$Json)
             $o = $parsed.Options
             switch -CaseSensitive ($parsed.Sub) {
