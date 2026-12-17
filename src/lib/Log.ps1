@@ -96,7 +96,16 @@ function Get-KitStopReason {
     if ([string]::IsNullOrEmpty($code)) { $code = 'type-' + $Exception.GetType().Name }
     $code = $code -replace '[^A-Za-z0-9_.:-]', '?'
     if ($code.Length -gt 60) { $code = $code.Substring(0, 60) }
-    return ('reason=' + $code)
+    $out = 'reason=' + $code
+    # 맨 앞 확인 정지(focus.required)일 때만: 지점·시도 횟수·맨 앞 프로세스 이름. 제목·방 이름·본문은 어디에도 없다.
+    foreach ($pair in @(@('kitFocusSite', 'site'), @('kitFocusTries', 'tries'), @('kitFocusFront', 'front'))) {
+        if ($Exception.Data.Contains($pair[0])) {
+            $v = ([string]$Exception.Data[$pair[0]]) -replace '[^A-Za-z0-9_.-]', '?'
+            if ($v.Length -gt 40) { $v = $v.Substring(0, 40) }
+            $out += (' ' + $pair[1] + '=' + $v)
+        }
+    }
+    return $out
 }
 
 # 오류 보고서에 옮길 때 방 이름 칸을 가린다(1:1 방이면 상대 이름이다. 옛 버전이 남긴, 권한 확인 전 이름도 여기서 걸린다).

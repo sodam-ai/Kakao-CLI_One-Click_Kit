@@ -135,7 +135,7 @@ function Export-KakaoRoomMessages {
     & $Provider.WaitIdle
     # 첫 키(Ctrl+S) 직전: 방 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로, 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
     # 기다리는 동안 방 창이 바뀌거나 다른 창이 열렸을 수 있으므로, 기다렸으면 방 창이 처음 그 창 하나뿐인지 다시 보고 기준 창 목록을 다시 잡는다(그 사이 생긴 창을 저장 창과 함께 뜬 새 창으로 오해하지 않게).
-    if (Wait-KakaoFrontBeforeKey -Hwnd $roomHwnd -Title $Room -Provider $Provider) {
+    if (Wait-KakaoFrontBeforeKey -Hwnd $roomHwnd -Title $Room -Provider $Provider -Site 'room-window') {
         $windows = @(& $Provider.Windows)
         $roomAgain = @($windows | Where-Object { Test-SameRoomName $_.Title $Room })
         if ($roomAgain.Count -ne 1 -or [long]$roomAgain[0].Hwnd -ne $roomHwnd) { Stop-Export '기다리는 동안 방 창이 바뀌었거나 사라졌습니다' -Code 'room-window-changed-wait' }

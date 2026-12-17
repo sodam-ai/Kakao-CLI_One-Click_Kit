@@ -246,3 +246,30 @@ function Exit-KitLock {
     }
     Reset-InputBaseline
 }
+
+# 비대화 모드에서만: 창을 키 없이 올렸는데 맨 앞이 아니면 짧게 쉬고 다시 올려 본다(최대 2번). 새로 생긴 방 창·저장 창이 닫힌 뒤의 창은 활성화가 0.25초보다 늦을 수 있다.
+$script:ForegroundRecheckMax = 2
+$script:ForegroundRecheckSleepMs = 450
+# 마지막 올리기 결과(지점·시도 횟수). 비대화 정지 오류의 Data 에만 쓴다(방 이름·제목·본문은 담지 않는다).
+$script:KitFocusTrace = $null
+
+# 창을 키 없이 올린다(Raise). 비대화 모드에서만, 맨 앞이 안 되면 400~500ms 쉬고 다시 올려 본다(최대 2번 더). 대화형은 한 번만 올리고 기존대로 사람의 클릭을 기다린다.
+# Raise(Set-KakaoWindowFront)는 부를 때마다 사람 손 감지부터 하고 손댔으면 던진다(여기서 삼키지 않는다). 결과는 진짜 불리언 $true 하나일 때만 "맨 앞"이다.
+# 이 함수는 키·클릭을 보내지 않고, 맨 앞 2초 연속 확인·유휴·키 직전 가드를 건드리지 않는다. 돌려주는 값: 맨 앞이면 $true, 아니면 $false(지점·시도 횟수를 기록해 둔다).
+function Invoke-KitRaiseWithRecheck {
+    param([long]$Hwnd, [string]$Title, [hashtable]$Provider, [string]$Site)
+    $script:KitFocusTrace = $null
+    $tries = 1
+    $raised = @(& $Provider.Raise $Hwnd $Title)
+    if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $true }
+    if (((Get-Command Test-KitNonInteractive -ErrorAction SilentlyContinue) -and (Test-KitNonInteractive)) -and $Provider.ContainsKey('Sleep')) {
+        for ($i = 1; $i -le $script:ForegroundRecheckMax; $i++) {
+            & $Provider.Sleep $script:ForegroundRecheckSleepMs
+            $tries++
+            $raised = @(& $Provider.Raise $Hwnd $Title)
+            if ($raised.Count -eq 1 -and $raised[0] -is [bool] -and $raised[0] -eq $true) { return $true }
+        }
+    }
+    $script:KitFocusTrace = @{ Site = $Site; Tries = $tries }
+    return $false
+}

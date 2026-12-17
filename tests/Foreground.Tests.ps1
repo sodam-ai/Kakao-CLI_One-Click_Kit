@@ -1,5 +1,5 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Win32', 'Guard', 'Foreground')
+$libs = @('Win32', 'Guard', 'Log', 'Foreground')
 . (Join-Path $here '_Load.ps1')
 
 # 가짜 제공자: 시계는 Sleep 으로만 흐른다. FgFrom/FgUntil(밀리초) 사이에만 카카오톡이 맨 앞이다(여러 구간은 Windows 에 배열로).
@@ -215,5 +215,125 @@ Describe 'Foreground: 비대화 모드는 기다리지 않고 종료 8' {
             $f.Ms | Should Be 0
         }
         finally { $env:KAKAO_NON_INTERACTIVE = $old }
+    }
+}
+
+# 비대화 모드에서만: 창을 올렸는데 맨 앞이 아니면 400~500ms 쉬고 최대 2번 더 올려 본다. 대화형은 한 번만 올리고 기존대로 기다린다.
+# 가짜 제공자는 Raise 결과를 순서대로 돌려주고 Sleep 은 시간만 더한다. 실제 카카오톡·키·클릭은 없다.
+function New-FakeRaiseSeqProvider([object[]]$Results, [string]$Front = 'KakaoTalk') {
+    # 닫힌 블록은 전역 함수만 보므로 필요한 함수를 미리 쥐어 둔다.
+    $nonInt = ${function:Test-KitNonInteractive}; $mkErr = ${function:New-KitFocusRequiredError}
+    $s = @{ Calls = (New-Object System.Collections.ArrayList); Sleeps = (New-Object System.Collections.ArrayList); Results = $Results; Throw = $null; Raises = 0 }
+    $s.Provider = @{
+        Raise          = {
+            param($hwnd, $title)
+            $i = $s.Raises; $s.Raises++
+            [void]$s.Calls.Add('Raise')
+            if ($null -ne $s.Throw -and $i -eq 1) { throw $s.Throw }
+            if ($i -lt $s.Results.Count) { return $s.Results[$i] }
+            return $false
+        }.GetNewClosure()
+        Sleep          = { param($ms) [void]$s.Sleeps.Add([int]$ms); [void]$s.Calls.Add('Sleep') }.GetNewClosure()
+        # 실제 제공자의 WaitForeground(Wait-KakaoForeground)는 비대화 모드에서 기다리지 않고 바로 종료 8 로 던진다.
+        WaitForeground = { param($hwnd) [void]$s.Calls.Add('Wait'); if (& $nonInt) { throw (& $mkErr -Provider $s.Provider) } }.GetNewClosure()
+        WaitIdle       = { [void]$s.Calls.Add('Idle') }.GetNewClosure()
+        FrontProcess   = { $Front }.GetNewClosure()
+    }
+    return $s
+}
+
+Describe 'Foreground: 비대화 모드의 창 올리기 재확인 (최대 2번, 입력 0)' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+    It 'non-interactive: raises again after a short pause and accepts only a single real true (no wait, no key)' {
+        try {
+            $script:KitNonInteractive = $true
+            $a = New-FakeRaiseSeqProvider @($false, $false, $true)
+            (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $a.Provider) | Should Be $false
+            ($a.Calls -join ',') | Should Be 'Raise,Sleep,Raise,Sleep,Raise'
+            $a.Sleeps.Count | Should Be 2
+            foreach ($ms in $a.Sleeps) { (($ms -ge 400) -and ($ms -le 500)) | Should Be $true }
+            # 처음 올리기에 성공하면 쉬지도 다시 올리지도 않는다.
+            $b = New-FakeRaiseSeqProvider @($true)
+            (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $b.Provider) | Should Be $false
+            ($b.Calls -join ',') | Should Be 'Raise'
+            # 진짜 $true 가 아닌 값(null·1·글자·배열)은 끝까지 인정하지 않는다: 3번 올리고 종료 8.
+            foreach ($odd in @($null, 1, 'True', @(), @($true, $true))) {
+                $c = New-FakeRaiseSeqProvider @($odd, $odd, $odd)
+                (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $c.Provider }).ExitCode | Should Be 8
+                $c.Raises | Should Be 3
+                ($c.Calls -contains 'Idle') | Should Be $false
+            }
+        }
+        finally { $script:KitNonInteractive = $false }
+    }
+
+    It 'non-interactive: three failed raises stop with exit 8 and the error holds only site, tries and the front process name' {
+        try {
+            $script:KitNonInteractive = $true
+            foreach ($site in 'room-main', 'room-window', 'input-focus') {
+                $f = New-FakeRaiseSeqProvider @($false, $false, $false) 'notepad.exe'
+                $e = Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '비밀방이름' -Provider $f.Provider -Site $site }
+                $e.ExitCode | Should Be 8
+                $e.Data['kitReason'] | Should BeExactly 'focus.required'
+                $e.Data['kitFocusSite'] | Should BeExactly $site
+                $e.Data['kitFocusTries'] | Should Be 3
+                $e.Data['kitFocusFront'] | Should BeExactly 'notepad.exe'
+                $f.Raises | Should Be 3
+                (($f.Sleeps | Measure-Object -Sum).Sum -le 1500) | Should Be $true
+                ($f.Calls -contains 'Idle') | Should Be $false
+                $reason = Get-KitStopReason $e
+                $reason | Should BeExactly ('reason=focus.required site={0} tries=3 front=notepad.exe' -f $site)
+                $reason.Contains('비밀방이름') | Should Be $false
+                $keys = @($e.Data.Keys | ForEach-Object { [string]$_ } | Sort-Object)
+                ($keys -join ',') | Should BeExactly 'kitFocusFront,kitFocusSite,kitFocusTries,kitReason'
+            }
+            # 프로세스 이름이 이상하거나 읽지 못하면 이름 대신 unknown 만 남긴다.
+            $g = New-FakeRaiseSeqProvider @($false, $false, $false) 'a b|비밀'
+            (Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $g.Provider }).Data['kitFocusFront'] | Should BeExactly 'unknown'
+        }
+        finally { $script:KitNonInteractive = $false }
+    }
+
+    It 'an interference stop on a re-raise propagates at once: no further raise, no wait' {
+        $stopErr = New-KitError -Key 'guard.cursorMoved' -ExitCode 2
+        try {
+            $script:KitNonInteractive = $true
+            $f = New-FakeRaiseSeqProvider @($false, $false, $true)
+            $f.Throw = $stopErr
+            $e = Get-ThrownError { Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider }
+            [object]::ReferenceEquals($e, $stopErr) | Should Be $true
+            $f.Raises | Should Be 2
+            ($f.Calls -contains 'Wait') | Should Be $false
+        }
+        finally { $script:KitNonInteractive = $false }
+    }
+
+    It 'interactive mode raises only once and then waits for a person exactly as before' {
+        $f = New-FakeRaiseSeqProvider @($false, $true)
+        (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $true
+        ($f.Calls -join ',') | Should Be 'Raise,Wait,Idle'
+        $f.Sleeps.Count | Should Be 0
+    }
+
+    It 'non-interactive: three raises that all say false still go on when the following front check passes (the 2-second check decides)' {
+        try {
+            $script:KitNonInteractive = $true
+            # 가짜 WaitForeground 는 던지지 않는다 = 뒤이은 맨 앞 확인(2초 연속)이 통과한 경우.
+            $f = New-FakeRaiseSeqProvider @($false, $false, $false)
+            $f.Provider.WaitForeground = { param($hwnd) [void]$f.Calls.Add('Wait') }.GetNewClosure()
+            (Wait-KakaoFrontBeforeKey -Hwnd 20 -Title '방' -Provider $f.Provider) | Should Be $true
+            ($f.Calls -join ',') | Should Be 'Raise,Sleep,Raise,Sleep,Raise,Wait,Idle'
+        }
+        finally { $script:KitNonInteractive = $false }
+    }
+
+    It 'the re-check code sends no keys or clicks and starts no new input path' {
+        $src = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $here) 'src\lib\Guard.ps1') -Raw -Encoding UTF8
+        $m = [regex]::Match($src, '(?s)function Invoke-KitRaiseWithRecheck.*?\n}\n')
+        $m.Success | Should Be $true
+        foreach ($bad in 'SendKeys', 'keybd_event', 'SendInput', 'mouse_event', 'AttachThreadInput', 'Click', 'SetCursorPos', 'VK_MENU', 'Send-Kakao') {
+            $m.Value.Contains($bad) | Should Be $false
+        }
     }
 }

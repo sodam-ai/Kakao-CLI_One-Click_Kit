@@ -107,7 +107,7 @@ function Open-KakaoRoom {
     & $Provider.WaitIdle
     # 첫 키 직전: 메인 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로(2026-12-05 E1 에서 4번 중 2번), 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
     # 기다리는 동안 사람이 탭을 바꾸거나 창을 열었을 수 있으므로, 기다렸으면 허용·창 목록·메인 창·화면을 처음부터 다시 읽는다(두 번째 실행). 다시 읽기 전에는 키가 하나도 나가지 않는다.
-    if (Wait-KakaoFrontBeforeKey -Hwnd $main -Title $mainTitle -Provider $Provider -NoWait:$AfterFrontWait) {
+    if (Wait-KakaoFrontBeforeKey -Hwnd $main -Title $mainTitle -Provider $Provider -NoWait:$AfterFrontWait -Site 'room-main') {
         return (Open-KakaoRoom -Name $Name -Caller $Caller -Action $Action -Provider $Provider -AfterFrontWait)
     }
     # 손 뗄 때까지 기다리고 창을 올리는 사이에 사람이 창을 열었을 수 있다. 첫 키 전에 창 목록을 다시 읽어, 그 사이에 생긴 창은 키트가 연 창으로 치지 않는다(방 창이면 그대로 돌려주고 닫지 않는다).

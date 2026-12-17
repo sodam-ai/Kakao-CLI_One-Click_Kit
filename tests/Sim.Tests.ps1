@@ -638,12 +638,12 @@ Describe '압축 시험(가짜 카카오톡)' {
     $quiet = @()
     foreach ($cmd in $SimCommands) {
         $quiet += New-SimCase "front ok $($cmd.Label)" $cmd.Base @{ Exit = '0'; Said = 0; NonInteractive = $true }
-        $quiet += New-SimCase "main-covered $($cmd.Label)" $cmd.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'focus.required'; Reason = 'focus.required'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
-        $quiet += New-SimCase "main-covered env-only $($cmd.Label)" $cmd.Base @{ Exit = '8'; EnvNonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'focus.required'; Reason = 'focus.required'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
+        $quiet += New-SimCase "main-covered $($cmd.Label)" $cmd.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'focus.required'; Reason = 'focus.required site=room-main tries=3'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
+        $quiet += New-SimCase "main-covered env-only $($cmd.Label)" $cmd.Base @{ Exit = '8'; EnvNonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'focus.required'; Reason = 'focus.required site=room-main tries=3'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
         $quiet += New-SimCase "flag-does-not-leak $($cmd.Label)" $cmd.Base @{ Exit = '8,0'; NonInteractive = 'first'; Said = 1; Msg = 'focus.required'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 }; Then = { param($w) } }
     }
     foreach ($cmd in $SimExports) {
-        $quiet += New-SimCase "room-covered $($cmd.Label)" $cmd.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; Msg = 'focus.required'; Reason = 'focus.required'; World = @{ After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
+        $quiet += New-SimCase "room-covered $($cmd.Label)" $cmd.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; Msg = 'focus.required'; Reason = 'focus.required site=room-window tries=3'; World = @{ After = @{ 'main:Enter' = { param($w) Add-SimTimer ($w.OpenDelayMs + 1) $script:SimCoverRoom } } } }
     }
     It '비대화 모드(열기·내보내기): <name>' -TestCases $quiet { param($name, $c) Assert-SimScene $c }
 
@@ -781,8 +781,8 @@ Describe '압축 시험(가짜 카카오톡)' {
     foreach ($way in $ways) {
         $shown = if ($way.Base.Via -eq 'stdin') { '-' } else { $SimRoom }
         $quietSend += New-SimCase "front ok $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; Said = 0; NonInteractive = $true; Msg = 'send.confirmed'; MsgArgs = @($shown) }
-        $quietSend += New-SimCase "main-covered $($way.Label)" $way.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'send.focusRequired'; Reason = 'send.focusRequired'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
-        $quietSend += New-SimCase "input-step-covered $($way.Label)" $way.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoRoomKeys = $true; Msg = 'send.focusRequired'; Reason = 'send.focusRequired'; World = @{ CoverAtFocus = $true; ClickAfterMs = 200 } }
+        $quietSend += New-SimCase "main-covered $($way.Label)" $way.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoKeys = $true; Msg = 'send.focusRequired'; Reason = 'send.focusRequired site=room-main tries=3'; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 200 } }
+        $quietSend += New-SimCase "input-step-covered $($way.Label)" $way.Base @{ Exit = '8'; NonInteractive = $true; Said = 0; NoRoomKeys = $true; Msg = 'send.focusRequired'; Reason = 'send.focusRequired site=input-focus tries=3'; World = @{ CoverAtFocus = $true; ClickAfterMs = 200 } }
         # Enter 뒤의 확인 단계에서 가려지면 기다리지 않고 결과 불명이다(보냈다고 하지 않는다).
         $quietSend += New-SimCase "covered-after-enter $($way.Label)" $way.Base @{ Exit = '2'; Sent = 1; NonInteractive = $true; Said = 0; Msg = 'send.unknownResult'; World = @{ After = @{ 'room:Enter' = $script:SimCoverRoom } } }
         # 창을 앞에 둔 뒤 새 시도 번호로 다시 해도, 남은 미해결 표시가 AI 를 막는다(사람의 --human 보내기는 원래대로 직접 확인 뒤 가능).
