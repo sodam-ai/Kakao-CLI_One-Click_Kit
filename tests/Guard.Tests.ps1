@@ -316,6 +316,20 @@ Describe 'Guard: Close-KakaoWindow' {
     }
 }
 
+Describe 'Guard: Close-KakaoWindow 닫기 요청이 전달되지 않음' {
+    It 'PostClose that returns an explicit false is a stop (guard.closeFailed, exit 2); true and "nothing returned" are still fine' {
+        $base = @{ ProcessName = { 'KakaoTalk' }; Title = { '비밀방' } }
+        $bad = $base.Clone(); $bad.PostClose = { $false }
+        $e = Get-ThrownError { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $bad }
+        $e.ExitCode | Should Be 2
+        [string]$e.Data['kitReason'] | Should Be 'guard.closeFailed'
+        $ok = $base.Clone(); $ok.PostClose = { $true }
+        { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $ok } | Should Not Throw
+        $none = $base.Clone(); $none.PostClose = { }
+        { Close-KakaoWindow -Hwnd 100 -ExpectedTitle '비밀방' -Provider $none } | Should Not Throw
+    }
+}
+
 Describe 'Guard: 사용자 간섭' {
     It 'lets two kit inputs follow each other when nobody else touched anything' {
         $f = New-FakeProvider

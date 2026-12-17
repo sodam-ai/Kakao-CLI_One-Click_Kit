@@ -187,6 +187,7 @@ $script:KitMessages = @{
     'guard.cursorMoved'    = '마우스 위치가 바뀌어 클릭하지 않았습니다.'
     'guard.sendFailed'     = '입력을 보내지 못했습니다.'
     'guard.closeNotKakao'  ='카카오톡 창이 아니라서 닫지 않았습니다.'
+    'guard.closeFailed'    ='창 닫기 요청이 전달되지 않았습니다.'
     'room.notAllowed'      = '허용 목록에 없는 방이라 열지 않았습니다: {0}'
     'room.mainNotFound'    = '카카오톡 메인 창을 하나만 찾지 못했습니다. 카카오톡이 실행 중인지, 로그인되어 있는지 확인해 주세요. 방을 열지 않았습니다.'
     'room.ambiguousWindows' = '같은 제목의 창이 둘 이상 있어 어느 창인지 알 수 없습니다. 아무것도 하지 않았습니다. (방: {0})'

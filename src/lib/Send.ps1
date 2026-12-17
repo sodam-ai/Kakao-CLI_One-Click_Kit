@@ -160,15 +160,17 @@ function Get-SendRecycleCloseBlocker {
     catch { return 'unreadable' }
 }
 
-# 방 한 번 재순환: 기준 내보내기가 남긴 완료 창은 스스로 사라지지 않고 소유자인 방 창이 닫힐 때 같이 사라진다. 그래서 키트가 연 그 방 창을 기존 닫기(Close-KitOpenedWindow:
+# 방 한 번 재순환(방 닫기는 이 함수 한 곳에서만 하고, 순서는 [전부 검사 → 닫기 요청 1회 → 소멸 확인 → 다시 열기]뿐이다. 마지막 정리의 닫기는 이 함수가 비워 둔 것을 닫지 않는다): 기준 내보내기가 남긴 완료 창은 스스로 사라지지 않고 소유자인 방 창이 닫힐 때 같이 사라진다. 그래서 키트가 연 그 방 창을 기존 닫기(Close-KitOpenedWindow:
 # 방 이름과 정확히 같은 제목에만 닫기 요청 하나)로 닫고, 방 창과 완료 창이 모두 사라진 것을 숨은 창까지 센 전체 창 목록으로 확인한 뒤, 기존 Open-KakaoRoom 으로 다시 연다. 새 키·클릭·창 닫기 수단은 없다.
 # 닫기 직전에 Get-SendRecycleCloseBlocker 로 다시 확인하고, 하나라도 불확실하면 닫지 않고 종료 8(키 0)로 멈춘다. 닫기 요청은 이 함수에서 한 번만 보내고, 그 뒤에는 어떤 결과여도
 # 같은 창에 두 번째 닫기 요청을 보내지 않는다(호출한 쪽의 마지막 닫기도 비운다). 창이 남거나 닫기가 실패하거나 목록을 못 읽으면 다시 열지도 않는다. 최대 1번(이 함수를 한 번만 부른다).
 # 결과는 ok / stillOpen / openFailed / closeFailed / unsafe 와 걸린 ms 만 기록한다(방 이름·제목 없음). 못 하면 종료 8 로 멈추고 메시지 키는 하나도 나가지 않았다(방 열기 키는 기존 방 열기와 같다).
 # $Ctx.Close 는 호출한 쪽이 마지막에 닫을 방 창이다: 닫기 요청을 보내는 순간 $null(두 번 닫지 않으려고), 다시 열었으면 새 창.
-function Invoke-SendRoomRecycle {
+function Invoke-KitRoomRecycleOnce {
     param([hashtable]$Provider, $Opened, [string]$Title, [string]$Caller, $Popup, [hashtable]$Ctx, $Bind, $BeforeHwnds)
     $ErrorActionPreference = 'Stop'
+    # 거절·실패·남음 어느 경로에서도 마지막 정리가 같은 방에 닫기 요청을 보내지 않도록 가장 먼저 비운다(다시 열면 새 창만 다시 채운다).
+    $Ctx.Close = $null
     $start = [long](& $Provider.NowMs)
     Write-KitLog -Level 'info' -Command 'send' -Result 'recycle start'
     $blocker = Get-SendRecycleCloseBlocker -Provider $Provider -Opened $Opened -Title $Title -Bind $Bind -Popup $Popup -BeforeHwnds $BeforeHwnds
@@ -177,8 +179,7 @@ function Invoke-SendRoomRecycle {
         Write-KitLog -Level 'warn' -Command 'send' -Result ('recycle result=unsafe ms={0} why={1}' -f $ms, $blocker)
         throw (New-SendRecycleStop -End 'unsafe' -Ms $ms -Popup $Popup)
     }
-    # 닫기 요청은 이 한 번뿐이다. 보내기 전에 비워 두어, 이 요청이 실패하거나 창이 남아도 마지막 정리에서 같은 창에 두 번째 요청이 가지 않는다.
-    $Ctx.Close = $null
+    # 닫기 요청은 이 한 번뿐이다(이미 위에서 마지막 정리 대상을 비웠으므로, 요청이 실패하거나 창이 남아도 같은 창에 두 번째 요청이 가지 않는다).
     $closeSent = $false
     # 실제 닫기 함수는 값을 돌려주지 않는다: 던지지 않고 돌아오면 요청을 보낸 것이다.
     try { [void](& $Provider.CloseRoom $Opened); $closeSent = $true } catch { $closeSent = $false }
@@ -188,8 +189,10 @@ function Invoke-SendRoomRecycle {
         throw (New-SendRecycleStop -End 'closeFailed' -Ms $ms -Popup $Popup)
     }
     # 사라졌는지는 숨은 창까지 센 전체 목록이 정한다. 목록을 못 읽은 회차는 "사라짐"이 아니다. 마감 확인이 성공 판정보다 먼저다: 마감을 넘겨서 본 것은 성공이 아니다.
+    # 마감은 조회 전·후에 모두 본다. 5초 경계에서 창이 남아 있으면 남은 시간만 쉬고, 마감 시각의 마지막 조회 한 번 뒤에는 더 기다리지 않는다.
     $gone = $false
     while ($true) {
+        if (([long](& $Provider.NowMs) - $start) -gt $script:SendRecycleGoneMs) { break }
         $seenGone = $false
         try {
             $present = @(@(& $Provider.AllWindows) | ForEach-Object { [long]$_.Hwnd })
@@ -199,7 +202,9 @@ function Invoke-SendRoomRecycle {
         $elapsed = [long](& $Provider.NowMs) - $start
         if ($elapsed -gt $script:SendRecycleGoneMs) { break }
         if ($seenGone) { $gone = $true; break }
-        & $Provider.Sleep $script:SendRecyclePollMs
+        $remaining = $script:SendRecycleGoneMs - $elapsed
+        if ($remaining -le 0) { break }
+        & $Provider.Sleep ([int][Math]::Min([long]$script:SendRecyclePollMs, $remaining))
     }
     if (-not $gone) {
         $ms = [int]([long](& $Provider.NowMs) - $start)
@@ -346,7 +351,7 @@ function Get-DefaultSendProvider {
             $self = ($null -ne $cfgRoom -and $cfgRoom.selfOnly -is [bool] -and $cfgRoom.selfOnly -eq $true)
             Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $self -Export $script:SendExporter -Baseline $baseline }
         CloseRoom  = { param($opened) [void](Close-KitOpenedWindow -Opened $opened) }
-        # 방 재순환(Invoke-SendRoomRecycle)이 읽기만 하는 장치: 창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼. 키·클릭 없음.
+        # 방 재순환(Invoke-KitRoomRecycleOnce)이 읽기만 하는 장치: 창 목록·맨 앞 창·프로세스 번호·메인 창·시계·쉼. 키·클릭 없음.
         Windows    = { Get-KakaoWindows }
         # 숨은 창까지 센 전체 창 목록(창이 정말 사라졌는지 확인용). 열거에 실패하면 던진다. 읽기만.
         AllWindows = { Get-KakaoWindowHandlesStrict }
@@ -707,10 +712,10 @@ function Send-KakaoMessage {
             # 입력란을 읽어서 쓰다 만 글이 보이면 사람·AI 모두 키를 하나도 보내지 않고 멈춘다. 못 읽으면(unknown) 이 확인만 건너뛰고 아래 확인은 그대로 한다.
             # 사람이 보내면 방을 연 뒤 사람에게 비었는지 묻는다(Assert-SendBoxClear).
             $inputStates = @((Assert-SendBoxClear -Provider $Provider -Opened $opened -Title $title -Caller $Caller).States)
-            # 기준 내보내기 전의 창 목록(완료 창이 이때 없던 새 창인지 가리는 데 쓴다). 읽을 수 없거나 재순환을 쓸 수 없는 제공자면 $null: 재순환 없이 기존 동작이다.
+            # 기준 내보내기 전의 창 목록(숨은 창 포함 엄격 목록: 이미 있던 숨은 소유 창을 새 완료 창으로 오판하지 않으려는 것. 열거 실패=목록 없음). 완료 창이 이때 없던 새 창인지 가리는 데 쓴다. 읽을 수 없거나 재순환을 쓸 수 없는 제공자면 $null: 재순환 없이 기존 동작이다.
             $beforeBaseline = $null
             if (Test-SendRecycleReady -Provider $Provider) {
-                try { $beforeBaseline = @(@(& $Provider.Windows) | ForEach-Object { [long]$_.Hwnd }) } catch { $beforeBaseline = $null }
+                try { $beforeBaseline = @(@(& $Provider.AllWindows) | ForEach-Object { [long]$_.Hwnd }) } catch { $beforeBaseline = $null }
             }
             # 보낼 글을 입력하기 전에 방의 대화 목록을 읽어 둔다. 보낸 뒤 목록과 비교해야만 확인됨이 되기 때문이다(한 번의 내보내기로는 확인하지 않는다).
             # 주의: 목록을 읽는 일 자체가 내보내기라서 Ctrl+S·붙여넣기·Enter 를 쓴다(글 입력 키가 아니다). 저장 창이 닫힌 뒤 입력란 포커스가 돌아오는지는 실제 카카오톡에서 확인하지 못했다(돌아오지 않으면 바로 아래 FocusInput 의 포커스 확인이 키 0 으로 멈춘다: 시험 'regain focus').
@@ -733,7 +738,7 @@ function Send-KakaoMessage {
                 $leftover = Get-SendRecyclePopup -Provider $Provider -Hwnd ([long]$opened.Hwnd) -BeforeHwnds $beforeBaseline
                 if ($null -ne $leftover) {
                     $preKind = Get-SendBoxStateKind -States $inputStates
-                    $opened = Invoke-SendRoomRecycle -Provider $Provider -Opened $opened -Title $title -Caller $Caller -Popup $leftover -Ctx $ctx -Bind $bind -BeforeHwnds $beforeBaseline
+                    $opened = Invoke-KitRoomRecycleOnce -Provider $Provider -Opened $opened -Title $title -Caller $Caller -Popup $leftover -Ctx $ctx -Bind $bind -BeforeHwnds $beforeBaseline
                     $recycled = $true
                     $inputStates = @((Assert-SendBoxClear -Provider $Provider -Opened $opened -Title $title -Caller $Caller).States)
                     # 재열기 전에 분명히 비어 있다고 읽었다면 재열기 뒤에도 분명히 비어 있어야 한다(못 읽거나 애매하면 멈춘다). 전후 근거를 모두 지킨다: 둘 중 하나라도 비었다고 읽었으면 붙여넣기 직전 확인도 비었어야 한다.

@@ -218,7 +218,9 @@ function Close-KakaoWindow {
     if ($PSBoundParameters.ContainsKey('ExpectedTitle') -and -not [string]::Equals([string](& $Provider.Title $Hwnd), $ExpectedTitle, [System.StringComparison]::Ordinal)) {
         throw (New-GuardError -Key 'guard.titleMismatch' -FormatArgs @($ExpectedTitle))
     }
-    & $Provider.PostClose $Hwnd
+    # 실제 PostClose 는 요청이 창 대기열에 들어갔는지(true/false)를 돌려준다. 분명한 false 면 요청이 가지 않은 것이다: 성공으로 넘기지 않고 멈춘다(호출한 쪽이 다시 닫지 않는다).
+    $posted = @(& $Provider.PostClose $Hwnd)
+    if ($posted.Count -ge 1 -and $posted[0] -is [bool] -and $posted[0] -eq $false) { throw (New-GuardError -Key 'guard.closeFailed') }
 }
 
 # 키트 작업은 한 번에 하나만. 같은 프로세스의 두 번째 호출과 다른 프로세스 모두 거부한다.

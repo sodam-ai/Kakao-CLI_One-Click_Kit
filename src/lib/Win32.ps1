@@ -186,7 +186,7 @@ public static class KakaoWin32 {
     public static int HeldKey() {
         return HeldKeyFrom(delegate (int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; });
     }
-    public static void PostClose(long h) { PostMessageW(new IntPtr(h), 0x0010, IntPtr.Zero, IntPtr.Zero); }
+    public static bool PostClose(long h) { return PostMessageW(new IntPtr(h), 0x0010, IntPtr.Zero, IntPtr.Zero); }
     // 지금 이 스레드의 DPI 인식 상태: 2 = 모니터별(MonitorDpi 를 믿을 수 있음), 1 = 시스템, 0 = 인식 안 함, -1 = 모름. 읽기만 한다.
     // GetDpiForMonitor 의 결과는 호출한 스레드의 DPI 인식을 따르므로 프로세스가 아니라 스레드 값을 읽는다.
     // 한계: Microsoft 문서는 모니터별 인식 스레드에서 GetDpiForMonitor 대신 GetDpiForWindow 를 권한다. 그러나 카카오톡 창은 시스템 인식이라
@@ -287,7 +287,7 @@ function Get-DefaultInputProvider {
         LastInputTick = { [KakaoWin32]::LastInputTick() }
         IdleMs        = { [KakaoWin32]::IdleMs() }
         Sleep         = { param($ms) Start-Sleep -Milliseconds $ms }
-        PostClose     = { param($h) [KakaoWin32]::PostClose($h) }
+        PostClose     = { param($h) [bool][KakaoWin32]::PostClose($h) }
     }
 }
 
@@ -400,23 +400,13 @@ function Get-KakaoWindows {
     return $found
 }
 
-# 카카오톡 프로세스가 가진 모든 최상위 창 번호(숨은 창 포함). 창이 정말 사라졌는지 확인하는 데만 쓴다. 읽기 전용.
+# 화면의 모든 최상위 창 번호(숨은 창 포함, 프로세스로 걸러내지 않음). 창이 정말 사라졌는지 확인하는 데만 쓴다. 읽기 전용.
 # 열거나 프로세스 목록 읽기가 실패하면 던진다(빈 목록을 돌려주지 않는다). 카카오톡 프로세스가 하나도 없는 것은 실패가 아니다.
 function Get-KakaoWindowHandlesStrict {
     $ErrorActionPreference = 'Stop'
-    $kakaoPids = @()
-    try { $kakaoPids = @(Get-Process -Name KakaoTalk -ErrorAction Stop | ForEach-Object { $_.Id }) }
-    catch {
-        if ([string]$_.FullyQualifiedErrorId -notlike 'NoProcessFoundForGivenName*') { throw }
-        $kakaoPids = @()
-    }
+    # 프로세스 이름으로 걸러내지 않는다: 닫힘 판정은 대상 창 번호 두 개가 목록에 있는지를 직접 보는 것이므로, 프로세스 목록 스냅샷에 기대지 않는다.
     $found = @()
-    foreach ($h in [KakaoWin32]::TopLevelWindowsStrict()) {
-        $owner = [KakaoWin32]::ProcessId($h)
-        # 주인 프로세스를 알 수 없는 창(0)은 카카오톡 것이 아니라고 단정하지 않는다.
-        if ($owner -ne 0 -and $kakaoPids -notcontains $owner) { continue }
-        $found += [pscustomobject]@{ Hwnd = [long]$h }
-    }
+    foreach ($h in [KakaoWin32]::TopLevelWindowsStrict()) { $found += [pscustomobject]@{ Hwnd = [long]$h } }
     return $found
 }
 
