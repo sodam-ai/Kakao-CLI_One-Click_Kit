@@ -128,8 +128,8 @@ $script:KitHelpCommands = @(
     (New-HelpCmd -Name 'update' -Key 'help.cmd.update' `
             -Usage @('kakao update [--json]') -Options @($script:HelpOptJson) -Examples @('kakao update', 'kakao update --json')),
     (New-HelpCmd -Name 'help' -Key 'help.cmd.help' -Aliases @('--help', '-h') `
-            -Usage @('kakao help [<명령> [<하위 명령>]] [--json]', 'kakao <명령> --help') -Options @($script:HelpOptJson) `
-            -Examples @('kakao help', 'kakao help rooms add', 'kakao help --json', 'kakao send --help'))
+            -Usage @('kakao help [<명령> [<하위 명령>]] [--json]', 'kakao <명령> --help', 'kakao help --brief [--json]') -Options @($script:HelpOptJson, (New-HelpOpt -Name '--brief' -Key 'help.opt.brief')) `
+            -Examples @('kakao help', 'kakao help rooms add', 'kakao help --json', 'kakao send --help', 'kakao help --brief --json', 'kakao help --brief'))
 )
 
 # 어느 명령 뒤에든 붙일 수 있는 공통 옵션(명령 표의 옵션과는 따로 둔다: 아무것도 실행하지 않고 도움말만 보인다).
@@ -218,7 +218,7 @@ function Get-KitSimilarCommands {
 #  Kind 'none' : 도움말이 아니다(모르는 명령 포함).
 function Get-HelpRequest {
     param([string[]]$Argv = @())
-    $none = @{ Kind = 'none'; Topic = @(); Json = $false; Bad = $false; BadReason = '' }
+    $none = @{ Kind = 'none'; Topic = @(); Json = $false; Brief = $false; Bad = $false; BadReason = '' }
     if ($Argv.Count -eq 0) { return $none }
     $first = [string]$Argv[0]
     $cmd = Find-KitHelpCommand -Name $first
@@ -227,23 +227,28 @@ function Get-HelpRequest {
     if ($cmd.Name -ceq 'help') {
         $topic = @()
         $json = $false
+        $brief = $false
         $bad = $false
         foreach ($t in $rest) {
             $s = [string]$t
             if ($s -ceq '--json') { if ($json) { $bad = $true }; $json = $true }
+            elseif ($s -ceq '--brief') { if ($brief) { $bad = $true }; $brief = $true }
             elseif ($s -ceq '--help' -or $s -ceq '-h') { }
             elseif ($s.StartsWith('-', [System.StringComparison]::Ordinal)) { $bad = $true }
             else { $topic += $s }
         }
         if ($topic.Count -gt 2) { $bad = $true }
-        return @{ Kind = 'help'; Topic = @($topic); Json = $json; Bad = $bad; BadReason = '' }
+        # --brief 는 목록만 받는 모양(kakao help --brief [--json])에서만 쓴다: 주제가 있으면 사용법 오류다. --brief 는 JSON 으로만 낸다(--json 을 함께 안 써도 JSON).
+        if ($brief -and $topic.Count -gt 0) { $bad = $true }
+        if ($brief) { $json = $true }
+        return @{ Kind = 'help'; Topic = @($topic); Json = $json; Brief = $brief; Bad = $bad; BadReason = '' }
     }
     $hasHelp = $false
     foreach ($t in $rest) { if (([string]$t) -ceq '--help' -or ([string]$t) -ceq '-h') { $hasHelp = $true } }
     if (-not $hasHelp) { return $none }
     $topic = @([string]$cmd.Name)
     $json = ($rest -ccontains '--json')
-    $result = @{ Kind = 'flag'; Topic = @($topic); Json = $json; Bad = $false; BadReason = '' }
+    $result = @{ Kind = 'flag'; Topic = @($topic); Json = $json; Brief = $false; Bad = $false; BadReason = '' }
     # 하위 명령이 있는 명령(rooms·path): 첫 낱말이 옵션도 -h 도 아니면 하위 명령 자리다. 표에 없으면 사용법 오류다(그 낱말은 되풀이하지 않는다).
     $skip = -1
     $leaf = $cmd
@@ -415,6 +420,17 @@ function Get-HelpLeafData {
         consentRequiredWith = @($with)
         humanOnly = $humanOnly
     }
+}
+
+# kakao help --brief --json 의 data(봉투 안): 명령·하위 명령의 이름과 한 줄 설명만(사용법·옵션·예시·용어집은 없다). 자세한 것은 kakao help <명령> --json 으로 받는다.
+function Get-HelpBriefData {
+    $cmds = @()
+    foreach ($c in @($script:KitHelpCommands)) {
+        $subs = @()
+        foreach ($s in @($c.Subs)) { $subs += , ([ordered]@{ path = ($c.Name + ' ' + $s.Name); name = [string]$s.Name; aliases = @($s.Aliases); summary = (Get-Msg -Key $s.Key) }) }
+        $cmds += , ([ordered]@{ path = [string]$c.Name; name = [string]$c.Name; aliases = @($c.Aliases); summary = (Get-Msg -Key $c.Key); subcommands = $subs })
+    }
+    return [ordered]@{ kitVersion = (Get-KitVersion); brief = $true; commands = $cmds }
 }
 
 # kakao help --json 의 data(봉투 안). 주제를 주면 그 명령(과 하위 명령)만 담는다.
