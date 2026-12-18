@@ -833,6 +833,112 @@ Describe 'README 분리: 내용이 줄지 않았다' {
         $all | Should Match 'remove 가 기준 줄과 다름'
     }
 
+    It 'accepts only new history rows right under the table header of the chapter 14 table, and keeps every approved old row as it was (ko and en)' {
+        Assert-NoProblems (Get-SplitHistoryProblems -Root $kitRoot)
+        foreach ($lang in @('ko', 'en')) {
+            $lines = Split-TextLines (Read-SplitText (Join-Path $kitRoot ('docs\guide\' + $lang + '\14-changelog.md')))
+            $tb = Get-SplitHistoryTable -Lines $lines -Lang $lang
+            $tb.Problems.Count | Should Be 0
+            $row = '| 2026-12-18 | ' + $lang + ' new row |'
+            $row2 = '| 2026-12-19 | ' + $lang + ' second \| row |'
+            # 올바른 새 행 1개·2개: 문제 없고 새 행으로 세어진다
+            $one = @($lines[0..($tb.Start - 1)]) + @($row) + @($lines[$tb.Start..($lines.Count - 1)])
+            $r1 = Get-SplitHistoryReport -Lines $one -Lang $lang
+            $r1.Problems.Count | Should Be 0
+            @($r1.New).Count | Should Be 1
+            $two = @($lines[0..($tb.Start - 1)]) + @($row2, $row) + @($lines[$tb.Start..($lines.Count - 1)])
+            $r2 = Get-SplitHistoryReport -Lines $two -Lang $lang
+            $r2.Problems.Count | Should Be 0
+            @($r2.New).Count | Should Be 2
+            # 새 행을 빼면 원래 줄과 똑같다
+            ((Remove-SplitNewHistoryRows $two $lang) -join "`n") | Should Be ($lines -join "`n")
+        }
+    }
+
+    It 'rejects every way of breaking the chapter 14 history table: old rows deleted, edited, copied or reordered, new rows in the wrong place or with a bad date, cells, text, repeat or header' {
+        foreach ($lang in @('ko', 'en')) {
+            $lines = Split-TextLines (Read-SplitText (Join-Path $kitRoot ('docs\guide\' + $lang + '\14-changelog.md')))
+            $tb = Get-SplitHistoryTable -Lines $lines -Lang $lang
+            $s = $tb.Start; $e = $tb.End
+            $good = '| 2026-12-18 | ' + $lang + ' new row |'
+            $pre = @($lines[0..($s - 1)])
+            $rows = @($lines[$s..($e - 1)])
+            $post = @($lines[$e..($lines.Count - 1)])
+            $cases = [ordered]@{
+                'delete an old row'                = @($pre) + @($rows | Select-Object -Skip 1) + $post
+                'delete the last old row'          = @($pre) + @($rows | Select-Object -First ($rows.Count - 1)) + $post
+                'edit an old row'                  = @($pre) + @($rows[0..2]) + @($rows[3] + ' x') + @($rows[4..($rows.Count - 1)]) + $post
+                'copy an old row on top'           = @($pre) + @($rows[0]) + $rows + $post
+                'copy an old row in the middle'    = @($pre) + @($rows[0..4]) + @($rows[4]) + @($rows[5..($rows.Count - 1)]) + $post
+                'reorder two old rows'             = @($pre) + @($rows[1], $rows[0]) + @($rows[2..($rows.Count - 1)]) + $post
+                'new row in the middle'            = @($pre) + @($rows[0..4]) + @($good) + @($rows[5..($rows.Count - 1)]) + $post
+                'new row at the end of the table'  = @($pre) + $rows + @($good) + $post
+                'impossible date'                  = @($pre) + @('| 2026-02-30 | x |') + $rows + $post
+                'wrong date format'                = @($pre) + @('| 18.12.2026 | x |') + $rows + $post
+                'date before the last approved one' = @($pre) + @('| 2026-12-17 | x |') + $rows + $post
+                'one cell'                         = @($pre) + @('| 2026-12-18 |') + $rows + $post
+                'three cells'                      = @($pre) + @('| 2026-12-18 | a | b |') + $rows + $post
+                'empty text cell'                  = @($pre) + @('| 2026-12-18 |   |') + $rows + $post
+                'two equal new rows'               = @($pre) + @($good, $good) + $rows + $post
+                'line that is not a table row'     = @($pre) + @('2026-12-18 not a row') + $rows + $post
+                'header missing'                   = @($lines | Where-Object { $_ -cne $lines[$s - 2] })
+                'header twice'                     = @($lines) + @($lines[($s - 2)..($s - 1)]) + @($good)
+                'separator missing'                = @($lines | Where-Object { $_ -cne '|---|---|' })
+            }
+            foreach ($k in $cases.Keys) {
+                $r = Get-SplitHistoryReport -Lines @($cases[$k]) -Lang $lang
+                if ($r.Problems.Count -eq 0) { throw ('[' + $lang + '] 이 경우가 통과해서는 안 됨: ' + $k) }
+            }
+        }
+    }
+
+    It 'fails when only one language gets a new history row, or a new history row lands in another chapter or the legal chapter' {
+        $root = New-SplitTempTree
+        try {
+            foreach ($f in @('README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md')) { Copy-Item -LiteralPath (Join-Path $kitRoot $f) -Destination (Join-Path $root $f) }
+            foreach ($lang in @('ko', 'en')) { Get-ChildItem -LiteralPath (Join-Path $kitRoot ('docs\guide\' + $lang)) -Filter '*.md' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $root ('docs\guide\' + $lang + '\' + $_.Name)) } }
+            Assert-NoProblems (Get-SplitHistoryProblems -Root $root)
+            foreach ($lang in @('ko', 'en')) { (Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count | Should Be 0 }
+            # 올바른 새 행(한·영 하나씩)은 표 비교와 줄 대조 모두 통과
+            foreach ($lang in @('ko', 'en')) {
+                $f = Join-Path $root ('docs\guide\' + $lang + '\14-changelog.md')
+                $lines = Split-TextLines (Read-SplitText $f)
+                $tb = Get-SplitHistoryTable -Lines $lines -Lang $lang
+                $new = @($lines[0..($tb.Start - 1)]) + @('| 2026-12-19 | ' + $lang + ' ok |') + @($lines[$tb.Start..($lines.Count - 1)])
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') (($new -join "`n") + "`n")
+            }
+            Assert-NoProblems (Get-SplitHistoryProblems -Root $root)
+            foreach ($lang in @('ko', 'en')) { (Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count | Should Be 0 }
+            # 한쪽 언어만
+            $f = Join-Path $root 'docs\guide\en\14-changelog.md'
+            $lines = Split-TextLines (Read-SplitText $f)
+            $tb = Get-SplitHistoryTable -Lines $lines -Lang 'en'
+            Write-SplitTemp $root 'docs\guide\en\14-changelog.md' ((@($lines | Select-Object -First $tb.Start) + @($lines | Select-Object -Skip ($tb.Start + 1)) -join "`n") + "`n")
+            (Get-SplitHistoryProblems -Root $root) -join "`n" | Should Match '한·영이 다름'
+            Write-SplitTemp $root 'docs\guide\en\14-changelog.md' (($lines -join "`n") + "`n")
+            # 표 밖(표 끝난 뒤)에 더한 새 행: 줄 대조가 막는다
+            foreach ($lang in @('ko', 'en')) {
+                $p14 = Join-Path $root ('docs\guide\' + $lang + '\14-changelog.md')
+                $orig14 = Read-SplitText $p14
+                $tbx = Get-SplitHistoryTable -Lines (Split-TextLines $orig14) -Lang $lang
+                $ls = Split-TextLines $orig14
+                $bad = @($ls | Select-Object -First $tbx.End) + @('', '| 2026-12-19 | after the table |') + @($ls | Select-Object -Skip $tbx.End)
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') (($bad -join "`n") + "`n")
+                if ((Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count -eq 0) { throw ('표 밖 새 행이 통과함: ' + $lang) }
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') $orig14
+            }
+            # 다른 장과 17장의 같은 모양 새 행
+            foreach ($name in @('18-dev.md', '17-legal.md', '16-faq.md')) {
+                $p = Join-Path $root ('docs\guide\ko\' + $name)
+                $orig = Read-SplitText $p
+                Write-SplitTemp $root ('docs\guide\ko\' + $name) ($orig.TrimEnd("`n") + "`n| 2026-12-19 | extra |`n")
+                $rep = Get-SplitLosslessReport -Root $root -Lang 'ko'
+                if ($rep.Problems.Count -eq 0) { throw ('다른 장에 더한 새 행이 통과함: ' + $name) }
+                Write-SplitTemp $root ('docs\guide\ko\' + $name) $orig
+            }
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     It 'has the same shape in the ko and en file of every chapter (anchors, headings, tables, fences, lists, links)' {
         $problems = @()
         foreach ($c in @((Get-SplitChapterList).chapters | Where-Object { $_.location -ne 'root' })) {

@@ -215,6 +215,106 @@ function Split-SplitRootStubs([string[]]$RootLines, $StubInfo) {
     return [pscustomobject]@{ Kept = @($kept.ToArray()); Stubs = $stubs }
 }
 
+# 14장 바뀐 점 표: 직전에 승인된 이력 행(history-rows.json)과 새 행 검사.
+# 표 머리 줄과 구분선(한: `| 시기 | 큰 흐름 |`, 영: `| Period | Main flow |`, 그 아래 `|---|---|`)은 파일에 정확히 한 번 있어야 하고,
+# 그 직후 이어지는 `|` 줄들이 표의 행이다. 행 목록의 맨 끝은 승인된 이력 행 전부가 원문·순서 그대로여야 하며, 그 앞에 붙은 행만 "새 행"이다.
+function Get-SplitHistoryPin([string]$Lang) {
+    $j = Read-SplitText (Join-Path $script:SplitFix 'history-rows.json') | ConvertFrom-Json
+    $rows = @($j.$Lang.rows | Where-Object { $null -ne $_ })
+    return [pscustomobject]@{ Rows = $rows; Count = [int]$j.$Lang.count; Sha = [string]$j.$Lang.sha256 }
+}
+
+function Get-SplitHistoryTable {
+    param([string[]]$Lines, [string]$Lang)
+    $head = if ($Lang -eq 'en') { '| Period | Main flow |' } else { '| 시기 | 큰 흐름 |' }
+    $problems = New-Object 'System.Collections.Generic.List[string]'
+    $L = @($Lines)
+    $hits = @(0..($L.Count - 1) | Where-Object { $L[$_].TrimEnd() -ceq $head })
+    $seps = @(0..($L.Count - 1) | Where-Object { $L[$_].TrimEnd() -ceq '|---|---|' })
+    $start = -1; $end = -1
+    if ($hits.Count -ne 1) { $problems.Add('[' + $Lang + ' 14장] 표 머리 줄이 정확히 한 번 있어야 함(실제 ' + $hits.Count + '번): ' + $head) }
+    elseif ($seps.Count -ne 1) { $problems.Add('[' + $Lang + ' 14장] 구분선 `|---|---|` 이 정확히 한 번 있어야 함(실제 ' + $seps.Count + '번)') }
+    elseif ($seps[0] -ne ($hits[0] + 1)) { $problems.Add('[' + $Lang + ' 14장] 구분선이 표 머리 바로 아래에 없음') }
+    else {
+        $start = $seps[0] + 1
+        $end = $start
+        while ($end -lt $L.Count -and $L[$end].StartsWith('|')) { $end++ }
+    }
+    return [pscustomobject]@{ Start = $start; End = $end; Problems = @($problems.ToArray()) }
+}
+
+# 새 행 하나가 올바른지: 실제 달력 날짜(기준 이력의 마지막 날짜 이상), 셀 2개, 비어 있지 않음.
+function Get-SplitNewRowProblems([string]$Row, [datetime]$MinDate, [string]$Label) {
+    $p = @()
+    $t = $Row.TrimEnd()
+    if (-not ($t.StartsWith('|') -and $t.EndsWith('|') -and $t.Length -ge 2)) { return @($Label + ' 표 행 모양이 아님') }
+    $cells = @([regex]::Split($t.Substring(1, $t.Length - 2), '(?<!\\)\|'))
+    if ($cells.Count -ne 2) { return @($Label + ' 셀이 정확히 2개여야 함(실제 ' + $cells.Count + '개)') }
+    $d = [datetime]::MinValue
+    $c0 = $cells[0].Trim()
+    if (-not ($c0 -match '^\d{4}-\d{2}-\d{2}$') -or -not [datetime]::TryParseExact($c0, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$d)) { $p += ($Label + ' 날짜가 실제 달력 날짜(YYYY-MM-DD)가 아님: ' + $c0) }
+    elseif ($d -lt $MinDate) { $p += ($Label + ' 날짜가 기준 이력의 마지막 날짜보다 이름: ' + $c0) }
+    if ($cells[1].Trim() -eq '') { $p += ($Label + ' 설명 셀이 비어 있음') }
+    return @($p)
+}
+
+# 표 안의 행을 (새 행, 승인된 이력 행)으로 나누고 문제를 모은다. Lines 는 그 언어 14장 파일의 줄.
+function Get-SplitHistoryReport {
+    param([string[]]$Lines, [string]$Lang)
+    $pin = Get-SplitHistoryPin $Lang
+    $problems = New-Object 'System.Collections.Generic.List[string]'
+    $label = '[' + $Lang + ' 14장]'
+    if ((Get-TextSha256 ($pin.Rows -join "`n")) -cne $pin.Sha -or $pin.Rows.Count -ne $pin.Count) { $problems.Add($label + ' history-rows.json 의 행 수나 sha256 이 맞지 않음') }
+    $tb = Get-SplitHistoryTable -Lines $Lines -Lang $Lang
+    foreach ($x in $tb.Problems) { $problems.Add($x) }
+    $new = @()
+    if ($tb.Start -ge 0) {
+        $rows = @(@($Lines)[$tb.Start..($tb.End - 1)])
+        $nNew = $rows.Count - $pin.Rows.Count
+        $ok = ($nNew -ge 0)
+        if ($ok) { for ($i = 0; $i -lt $pin.Rows.Count; $i++) { if ($rows[$nNew + $i] -cne $pin.Rows[$i]) { $ok = $false; break } } }
+        if (-not $ok) {
+            $problems.Add($label + ' 기존 이력 행이 원문·순서 그대로 표 맨 끝에 있지 않음(삭제·수정·복제·순서 바꿈·표 중간/끝에 끼움 중 하나): 표 행 ' + $rows.Count + '개, 승인된 행 ' + $pin.Rows.Count + '개')
+        } else {
+            $new = @($rows | Select-Object -First $nNew)
+            $min = [datetime]'2000-01-01'
+            foreach ($r in $pin.Rows) { $m = [regex]::Match($r, '^\|\s*(\d{4}-\d{2}-\d{2})\s*\|'); if ($m.Success) { $dd = [datetime]::ParseExact($m.Groups[1].Value, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture); if ($dd -gt $min) { $min = $dd } } }
+            $seen = @{}
+            foreach ($r in $new) {
+                foreach ($x in @(Get-SplitNewRowProblems -Row $r -MinDate $min -Label ($label + ' 새 행'))) { $problems.Add($x) }
+                if ($seen.ContainsKey($r)) { $problems.Add($label + ' 새 행이 서로 같음') }
+                $seen[$r] = $true
+                if ($pin.Rows -ccontains $r) { $problems.Add($label + ' 새 행이 기존 이력 행의 복제임') }
+            }
+        }
+    }
+    return [pscustomobject]@{ Problems = @($problems.ToArray()); New = @($new); Start = $tb.Start; End = $tb.End }
+}
+
+# 새 행을 뺀 줄 목록(표를 못 읽거나 기존 행이 어긋나면 그대로 돌려줘 줄 대조가 실패하게 한다).
+function Remove-SplitNewHistoryRows([string[]]$Lines, [string]$Lang) {
+    $r = Get-SplitHistoryReport -Lines $Lines -Lang $Lang
+    if ($r.Start -lt 0 -or @($r.New).Count -eq 0 -or @($r.Problems).Count -gt 0) { return , @($Lines) }
+    $keep = @(@($Lines) | Select-Object -Skip 0 -First $r.Start) + @(@($Lines) | Select-Object -Skip ($r.Start + @($r.New).Count))
+    return , @($keep)
+}
+
+# 두 언어 모두: 표 검사 + 새 행 수가 같아야 함. 실제 파일 위치는 docs/guide/<언어>/14-changelog.md.
+function Get-SplitHistoryProblems {
+    param([Parameter(Mandatory)][string]$Root)
+    $problems = @()
+    $counts = @{}
+    foreach ($lang in @('ko', 'en')) {
+        $f = Join-Path $Root ('docs\guide\' + $lang + '\14-changelog.md')
+        if (-not (Test-Path -LiteralPath $f)) { $problems += ('[' + $lang + ' 14장] 파일 없음'); continue }
+        $r = Get-SplitHistoryReport -Lines (Split-TextLines (Read-SplitText $f)) -Lang $lang
+        foreach ($x in $r.Problems) { $problems += $x }
+        $counts[$lang] = @($r.New).Count
+    }
+    if ($counts.ContainsKey('ko') -and $counts.ContainsKey('en') -and $counts['ko'] -ne $counts['en']) { $problems += ('14장 새 행 수가 한·영이 다름: ' + $counts['ko'] + ' / ' + $counts['en']) }
+    return @($problems)
+}
+
 # 내용 손실 비교 전체(한 언어). Problems 가 비어 있어야 통과. Normalized = 정규화로 글자가 바뀐 줄 수(보고용), Sections = 장별 한 줄 요약.
 # 루트 = 머리 + 루트에 남은 장, 장 파일 = 기준 장 본문. 허용 편집(approved-edits.json)을 적용한 기대값과 글자까지 같아야 한다.
 function Get-SplitLosslessReport {
@@ -295,6 +395,7 @@ function Get-SplitLosslessReport {
         $before = $problems.Count
         $w2 = Add-SplitEdits -Texts $wa -Nums $s2.Nums -Edits @($edits | Where-Object { $_.File -ceq $rel }) -Label ('[' + $Lang + ' ' + $c.n + '장]') -Problems $problems
         $gotLines = Split-TextLines (Read-SplitText $file)
+        if ([int]$c.n -eq 14) { $gotLines = Remove-SplitNewHistoryRows $gotLines $Lang }
         $ga = ConvertTo-SplitCanon -Lines $gotLines -Root $Root -Source $file -Lang $Lang
         foreach ($p in @(Compare-SplitExact -Want $w2.Texts -Got $ga -Label ('[' + $Lang + ' ' + $c.n + '장]'))) { $problems.Add($p) }
         $sections.Add(('{0} {1}장 {2}: 기준 {3}줄, 새 {4}줄, 링크 정규화로 달라진 줄 {5}, 문제 {6}' -f $Lang, $c.n, $c.fileName, @($s2.Texts).Count, $gotLines.Count, $changed, ($problems.Count - $before)))
