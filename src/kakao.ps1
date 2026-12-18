@@ -120,6 +120,8 @@ function Write-KitIntro {
     catch { $block = @() }
     foreach ($line in $block) { Write-Host $line }
     foreach ($line in (Get-HelpIntroLines)) { Write-Host $line }
+    # 시간 초과로 읽기 작업을 두고 나왔으면 화면을 다 쓴 지금 바로 끝낸다(그 작업이 프로세스 종료를 붙잡지 않게). 종료 코드는 그대로 0.
+    if ($script:KitIntroProbeTimedOut -eq $true) { [Environment]::Exit(0) }
     return 0
 }
 

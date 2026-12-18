@@ -87,6 +87,41 @@ Describe 'Get-KitConsentReadState (read-only, three ways)' {
         }
     }
 
+    It 'access or path errors are invalid, never "no file": a path that is too long, and a remote (network) data folder even when it holds a consent' {
+        Use-TempHome {
+            $old = $env:KAKAO_KIT_HOME
+            $env:KAKAO_KIT_HOME = Join-Path $old ('d' * 300)
+            Get-KitConsentReadState | Should BeExactly 'invalid'
+            $env:KAKAO_KIT_HOME = $old
+            Set-TestConsent
+            Get-KitConsentReadState | Should BeExactly 'accepted'
+            Get-KitConsentReadState -DriveType { param($root) [System.IO.DriveType]::Network } | Should BeExactly 'invalid'
+            Get-KitConsentReadState -DriveType { param($root) throw 'x' } | Should BeExactly 'invalid'
+            $old2 = $env:KAKAO_KIT_HOME
+            $env:KAKAO_KIT_HOME = '\\no-such-server-for-test\share\home'
+            try { Get-KitConsentReadState | Should BeExactly 'invalid' } finally { $env:KAKAO_KIT_HOME = $old2 }
+            $env:KAKAO_KIT_HOME = 'relative\home'
+            try { Get-KitConsentReadState | Should BeExactly 'invalid' } finally { $env:KAKAO_KIT_HOME = $old2 }
+        }
+    }
+
+    It 'a link (junction) on the way to the config is invalid even when the target holds a consent' {
+        Use-TempHome {
+            $parent = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $target = Join-Path $parent 'target'
+            $link = Join-Path $parent 'link'
+            New-Item -ItemType Directory -Path (Join-Path $target 'home') -Force | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $target 'home\config.json'), '{"consentAcceptedAt":"2026-11-20T09:00:00"}', $script:Utf8)
+            & cmd.exe /c ('mklink /J "' + $link + '" "' + $target + '"') | Out-Null
+            try {
+                Test-Path -LiteralPath $link | Should Be $true
+                $env:KAKAO_KIT_HOME = Join-Path $link 'home'
+                Get-KitConsentReadState | Should BeExactly 'invalid'
+            }
+            finally { if (Test-Path -LiteralPath $link) { [System.IO.Directory]::Delete($link) } }
+        }
+    }
+
     It 'reads only: the file list is identical before and after' {
         Use-TempHome {
             Set-TestConsent
@@ -104,6 +139,16 @@ Describe 'Get-KitConsentReadState (read-only, three ways)' {
             Test-KitConsent | Should Be $false
             Set-TestConsent
             Test-KitConsent | Should Be $true
+        }
+        # 실제 명령 경로: 동의 날짜가 없거나 잘못되면 가드는 종료 5 로 막는다(이 블록의 판정과 무관).
+        Use-TempHome {
+            $r = Invoke-IntroCli @('menu')
+            $r.Exit | Should Be 5
+            Set-TestConfigText '{"version":1,"consentAcceptedAt":"2026-13-45T09:00:00","rooms":[]}'
+            $r = Invoke-IntroCli @('menu')
+            $r.Exit | Should Be 5
+            Set-TestConfigText '{"version":1,"consentAcceptedAt":"yes","rooms":[]}'
+            (Invoke-IntroCli @('menu')).Exit | Should Be 5
         }
         $guard = [System.IO.File]::ReadAllText((Join-Path $script:LibDirPath 'Config.ps1'), $script:Utf8)
         $guard | Should Match 'function Assert-KitReady'
@@ -127,16 +172,20 @@ Describe 'Get-KitIntroStatusLines (eight cells)' {
         }
     }
 
-    It 'registered uses plain kakao; the other three states use .\kakao.cmd; unrecorded never suggests register or unregister' {
+    It 'every state names .\kakao.cmd for this folder (never plain kakao in the next lines); only stale mentions unregistering, and only from the original folder; registered/unrecorded never suggest a .bat' {
         foreach ($s in $script:States) {
             foreach ($c in 'accepted', 'notAccepted') {
                 $text = (@(Get-KitIntroStatusLines -Probe @{ PathState = $s; Consent = $c }) | Select-Object -Skip 1 -First 4) -join "`n"
-                if ($s -eq 'registered') { $text | Should Not Match '\.\\kakao\.cmd'; $text | Should Match 'kakao ' }
-                else { $text | Should Match '\.\\kakao\.cmd' }
-                if ($s -eq 'unrecorded') { $text | Should Not Match '\.bat' }
-                if ($s -eq 'registered') { $text | Should Not Match '\.bat' }
+                $text | Should Match '\.\\kakao\.cmd'
+                $text | Should Not Match '(?<![\w.\\])kakao [a-z]'
+                if ($s -eq 'unrecorded' -or $s -eq 'registered') { $text | Should Not Match '\.bat' }
+                if ($s -eq 'notRegistered') { $text | Should Not Match '3_등록취소' }
+                if ($s -eq 'stale' -and $c -eq 'accepted') { $text | Should Match '처음 등록했던 폴더의 3_등록취소\.bat' }
             }
         }
+        $first = @(Get-KitIntroStatusLines -Probe @{ PathState = 'registered'; Consent = 'accepted' })[0]
+        $first | Should Match '\.\\kakao\.cmd'
+        $first | Should Not Match '어느 폴더에서나'
     }
 
     It 'every command in the lines is a real kakao command, every .bat named exists at the repo root, and --human is only suggested for the user, never run' {
@@ -198,13 +247,21 @@ Describe 'Invoke-KitIntroProbe (separate job, hard time limit, any failure is a 
         }
     }
 
-    It 'a never-returning reader stops at the limit (not waited for) and gives null' {
+    It 'a never-returning reader that cannot even be interrupted (a blocking .NET sleep) still ends at the limit: null, no waiting for it, no Dispose wait' {
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
-        $r = Invoke-KitIntroProbe -ReaderScript 'param($LibDir) Start-Sleep -Seconds 30; @{ PathState = ''registered''; Consent = ''accepted'' }' -TimeoutMs 400
+        $r = Invoke-KitIntroProbe -ReaderScript 'param($LibDir) [System.Threading.Thread]::Sleep(30000); @{ PathState = ''registered''; Consent = ''accepted'' }' -TimeoutMs 400
         $clock.Stop()
         $r | Should Be $null
-        ($clock.ElapsedMilliseconds -lt 3000) | Should Be $true
-        ($clock.ElapsedMilliseconds -ge 300) | Should Be $true
+        ($clock.ElapsedMilliseconds -ge 350) | Should Be $true
+        ($clock.ElapsedMilliseconds -lt 2500) | Should Be $true
+    }
+
+    It 'a reader that is done only after the limit is dropped, even if it returns a valid answer' {
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $r = Invoke-KitIntroProbe -ReaderScript 'param($LibDir) Start-Sleep -Milliseconds 1500; @{ PathState = ''registered''; Consent = ''accepted'' }' -TimeoutMs 300
+        $clock.Stop()
+        $r | Should Be $null
+        ($clock.ElapsedMilliseconds -lt 1400) | Should Be $true
     }
 
     It 'failures give null: throw, no output, two outputs, wrong type, unknown state, invalid consent, missing key, wrong case' {
@@ -280,6 +337,53 @@ Describe 'bare kakao shows the status block above the intro' {
             @($r.Out -split "`r?`n")[0] | Should BeExactly (Get-Msg -Key 'intro.title' -FormatArgs @(Get-KitVersion))
             $r.Out | Should Not Match '지금 상태'
         }
+    }
+
+    It 'the real command path with a reader that never returns: after the limit the output is exactly the plain intro (same as the normal run minus its status block), stderr empty, exit 0, and the process does not wait for the reader' {
+        $tmp = New-TestHomeParent -Roots @($env:TMP, $env:TEMP)
+        try {
+            Copy-Item -LiteralPath (Join-Path $kitRoot 'src') -Destination (Join-Path $tmp 'src') -Recurse
+            $script2 = Join-Path $tmp 'src\kakao.ps1'
+            $run = {
+                $psi = New-Object System.Diagnostics.ProcessStartInfo
+                $psi.FileName = 'powershell.exe'
+                $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $script2 + '"'
+                $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+                $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
+                $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+                $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                $proc = [System.Diagnostics.Process]::Start($psi)
+                $proc.StandardInput.Close()
+                $o = $proc.StandardOutput.ReadToEndAsync(); $e = $proc.StandardError.ReadToEndAsync()
+                $done = $proc.WaitForExit(30000)
+                $clock.Stop()
+                $res = @{ Done = $done; Exit = $(if ($done) { $proc.ExitCode } else { -1 }); Out = $o.Result; Err = $e.Result; Ms = $clock.ElapsedMilliseconds }
+                $proc.Dispose()
+                return $res
+            }
+            Use-TempHome {
+                $base = & $run
+                $base.Done | Should Be $true
+                $baseLines = @($base.Out -split "`r?`n")
+                $baseLines[0] | Should Match '^지금 상태: '
+                $baseIntro = ($baseLines | Select-Object -Skip 6) -join "`n"
+                $isFile = Join-Path $tmp 'src\lib\IntroStatus.ps1'
+                $text = [System.IO.File]::ReadAllText($isFile, $script:Utf8)
+                $needle = "param(`$LibDir)`n`$ErrorActionPreference = 'Stop'"
+                $text.Contains($needle) | Should Be $true
+                $text = $text.Replace($needle, "param(`$LibDir)`n[System.Threading.Thread]::Sleep(60000)`n`$ErrorActionPreference = 'Stop'")
+                [System.IO.File]::WriteAllText($isFile, $text, (New-Object System.Text.UTF8Encoding($true)))
+                $slow = & $run
+                $slow.Done | Should Be $true
+                $slow.Exit | Should Be 0
+                $slow.Err | Should BeNullOrEmpty
+                ($slow.Out -replace "`r`n", "`n") | Should BeExactly $baseIntro
+                ($slow.Ms -ge 1900) | Should Be $true
+                ($slow.Ms -lt 15000) | Should Be $true
+                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            }
+        }
+        finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
     }
 
     It 'help, version and --json outputs carry no status block' {

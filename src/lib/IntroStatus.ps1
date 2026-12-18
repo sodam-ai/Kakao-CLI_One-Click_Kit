@@ -9,17 +9,33 @@
 
 $script:KitIntroProbeTimeoutMs = 2000
 $script:KitConsentReadMaxBytes = 1048576
+# 시간 초과로 읽기 작업을 두고 나왔는가. 그러면 kakao.ps1 이 화면을 다 쓴 뒤 바로 끝낸다(멈추지 않는 작업이 프로세스 종료를 붙잡지 않게).
+$script:KitIntroProbeTimedOut = $false
 
 # 사용 동의 읽기 판정: accepted(동의함) / notAccepted(정상 미동의) / invalid(판독 불가). 읽기만 하고 오류를 밖으로 던지지 않는다.
-# notAccepted 는 설정 파일이 없거나, 읽혔고 consentAcceptedAt 이 없음·null 일 때만이다. 그 밖(손상·객체 아님·읽기 실패·큰 파일·링크·
-# 날짜가 아닌 값·서식이 다른 날짜)은 모두 invalid 다.
+# notAccepted 는 "파일이 없음이 확정"일 때(없는 파일·없는 폴더 오류가 분명히 났을 때)나, 읽혔고 consentAcceptedAt 이 없음·null 일 때만이다.
+# 접근 거부·경로 오류·원격(네트워크) 폴더·상위 폴더 링크·큰 파일·손상·객체 아님·날짜가 아닌 값·서식이 다른 날짜는 모두 invalid 다(File.Exists 는 접근 오류도 false 라 쓰지 않는다).
+# 원격 폴더와 링크는 파일을 열어 보기 전에 막는다(인자 없는 실행이 네트워크를 기다리지 않게).
 function Get-KitConsentReadState {
+    param([scriptblock]$DriveType = { param($root) (New-Object System.IO.DriveInfo($root)).DriveType })
     try {
-        $file = (Get-KitPaths).ConfigFile
-        if ([System.IO.Directory]::Exists($file)) { return 'invalid' }
-        if (-not [System.IO.File]::Exists($file)) { return 'notAccepted' }
+        $raw = [string](Get-KitPaths).ConfigFile
+        if (-not (Test-KitLocalPath -Path $raw -DriveType $DriveType)) { return 'invalid' }
+        $file = [System.IO.Path]::GetFullPath($raw)
+        if (-not (Test-KitLocalPath -Path $file -DriveType $DriveType)) { return 'invalid' }
+        # 위에서부터(드라이브 뿌리 다음) 한 칸씩 확인한다: 분명히 없으면 정상 미동의, 링크이거나 확인이 안 되면 판독 불가.
+        $parts = New-Object System.Collections.Generic.List[string]
+        $cursor = $file
+        while ($cursor -and ($cursor.Length -gt 3)) { $parts.Insert(0, $cursor); $cursor = [System.IO.Path]::GetDirectoryName($cursor) }
+        foreach ($part in $parts) {
+            try { $attr = [System.IO.File]::GetAttributes($part) }
+            catch [System.IO.FileNotFoundException] { return 'notAccepted' }
+            catch [System.IO.DirectoryNotFoundException] { return 'notAccepted' }
+            catch { return 'invalid' }
+            if (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return 'invalid' }
+            if ($part -ceq $file -and ($attr -band [System.IO.FileAttributes]::Directory) -ne 0) { return 'invalid' }
+        }
         $info = New-Object System.IO.FileInfo($file)
-        if (($info.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return 'invalid' }
         if ($info.Length -gt $script:KitConsentReadMaxBytes) { return 'invalid' }
         $text = [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false)))
         $cfg = $text | ConvertFrom-Json
@@ -49,30 +65,41 @@ $pathState = [string](Get-KitPathState -Settings (Get-KitPathSettings)).State
 '@
 
 # 읽기 작업을 시간 상한 안에서 돌린다. 성공하면 @{ PathState; Consent }, 아니면 $null(조회 실패).
-# 시계는 작업을 만들기 전에 켠다. 시간이 지나면 중단 신호만 보내고 기다리지 않는다(작업·출력이 남지 않는다: 프로세스가 끝나면 함께 사라진다).
+# 시계는 작업을 만들기 전에 켜고, 상한은 "작업 시작 → 두 읽기 → 결과 받기 → 정리"까지 전부에 걸린다. 상한을 넘겨 끝난 결과는 버린다.
+# 시간이 지나면 중단 신호만 보내고 기다리지 않는다(Dispose 는 작업이 끝났을 때만 부른다: 돌고 있는 작업에 부르면 멈출 때까지 기다리게 된다).
 function Invoke-KitIntroProbe {
     param([string]$ReaderScript = $script:KitIntroReaderScript, [int]$TimeoutMs = $script:KitIntroProbeTimeoutMs, [string]$LibDir = $PSScriptRoot)
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $script:KitIntroProbeTimedOut = $false
     $ps = $null
+    $finished = $false
     try {
         $ps = [powershell]::Create()
         [void]$ps.AddScript($ReaderScript).AddArgument($LibDir)
         $handle = $ps.BeginInvoke()
         $remaining = [int][Math]::Max(0, $TimeoutMs - $clock.ElapsedMilliseconds)
         if (-not $handle.AsyncWaitHandle.WaitOne($remaining)) {
+            $script:KitIntroProbeTimedOut = $true
             [void]$ps.BeginStop($null, $null)
             return $null
         }
+        $finished = $true
         $out = @($ps.EndInvoke($handle))
-        if ($ps.HadErrors -or $out.Count -ne 1) { $ps.Dispose(); return $null }
-        $res = $out[0]
+        $hadErrors = $ps.HadErrors
         $ps.Dispose()
+        $ps = $null
+        if ($clock.ElapsedMilliseconds -gt $TimeoutMs) { return $null }
+        if ($hadErrors -or $out.Count -ne 1) { return $null }
+        $res = $out[0]
         if ($res -isnot [hashtable]) { return $null }
         if ($res.PathState -cnotin 'registered', 'notRegistered', 'stale', 'unrecorded') { return $null }
         if ($res.Consent -cnotin 'accepted', 'notAccepted') { return $null }
         return @{ PathState = [string]$res.PathState; Consent = [string]$res.Consent }
     }
     catch { return $null }
+    finally {
+        if ($finished -and $null -ne $ps) { try { $ps.Dispose() } catch { } }
+    }
 }
 
 # 조회 결과로 화면 줄을 만든다(상태 1 + 다음 할 일 3 + 확인 1 + 빈 줄 1 = 6줄). 조회 실패($null)면 빈 목록이다.
