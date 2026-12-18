@@ -1,6 +1,12 @@
 ﻿$here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $libs = @('Win32', 'Guard', 'Config', 'Log', 'Clip', 'InputProbe', 'Room', 'Foreground', 'OpenCommand')
 . (Join-Path $here '_Load.ps1')
+# 이 시험 파일만 쓰는 실행 잠금 이름: 기본 잠금(Local\KakaoKit.InputLock)은 같은 로그인 세션의 모든 프로세스가 함께 쓰므로,
+# 다른 시험 프로세스(동시에 도는 전체 시험 등)가 잠깐 쥐고 있으면 이 시험의 열기 호출이 종료 코드 2 로 간헐 실패했다(WaitOne(0)).
+# 잠금 동작 자체(한 번에 하나, 같은 프로세스 두 번째는 거절, 끝나면 풀림)는 그대로이고 이름만 이 파일 전용으로 바꾼다. 기본 이름의 시험은 Guard.Tests.ps1 이 맡는다.
+$script:OpenTestLockName = 'Local\KakaoKit.InputLock.OpenTest.' + [guid]::NewGuid().ToString('N')
+$script:RealEnterKitLock = ${function:Enter-KitLock}
+function Enter-KitLock { param([string]$Name = $script:OpenTestLockName) & $script:RealEnterKitLock -Name $Name }
 
 # kakao open 명령 계층 시험: 가짜 제공자만 쓴다. 실제 카카오톡은 건드리지 않는다.
 # 가짜 제공자는 Room.Tests.ps1 과 같은 모양(창 목록·메인 화면 상태·입력 호출 기록)이다.
