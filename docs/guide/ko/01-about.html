@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. 이 프로젝트는 무엇인가요?</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="about"></a>
+<h2>1. 이 프로젝트는 무엇인가요?</h2>
+<p>윈도우용 카카오톡 PC 앱을 명령줄(<code>kakao.cmd</code>)로 다루는 도구 모음입니다. <code>시작.bat</code>을 열면 키트 버전을 확인하고, 사용 동의가 있으면 번호 메뉴를 엽니다.</p>
+<h3>왜 필요한가요?</h3>
+<p>카카오톡에는 프로그램이 직접 쓸 수 있는 공식 명령 기능(API)이 없습니다. 그래서 이 키트는 사람이 키보드로 하는 동작(붙여넣기 <code>Ctrl+V</code>, 전송 <code>Enter</code>, 대화 저장 <code>Ctrl+S</code>)을 <strong>대신 눌러 주는 방식</strong>으로만 동작합니다. 사용자는 두 부류를 생각하고 만들고 있습니다.</p>
+<ol>
+<li>사용 동의 후 번호 메뉴에서 대화를 저장하고 보관한 대화를 읽거나 검색할 수 있습니다. 허용한 방도 관리할 수 있습니다.
+</li>
+<li>AI 도우미는 8장 "조회 결과를 JSON으로 받기"에 나오는 명령 끝에 <code>--json</code>을 붙여 결과를 받을 수 있습니다.
+</li></ol>
+<h3>만들려는 기능 (목표)</h3>
+<ul>
+<li>내가 허용한 방에만 메시지 보내기
+</li>
+<li>대화 읽기: 카카오톡의 공식 "대화 내보내기" 기능을 사용
+</li>
+<li>저장해 둔 대화에서 키워드 검색
+</li>
+<li>환경 점검, 설치·업데이트·제거
+</li>
+<li>오류가 나면 비개발자도 이해할 수 있는 한글 설명과 기록(로그)을 남김
+</li>
+<li>제거해도 카카오톡 앱과 대화 데이터는 건드리지 않음
+</li></ul>
+<h3>하지 않는 것 (비목표)</h3>
+<ul>
+<li>카카오톡 대화 저장소(DB)를 해독하거나 앱을 분석·변조하는 방식: 이용약관과 충돌할 수 있어 쓰지 않기로 확정했습니다.
+</li>
+<li>실시간 감시, 자동 답장 봇, 여러 방에 한꺼번에 보내기
+</li>
+<li>사진·파일 같은 글자가 아닌 메시지의 읽기·보내기
+</li>
+<li>카카오톡 외의 메신저, macOS(맥), 스마트폰
+</li></ul>
+<h3>참고한 것</h3>
+<p>macOS 전용 오픈소스 도구(이름: kakaocli)가 있지만 맥에서만 동작해서 윈도우에서는 쓸 수 없었습니다. 그래서 같은 목적을 <strong>윈도우용으로 처음부터 새로 만들었고, 그 도구의 코드를 가져다 쓰지 않았습니다.</strong></p>
+<h3>사용자가 정한 4가지 약속</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>약속</th><th>지금 상태</th></tr></thead>
+<tbody>
+<tr><td>관리자 권한(UAC) 창이 절대 뜨지 않는다</td><td>✅ 관리자 권한을 요청하지 않고 서비스나 예약 작업을 등록하거나 Program Files에 쓰지 않습니다. 사람이 전역 등록을 하거나 해제할 때는 현재 사용자 계정의 PATH 항목과 <code>HKCU\Software\KakaoKit</code>의 등록 기록만 바꿉니다(7장 "전역 등록").</td></tr>
+<tr><td>영어 메뉴는 한글로 쓰거나 한글과 영어를 함께 쓴다</td><td>✅ 메뉴에 한글 이름을 먼저 쓰고 명령 이름을 괄호 안에 적습니다.</td></tr>
+<tr><td>메뉴에 들어가는 단계를 최소로 한다</td><td>✅ 번호는 한 번만 누릅니다. 방 이름 등 글자를 입력한 뒤에는 Enter를 누릅니다.</td></tr>
+<tr><td>메뉴는 간단하면서 자세하게</td><td>✅ <code>4</code>는 대화를 저장하고 <code>1</code>은 보내기 명령을 안내합니다.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

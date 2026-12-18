@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Where files and documents are</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="files"></a>
+<h2>13. Where files and documents are</h2>
+<h3>Folder structure</h3>
+<pre><code class="language-text">(kit folder)
+├─ README.md / README.html          Korean guide
+├─ README.en.md / README.en.html    English guide (this document)
+├─ CHANGELOG.md                     What changed in each version, in plain words (in Korean)
+├─ AGENTS.md                        Safety, testing and commit rules for AI agents
+├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
+├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
+├─ 시작.bat                          version check, then menu or consent instructions
+├─ 설치.bat                          adds the kit folder to your account's PATH (by a person, no administrator rights, one usage consent the first time)
+├─ 되돌리기.bat                      removes only the PATH line that 설치.bat added
+├─ kakao.cmd                        command-line entry point
+├─ src
+│  ├─ kakao.ps1                     command router
+│  └─ lib                           parts (table in Chapter 11)
+├─ config
+│  └─ verified-versions.json        list of KakaoTalk versions that were tested
+├─ tests                            automated tests (fixtures hold a fake chat file)
+├─ tools
+│  ├─ Test-All.ps1                  test runner
+│  ├─ Write-Bom.ps1                 file encoding fixer
+│  ├─ Build-Readme.ps1              tool that makes the html of the README
+│  ├─ Precheck-Export.ps1           read-only check, run by hand before the first export, that says whether it is safe to run now
+│  └─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
+├─ docs                             design document, plan, research notes, check-round procedures, start-file rules (mostly "preserved records" since 2026-12-11)
+├─ tasks                            task checklist and progress record ("preserved record" since 2026-12-11)
+├─ CHECKPOINT.md                    notes for picking development up again (only on the development PC, not uploaded to Git)
+└─ .remember, .sodam-re, .omc etc.  folders made by other development tools (unrelated to the kit, not uploaded to Git)</code></pre>
+<h3>Where the documents are</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Document</th><th>Location</th><th>Content</th></tr></thead>
+<tbody>
+<tr><td>Guide (Korean)</td><td><a href="../../../README.html">README.md</a></td><td>The Korean guide. Its html version is README.html in the same folder.</td></tr>
+<tr><td>Guide (English, this document)</td><td><a href="../../../README.en.html">README.en.md</a></td><td>The English guide. The html with the same content is README.en.html.</td></tr>
+<tr><td>Change record</td><td><a href="../../../CHANGELOG.en.md">CHANGELOG.md</a></td><td>What changed in each version, in plain words (in Korean, newest first). A shorter summary than Chapter 14 of this guide.</td></tr>
+<tr><td>AI agent instructions</td><td><a href="../../../AGENTS.md">AGENTS.md</a></td><td>Safety rules and testing and commit procedures for AI agents to read before editing the kit (in Korean).</td></tr>
+<tr><td>License</td><td><a href="../../../LICENSE">LICENSE</a></td><td>Full text of the Apache License 2.0 (owner: SoDam AI Studio)</td></tr>
+<tr><td>Design document</td><td><a href="../../../docs/superpowers/specs/2026-10-27-kakao-kit-design.md">docs/superpowers/specs/2026-10-27-kakao-kit-design.md</a></td><td>Current command structure and safety checks, followed by the preserved design record (in Korean)</td></tr>
+<tr><td>Implementation plan</td><td><a href="../../../docs/superpowers/plans/2026-10-27-kakao-kit-plan.md">docs/superpowers/plans/2026-10-27-kakao-kit-plan.md</a></td><td>The 13-step work plan and test criteria (written in Korean; preserved record)</td></tr>
+<tr><td>Research notes</td><td><a href="../../../docs/spike-notes.md">docs/spike-notes.md</a></td><td>Facts checked directly on this PC (Korean text corruption, window structure, etc.) (preserved record)</td></tr>
+<tr><td>Task checklist</td><td><a href="../../../tasks/todo.md">tasks/todo.md</a></td><td>Check items for each step (preserved record)</td></tr>
+<tr><td>Progress record</td><td><a href="../../../tasks/progress.md">tasks/progress.md</a></td><td>The result of each step and the record of judgments and decisions (preserved record)</td></tr>
+<tr><td>Check-round procedure</td><td><a href="../../../docs/human-rounds-s6a-m8.md">docs/human-rounds-s6a-m8.md</a></td><td>The steps a person follows together with the assistant in front of KakaoTalk (input-box measurement, M8) (written in Korean; preserved record)</td></tr>
+<tr><td>Sent-post check rounds</td><td><a href="../../../docs/human-rounds-verify.md">docs/human-rounds-verify.md</a></td><td>The order of the rounds that check the sent-post verification (VerifySent) (written in Korean; preserved record)</td></tr>
+<tr><td>Start-file rules</td><td><a href="../../../docs/launcher-interface.md">docs/launcher-interface.md</a></td><td>What the start file (시작.bat) must know when it calls kakao.cmd (read-only note; the code and tests are the source of truth; written in Korean)</td></tr>
+</tbody></table></div>
+<p><strong>What "preserved record" means:</strong> on 2026-12-11 a "preserved record" notice was added at the top of the seven documents in the table above (design document, implementation plan, research notes, task checklist, progress record and the two check-round documents). In the preserved sections, "now", "not yet", "next", the test counts and the command lists inside them describe that earlier time. <strong>The current state is defined by this guide (Chapters 2 and 8), the code and the automated tests.</strong> The design document now opens with the current command structure. The earlier sections below its preserved record heading retain their original meaning.</p>
+<h3>Where user data is</h3>
+<p>The settings and records the kit creates are stored separately in your <strong>user folder</strong>, not in the program folder. Type <code>%LOCALAPPDATA%\KakaoKit</code> into the File Explorer address bar to open it.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Location (under <code>%LOCALAPPDATA%\KakaoKit</code>)</th><th>Content</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><code>config.json</code></td><td>Allowed room list, permissions, consent time</td><td>✅ created when you use <code>consent</code> or <code>rooms</code></td></tr>
+<tr><td><code>logs\kakao.log</code> (and <code>.1</code>-<code>.3</code>)</td><td>Work records (no message body)</td><td>✅ may be created when you use commands</td></tr>
+<tr><td><code>exports\</code></td><td>Kept chat files (one folder per room)</td><td>✅ created when you use <code>kakao export</code></td></tr>
+<tr><td><code>state\send-state.json</code></td><td>Sending gaps, attempt numbers, text fingerprints (no body, no room name)</td><td>created when something is really sent (<code>--dry-run</code> does not create it)</td></tr>
+<tr><td><code>state\send-unresolved.json</code></td><td>Marks of sends with an unconfirmed outcome (room fingerprint, no body, no room name)</td><td>created when something is really sent. An entry is removed after a confirmed result has been shown, or by <code>send resolve</code></td></tr>
+<tr><td><code>verify\</code></td><td>Temporary export file (<strong>contains chat content</strong>, deleted after reading)</td><td>created briefly during <code>kakao export</code> and then deleted; it can remain if the work is force-stopped</td></tr>
+<tr><td><code>manifest.json</code></td><td>Only the category names of what the kit newly created (<code>config</code>, <code>logs</code>, <code>send-state</code>, <code>send-unresolved</code>, <code>verify</code>, <code>export:</code> followed by 12 hash characters) and whether the kit made the data folder. No paths, no room names. Things that existed before this record are not listed</td><td>✅ written. The <code>uninstall</code> preview and <code>uninstall --human</code> read this list</td></tr>
+</tbody></table></div>
+<p><strong>Registry (only if you registered globally):</strong> not a file but <code>HKCU\Software\KakaoKit</code>, which holds <code>PathEntry</code> (the added folder), <code>PathRegistrationId</code> (a new identifier made at each registration), <code>PathOriginalValue</code> and <code>PathOriginalKind</code> (the PATH value and type before the change), <code>RegisteredAt</code>, <code>KitVersion</code> and, after removal, <code>PathRemovedAt</code>. The <code>Path</code> value under your account's <code>HKCU\Environment</code> also grows by one line. <code>uninstall --human</code> does not remove them (use <code>되돌리기.bat</code>).</p>
+</main>
+</body>
+</html>

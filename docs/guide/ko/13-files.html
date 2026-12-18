@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. 파일과 문서 위치</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="files"></a>
+<h2>13. 파일과 문서 위치</h2>
+<h3>폴더 구조</h3>
+<pre><code class="language-text">(키트 폴더)
+├─ README.md / README.html          한글 설명서 (이 문서)
+├─ README.en.md / README.en.html    영문 설명서 (English)
+├─ CHANGELOG.md                     버전마다 바뀐 점을 쉬운 말로 적은 기록
+├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
+├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
+├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
+├─ 시작.bat                          버전 확인 후 번호 메뉴 또는 동의 안내
+├─ 설치.bat                          내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
+├─ 되돌리기.bat                      설치.bat 이 더한 PATH 한 줄만 빼기
+├─ kakao.cmd                        명령줄 진입점
+├─ src
+│  ├─ kakao.ps1                     명령 분배기(라우터)
+│  └─ lib                           부품 모음 (11장 표)
+├─ config
+│  └─ verified-versions.json        시험해 본 카카오톡 버전 목록
+├─ tests                            자동 시험 (fixtures 안에는 가짜 대화 파일)
+├─ tools
+│  ├─ Test-All.ps1                  시험 실행기
+│  ├─ Write-Bom.ps1                 파일 인코딩 보정기
+│  ├─ Build-Readme.ps1              README의 html을 만드는 도구
+│  ├─ Precheck-Export.ps1           export 를 처음 직접 실행하기 전에 "지금 해도 되는지"를 읽기만 해서 알려 주는 점검 도구(사람이 직접 실행)
+│  └─ Probe-SaveDialog.ps1          저장 창의 주인 창을 읽기만 하는 확인 도구(사람이 직접 연 창을 봄)
+├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 시작.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
+├─ tasks                            작업 체크리스트와 진행 기록 (2026-12-11 부터 "보존 기록")
+├─ CHECKPOINT.md                    개발을 이어받기 위한 메모 (개발 PC에만 있고 Git에 올리지 않음)
+└─ .remember, .sodam-re, .omc 등    다른 개발 도구가 만든 폴더 (키트와 무관, Git에 올리지 않음)</code></pre>
+<h3>문서 위치</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>문서</th><th>위치</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>설명서(이 문서)</td><td><a href="../../../README.html">README.md</a></td><td>한글 설명서. html 버전은 같은 폴더의 README.html 입니다.</td></tr>
+<tr><td>영문 설명서</td><td><a href="../../../README.en.html">README.en.md</a></td><td>English guide. 같은 내용의 html 은 README.en.html 입니다.</td></tr>
+<tr><td>바뀐 점 기록</td><td><a href="../../../CHANGELOG.md">CHANGELOG.md</a></td><td>버전마다 바뀐 점을 쉬운 말로 적었습니다(최근 것이 위). 이 설명서 14장보다 짧게 요약한 것입니다.</td></tr>
+<tr><td>AI 작업 규칙</td><td><a href="../../../AGENTS.md">AGENTS.md</a></td><td>AI가 키트를 수정하기 전에 읽는 안전 수칙과 시험·커밋 절차입니다.</td></tr>
+<tr><td>라이선스</td><td><a href="../../../LICENSE">LICENSE</a></td><td>Apache License 2.0 전문 (권리자: SoDam AI Studio)</td></tr>
+<tr><td>설계서</td><td><a href="../../../docs/superpowers/specs/2026-10-27-kakao-kit-design.md">docs/superpowers/specs/2026-10-27-kakao-kit-design.md</a></td><td>현재 명령 구조와 안전 검사, 이전 설계의 보존 기록</td></tr>
+<tr><td>구현 계획서</td><td><a href="../../../docs/superpowers/plans/2026-10-27-kakao-kit-plan.md">docs/superpowers/plans/2026-10-27-kakao-kit-plan.md</a></td><td>13단계 작업 계획과 시험 기준 (보존 기록)</td></tr>
+<tr><td>사전 조사 기록</td><td><a href="../../../docs/spike-notes.md">docs/spike-notes.md</a></td><td>이 PC에서 직접 확인한 사실(한글 깨짐, 창 구조 등) (보존 기록)</td></tr>
+<tr><td>작업 체크리스트</td><td><a href="../../../tasks/todo.md">tasks/todo.md</a></td><td>단계별 체크 항목 (보존 기록)</td></tr>
+<tr><td>진행 기록</td><td><a href="../../../tasks/progress.md">tasks/progress.md</a></td><td>각 단계의 결과와 판단·결정 기록 (보존 기록)</td></tr>
+<tr><td>확인 라운드 절차서</td><td><a href="../../../docs/human-rounds-s6a-m8.md">docs/human-rounds-s6a-m8.md</a></td><td>사람이 카카오톡 앞에서 함께 하는 확인 절차(입력란 측정·M8) (보존 기록)</td></tr>
+<tr><td>보낸 글 확인 라운드 순서</td><td><a href="../../../docs/human-rounds-verify.md">docs/human-rounds-verify.md</a></td><td>보낸 글 확인(VerifySent) 라운드의 순서 (보존 기록)</td></tr>
+<tr><td>시작.bat 규약</td><td><a href="../../../docs/launcher-interface.md">docs/launcher-interface.md</a></td><td>시작.bat 이 kakao.cmd 를 부를 때 알아야 할 규칙(읽기 전용 안내, 정본은 코드와 시험)</td></tr>
+</tbody></table></div>
+<p><strong>"보존 기록"이란:</strong> 2026-12-11 에 위 표의 문서 7개(설계서·구현 계획서·사전 조사 기록·작업 체크리스트·진행 기록·확인 라운드 문서 2개) 맨 위에 "보존 기록" 안내를 달았습니다. 보존한 부분에 있는 "지금"·"아직"·"다음"이라는 말과 시험 개수, 명령 목록은 그 당시 기준입니다. <strong>현재 상태는 이 설명서(2장·8장)와 코드·자동 시험이 기준입니다.</strong> 설계서 맨 앞에는 현재 명령 구조를 추가했습니다. 설계서의 "보존 기록" 아래부터는 당시 내용입니다.</p>
+<h3>사용자 데이터 위치</h3>
+<p>키트가 만드는 설정과 기록은 프로그램 폴더가 아니라 <strong>사용자 폴더</strong>에 따로 저장됩니다. 탐색기 주소 칸에 <code>%LOCALAPPDATA%\KakaoKit</code> 을 입력하면 열립니다.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>위치 (<code>%LOCALAPPDATA%\KakaoKit</code> 아래)</th><th>내용</th><th>상태</th></tr></thead>
+<tbody>
+<tr><td><code>config.json</code></td><td>허용 방 목록, 권한, 동의 시각</td><td>✅ <code>consent</code>·<code>rooms</code> 를 쓰면 만들어짐</td></tr>
+<tr><td><code>logs\kakao.log</code> (그리고 <code>.1</code>~<code>.3</code>)</td><td>작업 기록 (본문 없음)</td><td>✅ 명령을 쓰면 만들어질 수 있음</td></tr>
+<tr><td><code>exports\</code></td><td>보관한 대화 파일 (방마다 폴더)</td><td>✅ <code>kakao export</code> 를 쓰면 생깁니다</td></tr>
+<tr><td><code>state\send-state.json</code></td><td>보내기 간격·시도 번호·글 지문 (본문·방 이름 없음)</td><td>보내기를 실제로 하면 만들어짐(<code>--dry-run</code> 은 만들지 않음)</td></tr>
+<tr><td><code>state\send-unresolved.json</code></td><td>결과가 확인되지 않은 보내기 표시 (방 지문, 본문·방 이름 없음)</td><td>보내기를 실제로 하면 만들어짐. 확인됨 결과를 낸 뒤나 <code>send resolve</code> 로 항목이 지워짐</td></tr>
+<tr><td><code>verify\</code></td><td>임시 내보내기 파일 (<strong>대화 내용 포함</strong>, 읽은 뒤 삭제)</td><td><code>kakao export</code> 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음</td></tr>
+<tr><td><code>manifest.json</code></td><td>키트가 새로 만든 것의 분류 이름(<code>config</code>·<code>logs</code>·<code>send-state</code>·<code>send-unresolved</code>·<code>verify</code>·<code>export:</code> 뒤 해시 12자리)과 데이터 폴더를 키트가 만들었는지만 적음. 경로·방 이름 없음. 이 기록이 생기기 전에 있던 것은 적지 않음</td><td>✅ 적습니다. 이 목록은 <code>uninstall</code> 미리보기와 <code>uninstall --human</code> 이 읽습니다</td></tr>
+</tbody></table></div>
+<p><strong>레지스트리(전역 등록을 한 경우에만):</strong> 파일이 아니라 <code>HKCU\Software\KakaoKit</code> 에 <code>PathEntry</code>(더한 폴더), <code>PathRegistrationId</code>(등록마다 새로 만드는 식별자), <code>PathOriginalValue</code>·<code>PathOriginalKind</code>(바꾸기 전 PATH 값과 종류), <code>RegisteredAt</code>, <code>KitVersion</code>, 풀었을 때 <code>PathRemovedAt</code> 를 적습니다. 내 계정의 <code>HKCU\Environment</code> 의 <code>Path</code> 도 한 줄 늘어납니다. <code>uninstall --human</code> 은 이것을 지우지 않습니다(<code>되돌리기.bat</code> 사용).</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Download and installation</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="download"></a>
+<h2>4. Download and installation</h2>
+<h3>How to download</h3>
+<p><strong>The source is in a public GitHub repository named <code>Kakao-CLI_One-Click_Kit</code>.</strong> Get it in one of two ways.</p>
+<ul>
+<li>Way A: on the GitHub repository page click the green <code>Code</code> button and then <code>Download ZIP</code> to get a compressed file (English interface).
+</li>
+<li>Way B: if the GitHub CLI (<code>gh</code>) is installed, run <code>gh repo clone &lt;owner&gt;/Kakao-CLI_One-Click_Kit</code>. <code>&lt;owner&gt;</code> is the name of the GitHub account that created the repository.
+</li></ul>
+<p>If you received the folder directly by USB or as a compressed file, install it with the steps right below.</p>
+<h3>How to install (copy the folder)</h3>
+<ol>
+<li>If it is a compressed file (.zip), <strong>extract it completely first.</strong> Right-click the file and choose "Extract All". If you run it from inside the compressed file, only some files are unpacked temporarily and it fails.
+</li>
+<li>Put the extracted folder wherever you like. Example: <code>D:\KakaoKit</code>. A short name with only English letters and digits is recommended. Do not name a folder in the <code>%NAME%</code> form such as <code>%PATH%</code> (a known limitation in Chapter 15).
+</li>
+<li>When you can see <code>시작.bat</code>, <code>kakao.cmd</code> and the <code>src</code> folder inside the folder, you are ready.
+</li>
+<li>There is no installer, no sign-up and no login.
+</li></ol>
+<h3>How to update</h3>
+<p>There is no automatic update. <code>kakao update</code> only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run <code>시작.bat</code> in that folder. If you got the repository with <code>gh repo clone</code>, you can run <code>git pull</code> inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in <code>%LOCALAPPDATA%\KakaoKit</code>, so they remain even if you replace the program folder. If you pointed the environment variable <code>KAKAO_KIT_HOME</code> inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release <code>v1.10.13</code> (2026-12-18) as the latest (the earlier <code>v1.10.12</code>, <code>v1.10.11</code>, <code>v1.10.10</code>, <code>v1.10.9</code> and <code>v1.10.8</code> were published on 2026-12-18, <code>v1.10.7</code>, <code>v1.10.6</code>, <code>v1.10.5</code>, <code>v1.10.4</code>, <code>v1.10.3</code>, <code>v1.10.2</code> and <code>v1.10.1</code> were published on 2026-12-17, <code>v1.10.0</code>, <code>v1.9.0</code>, <code>v1.8.0</code>, <code>v1.7.0</code>, <code>v1.6.0</code>, <code>v1.5.0</code>, <code>v1.4.0</code> and <code>v1.3.0</code> on 2026-12-16, and <code>v1.2.1</code>, <code>v1.2.0</code> and <code>v1.1.0</code> on 2026-12-15). The tag shows which <code>main</code> it was made from. Changes made to <code>main</code> after that are not in it until a new pre-release is made. The earlier pre-release <code>v1.0.0</code> is no longer updated and its tag is no longer moved. What changed in each version is in <a href="../../../CHANGELOG.en.md">CHANGELOG.md</a> (written in Korean).</p>
+<h3>How to uninstall</h3>
+<p><strong>Step 1 (remove the program):</strong> first look at the global registration with <code>kakao path status</code>. If you ever registered with <code>설치.bat</code> or <code>kakao path add --human</code>, remove that PATH line with <code>되돌리기.bat</code> (or <code>kakao path remove --human</code>) <strong>before deleting the kit folder</strong>. Then delete the kit folder. Nothing is registered in desktop shortcuts, the Start menu or the task scheduler, and the registry and PATH change only when a person opens <code>설치.bat</code> (checked by searching the code). If you deleted the folder without removing the line, a harmless PATH line pointing to a folder that no longer exists is left, and the <code>되돌리기.bat</code> of a freshly downloaded kit reads the same record and can remove it.</p>
+<p><strong>Step 2 (remove my data, optional):</strong> if you have ever given consent, added a room or run commands, settings and records <strong>remain</strong> in the <code>%LOCALAPPDATA%\KakaoKit</code> folder. It contains room names, and the <code>exports</code> and <code>verify</code> folders may contain files with chat content. To remove only what the kit created, <strong>before Step 1</strong> preview with <code>.\kakao.cmd uninstall</code> and remove with <code>.\kakao.cmd uninstall --human</code> (Chapter 8). If you do not want to use the command, check what is inside and delete it yourself. If you used the environment variable <code>KAKAO_KIT_HOME</code>, check that folder. In no case does the kit touch the KakaoTalk app or KakaoTalk's chat data.</p>
+</main>
+</body>
+</html>

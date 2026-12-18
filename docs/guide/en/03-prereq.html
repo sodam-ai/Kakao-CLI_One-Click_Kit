@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Prerequisites and required programs</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="prereq"></a>
+<h2>3. Prerequisites and required programs</h2>
+<h3>Prerequisites (checklist)</h3>
+<ul>
+<li>A Windows 11 computer
+</li>
+<li>One kit folder: already extracted if it came as a compressed file (.zip)
+</li>
+<li>To use <code>kakao open</code>, KakaoTalk PC must be installed and logged in. <code>version</code>, <code>help</code>, <code>status</code>, <code>consent</code>, <code>rooms</code>, <code>login</code> and <code>update</code> run even without KakaoTalk.
+</li>
+<li>(When testing) a room where only I am present, for example "Chat with myself". Testing is only ever done in a room where you are alone.
+</li>
+<li>(Optional) A web browser: needed to view <code>README.html</code>. <code>README.md</code> can also be read in Notepad.
+</li></ul>
+<h3>Required programs (nothing extra to install)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Program</th><th>Needed?</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Windows 11</td><td>Needed</td><td>Verified on this PC (10.0.26300). Other versions such as Windows 10 were not checked.</td></tr>
+<tr><td>Windows PowerShell 5.1</td><td>Needed, no installation</td><td>Built into Windows. To check: open PowerShell from the Start menu and type <code>$PSVersionTable.PSVersion</code>; you will see 5.1.x.</td></tr>
+<tr><td>PowerShell 7 (<code>pwsh</code>)</td><td>Not needed</td><td>Not used even if present. The kit uses only the built-in <code>powershell.exe</code>.</td></tr>
+<tr><td>KakaoTalk PC</td><td>Needed to open a room (<code>open</code>), export a conversation (<code>export</code>) or send a message (<code>send</code>)</td><td><code>status</code> tells you if KakaoTalk is missing. Sending was opened on 2026-12-15, but a version that is not on the list of tried versions (26.9.0.5337, 26.10.0.5364, 26.11.0.5380) is judged read-only and nothing is sent. Where to get it: on <a href="https://www.kakaocorp.com/page/service/all">Kakao's official KakaoTalk PC download page (www.kakaocorp.com)</a>, click <code>Windows</code> (checked on 2026-12-10). Do not use installers posted on other sites.</td></tr>
+<tr><td>Windows Korean on-screen text reading (OCR)</td><td>Not needed</td><td>It used to be used when opening a room, to check that the search result is exactly one room name. Since 2026-11-15 opening a room does not use on-screen text reading (it was tied to the display scaling and the window size). The part (<code>Ocr.ps1</code>) and its tests remain, but no command of the kit calls it.</td></tr>
+<tr><td>Access to the GitHub repository (web browser or <code>gh</code>)</td><td>Only when downloading</td><td>Tools for downloading from the public repository (Chapter 4). Not needed if you received the folder by USB or as a compressed file. Where to get <code>gh</code>: <a href="https://cli.github.com/">the official GitHub CLI site (cli.github.com)</a>.</td></tr>
+<tr><td>Git</td><td>Developers and the repository owner only (optional)</td><td>Needed only for <code>git pull</code> and commits. Where to get it: <a href="https://git-scm.com/install/windows">the Windows page of the official Git site (git-scm.com)</a>. Ordinary users do not need it.</td></tr>
+<tr><td>Administrator rights</td><td>Not needed</td><td>The UAC (administrator permission) window does not appear.</td></tr>
+<tr><td>Internet</td><td>Not needed</td><td>The kit's code has no part that connects to the internet (checked by code search). The KakaoTalk app itself does use the internet. The internet is needed only when you click an outside link (an official site) in this guide.</td></tr>
+<tr><td>Pester 3.4.0</td><td>Developers only</td><td>The automated test tool. The copy built into Windows is used; it is not included in or redistributed with the kit.</td></tr>
+<tr><td>Disk space</td><td>About 2 MB</td><td>All files managed by the repository are text files, and together they were about 1.8 MB on 2026-11-29 (including the html guides; not counting Git history or folders of other development tools). Settings and records created by use add to this separately.</td></tr>
+<tr><td>Hardware (CPU, memory)</td><td>No set minimum</td><td>No specification was set for the kit itself, and none was measured. Any computer that runs Windows 11 and KakaoTalk PC well is enough. A keyboard (to type <code>y</code> when a person confirms) and a mouse (to click the KakaoTalk window) are needed. For display scaling, see the verified environment in Chapter 2.</td></tr>
+<tr><td>Cost</td><td>Free</td><td>The kit has no price, subscription or paid feature, and uses no paid API or cloud. Getting KakaoTalk PC costs nothing either. Being free to download is not the same as being free to use in any way. For what you may do with it, see Chapter 17.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>
