@@ -4,7 +4,7 @@
 ### Layer diagram
 
 ```text
- Person / AI -- kakao.cmd (command line)        시작.bat (version, then menu)
+ Person / AI -- kakao.cmd (command line)        2_메뉴열기.bat (version, then menu)
                      |                              |
                      v                              v
               src\kakao.ps1  (router: consent gate -> loads only the parts needed) <--- version + menu

@@ -11,9 +11,12 @@
 ├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
 ├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
-├─ 시작.bat                          버전 확인 후 번호 메뉴 또는 동의 안내
-├─ 설치.bat                          내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
-├─ 되돌리기.bat                      설치.bat 이 더한 PATH 한 줄만 빼기
+├─ 1_처음한번_등록.bat                    처음 한 번 쓰는 파일. 내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
+├─ 2_메뉴열기.bat                       평소에 쓰는 파일. 버전 확인 후 번호 메뉴 또는 동의 안내
+├─ 3_등록취소.bat                       등록을 풀 때 쓰는 파일. 1_처음한번_등록.bat 이 더한 PATH 한 줄만 빼기
+├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
+├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
+├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
 ├─ kakao.cmd                        명령줄 진입점
 ├─ src
 │  ├─ kakao.ps1                     명령 분배기(라우터)
@@ -27,7 +30,7 @@
 │  ├─ Build-Readme.ps1              README의 html을 만드는 도구
 │  ├─ Precheck-Export.ps1           export 를 처음 직접 실행하기 전에 "지금 해도 되는지"를 읽기만 해서 알려 주는 점검 도구(사람이 직접 실행)
 │  └─ Probe-SaveDialog.ps1          저장 창의 주인 창을 읽기만 하는 확인 도구(사람이 직접 연 창을 봄)
-├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 시작.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
+├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 2_메뉴열기.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
 ├─ tasks                            작업 체크리스트와 진행 기록 (2026-12-11 부터 "보존 기록")
 ├─ CHECKPOINT.md                    개발을 이어받기 위한 메모 (개발 PC에만 있고 Git에 올리지 않음)
 └─ .remember, .sodam-re, .omc 등    다른 개발 도구가 만든 폴더 (키트와 무관, Git에 올리지 않음)
@@ -49,7 +52,7 @@
 | 진행 기록 | [tasks/progress.md](../../../tasks/progress.md) | 각 단계의 결과와 판단·결정 기록 (보존 기록) |
 | 확인 라운드 절차서 | [docs/human-rounds-s6a-m8.md](../../../docs/human-rounds-s6a-m8.md) | 사람이 카카오톡 앞에서 함께 하는 확인 절차(입력란 측정·M8) (보존 기록) |
 | 보낸 글 확인 라운드 순서 | [docs/human-rounds-verify.md](../../../docs/human-rounds-verify.md) | 보낸 글 확인(VerifySent) 라운드의 순서 (보존 기록) |
-| 시작.bat 규약 | [docs/launcher-interface.md](../../../docs/launcher-interface.md) | 시작.bat 이 kakao.cmd 를 부를 때 알아야 할 규칙(읽기 전용 안내, 정본은 코드와 시험) |
+| 2_메뉴열기.bat 규약 | [docs/launcher-interface.md](../../../docs/launcher-interface.md) | 2_메뉴열기.bat 이 kakao.cmd 를 부를 때 알아야 할 규칙(읽기 전용 안내, 정본은 코드와 시험) |
 
 **"보존 기록"이란:** 2026-12-11 에 위 표의 문서 7개(설계서·구현 계획서·사전 조사 기록·작업 체크리스트·진행 기록·확인 라운드 문서 2개) 맨 위에 "보존 기록" 안내를 달았습니다. 보존한 부분에 있는 "지금"·"아직"·"다음"이라는 말과 시험 개수, 명령 목록은 그 당시 기준입니다. **현재 상태는 이 설명서(2장·8장)와 코드·자동 시험이 기준입니다.** 설계서 맨 앞에는 현재 명령 구조를 추가했습니다. 설계서의 "보존 기록" 아래부터는 당시 내용입니다.
 
@@ -67,4 +70,4 @@
 | `verify\` | 임시 내보내기 파일 (**대화 내용 포함**, 읽은 뒤 삭제) | `kakao export` 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음 |
 | `manifest.json` | 키트가 새로 만든 것의 분류 이름(`config`·`logs`·`send-state`·`send-unresolved`·`verify`·`export:` 뒤 해시 12자리)과 데이터 폴더를 키트가 만들었는지만 적음. 경로·방 이름 없음. 이 기록이 생기기 전에 있던 것은 적지 않음 | ✅ 적습니다. 이 목록은 `uninstall` 미리보기와 `uninstall --human` 이 읽습니다 |
 
-**레지스트리(전역 등록을 한 경우에만):** 파일이 아니라 `HKCU\Software\KakaoKit` 에 `PathEntry`(더한 폴더), `PathRegistrationId`(등록마다 새로 만드는 식별자), `PathOriginalValue`·`PathOriginalKind`(바꾸기 전 PATH 값과 종류), `RegisteredAt`, `KitVersion`, 풀었을 때 `PathRemovedAt` 를 적습니다. 내 계정의 `HKCU\Environment` 의 `Path` 도 한 줄 늘어납니다. `uninstall --human` 은 이것을 지우지 않습니다(`되돌리기.bat` 사용).
+**레지스트리(전역 등록을 한 경우에만):** 파일이 아니라 `HKCU\Software\KakaoKit` 에 `PathEntry`(더한 폴더), `PathRegistrationId`(등록마다 새로 만드는 식별자), `PathOriginalValue`·`PathOriginalKind`(바꾸기 전 PATH 값과 종류), `RegisteredAt`, `KitVersion`, 풀었을 때 `PathRemovedAt` 를 적습니다. 내 계정의 `HKCU\Environment` 의 `Path` 도 한 줄 늘어납니다. `uninstall --human` 은 이것을 지우지 않습니다(`3_등록취소.bat` 사용).

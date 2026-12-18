@@ -4,7 +4,7 @@
 ### 계층 그림
 
 ```text
- 사람 · AI ---- kakao.cmd (명령줄)          시작.bat (버전 확인 후 메뉴)
+ 사람 · AI ---- kakao.cmd (명령줄)          2_메뉴열기.bat (버전 확인 후 메뉴)
                      |                              |
                      v                              v
               src\kakao.ps1  (라우터: 동의 게이트 -> 필요한 부품만 불러옴) <--- version + menu

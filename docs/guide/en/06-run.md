@@ -11,11 +11,14 @@
 
 In the same folder type `.\kakao.cmd version`. In PowerShell the leading `.\` is required.
 
-### Double-click `시작.bat` to check the version and open the menu
+<a id="double-click-시작bat-to-check-the-version-and-open-the-menu"></a>
+### Double-click `2_메뉴열기.bat` to check the version and open the menu
 
-`시작.bat` runs `kakao.cmd menu` if `kakao.cmd version` succeeds. On first use, close the `시작.bat` window and run `.\kakao.cmd consent --human` yourself in a newly opened PowerShell, then read the notice before deciding whether to agree. After consenting, reopen `시작.bat` to see the menu.
+`2_메뉴열기.bat` runs `kakao.cmd menu` if `kakao.cmd version` succeeds. On first use, close the `2_메뉴열기.bat` window and run `.\kakao.cmd consent --human` yourself in a newly opened PowerShell, then read the notice before deciding whether to agree. After consenting, reopen `2_메뉴열기.bat` to see the menu.
 
-After the final keypress, `시작.bat` returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing `kakao.cmd` return 3.
+After the final keypress, `2_메뉴열기.bat` returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing `kakao.cmd` return 3.
+
+The file names changed. The old `설치.bat`, `시작.bat` and `되돌리기.bat` still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.
 
 ### Why `.\kakao.cmd` and not `kakao`?
 
@@ -25,7 +28,7 @@ Windows has a security setting (the environment variable `NoDefaultCurrentDirect
 
 Using the full path works from any folder. Example: `D:\KakaoKit\kakao.cmd version`. If the path contains spaces, wrap it in quotation marks.
 
-With global registration (the "Global registration" paragraph in Chapter 7), you can type just `kakao version` in any newly opened command window, from any folder. A person registers it by double-clicking `설치.bat` (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with `되돌리기.bat`.
+With global registration (the "Global registration" paragraph in Chapter 7), you can type just `kakao version` in any newly opened command window, from any folder. A person registers it by double-clicking `1_처음한번_등록.bat` (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with `3_등록취소.bat`.
 
 ### Environment variables (settings)
 
@@ -43,9 +46,9 @@ To change `KAKAO_KIT_HOME`, type `set KAKAO_KIT_HOME=D:\KitData` in cmd or `$env
 
 **A newly installed PC whose Windows user folder name is Korean.** Chat export (`export`) types a path into the save dialog, so the data folder path must use only English letters, digits and symbols. The default location is inside your user folder, so a Korean user name blocks it. Check first with `.\kakao.cmd home check` (it only reads and needs no consent).
 
-- **Only while there is no kit data at all:** **before** opening `설치.bat` or using any other command, a person creates the Windows user environment variable (a named setting Windows remembers for your account) `KAKAO_KIT_HOME` pointing to an English local folder (for example `C:\KakaoKitData`). Search the Start menu for "Edit environment variables for your account" and choose "New". Then open a **new command window** and run `home check` again. The kit never creates this value for you.
+- **Only while there is no kit data at all:** **before** opening `1_처음한번_등록.bat` or using any other command, a person creates the Windows user environment variable (a named setting Windows remembers for your account) `KAKAO_KIT_HOME` pointing to an English local folder (for example `C:\KakaoKitData`). Search the Start menu for "Edit environment variables for your account" and choose "New". Then open a **new command window** and run `home check` again. The kit never creates this value for you.
 - **If data already exists, do not set it.** The data folder would become a new empty one, so consent, allowed rooms and the duplicate-send record would no longer be seen and the same message could go out again. There is no feature to move the data yet. In that case chat export stays blocked.
-- `설치.bat` first asks for consent and creates the settings file, so if you do it in the other order, `home check` reports that data exists.
+- `1_처음한번_등록.bat` first asks for consent and creates the settings file, so if you do it in the other order, `home check` reports that data exists.
 
 ### What happens inside when you run it
 

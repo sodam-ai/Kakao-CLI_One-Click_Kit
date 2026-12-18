@@ -38,14 +38,15 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <main>
 <a id="workflow"></a>
 <h2>10. 워크플로우 (작업 흐름)</h2>
-<h3>A. <code>시작.bat</code>을 열었을 때 (버전 확인과 번호 메뉴)</h3>
-<pre><code class="language-text">시작.bat 더블클릭
+<a id="a-시작bat을-열었을-때-버전-확인과-번호-메뉴"></a>
+<h3>A. <code>2_메뉴열기.bat</code>을 열었을 때 (버전 확인과 번호 메뉴)</h3>
+<pre><code class="language-text">2_메뉴열기.bat 더블클릭
   -&gt; 창의 글자표를 UTF-8 로 바꿈 (chcp 65001)
   -&gt; 키트 제목 표시
   -&gt; kakao.cmd version 호출
        -&gt; powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -&gt; 라우터(Invoke-KakaoCommand)가 'version' 을 확인
-            -&gt; "카카오톡 키트 1.10.15" 출력, 종료 코드 0
+            -&gt; "카카오톡 키트 1.10.16" 출력, 종료 코드 0
   -&gt; 버전 확인 성공 시 kakao.cmd menu 호출
        -&gt; 동의가 있으면 번호 메뉴, 없으면 동의 방법 안내
   -&gt; "아무 키나 누르면 닫힙니다." 후 대기</code></pre>

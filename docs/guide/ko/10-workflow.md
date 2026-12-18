@@ -1,16 +1,17 @@
 <a id="workflow"></a>
 ## 10. 워크플로우 (작업 흐름)
 
-### A. `시작.bat`을 열었을 때 (버전 확인과 번호 메뉴)
+<a id="a-시작bat을-열었을-때-버전-확인과-번호-메뉴"></a>
+### A. `2_메뉴열기.bat`을 열었을 때 (버전 확인과 번호 메뉴)
 
 ```text
-시작.bat 더블클릭
+2_메뉴열기.bat 더블클릭
   -> 창의 글자표를 UTF-8 로 바꿈 (chcp 65001)
   -> 키트 제목 표시
   -> kakao.cmd version 호출
        -> powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -> 라우터(Invoke-KakaoCommand)가 'version' 을 확인
-            -> "카카오톡 키트 1.10.15" 출력, 종료 코드 0
+            -> "카카오톡 키트 1.10.16" 출력, 종료 코드 0
   -> 버전 확인 성공 시 kakao.cmd menu 호출
        -> 동의가 있으면 번호 메뉴, 없으면 동의 방법 안내
   -> "아무 키나 누르면 닫힙니다." 후 대기

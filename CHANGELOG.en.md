@@ -4,9 +4,22 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.15 (2026-12-19, pre-release to be published after merge)
+## v1.10.16 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.14` (published as a pre-release on 2026-12-18). The kit version shown on screen becomes `카카오톡 키트 1.10.15`. The declared automated tests number 1424 (6 tests for the confirmation questions and cancel texts were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.15` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.16`. The declared automated tests number 1429 (5 tests for the file-name cleanup were added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **File name cleanup:** The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` for the first time (formerly `설치.bat`), `2_메뉴열기.bat` for every day (formerly `시작.bat`), and `3_등록취소.bat` to undo the registration (formerly `되돌리기.bat`). What each one does is unchanged.
+- **Old names still work:** Opening the old `설치.bat`, `시작.bat` or `되돌리기.bat` shows a notice that the name changed together with the new name, then opens the new file for you.
+- **First-line note:** Each of the three new files starts with one line that says what the file does and when to use it.
+- **File names in program texts:** The notices the program shows (`update.guide`, `home.advice.set`, `path.state.notRegistered`, `path.state.stale`, `path.add.cancelled`, `path.remove.cancelled`, `uninstall.pathNote`) now name the new files.
+- **Table at the top of the README:** a 3-row table first shows which file to open when.
+- **No safety change:** The usage consent, the confirmation words for PATH registration and removal, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are unchanged. Only file names and notice texts changed.
+- **Tests:** 5 were added.
+
+## v1.10.15 (2026-12-19, pre-release published)
+
+This follows `v1.10.14` (published as a pre-release on 2026-12-18) and was published as a pre-release on 2026-12-19 (tag `v1.10.15` = commit `983c5eb13d8af0ebe66de543ad5776466d744870`). The kit version shown on screen is `카카오톡 키트 1.10.15`. The declared automated tests number 1424 (6 tests for the confirmation questions and cancel texts were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Input guidance:** Each question for consent, PATH registration and PATH removal first says why a person must confirm it (consent is about your responsibility for use and how personal information flows; registering and removing change your own account's PATH) and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). `설치.bat` and `되돌리기.bat` show the same input hint first, and when they end because the consent step did not finish they say to follow the guidance shown just above, and if you cancelled the consent they say what to do next (open `설치.bat` again, or run `.\kakao.cmd consent --human` yourself at the keyboard).

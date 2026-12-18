@@ -46,9 +46,12 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
 ├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
-├─ 시작.bat                          버전 확인 후 번호 메뉴 또는 동의 안내
-├─ 설치.bat                          내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
-├─ 되돌리기.bat                      설치.bat 이 더한 PATH 한 줄만 빼기
+├─ 1_처음한번_등록.bat                    처음 한 번 쓰는 파일. 내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
+├─ 2_메뉴열기.bat                       평소에 쓰는 파일. 버전 확인 후 번호 메뉴 또는 동의 안내
+├─ 3_등록취소.bat                       등록을 풀 때 쓰는 파일. 1_처음한번_등록.bat 이 더한 PATH 한 줄만 빼기
+├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
+├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
+├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
 ├─ kakao.cmd                        명령줄 진입점
 ├─ src
 │  ├─ kakao.ps1                     명령 분배기(라우터)
@@ -62,7 +65,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 │  ├─ Build-Readme.ps1              README의 html을 만드는 도구
 │  ├─ Precheck-Export.ps1           export 를 처음 직접 실행하기 전에 "지금 해도 되는지"를 읽기만 해서 알려 주는 점검 도구(사람이 직접 실행)
 │  └─ Probe-SaveDialog.ps1          저장 창의 주인 창을 읽기만 하는 확인 도구(사람이 직접 연 창을 봄)
-├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 시작.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
+├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 2_메뉴열기.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
 ├─ tasks                            작업 체크리스트와 진행 기록 (2026-12-11 부터 "보존 기록")
 ├─ CHECKPOINT.md                    개발을 이어받기 위한 메모 (개발 PC에만 있고 Git에 올리지 않음)
 └─ .remember, .sodam-re, .omc 등    다른 개발 도구가 만든 폴더 (키트와 무관, Git에 올리지 않음)</code></pre>
@@ -82,7 +85,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td>진행 기록</td><td><a href="../../../tasks/progress.md">tasks/progress.md</a></td><td>각 단계의 결과와 판단·결정 기록 (보존 기록)</td></tr>
 <tr><td>확인 라운드 절차서</td><td><a href="../../../docs/human-rounds-s6a-m8.md">docs/human-rounds-s6a-m8.md</a></td><td>사람이 카카오톡 앞에서 함께 하는 확인 절차(입력란 측정·M8) (보존 기록)</td></tr>
 <tr><td>보낸 글 확인 라운드 순서</td><td><a href="../../../docs/human-rounds-verify.md">docs/human-rounds-verify.md</a></td><td>보낸 글 확인(VerifySent) 라운드의 순서 (보존 기록)</td></tr>
-<tr><td>시작.bat 규약</td><td><a href="../../../docs/launcher-interface.md">docs/launcher-interface.md</a></td><td>시작.bat 이 kakao.cmd 를 부를 때 알아야 할 규칙(읽기 전용 안내, 정본은 코드와 시험)</td></tr>
+<tr><td>2_메뉴열기.bat 규약</td><td><a href="../../../docs/launcher-interface.md">docs/launcher-interface.md</a></td><td>2_메뉴열기.bat 이 kakao.cmd 를 부를 때 알아야 할 규칙(읽기 전용 안내, 정본은 코드와 시험)</td></tr>
 </tbody></table></div>
 <p><strong>"보존 기록"이란:</strong> 2026-12-11 에 위 표의 문서 7개(설계서·구현 계획서·사전 조사 기록·작업 체크리스트·진행 기록·확인 라운드 문서 2개) 맨 위에 "보존 기록" 안내를 달았습니다. 보존한 부분에 있는 "지금"·"아직"·"다음"이라는 말과 시험 개수, 명령 목록은 그 당시 기준입니다. <strong>현재 상태는 이 설명서(2장·8장)와 코드·자동 시험이 기준입니다.</strong> 설계서 맨 앞에는 현재 명령 구조를 추가했습니다. 설계서의 "보존 기록" 아래부터는 당시 내용입니다.</p>
 <h3>사용자 데이터 위치</h3>
@@ -98,7 +101,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td><code>verify\</code></td><td>임시 내보내기 파일 (<strong>대화 내용 포함</strong>, 읽은 뒤 삭제)</td><td><code>kakao export</code> 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음</td></tr>
 <tr><td><code>manifest.json</code></td><td>키트가 새로 만든 것의 분류 이름(<code>config</code>·<code>logs</code>·<code>send-state</code>·<code>send-unresolved</code>·<code>verify</code>·<code>export:</code> 뒤 해시 12자리)과 데이터 폴더를 키트가 만들었는지만 적음. 경로·방 이름 없음. 이 기록이 생기기 전에 있던 것은 적지 않음</td><td>✅ 적습니다. 이 목록은 <code>uninstall</code> 미리보기와 <code>uninstall --human</code> 이 읽습니다</td></tr>
 </tbody></table></div>
-<p><strong>레지스트리(전역 등록을 한 경우에만):</strong> 파일이 아니라 <code>HKCU\Software\KakaoKit</code> 에 <code>PathEntry</code>(더한 폴더), <code>PathRegistrationId</code>(등록마다 새로 만드는 식별자), <code>PathOriginalValue</code>·<code>PathOriginalKind</code>(바꾸기 전 PATH 값과 종류), <code>RegisteredAt</code>, <code>KitVersion</code>, 풀었을 때 <code>PathRemovedAt</code> 를 적습니다. 내 계정의 <code>HKCU\Environment</code> 의 <code>Path</code> 도 한 줄 늘어납니다. <code>uninstall --human</code> 은 이것을 지우지 않습니다(<code>되돌리기.bat</code> 사용).</p>
+<p><strong>레지스트리(전역 등록을 한 경우에만):</strong> 파일이 아니라 <code>HKCU\Software\KakaoKit</code> 에 <code>PathEntry</code>(더한 폴더), <code>PathRegistrationId</code>(등록마다 새로 만드는 식별자), <code>PathOriginalValue</code>·<code>PathOriginalKind</code>(바꾸기 전 PATH 값과 종류), <code>RegisteredAt</code>, <code>KitVersion</code>, 풀었을 때 <code>PathRemovedAt</code> 를 적습니다. 내 계정의 <code>HKCU\Environment</code> 의 <code>Path</code> 도 한 줄 늘어납니다. <code>uninstall --human</code> 은 이것을 지우지 않습니다(<code>3_등록취소.bat</code> 사용).</p>
 </main>
 </body>
 </html>
