@@ -1,4 +1,4 @@
-﻿# 카카오톡 키트 CLI 라우터. kakao.cmd / 시작.bat 이 호출한다.
+﻿# 카카오톡 키트 CLI 라우터. kakao.cmd / 2_메뉴열기.bat 이 호출한다.
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 

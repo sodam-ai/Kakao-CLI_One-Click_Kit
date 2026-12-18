@@ -84,7 +84,7 @@ Describe 'HomeCheck: 판정' {
             $data.next | Should Match 'KAKAO_KIT_HOME'
             $data.next | Should Match 'C:\\KakaoKitData'
             $data.next | Should Match '사람이'
-            $data.next | Should Match '설치\.bat 을 열기 전에'
+            $data.next | Should Match '1_처음한번_등록\.bat 을 열기 전에'
         }
     }
 

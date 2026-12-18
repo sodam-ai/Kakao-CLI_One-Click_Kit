@@ -53,13 +53,13 @@ In KakaoTalk `Esc` closes a chat window, so it was blocked for a long time. On 2
 
 So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If an image or a file is copied, it cannot be put back, so the work stops.
 
-**Q14. `시작.bat` closes immediately.**
+**Q14. `2_메뉴열기.bat` closes immediately.**
 
 See the first row in [Chapter 15](15-troubleshooting.md#troubleshooting).
 
 **Q15. May I move the folder somewhere else?**
 
-Yes. Move the whole folder. `시작.bat` works even if the folder name contains `^` or `%` (fixed on 2026-10-28). However, a folder name that wraps the name of an existing environment variable in `%`, such as `%PATH%`, is rewritten by Windows first and does not run.
+Yes. Move the whole folder. `2_메뉴열기.bat` works even if the folder name contains `^` or `%` (fixed on 2026-10-28). However, a folder name that wraps the name of an existing environment variable in `%`, such as `%PATH%`, is rewritten by Windows first and does not run.
 
 **Q16. May I edit the settings file by hand?**
 

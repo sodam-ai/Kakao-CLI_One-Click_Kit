@@ -19,7 +19,7 @@ Describe 'Update: 안내만 하는 update 명령' {
             $r.Exit | Should Be 0
             $expected = @('update.guide', 'update.git', 'update.keep', 'update.notice' | ForEach-Object { Get-Msg -Key $_ })
             ($r.Lines -join '|') | Should BeExactly ($expected -join '|')
-            $r.Text | Should Match '시작\.bat'
+            $r.Text | Should Match '2_메뉴열기\.bat'
             $r.Text | Should Match 'git pull'
             $r.Text | Should Match '내려받거나 실행하지 않'
             $r.Text | Should Match '기본 설정에서는'

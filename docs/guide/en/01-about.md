@@ -1,7 +1,7 @@
 <a id="about"></a>
 ## 1. What is this project?
 
-This toolkit works with KakaoTalk for Windows through `kakao.cmd`. Open `시작.bat` to check the kit version and, if you have already given consent, open the numbered menu.
+This toolkit works with KakaoTalk for Windows through `kakao.cmd`. Open `2_메뉴열기.bat` to check the kit version and, if you have already given consent, open the numbered menu.
 
 ### Why is it needed?
 

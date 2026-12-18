@@ -49,12 +49,22 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>This is an unofficial tool.</strong> It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read <a href="docs/guide/en/17-legal.html#legal">Chapter 17, Law, Copyright and License</a>.
 </li></ul>
 </blockquote>
-<p>Document date: 2026-12-19 · kit version 1.10.15 (pre-release to be published after merge, <a href="CHANGELOG.en.md">what changed</a>) · 1424 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after <code>Ctrl+S</code>. Earlier test results are in <a href="docs/guide/en/18-dev.html#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
+<p>Document date: 2026-12-19 · kit version 1.10.16 (pre-release to be published after merge, <a href="CHANGELOG.en.md">what changed</a>) · 1433 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after <code>Ctrl+S</code>. Earlier test results are in <a href="docs/guide/en/18-dev.html#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
+<p><strong>There are 3 double-click files. Open only the one that matches what you want to do now.</strong></p>
+<div class="table-wrap"><table>
+<thead><tr><th>What you want</th><th>File to open</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Set up once so you can type just <code>kakao</code> in any folder</td><td><code>1_처음한번_등록.bat</code></td><td>Asks for your consent, then registers the <code>kakao</code> name with Windows (it does not install a program). Nothing to do if already registered.</td></tr>
+<tr><td>Pick tasks by number every day</td><td><code>2_메뉴열기.bat</code></td><td>Opens the numbered menu. Registration is not required.</td></tr>
+<tr><td>Undo the registration (before deleting the folder)</td><td><code>3_등록취소.bat</code></td><td>Removes only the one registered line. Other PATH entries and your kept chats are not touched. If you have not consented yet, the consent question comes first, and if you consent, the consent record may be saved first.</td></tr>
+</tbody></table></div>
+<p>The old names (<code>설치.bat</code>, <code>시작.bat</code>, <code>되돌리기.bat</code>) still open. They first show a notice that the name changed and then open the new file for you.</p>
+<p>The steps where you must type a word (<code>동의합니다</code>, <code>등록</code>, etc.) are a <strong>safeguard that proves a person checked</strong>. Type it with Korean input on and press Enter. A wrong word cancels only that task, and that task's own state (PATH, registration record, consent date) stays unchanged. <code>1_처음한번_등록.bat</code> saves your consent before it asks about registration, so an earlier step's result may remain: check the step and result shown on screen, then open the file again. When done, open a new window and run <code>kakao version</code> to check.</p>
 <p><strong>If this is your first time, follow these steps.</strong> The full steps and what to do when you get stuck are in <a href="#quickstart">Chapter 5</a>.</p>
 <ol>
 <li>Open the kit folder. If it is a zip file, first right-click it and choose "Extract All".
 </li>
-<li>Double-click <code>시작.bat</code>. You see the kit version and a short guide.
+<li>Double-click <code>2_메뉴열기.bat</code>. You see the kit version and a short guide.
 </li>
 <li>If you see "먼저 사용 동의가 필요합니다" (consent is needed first), press any key to close that window (you cannot type commands in it). Then open a new PowerShell in the kit folder (step 1 of <a href="#first-use">First-time users</a>), type <code>.\kakao.cmd consent --human</code>, read the guide and agree yourself. Only a person at the keyboard can give consent.
 </li>
@@ -151,13 +161,13 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <ol>
 <li>Open the kit folder in File Explorer.
 </li>
-<li>Double-click <code>시작.bat</code>.
+<li>Double-click <code>2_메뉴열기.bat</code>.
 </li>
 <li>On first use, the window shows the version and consent instructions in Korean. You cannot type commands in this window, so press any key to close it, open a new PowerShell in the kit folder (step 1 of <a href="#first-use">First-time users</a>), and type <code>.\kakao.cmd consent --human</code> to agree yourself. If you have already agreed, the numbered menu follows the version.
 </li></ol>
 <pre><code class="language-text">  카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.15
+카카오톡 키트 1.10.16
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.</code></pre>
@@ -175,7 +185,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <pre><code class="language-powershell">.\kakao.cmd version</code></pre>
 <p><strong>Example output</strong> appears below. Do not type this line. The number is the version of the kit you installed.</p>
-<pre><code class="language-text">카카오톡 키트 1.10.15</code></pre>
+<pre><code class="language-text">카카오톡 키트 1.10.16</code></pre>
 <p><strong>Common problems</strong> can be identified by the words on screen.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>On screen</th><th>Action</th></tr></thead>

@@ -1,16 +1,17 @@
 <a id="workflow"></a>
 ## 10. Workflows
 
-### A. Opening `시작.bat` (version check and numbered menu)
+<a id="a-opening-시작bat-version-check-and-numbered-menu"></a>
+### A. Opening `2_메뉴열기.bat` (version check and numbered menu)
 
 ```text
-Double-click 시작.bat
+Double-click 2_메뉴열기.bat
   -> switch the window character table to UTF-8 (chcp 65001)
   -> display the kit title
   -> call kakao.cmd version
        -> powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -> the router (Invoke-KakaoCommand) recognises 'version'
-            -> prints "카카오톡 키트 1.10.15", exit code 0
+            -> prints "카카오톡 키트 1.10.16", exit code 0
   -> on success, run kakao.cmd menu
        -> show the menu after consent or explain how to give consent
   -> print "Press any key to close" (in Korean) and wait

@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.10.15 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.10.15'
-        (Get-KitVersionPattern) | Should BeExactly '1\.10\.15'
+    It 'Get-KitVersion is pinned to 1.10.16 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.10.16'
+        (Get-KitVersionPattern) | Should BeExactly '1\.10\.16'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -166,20 +166,20 @@ Describe 'Bootstrap: 안전 규칙 (throw 하는 함수는 항상 중단한다)'
     }
 }
 
-# 시작.bat 을 폴더 이름이 다른 복사본에서 실제로 실행해 본다. 입력은 닫아 둔다(마지막의 "아무 키나" 대기가 바로 끝나게).
+# 2_메뉴열기.bat 을 폴더 이름이 다른 복사본에서 실제로 실행해 본다. 입력은 닫아 둔다(마지막의 "아무 키나" 대기가 바로 끝나게).
 function Invoke-StartBatInFolder([string]$FolderName, [switch]$WithoutSrc, [switch]$LauncherOnly) {
     $base = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-startbat-' + [guid]::NewGuid().ToString('N'))
     $dir = Join-Path $base $FolderName
     try {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
+        Copy-Item -LiteralPath (Join-Path $root '2_메뉴열기.bat') -Destination $dir
         if (-not $LauncherOnly) {
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
             if (-not $WithoutSrc) { Copy-Item -LiteralPath (Join-Path $root 'src') -Destination $dir -Recurse }
         }
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $env:ComSpec
-        $psi.Arguments = '/c ""' + (Join-Path $dir '시작.bat') + '""'
+        $psi.Arguments = '/c ""' + (Join-Path $dir '2_메뉴열기.bat') + '""'
         $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = Join-Path $base 'empty-home'
         $psi.UseShellExecute = $false
         $psi.RedirectStandardInput = $true
@@ -197,7 +197,7 @@ function Invoke-StartBatInFolder([string]$FolderName, [switch]$WithoutSrc, [swit
     finally { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
-Describe 'Bootstrap: 시작.bat 은 폴더 이름에 특수 글자가 있어도 동작한다' {
+Describe 'Bootstrap: 2_메뉴열기.bat 은 폴더 이름에 특수 글자가 있어도 동작한다' {
     # plain 은 대조군(시험 도구 자체가 맞는지 보여 준다). ^ 와 % 는 call 이 한 번 더 해석해서 예전에는 버전 줄 없이 조용히 끝났다.
     # 존재하는 환경 변수 이름을 %...% 로 감싼 폴더(A%TEMP%B)는 시험하지 않는다: cmd /c 가 배치 파일을 열기 전에 이름을 바꿔 버려서 배치 파일 안에서는 고칠 수 없다(README 알려진 한계).
     # 반복문 대신 It 를 하나씩 쓴다: Readme.Tests 가 소스의 "It '" 줄 수로 시험 개수를 세므로 반복문으로 만든 시험은 개수에서 빠진다.
@@ -307,18 +307,18 @@ Describe 'Bootstrap: kakao.cmd' {
     }
 }
 
-Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가려지지 않는다 (kakao.cmd, 시작.bat)' {
+Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가려지지 않는다 (kakao.cmd, 2_메뉴열기.bat)' {
     # 부모 환경에 errorlevel 이라는 일반 환경 변수가 있으면 cmd 는 %errorlevel% 을 진짜 종료 코드가 아니라 그 변수의 값으로 바꾼다.
-    # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(시작.bat, 앞으로의 메뉴)가 속는다.
-    # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 시작.bat 만 진짜로 실행한다.
+    # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(2_메뉴열기.bat, 앞으로의 메뉴)가 속는다.
+    # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 2_메뉴열기.bat 만 진짜로 실행한다.
     # 변수는 자식 프로세스에만 넣는다(시험 프로세스의 환경은 건드리지 않는다).
     function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0', [string]$ConsentCode = '0') {
         $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
         try {
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
-            Copy-Item -LiteralPath (Join-Path $root '시작.bat') -Destination $dir
-            if ($Wrapper -in '설치.bat', '되돌리기.bat') { Copy-Item -LiteralPath (Join-Path $root $Wrapper) -Destination $dir }
+            Copy-Item -LiteralPath (Join-Path $root '2_메뉴열기.bat') -Destination $dir
+            if ($Wrapper -in '1_처음한번_등록.bat', '3_등록취소.bat') { Copy-Item -LiteralPath (Join-Path $root $Wrapper) -Destination $dir }
             [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; if ($args[0] -eq "consent") { exit ([int]$env:KK_CONSENT_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
@@ -366,16 +366,16 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         $r.ExitCode | Should Be 0
     }
     It '시작 파일은 버전 확인에 성공할 때만 menu를 한 번 호출한다' {
-        $ok = Invoke-WrapperWithStub '시작.bat' '0' '1'
+        $ok = Invoke-WrapperWithStub '2_메뉴열기.bat' '0' '1'
         ($ok.Out -split '\r?\n' -like 'stub=*') -join ',' | Should Be 'stub=version,stub=menu'
         $ok.ExitCode | Should Be 0
-        $bad = Invoke-WrapperWithStub '시작.bat' '1' '0'
+        $bad = Invoke-WrapperWithStub '2_메뉴열기.bat' '1' '0'
         ($bad.Out -split '\r?\n' -like 'stub=*') -join ',' | Should Be 'stub=version'
         $bad.ExitCode | Should Be 1
     }
 
     It '버전 확인이 음수로 실패하면 메뉴를 열지 않고 그 값을 유지한다' {
-        $r = Invoke-WrapperWithStub '시작.bat' '-196608' '0'
+        $r = Invoke-WrapperWithStub '2_메뉴열기.bat' '-196608' '0'
         $r.Out | Should Not Match 'stub=menu'
         $r.Out | Should Match '아무 키나 누르면 닫힙니다'
         $r.ExitCode | Should Be -196608
@@ -383,7 +383,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
 
     It '메뉴의 오류 코드는 일시정지와 부모의 errorlevel 변수에 가려지지 않는다' {
         foreach ($code in 1,3,4,-196608) {
-            $r = Invoke-WrapperWithStub '시작.bat' '0' '0' $code
+            $r = Invoke-WrapperWithStub '2_메뉴열기.bat' '0' '0' $code
             $r.Out | Should Match 'stub=menu'
             $r.Out | Should Not Match '실행하지 못했습니다'
             $r.Out | Should Match '아무 키나 누르면 닫힙니다'
@@ -391,28 +391,28 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         }
     }
 
-    It 'control: 시작.bat says in Korean that it could not run when the kit fails and no errorlevel variable exists' {
-        $r = Invoke-WrapperWithStub '시작.bat' '1' ''
+    It 'control: 2_메뉴열기.bat says in Korean that it could not run when the kit fails and no errorlevel variable exists' {
+        $r = Invoke-WrapperWithStub '2_메뉴열기.bat' '1' ''
         $r.TimedOut | Should Be $false
         $r.Out | Should Match '실행하지 못했습니다'
     }
-    It '시작.bat still says it could not run when the kit fails (1) and the parent has an errorlevel variable set to 0' {
-        $r = Invoke-WrapperWithStub '시작.bat' '1' '0'
+    It '2_메뉴열기.bat still says it could not run when the kit fails (1) and the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub '2_메뉴열기.bat' '1' '0'
         $r.TimedOut | Should Be $false
         $r.Out | Should Match '실행하지 못했습니다'
     }
-    It '시작.bat still says it could not run when the kit fails with a negative code and the parent has an errorlevel variable set to 0' {
-        $r = Invoke-WrapperWithStub '시작.bat' '-196608' '0'
+    It '2_메뉴열기.bat still says it could not run when the kit fails with a negative code and the parent has an errorlevel variable set to 0' {
+        $r = Invoke-WrapperWithStub '2_메뉴열기.bat' '-196608' '0'
         $r.Out | Should Match '실행하지 못했습니다'
     }
-    It '시작.bat does not raise a false alarm when the kit succeeds (0) and the parent has an errorlevel variable set to 1' {
-        $r = Invoke-WrapperWithStub '시작.bat' '0' '1'
+    It '2_메뉴열기.bat does not raise a false alarm when the kit succeeds (0) and the parent has an errorlevel variable set to 1' {
+        $r = Invoke-WrapperWithStub '2_메뉴열기.bat' '0' '1'
         $r.TimedOut | Should Be $false
         $r.Out | Should Not Match '실행하지 못했습니다'
     }
 
-    It '설치.bat 은 설명을 보인 뒤 kakao consent --human 을 먼저 한 번, 이어서 kakao path add --human 을 한 번만 부르고 마지막에 대기한다' {
-        $r = Invoke-WrapperWithStub '설치.bat' '0' ''
+    It '1_처음한번_등록.bat 은 설명을 보인 뒤 kakao consent --human 을 먼저 한 번, 이어서 kakao path add --human 을 한 번만 부르고 마지막에 대기한다' {
+        $r = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' ''
         $r.TimedOut | Should Be $false
         $r.ExitCode | Should Be 0
         $r.Out | Should Match 'stub=consent,--human'
@@ -424,21 +424,21 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         $r.Out | Should Match '아무 키나 누르면 닫힙니다'
         $r.Out | Should Not Match '실행하지 못했습니다|마치지 않았어요'
     }
-    It '되돌리기.bat 은 설명을 보인 뒤 kakao consent --human 을 먼저 한 번, 이어서 kakao path remove --human 을 한 번만 부른다' {
-        $r = Invoke-WrapperWithStub '되돌리기.bat' '0' ''
+    It '3_등록취소.bat 은 설명을 보인 뒤 kakao consent --human 을 먼저 한 번, 이어서 kakao path remove --human 을 한 번만 부른다' {
+        $r = Invoke-WrapperWithStub '3_등록취소.bat' '0' ''
         $r.TimedOut | Should Be $false
         $r.ExitCode | Should Be 0
         $r.Out | Should Match 'stub=consent,--human'
         $r.Out | Should Match 'stub=path,remove,--human'
         ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
         $r.Out.IndexOf('stub=consent,--human') | Should BeLessThan $r.Out.IndexOf('stub=path,remove,--human')
-        $r.Out | Should Match '다른 항목과 설정, 보관한 대화는 그대로입니다'
-        $r.Out | Should Match '아직 사용 동의를 하지 않았다면 동의가 먼저 필요합니다'
+        $r.Out | Should Match '다른 PATH 항목과 보관한 대화는 건드리지 않습니다'
+        $r.Out | Should Match '아직 사용 동의를 하지 않았다면 동의 확인이 먼저 나오고'
         $r.Out | Should Match '아무 키나 누르면 닫힙니다'
         $r.Out | Should Not Match '마치지 않았어요'
     }
-    It '설치.bat 과 되돌리기.bat 은 동의가 거절되거나 확인되지 않으면 path 를 부르지 않고 쉬운 말로 알린 뒤 0 이 아닌 종료 코드(그대로)로 끝난다' {
-        foreach ($case in @(@('설치.bat', '설치', 'path,add'), @('되돌리기.bat', '되돌리기', 'path,remove'))) {
+    It '1_처음한번_등록.bat 과 3_등록취소.bat 은 동의가 거절되거나 확인되지 않으면 path 를 부르지 않고 쉬운 말로 알린 뒤 0 이 아닌 종료 코드(그대로)로 끝난다' {
+        foreach ($case in @(@('1_처음한번_등록.bat', '설치', 'path,add'), @('3_등록취소.bat', '되돌리기', 'path,remove'))) {
             foreach ($code in '1', '3', '5', '7') {
                 foreach ($shadow in '', '0') {
                     $r = Invoke-WrapperWithStub $case[0] '0' $shadow '0' $code
@@ -462,8 +462,8 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             }
         }
     }
-    It '설치.bat 과 되돌리기.bat 은 동의 답을 대신 넣지 않는다 (동의는 kakao consent --human 이 사람 키보드에서 받는다)' {
-        foreach ($name in '설치.bat', '되돌리기.bat') {
+    It '1_처음한번_등록.bat 과 3_등록취소.bat 은 동의 답을 대신 넣지 않는다 (동의는 kakao consent --human 이 사람 키보드에서 받는다)' {
+        foreach ($name in '1_처음한번_등록.bat', '3_등록취소.bat') {
             $text = [System.IO.File]::ReadAllText((Join-Path $root $name))
             $code = @($text -split "`r?`n" | Where-Object { $_ -notmatch '^\s*(rem\b|echo\b)' })
             # kakao 를 부르는 곳은 consent --human 과 path add|remove --human 두 곳뿐이고, 둘 다 있는 그대로 부른다.
@@ -485,7 +485,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         }
     }
     It '진짜 kakao 로 동의 단계를 돌리면(입력 연결 상태, 격리 임시 폴더) 사람 키보드가 아니라서 7 로 멈추고 path 단계에 닿지 않으며 아무것도 만들지 않는다' {
-        foreach ($name in '설치.bat', '되돌리기.bat') {
+        foreach ($name in '1_처음한번_등록.bat', '3_등록취소.bat') {
             $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-batreal-' + [guid]::NewGuid().ToString('N'))
             $home2 = Join-Path $dir 'home'
             try {
@@ -519,8 +519,8 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
-    It '설치.bat 과 되돌리기.bat 은 kakao 가 실패하면 그 종료 코드를 그대로 돌려주고 부모의 errorlevel 변수에 속지 않는다' {
-        foreach ($wrapper in '설치.bat', '되돌리기.bat') {
+    It '1_처음한번_등록.bat 과 3_등록취소.bat 은 kakao 가 실패하면 그 종료 코드를 그대로 돌려주고 부모의 errorlevel 변수에 속지 않는다' {
+        foreach ($wrapper in '1_처음한번_등록.bat', '3_등록취소.bat') {
             foreach ($shadow in '', '0') {
                 $r = Invoke-WrapperWithStub $wrapper '1' $shadow
                 $r.TimedOut | Should Be $false
@@ -575,5 +575,243 @@ Describe 'Bootstrap: 인자의 특수 글자는 어디서 실행되는가 (알�
         $quoted = Invoke-Cli @('"a&echo PWNED"')
         @($quoted.Out -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ceq 'PWNED' }).Count | Should Be 0
         $quoted.ExitCode | Should Be 1
+    }
+}
+
+Describe 'Bootstrap: 더블클릭 3종 이름 (1_처음한번_등록 · 2_메뉴열기 · 3_등록취소) 과 옛 이름 안내 파일' {
+    $pairs = @(
+        @{ Old = '설치.bat'; New = '1_처음한번_등록.bat'; Intro = '이 파일은 kakao 를 어느 폴더에서나 치게 등록합니다'; CallsOk = @('stub=consent,--human', 'stub=path,add,--human'); CallsFail = @('stub=consent,--human') },
+        @{ Old = '시작.bat'; New = '2_메뉴열기.bat'; Intro = '이 파일은 번호 메뉴를 엽니다'; CallsOk = @('stub=version', 'stub=menu'); CallsFail = @('stub=version') },
+        @{ Old = '되돌리기.bat'; New = '3_등록취소.bat'; Intro = '이 파일은 등록한 PATH 한 줄만 뺍니다'; CallsOk = @('stub=consent,--human', 'stub=path,remove,--human'); CallsFail = @('stub=consent,--human') }
+    )
+
+    # 폴더 이름에 % 와 ^ 가 든 임시 폴더에서 옛 이름 파일을 실행한다(새 파일은 가짜 kakao 를 부른다). 키트 코드·카카오톡·클립보드는 쓰지 않는다.
+    function Invoke-OldNameWrapper([string]$Old, [string]$New, [string]$Code, [switch]$BreakPushd, [switch]$OmitNew) {
+        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-old%x^y-' + [guid]::NewGuid().ToString('N'))
+        $elsewhere = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-other-' + [guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
+            New-Item -ItemType Directory -Path $elsewhere -Force | Out-Null
+            foreach ($f in 'kakao.cmd', $Old, $New) { Copy-Item -LiteralPath (Join-Path $root $f) -Destination $dir }
+            if ($New -ne '2_메뉴열기.bat') { Copy-Item -LiteralPath (Join-Path $root '2_메뉴열기.bat') -Destination $dir }
+            if ($OmitNew) { Remove-Item -LiteralPath (Join-Path $dir $New) -Force }
+            if ($BreakPushd) {
+                # 옛 이름 파일의 pushd 대상만 없는 폴더로 바꾼 사본으로, 진입 실패 분기를 시험한다.
+                $oldPath = Join-Path $dir $Old
+                $oldText = [System.IO.File]::ReadAllText($oldPath, [System.Text.Encoding]::UTF8)
+                $broken = $oldText.Replace('pushd "%~dp0"', 'pushd "' + (Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-nodir-' + [guid]::NewGuid().ToString('N'))) + '"')
+                if ($broken -eq $oldText) { throw 'pushd line not found' }
+                [System.IO.File]::WriteAllText($oldPath, $broken, (New-Object System.Text.UTF8Encoding($false)))
+            }
+            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; if ($args[0] -eq "consent") { exit ([int]$env:KK_CONSENT_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
+            # PATH 맨 앞에 다른 폴더의 가짜 kakao.cmd 를 둔다: 옛 이름 파일은 자기 폴더의 파일만 불러야 한다.
+            [System.IO.File]::WriteAllText((Join-Path $elsewhere 'kakao.cmd'), "@echo off`r`necho WRONGKIT`r`nexit /b 9`r`n", (New-Object System.Text.UTF8Encoding($false)))
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $env:ComSpec
+            $psi.Arguments = '/c ""' + (Join-Path $dir $Old) + '""'
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.CreateNoWindow = $true
+            $psi.EnvironmentVariables['KK_STUB_CODE'] = $Code
+            $psi.EnvironmentVariables['KK_MENU_CODE'] = $Code
+            $psi.EnvironmentVariables['KK_CONSENT_CODE'] = $Code
+            $psi.EnvironmentVariables['PATH'] = $elsewhere + ';' + $env:PATH
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $proc.StandardInput.Close()
+            $done = $proc.WaitForExit(30000)
+            if (-not $done) { $proc.Kill() }
+            $out = $proc.StandardOutput.ReadToEnd()
+            $calls = @(($out -split "`r?`n") | Where-Object { $_ -like 'stub=*' })
+            return @{ TimedOut = (-not $done); ExitCode = $proc.ExitCode; Out = $out; Calls = $calls }
+        }
+        finally {
+            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $elsewhere -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'the three new files and the three old name notice files all exist, and the new files are CRLF without BOM' {
+        foreach ($p in $pairs) {
+            foreach ($n in $p.Old, $p.New) {
+                $path = Join-Path $root $n
+                (Test-Path -LiteralPath $path) | Should Be $true
+                $bytes = [System.IO.File]::ReadAllBytes($path)
+                ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should Be $false
+                $text = [System.Text.Encoding]::UTF8.GetString($bytes)
+                ($text -match "(?<!`r)`n") | Should Be $false
+            }
+        }
+    }
+
+    It 'a new file starts with a fixed one-line notice of what it does and when to use it, without reading any state' {
+        foreach ($p in $pairs) {
+            $lines = [System.IO.File]::ReadAllLines((Join-Path $root $p.New), [System.Text.Encoding]::UTF8)
+            $firstEcho = @($lines | Where-Object { $_ -match '^echo   \S' })[1]
+            $firstEcho | Should Match ([regex]::Escape($p.Intro))
+            $text = [string]::Join("`n", $lines)
+            $text | Should Not Match 'path status|consent status|for /f'
+            $text | Should Not Match '아무것도 바뀌지 않|아무것도 바꾸지 않'
+        }
+    }
+
+    It 'an old name file only prints the rename notice and calls the new file once through pushd and a fixed relative path, keeping the exit code, even in a folder whose name has % and ^' {
+        foreach ($p in $pairs) {
+            $src = [System.IO.File]::ReadAllText((Join-Path $root $p.Old), [System.Text.Encoding]::UTF8)
+            $src | Should Match ('이름이 바뀌었습니다: ' + [regex]::Escape($p.New))
+            $src | Should Match 'pushd "%~dp0"'
+            $src | Should Match ('call \.\\' + [regex]::Escape($p.New))
+            $src | Should Not Match 'call "%~dp0'
+            $src | Should Not Match 'path (add|remove)|consent|--human|reg(\.exe)?\b|setx|SetEnvironmentVariable'
+            ([regex]::Matches($src, '(?m)^call ')).Count | Should Be 1
+            foreach ($code in '0', '1', '3', '5', '7') {
+                $r = Invoke-OldNameWrapper $p.Old $p.New $code
+                $r.TimedOut | Should Be $false
+                $r.ExitCode | Should Be ([int]$code)
+                $r.Out | Should Match ('이름이 바뀌었습니다: ' + [regex]::Escape($p.New))
+                $r.Out | Should Not Match 'WRONGKIT'
+                $expected = if ($code -eq '0') { $p.CallsOk } else { $p.CallsFail }
+                ($r.Calls -join '|') | Should BeExactly ($expected -join '|')
+                $r.Calls.Count | Should Be $expected.Count
+            }
+        }
+    }
+
+    It 'an old name file makes no call at all and ends with exit code 3 when it cannot enter its folder or the new file is missing' {
+        foreach ($p in $pairs) {
+            $r = Invoke-OldNameWrapper $p.Old $p.New '0' -BreakPushd
+            $r.TimedOut | Should Be $false
+            $r.ExitCode | Should Be 3
+            $r.Calls.Count | Should Be 0
+            $r.Out | Should Not Match 'WRONGKIT'
+            $r = Invoke-OldNameWrapper $p.Old $p.New '0' -OmitNew
+            $r.TimedOut | Should Be $false
+            $r.ExitCode | Should Be 3
+            $r.Calls.Count | Should Be 0
+            $r.Out | Should Not Match 'WRONGKIT'
+        }
+    }
+
+    It 'the cancel file tells that the consent record may be saved first, and never claims that settings stay untouched' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $root '3_등록취소.bat'), [System.Text.Encoding]::UTF8)
+        $text | Should Match '동의 기록이 먼저 저장될 수 있습니다'
+        $text | Should Not Match '설정[^\r\n]*그대로|그대로입니다'
+    }
+
+    # 이름 검색 허용 목록(이 한 곳에서만 관리). 포함 판정이 아니라 정확 일치만 쓴다.
+    # (1) 이력·날짜 기록 파일: 저장소 상대 경로가 아래와 정확히 같을 때만 파일 전체를 건너뛴다. 사유: 옛 이름이 실제로 쓰이던 때의 변경 이력·조사 기록.
+    $historyFiles = @(
+        'CHANGELOG.md',
+        'CHANGELOG.en.md',
+        'docs/guide/ko/14-changelog.md',
+        'docs/guide/ko/14-changelog.html',
+        'docs/guide/en/14-changelog.md',
+        'docs/guide/en/14-changelog.html',
+        'docs/spike-notes.md',
+        'docs/superpowers/plans/2026-10-27-kakao-kit-plan.md',
+        'docs/superpowers/specs/2026-10-27-kakao-kit-design.md'
+    )
+    # (2) 안내 문장: '파일 상대 경로|줄 전체(앞뒤 공백 제거)' 쌍이 정확히 같을 때만 허용. 사유: 옛 이름도 열린다는 현행 안내와 옛 이름 파일 설명 표.
+    $allowedNoticeLines = @(
+        'README.en.html|<p>The old names (<code>설치.bat</code>, <code>시작.bat</code>, <code>되돌리기.bat</code>) still open. They first show a notice that the name changed and then open the new file for you.</p>',
+        'README.en.md|The old names (`설치.bat`, `시작.bat`, `되돌리기.bat`) still open. They first show a notice that the name changed and then open the new file for you.',
+        'README.html|<p>예전 이름(<code>설치.bat</code>·<code>시작.bat</code>·<code>되돌리기.bat</code>)도 그대로 열 수 있습니다. 열면 이름이 바뀌었다는 안내를 먼저 보여 주고 새 이름 파일을 대신 엽니다.</p>',
+        'README.md|예전 이름(`설치.bat`·`시작.bat`·`되돌리기.bat`)도 그대로 열 수 있습니다. 열면 이름이 바뀌었다는 안내를 먼저 보여 주고 새 이름 파일을 대신 엽니다.',
+        'docs/guide/en/06-run.html|<p>The file names changed. The old <code>설치.bat</code>, <code>시작.bat</code> and <code>되돌리기.bat</code> still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.</p>',
+        'docs/guide/en/06-run.md|The file names changed. The old `설치.bat`, `시작.bat` and `되돌리기.bat` still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.',
+        'docs/guide/en/13-files.html|├─ 설치.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.html|├─ 시작.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.html|├─ 되돌리기.bat                         old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.md|├─ 설치.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.md|├─ 시작.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.md|├─ 되돌리기.bat                         old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/ko/06-run.html|<p>파일 이름이 바뀌었습니다. 예전 <code>설치.bat</code>·<code>시작.bat</code>·<code>되돌리기.bat</code> 도 그대로 열 수 있습니다. 열면 먼저 이름이 바뀌었다는 안내와 새 이름을 보여 주고, 새 이름 파일을 대신 엽니다. 앞으로는 새 이름 파일을 여세요. 새 이름 파일 셋은 열면 맨 위에 이 파일이 무엇을 하는지, 언제 쓰는지 한 줄로 알려 줍니다.</p>',
+        'docs/guide/ko/06-run.md|파일 이름이 바뀌었습니다. 예전 `설치.bat`·`시작.bat`·`되돌리기.bat` 도 그대로 열 수 있습니다. 열면 먼저 이름이 바뀌었다는 안내와 새 이름을 보여 주고, 새 이름 파일을 대신 엽니다. 앞으로는 새 이름 파일을 여세요. 새 이름 파일 셋은 열면 맨 위에 이 파일이 무엇을 하는지, 언제 쓰는지 한 줄로 알려 줍니다.',
+        'docs/guide/ko/13-files.html|├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.html|├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.html|├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.md|├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.md|├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.md|├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름'
+    )
+
+    function Find-OldNameViolations($Files, $HistoryFiles, $AllowedLines) {
+        $bad = @()
+        foreach ($f in $Files) {
+            if ($HistoryFiles -contains $f.Rel) { continue }
+            $n = 0
+            foreach ($line in $f.Lines) {
+                $n++
+                if ($line -match '(설치|시작|되돌리기)\.bat') {
+                    if (-not ($AllowedLines -ccontains ($f.Rel + '|' + $line.Trim()))) { $bad += ($f.Rel + ':' + $n) }
+                }
+            }
+        }
+        return $bad
+    }
+
+    It 'the shipped documents use the old names only in the exact allowed notice lines and in the listed history files' {
+        $rootFull = (Resolve-Path -LiteralPath $root).Path.TrimEnd('\')
+        $files = @()
+        foreach ($f in (Get-ChildItem -LiteralPath $root -File -Recurse -ErrorAction SilentlyContinue | Where-Object { @('.md', '.html') -contains $_.Extension })) {
+            $rel = $f.FullName.Substring($rootFull.Length + 1).Replace('\', '/')
+            if ($rel -match '^(\.git|tests|tasks|artifacts)/') { continue }
+            $files += [pscustomobject]@{ Rel = $rel; Lines = [System.IO.File]::ReadAllLines($f.FullName, [System.Text.Encoding]::UTF8) }
+        }
+        $files.Count | Should BeGreaterThan 10
+        foreach ($h in $historyFiles) { (@($files | Where-Object { $_.Rel -ceq $h }).Count) | Should Be 1 }
+        $bad = Find-OldNameViolations $files $historyFiles $allowedNoticeLines
+        ($bad -join ', ') | Should BeNullOrEmpty
+        # 허용 목록의 줄도 실제 파일에 모두 남아 있어야 한다(낡은 항목을 쌓아 두지 않는다).
+        foreach ($a in $allowedNoticeLines) {
+            $rel = $a.Substring(0, $a.IndexOf('|'))
+            $txt = $a.Substring($a.IndexOf('|') + 1)
+            $hit = @($files | Where-Object { $_.Rel -ceq $rel } | ForEach-Object { $_.Lines } | Where-Object { $_.Trim() -ceq $txt })
+            $hit.Count | Should BeGreaterThan 0
+        }
+    }
+
+    It 'the document name search catches a violating line even when a notice word is on the line, and a look-alike history path or an edited allowed line' {
+        $sample = $allowedNoticeLines[0]
+        $rel = $sample.Substring(0, $sample.IndexOf('|'))
+        $txt = $sample.Substring($sample.IndexOf('|') + 1)
+        $violation = [pscustomobject]@{ Rel = 'README.md'; Lines = @('예전 이름인 시작.bat 을 열어 주세요') }
+        (@(Find-OldNameViolations @($violation) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $lookAlike = [pscustomobject]@{ Rel = 'docs/guide/ko/CHANGELOG-copy.md'; Lines = @('시작.bat 을 열어 주세요') }
+        (@(Find-OldNameViolations @($lookAlike) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $edited = [pscustomobject]@{ Rel = $rel; Lines = @($txt + ' 예전 이름인 시작.bat 을 열어 주세요.') }
+        (@(Find-OldNameViolations @($edited) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $otherFile = [pscustomobject]@{ Rel = 'docs/other.md'; Lines = @($txt) }
+        (@(Find-OldNameViolations @($otherFile) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $exact = [pscustomobject]@{ Rel = $rel; Lines = @('  ' + $txt + '  ') }
+        (@(Find-OldNameViolations @($exact) $historyFiles $allowedNoticeLines)).Count | Should Be 0
+        $hist = [pscustomobject]@{ Rel = $historyFiles[0]; Lines = @('시작.bat 이 있었다') }
+        (@(Find-OldNameViolations @($hist) $historyFiles $allowedNoticeLines)).Count | Should Be 0
+    }
+
+    It 'the old names appear only in the old name notice files, their notices and tests, and the history; everything else uses the new names' {
+        $allowedFiles = @('설치.bat', '시작.bat', '되돌리기.bat', 'Bootstrap.Tests.ps1')
+        $hits = @()
+        $targets = @(Get-ChildItem -LiteralPath $root -File -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { @('.bat', '.cmd', '.ps1') -contains $_.Extension } |
+                Where-Object { $_.FullName -notmatch '[\\/](\.git|fixtures|tasks)[\\/]' })
+        foreach ($f in $targets) {
+            if ($allowedFiles -contains $f.Name) { continue }
+            $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+            if ($text -match '(설치|시작|되돌리기)(\\)?\.bat') { $hits += $f.Name }
+        }
+        ($hits -join ', ') | Should BeNullOrEmpty
+        $targets.Count | Should BeGreaterThan 20
+    }
+
+    It 'every new name that a message or the source mentions is a real file next to kakao.cmd' {
+        $text = ''
+        foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $root 'src') -File -Recurse | Where-Object { $_.Extension -eq '.ps1' })) { $text += [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8) + "`n" }
+        $names = @([regex]::Matches($text, '\b[0-9]_[가-힣_]+\.bat') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+        $names.Count | Should BeGreaterThan 0
+        foreach ($n in $names) { (Test-Path -LiteralPath (Join-Path $root $n)) | Should Be $true }
+        foreach ($p in $pairs) { ($names -contains $p.New) | Should Be $true }
     }
 }

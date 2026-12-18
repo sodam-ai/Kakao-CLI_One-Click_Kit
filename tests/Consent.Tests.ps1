@@ -146,8 +146,8 @@ Describe 'Consent: kakao consent (동의 확인과 받기)' {
             $r.Out | Should Match ([regex]::Escape('kakao consent --human'))
             $r.Out | Should Not Match 'path add'
             $r.Out | Should Not Match 'path remove'
-            $r.Out | Should Not Match '설치.bat'
-            $r.Out | Should Not Match '되돌리기.bat'
+            $r.Out | Should Not Match '1_처음한번_등록.bat'
+            $r.Out | Should Not Match '3_등록취소.bat'
             $r.Out | Should Match '한/영 키'
             $r.Out | Should Match '붙여넣기'
             $r.Out | Should Match '개인 정보 흐름'

@@ -5,7 +5,7 @@ Development is split into 13 steps. Steps 1-6 are finished, steps 7-12 are only 
 
 | Step | Content | Status |
 |---|---|---|
-| 1 | Starting frame: no Korean text corruption, no administrator rights, `시작.bat` start screen, `kakao version` | ✅ Done |
+| 1 | Starting frame: no Korean text corruption, no administrator rights, `2_메뉴열기.bat` start screen, `kakao version` | ✅ Done |
 | 2 | Settings, allowed room list, consent to use | ✅ Parts done |
 | 3 | Records (log) and error report | ✅ Parts done |
 | 4 | Key input layer and safety device (the "gatekeeper") | ✅ Parts done (testing real input into KakaoTalk is ⏳) |

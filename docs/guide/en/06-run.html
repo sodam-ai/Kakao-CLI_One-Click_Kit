@@ -48,14 +48,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <h3>Method 2. PowerShell or Windows Terminal</h3>
 <p>In the same folder type <code>.\kakao.cmd version</code>. In PowerShell the leading <code>.\</code> is required.</p>
-<h3>Double-click <code>시작.bat</code> to check the version and open the menu</h3>
-<p><code>시작.bat</code> runs <code>kakao.cmd menu</code> if <code>kakao.cmd version</code> succeeds. On first use, close the <code>시작.bat</code> window and run <code>.\kakao.cmd consent --human</code> yourself in a newly opened PowerShell, then read the notice before deciding whether to agree. After consenting, reopen <code>시작.bat</code> to see the menu.</p>
-<p>After the final keypress, <code>시작.bat</code> returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing <code>kakao.cmd</code> return 3.</p>
+<a id="double-click-시작bat-to-check-the-version-and-open-the-menu"></a>
+<h3>Double-click <code>2_메뉴열기.bat</code> to check the version and open the menu</h3>
+<p><code>2_메뉴열기.bat</code> runs <code>kakao.cmd menu</code> if <code>kakao.cmd version</code> succeeds. On first use, close the <code>2_메뉴열기.bat</code> window and run <code>.\kakao.cmd consent --human</code> yourself in a newly opened PowerShell, then read the notice before deciding whether to agree. After consenting, reopen <code>2_메뉴열기.bat</code> to see the menu.</p>
+<p>After the final keypress, <code>2_메뉴열기.bat</code> returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing <code>kakao.cmd</code> return 3.</p>
+<p>The file names changed. The old <code>설치.bat</code>, <code>시작.bat</code> and <code>되돌리기.bat</code> still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.</p>
 <h3>Why <code>.\kakao.cmd</code> and not <code>kakao</code>?</h3>
 <p>Windows has a security setting (the environment variable <code>NoDefaultCurrentDirectoryInExePath</code>) that stops it from finding programs in the current folder by name alone. On this PC its value is 1, so typing only <code>kakao version</code> gave a "not recognized" error. PowerShell always requires <code>.\</code> regardless of the setting. So it is safe to use <strong><code>.\kakao.cmd</code>, which works in every environment.</strong></p>
 <h3>Running from another folder</h3>
 <p>Using the full path works from any folder. Example: <code>D:\KakaoKit\kakao.cmd version</code>. If the path contains spaces, wrap it in quotation marks.</p>
-<p>With global registration (the "Global registration" paragraph in Chapter 7), you can type just <code>kakao version</code> in any newly opened command window, from any folder. A person registers it by double-clicking <code>설치.bat</code> (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with <code>되돌리기.bat</code>.</p>
+<p>With global registration (the "Global registration" paragraph in Chapter 7), you can type just <code>kakao version</code> in any newly opened command window, from any folder. A person registers it by double-clicking <code>1_처음한번_등록.bat</code> (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with <code>3_등록취소.bat</code>.</p>
 <h3>Environment variables (settings)</h3>
 <p>An environment variable is a named setting stored in Windows. <strong>The kit itself reads only two, <code>KAKAO_KIT_HOME</code> and <code>KAKAO_NON_INTERACTIVE</code></strong>, and all of them are optional. There is no feature that takes secret values such as passwords or tokens from environment variables or files.</p>
 <div class="table-wrap"><table>
@@ -70,11 +72,11 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p>To change <code>KAKAO_KIT_HOME</code>, type <code>set KAKAO_KIT_HOME=D:\KitData</code> in cmd or <code>$env:KAKAO_KIT_HOME = 'D:\KitData'</code> in PowerShell, then run the kit in the same window. It applies only to that window and disappears when you close it.</p>
 <p><strong>A newly installed PC whose Windows user folder name is Korean.</strong> Chat export (<code>export</code>) types a path into the save dialog, so the data folder path must use only English letters, digits and symbols. The default location is inside your user folder, so a Korean user name blocks it. Check first with <code>.\kakao.cmd home check</code> (it only reads and needs no consent).</p>
 <ul>
-<li><strong>Only while there is no kit data at all:</strong> <strong>before</strong> opening <code>설치.bat</code> or using any other command, a person creates the Windows user environment variable (a named setting Windows remembers for your account) <code>KAKAO_KIT_HOME</code> pointing to an English local folder (for example <code>C:\KakaoKitData</code>). Search the Start menu for "Edit environment variables for your account" and choose "New". Then open a <strong>new command window</strong> and run <code>home check</code> again. The kit never creates this value for you.
+<li><strong>Only while there is no kit data at all:</strong> <strong>before</strong> opening <code>1_처음한번_등록.bat</code> or using any other command, a person creates the Windows user environment variable (a named setting Windows remembers for your account) <code>KAKAO_KIT_HOME</code> pointing to an English local folder (for example <code>C:\KakaoKitData</code>). Search the Start menu for "Edit environment variables for your account" and choose "New". Then open a <strong>new command window</strong> and run <code>home check</code> again. The kit never creates this value for you.
 </li>
 <li><strong>If data already exists, do not set it.</strong> The data folder would become a new empty one, so consent, allowed rooms and the duplicate-send record would no longer be seen and the same message could go out again. There is no feature to move the data yet. In that case chat export stays blocked.
 </li>
-<li><code>설치.bat</code> first asks for consent and creates the settings file, so if you do it in the other order, <code>home check</code> reports that data exists.
+<li><code>1_처음한번_등록.bat</code> first asks for consent and creates the settings file, so if you do it in the other order, <code>home check</code> reports that data exists.
 </li></ul>
 <h3>What happens inside when you run it</h3>
 <ol>

@@ -3,32 +3,23 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "errorlevel="
 set "kitExit=3"
 chcp 65001 >nul
-title 카카오톡 키트
 echo.
-echo   카카오톡 키트 (Kakao Kit)
+echo   이름이 바뀌었습니다: 2_메뉴열기.bat
+echo   이 파일은 새 이름 파일을 대신 부릅니다. 앞으로는 2_메뉴열기.bat 을 여세요.
 echo.
-rem call "%~dp0kakao.cmd" 처럼 경로를 call 에 넘기면 폴더 이름의 ^ 와 % 가 한 번 더 해석되어 조용히 실패한다.
-rem 그래서 이 폴더로 들어간 뒤 특수 글자가 없는 상대 경로(.\kakao.cmd)를 부른다.
+rem 경로를 call 에 넘기면 폴더 이름의 ^ 와 % 가 한 번 더 해석되어 조용히 실패한다. 이 폴더로 들어간 뒤 고정 상대 경로로 한 번만 부른다.
+rem 이 파일에는 PATH·동의 코드가 없다: 새 파일이 모두 한다.
 pushd "%~dp0" 2>nul || goto :failed
-if not exist ".\kakao.cmd" goto :failed_popd
-rem 음수도 실패다. popd와 pause 전에 실제 종료 코드를 보관한다.
-rem 설치 파일이 빠지면 PowerShell 오류에 전체 경로가 나오므로 아래의 고정 안내만 쓴다.
-call .\kakao.cmd version 2>nul
-set "kitExit=%errorlevel%"
-if not "%kitExit%"=="0" goto :failed_popd
-call .\kakao.cmd menu
+if not exist ".\2_메뉴열기.bat" goto :failed_popd
+call .\2_메뉴열기.bat
 set "kitExit=%errorlevel%"
 popd
-goto :done
+exit /b %kitExit%
 
 :failed_popd
 popd
 :failed
 echo.
-echo   실행하지 못했습니다. 압축을 완전히 풀었는지, 폴더 안에 kakao.cmd 와 src 폴더가 있는지 확인해 주세요.
-
-:done
-echo.
-echo   아무 키나 누르면 닫힙니다.
+echo   실행하지 못했습니다. 압축을 완전히 풀었는지, 폴더 안에 2_메뉴열기.bat 가 있는지 확인해 주세요.
 pause >nul
 exit /b %kitExit%

@@ -11,9 +11,12 @@
 ├─ AGENTS.md                        Safety, testing and commit rules for AI agents
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
-├─ 시작.bat                          version check, then menu or consent instructions
-├─ 설치.bat                          adds the kit folder to your account's PATH (by a person, no administrator rights, one usage consent the first time)
-├─ 되돌리기.bat                      removes only the PATH line that 설치.bat added
+├─ 1_처음한번_등록.bat                    file for the first time only: adds the kit folder to your account's PATH (by a person, no administrator rights, one usage consent the first time)
+├─ 2_메뉴열기.bat                       file for every day: version check, then menu or consent instructions
+├─ 3_등록취소.bat                       file to undo the registration: removes only the PATH line that 1_처음한번_등록.bat added
+├─ 설치.bat                           old name: shows a notice that the name changed, then calls the new file
+├─ 시작.bat                           old name: shows a notice that the name changed, then calls the new file
+├─ 되돌리기.bat                         old name: shows a notice that the name changed, then calls the new file
 ├─ kakao.cmd                        command-line entry point
 ├─ src
 │  ├─ kakao.ps1                     command router
@@ -49,7 +52,7 @@
 | Progress record | [tasks/progress.md](../../../tasks/progress.md) | The result of each step and the record of judgments and decisions (preserved record) |
 | Check-round procedure | [docs/human-rounds-s6a-m8.md](../../../docs/human-rounds-s6a-m8.md) | The steps a person follows together with the assistant in front of KakaoTalk (input-box measurement, M8) (written in Korean; preserved record) |
 | Sent-post check rounds | [docs/human-rounds-verify.md](../../../docs/human-rounds-verify.md) | The order of the rounds that check the sent-post verification (VerifySent) (written in Korean; preserved record) |
-| Start-file rules | [docs/launcher-interface.md](../../../docs/launcher-interface.md) | What the start file (시작.bat) must know when it calls kakao.cmd (read-only note; the code and tests are the source of truth; written in Korean) |
+| Start-file rules | [docs/launcher-interface.md](../../../docs/launcher-interface.md) | What the start file (2_메뉴열기.bat) must know when it calls kakao.cmd (read-only note; the code and tests are the source of truth; written in Korean) |
 
 **What "preserved record" means:** on 2026-12-11 a "preserved record" notice was added at the top of the seven documents in the table above (design document, implementation plan, research notes, task checklist, progress record and the two check-round documents). In the preserved sections, "now", "not yet", "next", the test counts and the command lists inside them describe that earlier time. **The current state is defined by this guide (Chapters 2 and 8), the code and the automated tests.** The design document now opens with the current command structure. The earlier sections below its preserved record heading retain their original meaning.
 
@@ -67,4 +70,4 @@ The settings and records the kit creates are stored separately in your **user fo
 | `verify\` | Temporary export file (**contains chat content**, deleted after reading) | created briefly during `kakao export` and then deleted; it can remain if the work is force-stopped |
 | `manifest.json` | Only the category names of what the kit newly created (`config`, `logs`, `send-state`, `send-unresolved`, `verify`, `export:` followed by 12 hash characters) and whether the kit made the data folder. No paths, no room names. Things that existed before this record are not listed | ✅ written. The `uninstall` preview and `uninstall --human` read this list |
 
-**Registry (only if you registered globally):** not a file but `HKCU\Software\KakaoKit`, which holds `PathEntry` (the added folder), `PathRegistrationId` (a new identifier made at each registration), `PathOriginalValue` and `PathOriginalKind` (the PATH value and type before the change), `RegisteredAt`, `KitVersion` and, after removal, `PathRemovedAt`. The `Path` value under your account's `HKCU\Environment` also grows by one line. `uninstall --human` does not remove them (use `되돌리기.bat`).
+**Registry (only if you registered globally):** not a file but `HKCU\Software\KakaoKit`, which holds `PathEntry` (the added folder), `PathRegistrationId` (a new identifier made at each registration), `PathOriginalValue` and `PathOriginalKind` (the PATH value and type before the change), `RegisteredAt`, `KitVersion` and, after removal, `PathRemovedAt`. The `Path` value under your account's `HKCU\Environment` also grows by one line. `uninstall --human` does not remove them (use `3_등록취소.bat`).
