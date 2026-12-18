@@ -40,16 +40,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h2>7. How to use</h2>
 <h3>What you can do now</h3>
 <ul>
-<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.10.18</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.10.18","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
+<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.10.19</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.10.19","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.10.18
+<pre><code class="language-text">카카오톡 키트 1.10.19
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.</code></pre>
 <ul>
 <li>Double-click <code>2_메뉴열기.bat</code> to see the version, followed by the menu or instructions for giving consent.
 </li>
 <li>Typing only <code>.\kakao.cmd</code> with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to <code>kakao help</code>. It needs no consent and creates no log, file or folder. <code>예시방</code> in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.10.18: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+<pre><code class="language-text">카카오톡 키트 1.10.19: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -451,35 +451,63 @@ KAKAO_KIT_HOME 지정: 아니오
 다음: 지금 위치에서는 대화를 내보낼 수 없고 키트 자료도 아직 없습니다. 1_처음한번_등록.bat 을 열기 전에, 사람이 윈도우 사용자 환경 변수(윈도우가 내 계정에 기억해 두는 설정값) KAKAO_KIT_HOME 을 영문 폴더(예: C:\KakaoKitData)로 직접 만들고 새 명령 창을 연 뒤 .\kakao.cmd home check 로 다시 확인하세요.</code></pre>
 <p><strong>Using the numbered menu</strong></p>
 <p>After giving consent, open <code>2_메뉴열기.bat</code> or run <code>.\kakao.cmd menu</code> in a terminal. Press <code>0</code> to return from a submenu or exit from the main screen. The menu closes after one action. The screens are in Korean.</p>
-<pre><code class="language-text">카카오톡 키트 번호 메뉴
-1. 메시지 보내기 (send) [명령 안내만]
-2. 대화 읽기 (read)
-3. 대화 검색 (search)
-4. 대화를 파일로 저장 (export)
-5. 내 방 관리 (rooms)
-6. 점검 (status)
-7. 더 보기
-0. 종료
+<pre><code class="language-text">==============================================================
+카카오톡 키트 &gt; 첫 화면 (0 = 종료)
+==============================================================
+[자주 쓰는 일]
+   2. 대화 읽기 : 허용한 방의 대화를 화면에 보여 줍니다
+   3. 대화 검색 : 허용한 방에서 낱말을 찾습니다
+   4. 대화를 파일로 저장 : 대화를 내 컴퓨터 파일로 저장합니다
+[설정·점검]
+   5. 내 방 관리 : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)
+   6. 점검 : 지금 키트 상태를 확인합니다
+[조심해서 쓰는 일]
+   1. 메시지 보내기 : 보내지 않고 명령 입력법만 안내합니다
+[그 밖]
+   7. 더 보기 : 버전·도움말·등록 상태·제거
+   0. 종료
 숫자 하나를 누르세요. Enter는 필요 없습니다.
 
-더 보기
-1. 버전 확인 (version)
-2. 업데이트 안내 (update)
-3. 도움말 (help)
-4. 카카오톡 로그인 안내 (login)
-5. 제거 (uninstall)
-6. 등록 상태 (path)
-0. 뒤로
+==============================================================
+카카오톡 키트 &gt; 더 보기 (0 = 뒤로, 첫 화면에서 0 = 종료)
+==============================================================
+[알아보기]
+   1. 버전 확인 : 키트 버전을 보여 줍니다
+   2. 업데이트 안내 : 새 버전을 확인하는 방법을 안내합니다
+   3. 도움말 : 명령 사용법을 보여 줍니다
+[연결·등록]
+   4. 카카오톡 로그인 안내 : 로그인이 필요할 때 할 일을 안내합니다
+   6. 등록 상태 : 전역 등록 여부만 보여 줍니다
+[조심해서 쓰는 일]
+   5. 제거 : 키트 제거를 시작합니다 [사람 확인 필요]
+[그 밖]
+   0. 뒤로
 숫자 하나를 누르세요. Enter는 필요 없습니다.
 
-내 방 관리
-1. 허용 목록 보기
-2. 방 추가
-3. 허용 목록에서 삭제 (보관 파일 유지)
-4. 방 권한 변경
-0. 뒤로
+==============================================================
+카카오톡 키트 &gt; 내 방 관리 (0 = 뒤로, 첫 화면에서 0 = 종료)
+==============================================================
+[보기]
+   1. 허용 목록 보기 : 허용한 방 목록을 보여 줍니다
+[바꾸기]
+   2. 방 추가 : 방을 허용 목록에 더합니다 [사람 확인 필요]
+   3. 허용 목록에서 삭제 : 보관한 대화 파일은 지우지 않습니다 [사람 확인 필요]
+   4. 방 권한 변경 : 방마다 AI 권한을 켜고 끕니다 [사람 확인 필요]
+[그 밖]
+   0. 뒤로
 숫자 하나를 누르세요. Enter는 필요 없습니다.</code></pre>
+<p>Since 1.10.19 the screens are split into 4 groups and each item has a one-line description. The numbers, the functions and the confirmation steps did not change.</p>
 <ul>
+<li><strong>Groups and numbers:</strong> the main screen has the 4 groups <code>[자주 쓰는 일]</code>, <code>[설정·점검]</code>, <code>[조심해서 쓰는 일]</code> and <code>[그 밖]</code>. The numbers are the same as before, so <code>1</code> (send guidance) appears in the <code>[조심해서 쓰는 일]</code> group, not at the top. The More and Manage rooms screens also show group titles. Choose by the group title and the number text.
+</li>
+<li><strong>Current place and exit:</strong> the top of every screen always shows <code>카카오톡 키트 &gt; 이름</code> and what <code>0</code> does. The title <code>카카오톡 키트 번호 메뉴</code> that was on the first line up to 1.10.18 was replaced by this line.
+</li>
+<li><strong>Confirmation marks:</strong> <code>[사람 확인 필요]</code> appears only on items that really have a confirmation step (adding or removing a room, changing permissions, removal). Item <code>5</code> on the main screen says that a change is confirmed. The confirmation steps (<code>변경</code>, <code>--human</code>) are unchanged.
+</li>
+<li><strong>Easier to read:</strong> items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.
+</li>
+<li><strong>Inconvenience for you:</strong> the main screen grows from 10 lines to 16 and item <code>1</code> appears about halfway down. Changing the numbers would break habits, so they stay, and the group titles and number text help you find your way. The number of inputs and the confirmation steps did not grow.
+</li>
 <li><strong>Read and search</strong> Press <code>2</code> to read saved messages from an allowed room. Press <code>3</code>, enter the room name, then enter a word to search that room only. Use a private terminal because the room list and messages appear on screen.
 </li>
 <li><strong>Manage rooms</strong> Press <code>5</code>, then <code>1</code> to list rooms, <code>2</code> to add, <code>3</code> to remove or <code>4</code> to change permissions. Press Enter after each text field. Check your entries and type exactly <code>변경</code> to apply a change. Removing a room leaves saved files intact.
@@ -491,10 +519,11 @@ KAKAO_KIT_HOME 지정: 아니오
 <li><strong>Sending instructions</strong> Press <code>1</code> to display the following lines. Exit code 0 means the menu showed the instructions. It does not ask for a room or a message and sends nothing.
 </li></ul>
 <pre><code class="language-text">보내기는 먼저 --dry-run 으로 확인하고, 테스트방에서만 하세요.
-첫 줄은 미리보기, 둘째 줄은 실제 보내기입니다. --yes 는 보내기를 확인했다는 뜻입니다. 사람이 직접 입력할 때만 붙이세요.
-kakao send --room "&lt;방&gt;" --file &lt;파일&gt; --dry-run --human
-kakao send --room "&lt;방&gt;" --file &lt;파일&gt; --human --yes</code></pre>
-<p>Replace <code>&lt;방&gt;</code> with the test room name and <code>&lt;파일&gt;</code> with a UTF-8 file path. Remove the angle brackets and quote paths that contain spaces. Without PATH registration the commands start with <code>.\kakao.cmd</code>. Preview first with <code>--dry-run</code>, in a test room only. Only a person who has checked the room and file should type <code>--yes</code> to send.</p>
+아래 첫 줄은 미리보기, 둘째 줄은 실제 보내기입니다. 키트 폴더에서 실행하세요.
+--yes 는 보내기를 확인했다는 뜻이라, 사람이 직접 입력할 때만 붙이세요.
+.\kakao.cmd send --room "&lt;방&gt;" --file &lt;파일&gt; --dry-run --human
+.\kakao.cmd send --room "&lt;방&gt;" --file &lt;파일&gt; --human --yes</code></pre>
+<p>Replace <code>&lt;방&gt;</code> with the test room name and <code>&lt;파일&gt;</code> with a UTF-8 file path. Remove the angle brackets and quote paths that contain spaces. Whether or not PATH registration was done, both commands start with <code>.\kakao.cmd</code>, so run them in the kit folder. Preview first with <code>--dry-run</code>, in a test room only. Only a person who has checked the room and file should type <code>--yes</code> to send.</p>
 <p>Extra arguments print <code>사용법: kakao menu (뒤에 글자를 붙이지 마세요.)</code> (code 1). Without consent, <code>kakao menu</code> returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints <code>선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.</code> and returns 3.</p>
 <p>Missing consent or damaged settings leave the log untouched. Damaged settings stop the menu with code 3 without displaying a path. If output is redirected, the menu returns 7 (5 before consent) before displaying the first screen or waiting for a key. Declining a change also returns 1. The following prompts and notices appear as needed.</p>
 <pre><code class="language-text">방 이름을 정확히 입력하세요
