@@ -7,7 +7,7 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-18 | `v1.10.14`(병합 뒤 시험판 게시 예정). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 5개를 더해 선언된 시험 수는 1410개에서 1415개로 바뀌었습니다. |"
+        "| 2026-12-18 | `v1.10.14`(병합 뒤 시험판 게시 예정). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 8개를 더해 선언된 시험 수는 1410개에서 1418개로 바뀌었습니다. |"
       ]
     },
     {
@@ -98,7 +98,7 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-18 | `v1.10.14` (pre-release to be published after merge). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 5 tests were added, so the declared number of tests changed from 1410 to 1415. |"
+        "| 2026-12-18 | `v1.10.14` (pre-release to be published after merge). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 8 tests were added, so the declared number of tests changed from 1410 to 1418. |"
       ]
     },
     {
