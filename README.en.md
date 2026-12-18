@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but nobody has checked it yet by sending a real message with this command. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.en.md)) · 1410 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-18 · kit version 1.10.14 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1415 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **If this is your first time, follow these steps.** The full steps and what to do when you get stuck are in [Chapter 5](#quickstart).
 
@@ -91,7 +91,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.13
+카카오톡 키트 1.10.14
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -116,7 +116,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.10.13
+카카오톡 키트 1.10.14
 ```
 
 **Common problems** can be identified by the words on screen.
