@@ -700,25 +700,95 @@ Describe 'Bootstrap: 더블클릭 3종 이름 (1_처음한번_등록 · 2_메뉴
         $text | Should Not Match '설정[^\r\n]*그대로|그대로입니다'
     }
 
-    It 'the shipped documents (README, guide, docs) use the old names only in rename notices, the history, or dated records' {
-        $wholeFile = @('CHANGELOG', '14-changelog', 'spike-notes', 'superpowers')
-        $noticeWords = '이름이 바뀌|이름이 바뀐|이름이 바뀌었|옛 이름|예전 이름|name changed|renamed|old name|formerly|Old name'
-        $files = @(Get-ChildItem -LiteralPath $root -File -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { @('.md', '.html') -contains $_.Extension } |
-                Where-Object { $_.FullName -notmatch '[\\/](\.git|tests|tasks|artifacts)[\\/]' })
+    # 이름 검색 허용 목록(이 한 곳에서만 관리). 포함 판정이 아니라 정확 일치만 쓴다.
+    # (1) 이력·날짜 기록 파일: 저장소 상대 경로가 아래와 정확히 같을 때만 파일 전체를 건너뛴다. 사유: 옛 이름이 실제로 쓰이던 때의 변경 이력·조사 기록.
+    $historyFiles = @(
+        'CHANGELOG.md',
+        'CHANGELOG.en.md',
+        'docs/guide/ko/14-changelog.md',
+        'docs/guide/ko/14-changelog.html',
+        'docs/guide/en/14-changelog.md',
+        'docs/guide/en/14-changelog.html',
+        'docs/spike-notes.md',
+        'docs/superpowers/plans/2026-10-27-kakao-kit-plan.md',
+        'docs/superpowers/specs/2026-10-27-kakao-kit-design.md'
+    )
+    # (2) 안내 문장: '파일 상대 경로|줄 전체(앞뒤 공백 제거)' 쌍이 정확히 같을 때만 허용. 사유: 옛 이름도 열린다는 현행 안내와 옛 이름 파일 설명 표.
+    $allowedNoticeLines = @(
+        'README.en.html|<p>The old names (<code>설치.bat</code>, <code>시작.bat</code>, <code>되돌리기.bat</code>) still open. They first show a notice that the name changed and then open the new file for you.</p>',
+        'README.en.md|The old names (`설치.bat`, `시작.bat`, `되돌리기.bat`) still open. They first show a notice that the name changed and then open the new file for you.',
+        'README.html|<p>예전 이름(<code>설치.bat</code>·<code>시작.bat</code>·<code>되돌리기.bat</code>)도 그대로 열 수 있습니다. 열면 이름이 바뀌었다는 안내를 먼저 보여 주고 새 이름 파일을 대신 엽니다.</p>',
+        'README.md|예전 이름(`설치.bat`·`시작.bat`·`되돌리기.bat`)도 그대로 열 수 있습니다. 열면 이름이 바뀌었다는 안내를 먼저 보여 주고 새 이름 파일을 대신 엽니다.',
+        'docs/guide/en/06-run.html|<p>The file names changed. The old <code>설치.bat</code>, <code>시작.bat</code> and <code>되돌리기.bat</code> still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.</p>',
+        'docs/guide/en/06-run.md|The file names changed. The old `설치.bat`, `시작.bat` and `되돌리기.bat` still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.',
+        'docs/guide/en/13-files.html|├─ 설치.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.html|├─ 시작.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.html|├─ 되돌리기.bat                         old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.md|├─ 설치.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.md|├─ 시작.bat                           old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/en/13-files.md|├─ 되돌리기.bat                         old name: shows a notice that the name changed, then calls the new file',
+        'docs/guide/ko/06-run.html|<p>파일 이름이 바뀌었습니다. 예전 <code>설치.bat</code>·<code>시작.bat</code>·<code>되돌리기.bat</code> 도 그대로 열 수 있습니다. 열면 먼저 이름이 바뀌었다는 안내와 새 이름을 보여 주고, 새 이름 파일을 대신 엽니다. 앞으로는 새 이름 파일을 여세요. 새 이름 파일 셋은 열면 맨 위에 이 파일이 무엇을 하는지, 언제 쓰는지 한 줄로 알려 줍니다.</p>',
+        'docs/guide/ko/06-run.md|파일 이름이 바뀌었습니다. 예전 `설치.bat`·`시작.bat`·`되돌리기.bat` 도 그대로 열 수 있습니다. 열면 먼저 이름이 바뀌었다는 안내와 새 이름을 보여 주고, 새 이름 파일을 대신 엽니다. 앞으로는 새 이름 파일을 여세요. 새 이름 파일 셋은 열면 맨 위에 이 파일이 무엇을 하는지, 언제 쓰는지 한 줄로 알려 줍니다.',
+        'docs/guide/ko/13-files.html|├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.html|├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.html|├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.md|├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.md|├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름',
+        'docs/guide/ko/13-files.md|├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름'
+    )
+
+    function Find-OldNameViolations($Files, $HistoryFiles, $AllowedLines) {
         $bad = @()
-        foreach ($f in $files) {
-            $skip = $false
-            foreach ($w in $wholeFile) { if ($f.FullName -like ('*' + $w + '*')) { $skip = $true } }
-            if ($skip) { continue }
+        foreach ($f in $Files) {
+            if ($HistoryFiles -contains $f.Rel) { continue }
             $n = 0
-            foreach ($line in [System.IO.File]::ReadAllLines($f.FullName, [System.Text.Encoding]::UTF8)) {
+            foreach ($line in $f.Lines) {
                 $n++
-                if ($line -match '(설치|시작|되돌리기)\.bat' -and $line -notmatch $noticeWords) { $bad += ($f.Name + ':' + $n) }
+                if ($line -match '(설치|시작|되돌리기)\.bat') {
+                    if (-not ($AllowedLines -ccontains ($f.Rel + '|' + $line.Trim()))) { $bad += ($f.Rel + ':' + $n) }
+                }
             }
         }
-        ($bad -join ', ') | Should BeNullOrEmpty
+        return $bad
+    }
+
+    It 'the shipped documents use the old names only in the exact allowed notice lines and in the listed history files' {
+        $rootFull = (Resolve-Path -LiteralPath $root).Path.TrimEnd('\')
+        $files = @()
+        foreach ($f in (Get-ChildItem -LiteralPath $root -File -Recurse -ErrorAction SilentlyContinue | Where-Object { @('.md', '.html') -contains $_.Extension })) {
+            $rel = $f.FullName.Substring($rootFull.Length + 1).Replace('\', '/')
+            if ($rel -match '^(\.git|tests|tasks|artifacts)/') { continue }
+            $files += [pscustomobject]@{ Rel = $rel; Lines = [System.IO.File]::ReadAllLines($f.FullName, [System.Text.Encoding]::UTF8) }
+        }
         $files.Count | Should BeGreaterThan 10
+        foreach ($h in $historyFiles) { (@($files | Where-Object { $_.Rel -ceq $h }).Count) | Should Be 1 }
+        $bad = Find-OldNameViolations $files $historyFiles $allowedNoticeLines
+        ($bad -join ', ') | Should BeNullOrEmpty
+        # 허용 목록의 줄도 실제 파일에 모두 남아 있어야 한다(낡은 항목을 쌓아 두지 않는다).
+        foreach ($a in $allowedNoticeLines) {
+            $rel = $a.Substring(0, $a.IndexOf('|'))
+            $txt = $a.Substring($a.IndexOf('|') + 1)
+            $hit = @($files | Where-Object { $_.Rel -ceq $rel } | ForEach-Object { $_.Lines } | Where-Object { $_.Trim() -ceq $txt })
+            $hit.Count | Should BeGreaterThan 0
+        }
+    }
+
+    It 'the document name search catches a violating line even when a notice word is on the line, and a look-alike history path or an edited allowed line' {
+        $sample = $allowedNoticeLines[0]
+        $rel = $sample.Substring(0, $sample.IndexOf('|'))
+        $txt = $sample.Substring($sample.IndexOf('|') + 1)
+        $violation = [pscustomobject]@{ Rel = 'README.md'; Lines = @('예전 이름인 시작.bat 을 열어 주세요') }
+        (@(Find-OldNameViolations @($violation) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $lookAlike = [pscustomobject]@{ Rel = 'docs/guide/ko/CHANGELOG-copy.md'; Lines = @('시작.bat 을 열어 주세요') }
+        (@(Find-OldNameViolations @($lookAlike) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $edited = [pscustomobject]@{ Rel = $rel; Lines = @($txt + ' 예전 이름인 시작.bat 을 열어 주세요.') }
+        (@(Find-OldNameViolations @($edited) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $otherFile = [pscustomobject]@{ Rel = 'docs/other.md'; Lines = @($txt) }
+        (@(Find-OldNameViolations @($otherFile) $historyFiles $allowedNoticeLines)).Count | Should Be 1
+        $exact = [pscustomobject]@{ Rel = $rel; Lines = @('  ' + $txt + '  ') }
+        (@(Find-OldNameViolations @($exact) $historyFiles $allowedNoticeLines)).Count | Should Be 0
+        $hist = [pscustomobject]@{ Rel = $historyFiles[0]; Lines = @('시작.bat 이 있었다') }
+        (@(Find-OldNameViolations @($hist) $historyFiles $allowedNoticeLines)).Count | Should Be 0
     }
 
     It 'the old names appear only in the old name notice files, their notices and tests, and the history; everything else uses the new names' {
