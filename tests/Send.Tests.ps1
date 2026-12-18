@@ -885,6 +885,51 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         (Get-Process -Id $busy.ChildId -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
     }
 
+    It 'child read cleanup: after the child has started, every way out (normal, timeout, stream or wait exception, kill exception, no exit confirmed) ends in a checked child; a child that cannot be confirmed gone is the fixed state stuck, not timeout' {
+        $mk = {
+            param($S)
+            $std = New-Object psobject
+            $std | Add-Member -MemberType NoteProperty -Name S -Value $S
+            $std | Add-Member -MemberType ScriptMethod -Name ReadToEndAsync -Value { if ($this.S.StreamThrows) { throw 'stream failed' }; [System.Threading.Tasks.Task]::FromResult([string]$this.S.Out) }
+            $std | Add-Member -MemberType ScriptMethod -Name Close -Value { }
+            $o = New-Object psobject
+            $o | Add-Member -MemberType NoteProperty -Name S -Value $S
+            $o | Add-Member -MemberType NoteProperty -Name Id -Value 4242
+            $o | Add-Member -MemberType NoteProperty -Name ExitCode -Value 0
+            $o | Add-Member -MemberType NoteProperty -Name StandardInput -Value $std
+            $o | Add-Member -MemberType NoteProperty -Name StandardOutput -Value $std
+            $o | Add-Member -MemberType NoteProperty -Name StandardError -Value $std
+            $o | Add-Member -MemberType ScriptProperty -Name HasExited -Value { [bool]$this.S.Exited }
+            $o | Add-Member -MemberType ScriptMethod -Name Start -Value { if ($this.S.StartThrows) { throw 'start failed' }; $this.S.Started++; $this.S.Exited = [bool]$this.S.ExitsOnStart; $true }
+            $o | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($ms) if ($this.S.WaitThrows) { throw 'wait failed' }; [bool]$this.S.Exited }
+            $o | Add-Member -MemberType ScriptMethod -Name Kill -Value { $this.S.Kills++; if ($this.S.KillThrows) { throw 'kill failed' }; if (-not $this.S.KillNoEffect) { $this.S.Exited = $true } }
+            $o | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.S.Disposed++ }
+            $o
+        }
+        $cases = @(
+            @{ N = 'normal'; Exits = $true; Out = 'empty'; Want = 'ok'; Kills = 0 }
+            @{ N = 'timeout'; Exits = $false; Want = 'timeout'; Kills = 1 }
+            @{ N = 'stream'; Exits = $false; StreamThrows = $true; Want = 'error'; Kills = 1 }
+            @{ N = 'wait'; Exits = $false; WaitThrows = $true; Want = 'error'; Kills = 1 }
+            @{ N = 'killthrows'; Exits = $false; KillThrows = $true; Want = 'stuck'; Kills = 1 }
+            @{ N = 'noexit'; Exits = $false; KillNoEffect = $true; Want = 'stuck'; Kills = 1 }
+            @{ N = 'start'; Exits = $false; StartThrows = $true; Want = 'error'; Kills = 0 }
+        )
+        foreach ($c in $cases) {
+            $S = @{ Started = 0; Kills = 0; Disposed = 0; Exited = $false; ExitsOnStart = [bool]$c.Exits; Out = [string]$c.Out; StreamThrows = [bool]$c.StreamThrows; WaitThrows = [bool]$c.WaitThrows; KillThrows = [bool]$c.KillThrows; KillNoEffect = [bool]$c.KillNoEffect; StartThrows = [bool]$c.StartThrows }
+            $np = { param($psi) & $mk $S }.GetNewClosure()
+            $r = Invoke-SendObserveChild -ScriptText 'x' -TimeoutMs 50 -NewProcess $np
+            ('{0}:{1}' -f $c.N, $r.State) | Should Be ('{0}:{1}' -f $c.N, $c.Want)
+            ('{0}:kills={1}' -f $c.N, $S.Kills) | Should Be ('{0}:kills={1}' -f $c.N, $c.Kills)
+            if ($c.Want -ceq 'ok') { $r.Value | Should Be 'empty' }
+            # 시작된 자식은 stuck 이 아니면 끝난 것으로 확인됐고(잔류 0), 시작 못 했으면 정리할 것이 없다.
+            if ($c.N -cne 'start' -and $c.Want -cne 'stuck') { $S.Exited | Should Be $true }
+            if ($c.N -cne 'start') { $S.Disposed | Should Be 1 }
+        }
+        # stuck 은 고정 낱말로만 기록에 남고 판정은 바뀌지 않는다.
+        (Get-SendObserveWord -Kind 'stuck') | Should Be 'stuck'
+    }
+
     It 'child read: the real observe reader gives one fixed word (no window -> unknown, no UI contact), never any read text; the limit is much shorter than the key deadline' {
         (Read-InputBoxObserved -Hwnd 0 -TimeoutMs 20000) | Should Be 'unknown'
         $script:SendObserveMs | Should BeLessThan 5000
@@ -3234,7 +3279,7 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
 
     It 'input observation after a recycle: every read combination only fills the input= token; the decision (unknown, reason, keys, guidance) is the same as without it; no room name, text or read content in the line; fits in 240' {
         Use-TempHome {
-            $words = @('empty', 'draft', 'unknown', 'throw', 'timeout')
+            $words = @('empty', 'draft', 'unknown', 'throw', 'timeout', 'stuck')
             $i = 0
             foreach ($w2 in 'empty', 'unknown', 'throw') {
                 foreach ($w4 in $words) {

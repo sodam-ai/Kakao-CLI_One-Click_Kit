@@ -71,17 +71,23 @@ function Get-SendObserveWord {
     param($Kind)
     $list = @($Kind)
     if ($list.Count -ne 1 -or $list[0] -isnot [string]) { return 'unknown' }
-    foreach ($w in 'draft', 'empty', 'timeout') { if ([string]::Equals($list[0], $w, [System.StringComparison]::Ordinal)) { return $w } }
+    foreach ($w in 'draft', 'empty', 'timeout', 'stuck') { if ([string]::Equals($list[0], $w, [System.StringComparison]::Ordinal)) { return $w } }
     return 'unknown'
 }
 
-# 시간 상한이 있는 읽기(자식 PowerShell). 키트가 직접 띄운 자식 프로세스 하나에서 글(ScriptText)을 돌리고, TimeoutMs 안에 끝나지 않으면
-# 그 자식(내가 띄운 프로세스 객체, PID 확인)만 Kill 하고 timeout 을 돌려준다. 같은 프로세스 안 실행 공간과 달리 멈춘 호출이 남지 않는다.
-# 자식은 부르는 글이 시키는 읽기만 하고(키·클릭·포커스 없음), 표준 출력의 첫 줄만 돌려준다. State: ok(Value 에 첫 줄) / timeout / error.
+# 시간 상한이 있는 읽기(자식 PowerShell). 키트가 직접 띄운 자식 프로세스 하나에서 글(ScriptText)을 돌리고, TimeoutMs 안에 끝나지 않으면 timeout 을 돌려준다.
+# 자식이 시작된 뒤에는 어떤 길로 돌아가든(정상·시간 초과·스트림 예외) finally 에서 그 프로세스 객체(내가 시작한 것만)가 끝났는지 확인한다:
+# 살아 있으면 Kill 하고 최대 500ms 기다려 HasExited 를 다시 본다. Kill 이 던지거나 끝남을 확인하지 못하면 결과를 timeout 이 아닌 고정 상태 stuck 으로 돌려준다.
+# 자식은 부르는 글이 시키는 읽기만 하고(키·클릭·포커스 없음), 표준 출력의 첫 줄만 돌려준다. State: ok(Value 에 첫 줄) / timeout / error / stuck.
+# 걸리는 시간은 최대 TimeoutMs + 500ms 안팎이다(프로세스 시작 호출 자체는 제외). NewProcess 는 시험용으로 프로세스 객체를 대신 만드는 블록이다.
 function Invoke-SendObserveChild {
-    param([string]$ScriptText, [int]$TimeoutMs = 1000)
+    param([string]$ScriptText, [int]$TimeoutMs = 1000, [scriptblock]$NewProcess = $null)
     $ErrorActionPreference = 'Stop'
     $proc = $null
+    $started = $false
+    $state = 'error'
+    $value = $null
+    $childId = 0
     try {
         $exe = [System.IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell', 'v1.0', 'powershell.exe')
         $enc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($ScriptText))
@@ -93,28 +99,42 @@ function Invoke-SendObserveChild {
         $psi.RedirectStandardInput = $true
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
-        $proc = New-Object System.Diagnostics.Process
-        $proc.StartInfo = $psi
+        if ($null -ne $NewProcess) { $proc = & $NewProcess $psi } else { $proc = New-Object System.Diagnostics.Process; $proc.StartInfo = $psi }
         [void]$proc.Start()
-        $startedId = $proc.Id
+        $started = $true
+        $childId = [int]$proc.Id
         try { $proc.StandardInput.Close() } catch { }
         $outTask = $proc.StandardOutput.ReadToEndAsync()
-        $errTask = $proc.StandardError.ReadToEndAsync()
-        if (-not $proc.WaitForExit([Math]::Max(1, $TimeoutMs))) {
-            # 늦었다: 내가 띄운 그 프로세스(같은 PID)만 끝낸다. 끝낼 수 없어도 기다리지 않고 timeout 으로 돌아간다.
-            try { if ($proc.Id -eq $startedId -and -not $proc.HasExited) { $proc.Kill() } } catch { }
-            try { [void]$proc.WaitForExit(500) } catch { }
-            return [pscustomobject]@{ State = 'timeout'; Value = $null; ChildId = $startedId }
+        [void]$proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit([Math]::Max(1, $TimeoutMs))) { $state = 'timeout' }
+        else {
+            [void]$outTask.Wait(500)
+            $out = if ($outTask.IsCompleted) { [string]$outTask.Result } else { '' }
+            if ([int]$proc.ExitCode -ne 0) { $state = 'error' }
+            else {
+                $state = 'ok'
+                $value = [string](@($out -split "`r?`n") | Where-Object { $_ -ne '' } | Select-Object -First 1)
+            }
         }
-        [void]$outTask.Wait(500)
-        $out = if ($outTask.IsCompleted) { [string]$outTask.Result } else { '' }
-        $code = $proc.ExitCode
-        if ($code -ne 0) { return [pscustomobject]@{ State = 'error'; Value = $null; ChildId = $startedId } }
-        $first = (@($out -split "`r?`n") | Where-Object { $_ -ne '' } | Select-Object -First 1)
-        return [pscustomobject]@{ State = 'ok'; Value = [string]$first; ChildId = $startedId }
     }
-    catch { return [pscustomobject]@{ State = 'error'; Value = $null; ChildId = 0 } }
-    finally { if ($null -ne $proc) { try { $proc.Dispose() } catch { } } }
+    catch { $state = 'error'; $value = $null }
+    finally {
+        if ($started -and $null -ne $proc) {
+            # 시작한 자식은 어떤 길이든 끝났는지 확인한다. 살아 있으면 그 객체만 Kill 한다.
+            $gone = $false
+            try {
+                if (-not $proc.HasExited) {
+                    try { $proc.Kill() } catch { }
+                    try { [void]$proc.WaitForExit(500) } catch { }
+                }
+                $gone = [bool]$proc.HasExited
+            }
+            catch { $gone = $false }
+            if (-not $gone) { $state = 'stuck'; $value = $null }
+            try { $proc.Dispose() } catch { }
+        }
+    }
+    return [pscustomobject]@{ State = $state; Value = $value; ChildId = $childId }
 }
 
 # 입력란을 읽기만 해서 empty / draft / unknown / timeout 한 낱말로 돌려준다. 시간 상한(TimeoutMs) 안에 못 읽으면 timeout. 읽은 글은 돌려주지 않는다.
@@ -125,6 +145,7 @@ function Read-InputBoxObserved {
     $script = ". '$probe'; try { `$r = @(Get-KakaoInputState -Hwnd ([long]HWND)); if (`$r.Count -eq 1 -and `$r[0] -is [string] -and `$r[0] -ceq 'empty') { 'empty' } elseif (@(`$r | Where-Object { `$_ -is [string] -and `$_ -ceq 'draft' }).Count -gt 0) { 'draft' } else { 'unknown' } } catch { 'unknown' }".Replace('HWND', ([long]$Hwnd).ToString([System.Globalization.CultureInfo]::InvariantCulture))
     $r = Invoke-SendObserveChild -ScriptText $script -TimeoutMs $TimeoutMs
     if ($r.State -ceq 'timeout') { return 'timeout' }
+    if ($r.State -ceq 'stuck') { return 'stuck' }
     if ($r.State -ceq 'ok') { return (Get-SendObserveWord -Kind @($r.Value)) }
     return 'unknown'
 }
@@ -939,8 +960,8 @@ function New-SendResult {
         $detail = ' reason=' + ($Reason -replace '[^A-Za-z0-9_.-]', '?')
         if ($Reopened) { $detail += ' reopened=1'; if ($ReopenMs -ge 0) { $detail += (' reopenMs=' + $ReopenMs + ' end=ok') } }
         if ($VerifyState -cin 'true', 'false', 'threw') { $detail += ' verify=' + $VerifyState }
-        # 입력란 관찰: 고정 낱말 두 칸(empty|draft|unknown|timeout|-)만 통과시킨다. 읽은 글은 어디에도 없다.
-        if ($InputSeq -cmatch '^(empty|draft|unknown|timeout|-)/(empty|draft|unknown|timeout|-)$') { $detail += ' input=' + $InputSeq }
+        # 입력란 관찰: 고정 낱말 두 칸(empty|draft|unknown|timeout|stuck|-)만 통과시킨다. 읽은 글은 어디에도 없다.
+        if ($InputSeq -cmatch '^(empty|draft|unknown|timeout|stuck|-)/(empty|draft|unknown|timeout|stuck|-)$') { $detail += ' input=' + $InputSeq }
     }
     Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}{2}' -f $Status, $AttemptId, $detail)
     # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).
