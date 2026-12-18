@@ -77,7 +77,7 @@ function Get-SendObserveWord {
 
 # 시간 상한이 있는 읽기(자식 PowerShell). 키트가 직접 띄운 자식 프로세스 하나에서 글(ScriptText)을 돌리고, TimeoutMs 안에 끝나지 않으면 timeout 을 돌려준다.
 # 자식이 시작된 뒤에는 어떤 길로 돌아가든(정상·시간 초과·스트림 예외) finally 에서 그 프로세스 객체(내가 시작한 것만)가 끝났는지 확인한다:
-# 살아 있으면 Kill 하고 최대 500ms 기다려 HasExited 를 다시 본다. Kill 이 던지거나 끝남을 확인하지 못하면 결과를 timeout 이 아닌 고정 상태 stuck 으로 돌려준다.
+# 살아 있거나 HasExited 를 읽지 못하면 Kill 을 시도하고 최대 500ms 기다려 HasExited 를 다시 본다. 끝남을 확인하지 못하면(Kill 이 던지거나 HasExited 가 계속 던져도) 결과를 timeout 이 아닌 고정 상태 stuck 으로 돌려준다.
 # 자식은 부르는 글이 시키는 읽기만 하고(키·클릭·포커스 없음), 표준 출력의 첫 줄만 돌려준다. State: ok(Value 에 첫 줄) / timeout / error / stuck.
 # 걸리는 시간은 최대 TimeoutMs + 500ms 안팎이다(프로세스 시작 호출 자체는 제외). NewProcess 는 시험용으로 프로세스 객체를 대신 만드는 블록이다.
 function Invoke-SendObserveChild {
@@ -122,14 +122,14 @@ function Invoke-SendObserveChild {
         if ($started -and $null -ne $proc) {
             # 시작한 자식은 어떤 길이든 끝났는지 확인한다. 살아 있으면 그 객체만 Kill 한다.
             $gone = $false
-            try {
-                if (-not $proc.HasExited) {
-                    try { $proc.Kill() } catch { }
-                    try { [void]$proc.WaitForExit(500) } catch { }
-                }
-                $gone = [bool]$proc.HasExited
+            $alive = $true
+            try { $alive = -not [bool]$proc.HasExited } catch { $alive = $true }
+            if ($alive) {
+                # HasExited 를 읽지 못해도 끝났다고 믿지 않는다: 그 객체만 Kill 을 시도한 뒤 다시 확인한다.
+                try { $proc.Kill() } catch { }
+                try { [void]$proc.WaitForExit(500) } catch { }
             }
-            catch { $gone = $false }
+            try { $gone = [bool]$proc.HasExited } catch { $gone = $false }
             if (-not $gone) { $state = 'stuck'; $value = $null }
             try { $proc.Dispose() } catch { }
         }

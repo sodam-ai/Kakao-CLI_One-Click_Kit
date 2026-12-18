@@ -930,6 +930,58 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         (Get-SendObserveWord -Kind 'stuck') | Should Be 'stuck'
     }
 
+    It 'child read cleanup (reinforcement of existing behavior, also passes on the code before the fix): when HasExited cannot be read, Kill is still tried once; stuck only if its end cannot be confirmed (fake process object, no real child)' {
+        # 기존 동작의 보강 시험이다(수정 전 코드도 통과함, 회귀 방지 증거 아님): Windows PowerShell 5.1 은 던지는 속성(ScriptProperty 든 진짜 .NET 속성이든) 읽기를 예외 없이 값 없음으로 읽어 이전 코드도 Kill 을 한 번 시도했다. 진짜 .NET 속성이 던지는 가짜 클래스로 그 동작을 고정한다(실제 자식·카카오톡 0).
+        if (-not ('K109FakeChild' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Threading.Tasks;
+public class K109FakeStream {
+    public string Out = "";
+    public void Close() { }
+    public Task<string> ReadToEndAsync() { return Task.FromResult(Out); }
+}
+public class K109FakeChild {
+    public int Kills; public int Disposed; public int Reads;
+    public bool Exited; public bool ExitsOnStart; public bool ThrowAlways; public bool ThrowOnce;
+    public K109FakeStream StandardInput = new K109FakeStream();
+    public K109FakeStream StandardOutput = new K109FakeStream();
+    public K109FakeStream StandardError = new K109FakeStream();
+    public int Id { get { return 4243; } }
+    public int ExitCode { get { return 0; } }
+    public bool HasExited {
+        get {
+            Reads++;
+            if (ThrowAlways) { throw new InvalidOperationException("has failed"); }
+            if (ThrowOnce && Reads == 1) { throw new InvalidOperationException("has failed once"); }
+            return Exited;
+        }
+    }
+    public bool Start() { Exited = ExitsOnStart; return true; }
+    public bool WaitForExit(int ms) { return Exited; }
+    public void Kill() { Kills++; Exited = true; }
+    public void Dispose() { Disposed++; }
+}
+'@
+        }
+        $cases = @(
+            @{ N = 'always-throws'; Exits = $false; Always = $true; Want = 'stuck'; Kills = 1 }
+            @{ N = 'first-throws-timeout'; Exits = $false; Once = $true; Want = 'timeout'; Kills = 1 }
+            @{ N = 'first-throws-normal'; Exits = $true; Once = $true; Out = 'empty'; Want = 'ok'; Kills = 1 }
+        )
+        foreach ($c in $cases) {
+            $f = New-Object K109FakeChild
+            $f.ExitsOnStart = [bool]$c.Exits; $f.ThrowAlways = [bool]$c.Always; $f.ThrowOnce = [bool]$c.Once
+            $f.StandardOutput.Out = [string]$c.Out
+            $np = { param($psi) $f }.GetNewClosure()
+            $r = Invoke-SendObserveChild -ScriptText 'x' -TimeoutMs 50 -NewProcess $np
+            ('{0}:{1}' -f $c.N, $r.State) | Should Be ('{0}:{1}' -f $c.N, $c.Want)
+            ('{0}:kills={1}' -f $c.N, $f.Kills) | Should Be ('{0}:kills={1}' -f $c.N, $c.Kills)
+            $f.Disposed | Should Be 1
+            if ($c.Want -ceq 'stuck') { $r.Value | Should BeNullOrEmpty }
+        }
+    }
+
     It 'child read: the real observe reader gives one fixed word (no window -> unknown, no UI contact), never any read text; the limit is much shorter than the key deadline' {
         (Read-InputBoxObserved -Hwnd 0 -TimeoutMs 20000) | Should Be 'unknown'
         $script:SendObserveMs | Should BeLessThan 5000
