@@ -10,6 +10,30 @@
 $script:KitConsentReadMaxBytes = 65536
 $script:KitConsentReadMaxPathChars = 200
 
+# 열린 스트림 하나(읽기 전용·공유 허용)에서 최대 MaxBytes+1 바이트만 읽는다. MaxBytes 를 넘는 내용이면 $null(끝까지 읽지 않는다). 글자 변환은 BOM 을 알아본다.
+function Read-KitBoundedText {
+    param([string]$Path, [int]$MaxBytes)
+    $stream = $null
+    try {
+        $share = [System.IO.FileShare]([int][System.IO.FileShare]::ReadWrite -bor [int][System.IO.FileShare]::Delete)
+        $stream = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
+        $limit = $MaxBytes + 1
+        $buffer = New-Object 'byte[]' $limit
+        $total = 0
+        while ($total -lt $limit) {
+            $n = $stream.Read($buffer, $total, $limit - $total)
+            if ($n -le 0) { break }
+            $total += $n
+        }
+        if ($total -gt $MaxBytes) { return $null }
+        $ms = New-Object System.IO.MemoryStream($buffer, 0, $total)
+        $reader = New-Object System.IO.StreamReader($ms, (New-Object System.Text.UTF8Encoding($false)), $true)
+        return $reader.ReadToEnd()
+    }
+    catch { return $null }
+    finally { if ($null -ne $stream) { $stream.Dispose() } }
+}
+
 # 사용 동의 읽기 판정: accepted(동의함) / notAccepted(정상 미동의) / invalid(판독 불가). 읽기만 하고 오류를 밖으로 던지지 않는다.
 # notAccepted 는 "파일이 없음이 확정"일 때(없는 파일·없는 폴더 오류가 분명히 났을 때)나, 읽혔고 consentAcceptedAt 이 없음·null 일 때만이다.
 # 접근 거부·경로 오류·원격(네트워크) 폴더·상위 폴더 링크·큰 파일·손상·객체 아님·날짜가 아닌 값·서식이 다른 날짜는 모두 invalid 다(File.Exists 는 접근 오류도 false 라 쓰지 않는다).
@@ -34,9 +58,11 @@ function Get-KitConsentReadState {
             if (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return 'invalid' }
             if ($part -ceq $file -and ($attr -band [System.IO.FileAttributes]::Directory) -ne 0) { return 'invalid' }
         }
+        # 길이 확인은 보조일 뿐이다(확인과 읽기 사이에 파일이 바뀔 수 있다). 실제 한도는 읽는 양이다.
         $info = New-Object System.IO.FileInfo($file)
         if ($info.Length -gt $script:KitConsentReadMaxBytes) { return 'invalid' }
-        $text = [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false)))
+        $text = Read-KitBoundedText -Path $file -MaxBytes $script:KitConsentReadMaxBytes
+        if ($null -eq $text) { return 'invalid' }
         $cfg = $text | ConvertFrom-Json
         if ($null -eq $cfg -or $cfg.GetType().FullName -ne 'System.Management.Automation.PSCustomObject') { return 'invalid' }
         $prop = $cfg.PSObject.Properties['consentAcceptedAt']

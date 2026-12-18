@@ -122,6 +122,34 @@ Describe 'Get-KitConsentReadState (read-only, three ways)' {
         }
     }
 
+    It 'the size limit is on the amount actually read: 65537 bytes is refused even when the length pre-check is bypassed (a swap during the read), exactly 65536 passes' {
+        Use-TempHome {
+            $p = Get-KitPaths
+            New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
+            $limit = $script:KitConsentReadMaxBytes
+            $head = '{"consentAcceptedAt":"2026-11-20T09:00:00","pad":"'
+            $tail = '"}'
+            # 정확히 64KiB(65536바이트)
+            [System.IO.File]::WriteAllText($p.ConfigFile, ($head + ('a' * ($limit - $head.Length - $tail.Length)) + $tail), $script:Utf8)
+            (New-Object System.IO.FileInfo($p.ConfigFile)).Length | Should Be $limit
+            Read-KitBoundedText -Path $p.ConfigFile -MaxBytes $limit | Should Not Be $null
+            Get-KitConsentReadState | Should BeExactly 'accepted'
+            # 65537바이트: 길이 사전 확인을 거치지 않는 읽기 함수가 직접 거절한다
+            [System.IO.File]::WriteAllText($p.ConfigFile, ($head + ('a' * ($limit + 1 - $head.Length - $tail.Length)) + $tail), $script:Utf8)
+            (New-Object System.IO.FileInfo($p.ConfigFile)).Length | Should Be ($limit + 1)
+            Read-KitBoundedText -Path $p.ConfigFile -MaxBytes $limit | Should Be $null
+            # 훨씬 큰 파일도 한도+1 바이트까지만 읽고 거절한다
+            [System.IO.File]::WriteAllText($p.ConfigFile, ($head + ('a' * ($limit * 4)) + $tail), $script:Utf8)
+            Read-KitBoundedText -Path $p.ConfigFile -MaxBytes $limit | Should Be $null
+            Get-KitConsentReadState | Should BeExactly 'invalid'
+            # BOM 이 있는 정상 파일은 그대로 읽힌다
+            [System.IO.File]::WriteAllText($p.ConfigFile, '{"consentAcceptedAt":"2026-11-20T09:00:00"}', (New-Object System.Text.UTF8Encoding($true)))
+            Get-KitConsentReadState | Should BeExactly 'accepted'
+        }
+        $src = [System.IO.File]::ReadAllText((Join-Path $script:LibDirPath 'IntroStatus.ps1'), $script:Utf8)
+        $src | Should Not Match 'ReadAllText'
+    }
+
     It 'reads only: the file list is identical before and after' {
         Use-TempHome {
             Set-TestConsent
