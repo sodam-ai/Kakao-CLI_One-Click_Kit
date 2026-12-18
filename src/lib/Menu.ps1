@@ -8,6 +8,13 @@ $script:MenuLayout = @{
     rooms = @(@{ Title = 'menu.group.view'; Keys = '1' }, @{ Title = 'menu.group.change'; Keys = '234' }, @{ Title = 'menu.group.other'; Keys = '0' })
 }
 
+# 설명이 시작하는 칸을 화면마다 같게 맞추는 고정 표: 이름 뒤에 넣을 공백 수(이름 폭은 한글 2칸·영문 1칸으로 미리 셈). 실행 중에는 폭을 재지 않는다.
+$script:MenuPad = @{
+    main  = @{ '1' = 5; '2' = 9; '3' = 9; '4' = 0; '5' = 8; '6' = 14; '7' = 11 }
+    more  = @{ '1' = 11; '2' = 7; '3' = 14; '4' = 0; '5' = 16; '6' = 11 }
+    rooms = @{ '1' = 4; '2' = 11; '3' = 0; '4' = 6 }
+}
+
 function Format-MenuScreen([string]$Page) {
     $bar = '=' * 62
     $lines = @($bar, (Get-Msg -Key "menu.screen.$Page"), $bar)
@@ -15,7 +22,7 @@ function Format-MenuScreen([string]$Page) {
         $lines += (Get-Msg -Key $group.Title)
         foreach ($key in $group.Keys.ToCharArray()) {
             $text = "   $key. " + (Get-Msg -Key "menu.$Page.$key")
-            if ($key -ne '0') { $text += ' : ' + (Get-Msg -Key "menu.$Page.$key.d") }
+            if ($key -ne '0') { $text += (' ' * [int]$script:MenuPad[$Page][[string]$key]) + ' : ' + (Get-Msg -Key "menu.$Page.$key.d") }
             $lines += $text
         }
     }

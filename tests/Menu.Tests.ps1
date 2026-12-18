@@ -37,6 +37,24 @@ function Get-TestDisplayWidth([string]$Text) {
     return $w
 }
 
+# 실제로 그려진 화면에서 '묶음 제목 아래의 번호 목록'과 설명 시작 칸(폭 기준)을 읽는다. 시험 전용.
+function Get-TestScreenGroups([string]$Screen) {
+    $groups = New-Object System.Collections.ArrayList
+    foreach ($line in ($Screen -split '\r?\n')) {
+        if ($line -match '^\[(.+)\]$') { [void]$groups.Add(@{ Title = $Matches[1]; Keys = '' ; Cols = @() }) }
+        elseif ($line -match '^   ([0-9])\. ') {
+            $g = $groups[$groups.Count - 1]
+            $g.Keys = if ($g.Keys) { $g.Keys + ',' + $Matches[1] } else { $Matches[1] }
+            $at = $line.IndexOf(' : ')
+            if ($at -ge 0) { $g.Cols += (Get-TestDisplayWidth $line.Substring(0, $at)) }
+        }
+    }
+    return $groups
+}
+function Get-TestScreenGroupText([string]$Screen) {
+    return ((Get-TestScreenGroups $Screen | ForEach-Object { $_.Title + ':' + $_.Keys }) -join '|')
+}
+
 Describe '번호 메뉴 표시와 선택' {
     It '첫 화면은 한 문자열로 네 묶음과 모든 번호(0 포함)를 정확히 한 번씩, 이름과 한 줄 설명으로 표시한다' {
         $screen = Show-MainMenu
@@ -45,11 +63,11 @@ Describe '번호 메뉴 표시와 선택' {
         $screen | Should Not Match '선택만|로그인됨|검증됨'
         $titles = @([regex]::Matches($screen, '(?m)^\[(.+)\]\r?$') | ForEach-Object { $_.Groups[1].Value })
         ($titles -join ',') | Should Be '자주 쓰는 일,설정·점검,조심해서 쓰는 일,그 밖'
-        $items = @([regex]::Matches($screen, '(?m)^   ([0-9])\. (.+?)( : (.+))?\r?$'))
+        $items = @([regex]::Matches($screen, '(?m)^   ([0-9])\. (.+?) *( : (.+))?\r?$'))
         (($items | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should Be '2,3,4,5,6,1,7,0'
         (($items | ForEach-Object { $_.Groups[2].Value }) -join ',') | Should Be '대화 읽기,대화 검색,대화를 파일로 저장,내 방 관리,점검,메시지 보내기,더 보기,종료'
         foreach ($item in ($items | Where-Object { $_.Groups[1].Value -ne '0' })) { $item.Groups[4].Value.Length | Should BeGreaterThan 0 }
-        $screen | Should Match '(?m)^   1\. 메시지 보내기 : 보내지 않고 명령 입력법만 안내합니다\r?$'
+        $screen | Should Match '(?m)^   1\. 메시지 보내기 +: 보내지 않고 명령 입력법만 안내합니다\r?$'
         $screen | Should Match '숫자 하나를 누르세요. Enter는 필요 없습니다.'
     }
 
@@ -57,14 +75,29 @@ Describe '번호 메뉴 표시와 선택' {
         $more = Show-MoreMenu
         ($more -is [string]) | Should Be $true
         $more | Should Match '카카오톡 키트 > 더 보기 \(0 = 뒤로, 첫 화면에서 0 = 종료\)'
-        $mi = @([regex]::Matches($more, '(?m)^   ([0-9])\. (.+?)( : (.+))?\r?$'))
+        $mi = @([regex]::Matches($more, '(?m)^   ([0-9])\. (.+?) *( : (.+))?\r?$'))
         (($mi | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should Be '1,2,3,4,6,5,0'
         (($mi | ForEach-Object { $_.Groups[2].Value }) -join ',') | Should Be '버전 확인,업데이트 안내,도움말,카카오톡 로그인 안내,등록 상태,제거,뒤로'
         $rooms = Format-MenuScreen 'rooms'
         $rooms | Should Match '카카오톡 키트 > 내 방 관리 \(0 = 뒤로, 첫 화면에서 0 = 종료\)'
-        $ri = @([regex]::Matches($rooms, '(?m)^   ([0-9])\. (.+?)( : (.+))?\r?$'))
+        $ri = @([regex]::Matches($rooms, '(?m)^   ([0-9])\. (.+?) *( : (.+))?\r?$'))
         (($ri | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should Be '1,2,3,4,0'
         (($ri | ForEach-Object { $_.Groups[2].Value }) -join ',') | Should Be '허용 목록 보기,방 추가,허용 목록에서 삭제,방 권한 변경,뒤로'
+    }
+
+    It '세 화면의 묶음 제목과 항목 소속(어느 묶음 아래 어떤 번호)이 실제 출력에서 정해진 대로이고, 묶음 제목이 빠지거나 경계가 달라지면 실패한다' {
+        Get-TestScreenGroupText (Format-MenuScreen 'main') | Should BeExactly '자주 쓰는 일:2,3,4|설정·점검:5,6|조심해서 쓰는 일:1|그 밖:7,0'
+        Get-TestScreenGroupText (Format-MenuScreen 'more') | Should BeExactly '알아보기:1,2,3|연결·등록:4,6|조심해서 쓰는 일:5|그 밖:0'
+        Get-TestScreenGroupText (Format-MenuScreen 'rooms') | Should BeExactly '보기:1|바꾸기:2,3,4|그 밖:0'
+    }
+
+    It '설명은 화면마다 같은 칸에서 시작한다 (한글 2칸 기준, 모든 항목)' {
+        foreach ($page in 'main', 'more', 'rooms') {
+            $cols = @(Get-TestScreenGroups (Format-MenuScreen $page) | ForEach-Object { $_.Cols } | Select-Object -Unique)
+            $cols.Count | Should Be 1
+        }
+        # 알려 준 이름 폭이 가장 긴 항목 바로 뒤에서 설명이 시작한다(앞쪽 칸이 헛되이 넓지 않다).
+        @(Get-TestScreenGroups (Format-MenuScreen 'main') | ForEach-Object { $_.Cols } | Select-Object -Unique)[0] | Should Be 24
     }
 
     It '표시 순서는 키 순서($script:MenuKeys)를 바꾸지 않고, 화면의 번호 집합과 키가 같으며 중복이 없다' {
