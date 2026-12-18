@@ -312,8 +312,9 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
     # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(2_메뉴열기.bat, 앞으로의 메뉴)가 속는다.
     # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 2_메뉴열기.bat 만 진짜로 실행한다.
     # 변수는 자식 프로세스에만 넣는다(시험 프로세스의 환경은 건드리지 않는다).
-    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0', [string]$ConsentCode = '0', [string]$StubLine = '') {
-        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
+    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0', [string]$ConsentCode = '0', [string]$StubLine = '', [string]$FolderName = '', [string]$StartDir = '') {
+        $base = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
+        $dir = if ($FolderName) { Join-Path $base $FolderName } else { $base }
         try {
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
@@ -329,6 +330,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             $psi.RedirectStandardError = $true
             $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
             $psi.CreateNoWindow = $true
+            if ($StartDir) { New-Item -ItemType Directory -Path $StartDir -Force | Out-Null; $psi.WorkingDirectory = $StartDir }
             $psi.EnvironmentVariables['KK_STUB_CODE'] = $Code
             $psi.EnvironmentVariables['KK_MENU_CODE'] = $MenuCode
             $psi.EnvironmentVariables['KK_CONSENT_CODE'] = $ConsentCode
@@ -341,7 +343,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             $out = $proc.StandardOutput.ReadToEnd()
             return @{ TimedOut = (-not $done); ExitCode = $proc.ExitCode; Out = $out }
         }
-        finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+        finally { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It 'control: kakao.cmd passes exit code 1 through when no errorlevel variable exists (proves the stub setup works)' {
@@ -545,7 +547,8 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         $r.Out.IndexOf('stub=path,add,--human') | Should BeGreaterThan $i3
         $r.Out | Should Match '동의가 없으면 등록과 전송이 막혀'
         $r.Out | Should Match '동의는 이 PC 에 저장되었습니다. 이후 등록을 취소하거나 마치지 못해도 동의는 남습니다'
-        $r.Out | Should Match '다음 할 일: 새 명령 창을 연 뒤 2_메뉴열기.bat'
+        $r.Out | Should Match '다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요'
+        $r.Out | Should Not Match '새 명령 창|새 창|전역 kakao|\.\\kakao\.cmd 로 입력'
         ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
         $r.Out | Should Not Match '완료되지 않았습니다'
         $r.Out | Should Not Match '(?<!\.\\)kakao (consent|path|status|rooms|menu)\b[^\r\n]*--human'
@@ -565,6 +568,30 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
                 $r.Out | Should Not Match '실행하지 못했습니다'
                 $r.Out | Should Match '아무 키나 누르면 닫힙니다'
             }
+        }
+    }
+    It '1_처음한번_등록.bat 은 폴더 이름에 ^ & % ! 한글이 있고 시작 작업 폴더가 달라도 직접 실행해 같은 호출 순서와 종료 코드를 지킨다' {
+        foreach ($name in 'A^B', 'A%20B', 'A&B', 'A!B', '한글 (복사본) 1') {
+            $start = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-b3start-' + [guid]::NewGuid().ToString('N'))
+            try {
+                $ok = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' '' '0' '0' '' $name $start
+                $ok.TimedOut | Should Be $false
+                $ok.ExitCode | Should Be 0
+                ([regex]::Matches($ok.Out, 'stub=')).Count | Should Be 2
+                $ok.Out.IndexOf('stub=consent,--human') | Should BeGreaterThan -1
+                $ok.Out.IndexOf('stub=consent,--human') | Should BeLessThan $ok.Out.IndexOf('stub=path,add,--human')
+                $ok.Out | Should Match '다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요'
+                $bad = Invoke-WrapperWithStub '1_처음한번_등록.bat' '4' '0' '0' '0' 'ENGINE-GUIDE-MARKER' $name $start
+                $bad.ExitCode | Should Be 4
+                ([regex]::Matches($bad.Out, 'stub=')).Count | Should Be 2
+                $bad.Out | Should Match '동의는 저장됐고 등록 단계가 완료되지 않았습니다'
+                $bad.Out | Should Not Match '다음 할 일'
+                $no = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' '' '0' '7' '' $name $start
+                $no.ExitCode | Should Be 7
+                ([regex]::Matches($no.Out, 'stub=')).Count | Should Be 1
+                $no.Out | Should Not Match 'stub=path'
+            }
+            finally { Remove-Item -LiteralPath $start -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
     It '1_처음한번_등록.bat 은 kakao.cmd 가 없으면 아무것도 부르지 않고 종료 3 으로 끝나며 단계 안내는 [1/3] 까지만 나온다' {

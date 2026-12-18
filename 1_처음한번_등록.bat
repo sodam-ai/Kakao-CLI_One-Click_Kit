@@ -33,14 +33,14 @@ if not "%kitExit%"=="0" goto :declined
 echo.
 echo   확인 끝: 동의는 이 PC 에 저장되었습니다. 이후 등록을 취소하거나 마치지 못해도 동의는 남습니다. 다음은 [3/3] 입니다.
 echo.
-echo   [3/3] 전역 등록: 새 명령 창에서 kakao 만 입력해도 실행되게 PATH 에 이 폴더를 한 줄 더합니다. 아래 안내에 따라 직접 입력하세요.
+echo   [3/3] 전역 등록: 이 폴더를 내 계정의 PATH 에 한 줄 더하는 단계입니다. 아래 안내에 따라 직접 입력하세요.
 echo.
 call .\kakao.cmd path add --human
 set "kitExit=%errorlevel%"
 popd
 if not "%kitExit%"=="0" goto :addIncomplete
 echo.
-echo   확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 새 명령 창을 연 뒤 2_메뉴열기.bat 을 여세요. 지금 이 창에서는 .\kakao.cmd 로 입력하세요.
+echo   확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
 goto :done
 
 :addIncomplete
