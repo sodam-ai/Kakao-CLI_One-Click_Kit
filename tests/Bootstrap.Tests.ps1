@@ -92,7 +92,7 @@ Describe 'Bootstrap: 한글 문구와 경로' {
 
     It 'Get-KitVersion is pinned to 1.10.16 here: the only test that writes the number (all other tests derive it)' {
         Get-KitVersion | Should BeExactly '1.10.16'
-        (Get-KitVersionPattern) | Should BeExactly '1\.10\.15'
+        (Get-KitVersionPattern) | Should BeExactly '1\.10\.16'
     }
 
     It 'Get-Msg throws for an unknown key' {
