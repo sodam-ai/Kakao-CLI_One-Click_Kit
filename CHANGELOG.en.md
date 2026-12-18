@@ -26,7 +26,7 @@ The guides (Korean and English) were split into one file per chapter, and the En
 
 **2026-12-18 · same number (1.10.13) · history-row tests**
 
-Only the tests were strengthened. The code and the kit version are unchanged, and the declared number of tests changed from 1410 to 1413 (3 tests were added).
+Only the tests were strengthened. The code and the kit version are unchanged, and the declared number of tests changed from 1410 to 1414 (4 tests were added).
 - **History-row rule:** A new row of the Chapter 14 history table goes at the very top of the table, directly below the header and separator lines. Rows that were already approved must stay word for word, in order, toward the end of the table, and the Korean and English guides must have the same number of rows.
 
 ### What is in this number
