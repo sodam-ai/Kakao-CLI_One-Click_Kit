@@ -885,6 +885,43 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         $progress.KeysSent | Should Be $true
     }
 
+    It 'bounded read: a read that finishes returns its value; a slow or never-ending read is given up on at the limit (timeout) without waiting; an error is reported as error' {
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $ok = Invoke-SendBoundedRead -ScriptText 'param($a) "v:$a"' -ArgumentList @('x') -TimeoutMs 5000
+        $ok.State | Should Be 'ok'
+        (@($ok.Value)[0]) | Should Be 'v:x'
+        $sw.Restart()
+        $slow = Invoke-SendBoundedRead -ScriptText 'Start-Sleep -Seconds 60' -TimeoutMs 300
+        $slow.State | Should Be 'timeout'
+        $sw.ElapsedMilliseconds | Should BeLessThan 5000
+        $sw.Restart()
+        $never = Invoke-SendBoundedRead -ScriptText 'while ($true) { [System.Threading.Thread]::Sleep(200) }' -TimeoutMs 300
+        $never.State | Should Be 'timeout'
+        $sw.ElapsedMilliseconds | Should BeLessThan 5000
+        (Invoke-SendBoundedRead -ScriptText 'throw "read failed"' -TimeoutMs 5000).State | Should Be 'error'
+    }
+
+    It 'bounded read: the real observe reader runs the input probe in its own runspace and gives one word (no window -> unknown, no UI contact); the limit is much shorter than the key deadline' {
+        (Read-InputBoxObserved -Hwnd 0 -TimeoutMs 5000) | Should Be 'unknown'
+        $script:SendObserveMs | Should BeLessThan 5000
+        $script:SendObserveMs | Should BeGreaterThan 0
+        (Get-DefaultSendProvider).ContainsKey('ReadInputObserve') | Should Be $true
+    }
+
+    It 'bounded read: a worker that is still stuck when the limit passes does not keep the process alive (the process exits promptly)' {
+        $body = (Get-Command Invoke-SendBoundedRead).ScriptBlock.ToString()
+        $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('kk_bound_' + [guid]::NewGuid().ToString('N') + '.ps1')
+        $code = 'function Invoke-SendBoundedRead {' + $body + '}' + "`r`n" + '$r = Invoke-SendBoundedRead -ScriptText ''while ($true) { [System.Threading.Thread]::Sleep(200) }'' -TimeoutMs 300' + "`r`n" + 'if ($r.State -ceq ''timeout'') { exit 7 } else { exit 1 }'
+        [System.IO.File]::WriteAllText($tmp, $code, (New-Object System.Text.UTF8Encoding($true)))
+        try {
+            $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp) -WindowStyle Hidden -PassThru
+            $exited = $proc.WaitForExit(20000)
+            $exited | Should Be $true
+            $proc.ExitCode | Should Be 7
+        }
+        finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
+
     It 'real provider: still waits before restoring when Enter fails after Ctrl+V went out, and says keys were sent' {
         $script:ev = New-Object System.Collections.ArrayList
         function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) [void]$script:ev.Add('set:' + $Text); try { & $Action } finally { [void]$script:ev.Add('restore') } }
@@ -2836,7 +2873,7 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
             $o = Invoke-RecycleSend $f
             $o.Error | Should BeNullOrEmpty
             $o.Result.Status | Should Be 'unknown'
-            Get-RecycleSeq $f | Should Be 'Open:테스트방:human | ReadInput | Confirm:테스트방 | Baseline:테스트방 | Close:20 | Open:테스트방:human | ReadInput | Confirm:테스트방 | Focus:30:테스트방 | ReadInput | KeyTimer | PasteEnter:30:테스트방 | ReadInput | Verify | Close:30'
+            Get-RecycleSeq $f | Should Be 'Open:테스트방:human | ReadInput | Confirm:테스트방 | Baseline:테스트방 | Close:20 | Open:테스트방:human | ReadInput | Confirm:테스트방 | Focus:30:테스트방 | ReadInput | KeyTimer | PasteEnter:30:테스트방 | Verify | Close:30'
         }
     }
 
@@ -3225,7 +3262,7 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
 
     It 'input observation after a recycle: every read combination only fills the input= token; the decision (unknown, reason, keys, guidance) is the same as without it; no room name, text or read content in the line; fits in 240' {
         Use-TempHome {
-            $words = @('empty', 'draft', 'unknown', 'throw')
+            $words = @('empty', 'draft', 'unknown', 'throw', 'timeout')
             $i = 0
             foreach ($w2 in 'empty', 'unknown', 'throw') {
                 foreach ($w3 in $words) {
@@ -3235,17 +3272,24 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
                         $f.Now = $f.Now.AddSeconds(300 * $i)
                         # 읽기 순서: 재열기 전(S1a)·재열기 뒤(S1b)·붙여넣기 직전(S2)·Ctrl+V 직후(S3, 붙여넣기 안)·Enter 뒤(S4). S2 가 empty 가 아니면 앞의 둘도 empty 로 두지 않는다(전후 근거 규칙).
                         $pre = if ($w2 -ceq 'empty') { 'empty' } else { 'unknown' }
-                        $q = @{ Q = @($pre, $pre, $w2, $w3, $w4); At = 0 }
+                        $q = @{ Q = @($pre, $pre, $w2); At = 0; Obs = @($w3, $w4); ObsAt = 0 }
                         $f.Provider.ReadInputState = { param($hwnd, $title)
                             [void]$f.Calls.Add('ReadInput')
                             $v = $q.Q[[Math]::Min($q.At, $q.Q.Count - 1)]
                             $q.At++
                             if ($v -ceq 'throw') { throw 'read failed' }
                             return $v }.GetNewClosure()
+                        # 관찰 읽기(S3·S4): 시간 상한이 있는 제공자 흉내. timeout 은 상한을 넘겨 포기한 경우다.
+                        $f.Provider.ReadInputObserve = { param($hwnd, $ms)
+                            [void]$f.Calls.Add('Observe')
+                            $v = $q.Obs[[Math]::Min($q.ObsAt, 1)]
+                            $q.ObsAt++
+                            if ($v -ceq 'throw') { throw 'read failed' }
+                            return $v }.GetNewClosure()
                         $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress)
                             [void]$f.Bodies.Add($text); [void]$f.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title))
                             $progress.KeysSent = $true
-                            if ($progress.ContainsKey('ReadInput')) { try { $v = @(& $progress['ReadInput'] $hwnd $title); $progress['MidInput'] = if ($v.Count -eq 1 -and $v[0] -is [string] -and ($v[0] -ceq 'draft' -or $v[0] -ceq 'empty')) { [string]$v[0] } else { 'unknown' } } catch { $progress['MidInput'] = 'unknown' } } }.GetNewClosure()
+                            if ($progress.ContainsKey('ReadInput')) { try { $v = @(& $progress['ReadInput'] $hwnd 300); $progress['MidInput'] = if ($v.Count -eq 1 -and $v[0] -is [string] -and ($v[0] -ceq 'draft' -or $v[0] -ceq 'empty' -or $v[0] -ceq 'timeout')) { [string]$v[0] } else { 'unknown' } } catch { $progress['MidInput'] = 'unknown' } } }.GetNewClosure()
                         $o = Invoke-RecycleSend $f
                         $o.Error | Should BeNullOrEmpty
                         $o.Result.Status | Should Be 'unknown'
@@ -3268,17 +3312,18 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
         Use-TempHome {
             $f = New-RecycleFake
             $f.PasteThrows = $true
-            $q = @{ Q = @('empty', 'empty', 'empty', 'draft', 'draft'); At = 0 }
+            $q = @{ Q = @('empty', 'empty', 'empty'); At = 0; ObsAt = 0 }
             $f.Provider.ReadInputState = { param($hwnd, $title) [void]$f.Calls.Add('ReadInput'); $v = $q.Q[[Math]::Min($q.At, $q.Q.Count - 1)]; $q.At++; $v }.GetNewClosure()
+            $f.Provider.ReadInputObserve = { param($hwnd, $ms) [void]$f.Calls.Add('Observe'); $q.ObsAt++; 'draft' }.GetNewClosure()
             $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress)
                 [void]$f.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title)); $progress.KeysSent = $true
-                if ($progress.ContainsKey('ReadInput')) { $progress['MidInput'] = [string]@(& $progress['ReadInput'] $hwnd $title)[0] }
+                if ($progress.ContainsKey('ReadInput')) { $progress['MidInput'] = [string]@(& $progress['ReadInput'] $hwnd 300)[0] }
                 throw 'paste interrupted' }.GetNewClosure()
             $o = Invoke-RecycleSend $f
             $o.Error | Should BeNullOrEmpty
             $o.Result.Reason | Should Be 'inputInterrupted'
             $result = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
-            $result | Should Match '^unknown id=\S+ reason=inputInterrupted reopened=1 reopenMs=\d+ end=ok input=empty/draft/draft$'
+            $result | Should Match '^unknown id=\S+ reason=inputInterrupted reopened=1 reopenMs=\d+ end=ok input=empty/draft/-$'
             $f2 = New-RecycleFake -Popup $false
             $f2.Now = $f2.Now.AddSeconds(900)
             $f2.Verify = $false
@@ -3286,6 +3331,38 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
             @($f2.Calls | Where-Object { $_ -eq 'ReadInput' }).Count | Should Be 2
             $line = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
             $line | Should Not Match 'input='
+            # Enter 가 막히거나 중단된 때는 Enter 뒤 읽기(S4)를 하지 않는다: 관찰 읽기는 Ctrl+V 직후 한 번뿐이다.
+            @($f.Calls | Where-Object { $_ -eq 'Observe' }).Count | Should Be 1
+            @($f2.Calls | Where-Object { $_ -eq 'Observe' }).Count | Should Be 0
+        }
+    }
+
+    It 'input observation: reads that never return (S3 and S4) are given up at the limit; the send ends at once as before (unknown, same reason, key sent once, room closed) and the log says timeout' {
+        Use-TempHome {
+            $old = $script:SendObserveMs
+            $script:SendObserveMs = 300
+            try {
+                $f = New-RecycleFake
+                $f.Provider.ReadInputObserve = { param($hwnd, $ms)
+                    $r = Invoke-SendBoundedRead -ScriptText 'while ($true) { [System.Threading.Thread]::Sleep(200) }' -TimeoutMs $ms
+                    if ($r.State -ceq 'timeout') { 'timeout' } else { 'unknown' } }
+                $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress)
+                    [void]$f.Bodies.Add($text); [void]$f.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title))
+                    $progress.KeysSent = $true
+                    $progress['MidInput'] = [string]@(& $progress['ReadInput'] $hwnd 300)[0] }.GetNewClosure()
+                $sw = [System.Diagnostics.Stopwatch]::StartNew()
+                $o = Invoke-RecycleSend $f
+                $sw.Stop()
+                $o.Error | Should BeNullOrEmpty
+                $o.Result.Status | Should Be 'unknown'
+                $o.Result.Reason | Should Be 'reopenedUnverifiable'
+                @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+                @($f.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 1
+                $sw.ElapsedMilliseconds | Should BeLessThan 15000
+                $result = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
+                $result | Should Match 'input=unknown/timeout/timeout$'
+            }
+            finally { $script:SendObserveMs = $old }
         }
     }
 
