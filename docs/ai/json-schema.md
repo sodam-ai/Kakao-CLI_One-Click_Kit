@@ -21,7 +21,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | --- | --- | --- |
 | `schemaVersion` | number | 봉투 모양 번호. 지금은 1 |
 | `ok` | boolean | 성공이면 true |
-| `exitCode` | number | 프로세스 종료 코드와 같은 값 |
+| `exitCode` | number | 프로세스 종료 코드와 같은 값. Windows PowerShell `-Command` 로 부르면 셸이 종료 코드를 `1` 로 줄여 보일 수 있으니, 종료 코드는 셸 반환값이 아니라 이 필드를 기준으로 읽으세요 |
 | `code` | string | 성공은 `ok`, 멈춤은 점으로 나눈 영문 코드 |
 | `data` | object / null | 성공 결과. 멈추면 null. `send` 만 멈춰도 `stage`·`attemptId`·`status` 를 담습니다 |
 | `error` | string / null | 멈춘 이유(한글 한 줄) |
