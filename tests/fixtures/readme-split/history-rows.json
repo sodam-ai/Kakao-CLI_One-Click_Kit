@@ -1,5 +1,5 @@
 {
-  "note": "14장 바뀐 점 표(docs/guide/<언어>/14-changelog.md)에서 직전에 승인된 이력 행. 시험은 이 행들이 표 맨 끝에 원문·순서 그대로 있어야 통과시키고, 그 앞(표 머리·구분선 바로 아래)에 새로 들어간 행만 새 행으로 검사한다. 새 행이 병합되면 카톡PM 승인 뒤 이 파일에 그 행을 새 행 자리(맨 위)로 이어 붙인다.",
+  "note": "14장 바뀐 점 표(docs/guide/<언어>/14-changelog.md)에서 직전에 승인된 이력 행. 시험은 이 행들이 표 맨 끝에 원문·순서 그대로 있어야 통과시키고, 그 앞(표 머리·구분선 바로 아래)에 새로 들어간 행만 새 행으로 검사한다. 새 행이 병합되면 카톡PM 승인 뒤 이 파일에 그 행을 새 행 자리(맨 위)로 이어 붙인다. baseCount = 기준 사본에 허용 편집(approved-edits.json)을 적용한 표의 행 수(표 맨 끝 그만큼은 고정). 새 행이 승인되면 rows 맨 앞에 그 행을 더하고 count·sha256 을 고친다(baseCount 와 approved-edits.json 은 그대로). 시험은 baseCount 보다 앞에 있는 행을 줄 대조 전에 뺀다.",
   "ko": {
     "rows": [
       "| 2026-12-17 | 문구만 바꿈(키트 버전 1.10.7 그대로, 종료 코드·가드·키·입력 변화 없음): 비대화 모드에서 창 올리기가 3번 실패해 종료 코드 8 로 멈출 때 맨 앞 프로세스가 Windows 의 \"열기\" 선택 창(`OpenWith`)이면 안내 한 줄을 더 붙입니다(사람이 그 창을 먼저 닫기, 키트는 닫지 않음). 비대화 `open`·`export` 의 화면 문구에서만 보이고 `--json`·`send`(`send.focusRequired`)에는 없습니다. 보내기 전 확인 문서에도 같은 안내를 적었습니다. 시험 1338개 → 1340개 |",
@@ -63,7 +63,8 @@
       "| 2026-10-27~11-14 | 기초 부품(설정, 기록, 문지기, 클립보드, 파서), 보관·읽기·검색, 방 열기 부품, 라이선스 |"
     ],
     "count": 59,
-    "sha256": "fd5cdf54fa78bebf6c118790e8ce56bb3f4c567373e90672ce4c1b381e616ab6"
+    "sha256": "fd5cdf54fa78bebf6c118790e8ce56bb3f4c567373e90672ce4c1b381e616ab6",
+    "baseCount": 59
   },
   "en": {
     "rows": [
@@ -128,6 +129,7 @@
       "| 2026-10-27 to 11-14 | Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading and searching, room-opening parts, license |"
     ],
     "count": 59,
-    "sha256": "829aec883a574eed196a48ba91c985975459f26033d67218591708fa273ab607"
+    "sha256": "829aec883a574eed196a48ba91c985975459f26033d67218591708fa273ab607",
+    "baseCount": 59
   }
 }

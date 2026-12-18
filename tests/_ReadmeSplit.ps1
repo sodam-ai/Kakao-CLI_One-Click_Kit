@@ -219,9 +219,17 @@ function Split-SplitRootStubs([string[]]$RootLines, $StubInfo) {
 # 표 머리 줄과 구분선(한: `| 시기 | 큰 흐름 |`, 영: `| Period | Main flow |`, 그 아래 `|---|---|`)은 파일에 정확히 한 번 있어야 하고,
 # 그 직후 이어지는 `|` 줄들이 표의 행이다. 행 목록의 맨 끝은 승인된 이력 행 전부가 원문·순서 그대로여야 하며, 그 앞에 붙은 행만 "새 행"이다.
 function Get-SplitHistoryPin([string]$Lang) {
-    $j = Read-SplitText (Join-Path $script:SplitFix 'history-rows.json') | ConvertFrom-Json
+    if ($null -ne $script:SplitHistoryText) { $j = $script:SplitHistoryText | ConvertFrom-Json }
+    else { $j = Read-SplitText (Join-Path $script:SplitFix 'history-rows.json') | ConvertFrom-Json }
     $rows = @($j.$Lang.rows | Where-Object { $null -ne $_ })
-    return [pscustomobject]@{ Rows = $rows; Count = [int]$j.$Lang.count; Sha = [string]$j.$Lang.sha256 }
+    return [pscustomobject]@{ Rows = $rows; Count = [int]$j.$Lang.count; Sha = [string]$j.$Lang.sha256; BaseCount = [int]$j.$Lang.baseCount }
+}
+
+# 행 비교용 글자: 셀로 나눠 앞뒤 공백을 뺀 값(행 끝 공백·셀 둘레 공백만 다른 복제를 같은 행으로 본다).
+function Get-SplitRowKey([string]$Row) {
+    $t = $Row.Trim()
+    if ($t.StartsWith('|') -and $t.EndsWith('|') -and $t.Length -ge 2) { return (@([regex]::Split($t.Substring(1, $t.Length - 2), '(?<!\\)\|') | ForEach-Object { $_.Trim() }) -join [string][char]1) }
+    return $t
 }
 
 function Get-SplitHistoryTable {
@@ -267,35 +275,43 @@ function Get-SplitHistoryReport {
     if ((Get-TextSha256 ($pin.Rows -join "`n")) -cne $pin.Sha -or $pin.Rows.Count -ne $pin.Count) { $problems.Add($label + ' history-rows.json 의 행 수나 sha256 이 맞지 않음') }
     $tb = Get-SplitHistoryTable -Lines $Lines -Lang $Lang
     foreach ($x in $tb.Problems) { $problems.Add($x) }
-    $new = @()
+    $new = @(); $strip = 0
     if ($tb.Start -ge 0) {
         $rows = @(@($Lines)[$tb.Start..($tb.End - 1)])
         $nNew = $rows.Count - $pin.Rows.Count
-        $ok = ($nNew -ge 0)
+        $ok = ($nNew -ge 0 -and $pin.BaseCount -ge 0 -and $pin.BaseCount -le $pin.Rows.Count)
         if ($ok) { for ($i = 0; $i -lt $pin.Rows.Count; $i++) { if ($rows[$nNew + $i] -cne $pin.Rows[$i]) { $ok = $false; break } } }
         if (-not $ok) {
             $problems.Add($label + ' 기존 이력 행이 원문·순서 그대로 표 맨 끝에 있지 않음(삭제·수정·복제·순서 바꿈·표 중간/끝에 끼움 중 하나): 표 행 ' + $rows.Count + '개, 승인된 행 ' + $pin.Rows.Count + '개')
         } else {
+            $pinnedExtra = $pin.Rows.Count - $pin.BaseCount
+            $strip = $nNew + $pinnedExtra
             $new = @($rows | Select-Object -First $nNew)
             $min = [datetime]'2000-01-01'
-            foreach ($r in $pin.Rows) { $m = [regex]::Match($r, '^\|\s*(\d{4}-\d{2}-\d{2})\s*\|'); if ($m.Success) { $dd = [datetime]::ParseExact($m.Groups[1].Value, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture); if ($dd -gt $min) { $min = $dd } } }
+            foreach ($r in @($pin.Rows | Select-Object -Skip $pinnedExtra)) { $m = [regex]::Match($r, '^\|\s*(\d{4}-\d{2}-\d{2})\s*\|'); if ($m.Success) { $dd = [datetime]::ParseExact($m.Groups[1].Value, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture); if ($dd -gt $min) { $min = $dd } } }
+            # 새 행과 승인 목록에 더해진 행(기준 표 위에 얹힌 것)은 같은 검사를 받는다.
             $seen = @{}
+            foreach ($r in @($pin.Rows | Select-Object -First $pinnedExtra)) { $seen[(Get-SplitRowKey $r)] = $true }
+            $baseKeys = @{}
+            foreach ($r in @($pin.Rows | Select-Object -Skip $pinnedExtra)) { $baseKeys[(Get-SplitRowKey $r)] = $true }
+            foreach ($r in @($pin.Rows | Select-Object -First $pinnedExtra)) { foreach ($x in @(Get-SplitNewRowProblems -Row $r -MinDate $min -Label ($label + ' 승인된 새 행'))) { $problems.Add($x) } }
             foreach ($r in $new) {
                 foreach ($x in @(Get-SplitNewRowProblems -Row $r -MinDate $min -Label ($label + ' 새 행'))) { $problems.Add($x) }
-                if ($seen.ContainsKey($r)) { $problems.Add($label + ' 새 행이 서로 같음') }
-                $seen[$r] = $true
-                if ($pin.Rows -ccontains $r) { $problems.Add($label + ' 새 행이 기존 이력 행의 복제임') }
+                $k = Get-SplitRowKey $r
+                if ($seen.ContainsKey($k)) { $problems.Add($label + ' 새 행이 다른 새 행이나 승인된 행과 같음(공백 차이 무시)') }
+                if ($baseKeys.ContainsKey($k)) { $problems.Add($label + ' 새 행이 기존 이력 행의 복제임(공백 차이 무시)') }
+                $seen[$k] = $true
             }
         }
     }
-    return [pscustomobject]@{ Problems = @($problems.ToArray()); New = @($new); Start = $tb.Start; End = $tb.End }
+    return [pscustomobject]@{ Problems = @($problems.ToArray()); New = @($new); Strip = $strip; Start = $tb.Start; End = $tb.End }
 }
 
 # 새 행을 뺀 줄 목록(표를 못 읽거나 기존 행이 어긋나면 그대로 돌려줘 줄 대조가 실패하게 한다).
 function Remove-SplitNewHistoryRows([string[]]$Lines, [string]$Lang) {
     $r = Get-SplitHistoryReport -Lines $Lines -Lang $Lang
-    if ($r.Start -lt 0 -or @($r.New).Count -eq 0 -or @($r.Problems).Count -gt 0) { return , @($Lines) }
-    $keep = @(@($Lines) | Select-Object -Skip 0 -First $r.Start) + @(@($Lines) | Select-Object -Skip ($r.Start + @($r.New).Count))
+    if ($r.Start -lt 0 -or [int]$r.Strip -eq 0 -or @($r.Problems).Count -gt 0) { return , @($Lines) }
+    $keep = @(@($Lines) | Select-Object -Skip 0 -First $r.Start) + @(@($Lines) | Select-Object -Skip ($r.Start + [int]$r.Strip))
     return , @($keep)
 }
 

@@ -880,6 +880,10 @@ Describe 'README 분리: 내용이 줄지 않았다' {
                 'three cells'                      = @($pre) + @('| 2026-12-18 | a | b |') + $rows + $post
                 'empty text cell'                  = @($pre) + @('| 2026-12-18 |   |') + $rows + $post
                 'two equal new rows'               = @($pre) + @($good, $good) + $rows + $post
+                'old row copied with spaces around cells' = @($pre) + @($rows[2].Replace('| ', '|  ') + '  ') + $rows + $post
+                'old row copied with a trailing space' = @($pre) + @($rows[2] + ' ') + $rows + $post
+                'second table with a valid row (separator twice)' = @($pre) + $rows + $post + @('', '| a | b |', '|---|---|', '| 2026-12-19 | x |')
+                'separator twice right after the table' = @($pre) + @('|---|---|') + $rows + $post
                 'line that is not a table row'     = @($pre) + @('2026-12-18 not a row') + $rows + $post
                 'header missing'                   = @($lines | Where-Object { $_ -cne $lines[$s - 2] })
                 'header twice'                     = @($lines) + @($lines[($s - 2)..($s - 1)]) + @($good)
@@ -890,6 +894,59 @@ Describe 'README 분리: 내용이 줄지 않았다' {
                 if ($r.Problems.Count -eq 0) { throw ('[' + $lang + '] 이 경우가 통과해서는 안 됨: ' + $k) }
             }
         }
+    }
+
+    It 'lets an approved new history row move into history-rows.json without any approved-edits entry (add the row, update the list, still passes)' {
+        $root = New-SplitTempTree
+        try {
+            foreach ($f in @('README.md', 'README.en.md', 'CHANGELOG.md', 'CHANGELOG.en.md')) { Copy-Item -LiteralPath (Join-Path $kitRoot $f) -Destination (Join-Path $root $f) }
+            foreach ($lang in @('ko', 'en')) { Get-ChildItem -LiteralPath (Join-Path $kitRoot ('docs\guide\' + $lang)) -Filter '*.md' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $root ('docs\guide\' + $lang + '\' + $_.Name)) } }
+            $pinJson = Read-SplitText (Join-Path $script:SplitFix 'history-rows.json') | ConvertFrom-Json
+            $newRows = @{}
+            $stage = 0
+            foreach ($lang in @('ko', 'en')) {
+                $f = Join-Path $root ('docs\guide\' + $lang + '\14-changelog.md')
+                $lines = Split-TextLines (Read-SplitText $f)
+                $tb = Get-SplitHistoryTable -Lines $lines -Lang $lang
+                $newRows[$lang] = '| 2026-12-19 | ' + $lang + ' approved row |'
+                $new = @($lines | Select-Object -First $tb.Start) + @($newRows[$lang]) + @($lines | Select-Object -Skip $tb.Start)
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') (($new -join "`n") + "`n")
+            }
+            # 1) 승인 전: 새 행으로 통과
+            Assert-NoProblems (Get-SplitHistoryProblems -Root $root)
+            foreach ($lang in @('ko', 'en')) { (Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count | Should Be 0 }
+            # 2) 승인 뒤: 목록 맨 앞에 행을 더하고 개수·sha256 을 고침(approved-edits 는 그대로) -> 여전히 통과
+            foreach ($lang in @('ko', 'en')) {
+                $rows = @($newRows[$lang]) + @($pinJson.$lang.rows)
+                $pinJson.$lang.rows = $rows
+                $pinJson.$lang.count = $rows.Count
+                $pinJson.$lang.sha256 = Get-TextSha256 ($rows -join "`n")
+            }
+            $script:SplitHistoryText = ($pinJson | ConvertTo-Json -Depth 6)
+            try {
+                Assert-NoProblems (Get-SplitHistoryProblems -Root $root)
+                foreach ($lang in @('ko', 'en')) { (Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count | Should Be 0 }
+                # 3) 승인된 목록 위에 또 새 행: 통과
+                foreach ($lang in @('ko', 'en')) {
+                    $f = Join-Path $root ('docs\guide\' + $lang + '\14-changelog.md')
+                    $lines = Split-TextLines (Read-SplitText $f)
+                    $tb = Get-SplitHistoryTable -Lines $lines -Lang $lang
+                    $new = @($lines | Select-Object -First $tb.Start) + @('| 2026-12-20 | ' + $lang + ' next |') + @($lines | Select-Object -Skip $tb.Start)
+                    Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') (($new -join "`n") + "`n")
+                }
+                Assert-NoProblems (Get-SplitHistoryProblems -Root $root)
+                foreach ($lang in @('ko', 'en')) { (Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count | Should Be 0 }
+                # 4) 목록에 행이 있는데 파일에서 그 행이 지워졌으면 실패
+                foreach ($lang in @('ko', 'en')) {
+                    $f = Join-Path $root ('docs\guide\' + $lang + '\14-changelog.md')
+                    $lines = Split-TextLines (Read-SplitText $f)
+                    $tb = Get-SplitHistoryTable -Lines $lines -Lang $lang
+                    $cut = @($lines | Select-Object -First $tb.Start) + @($lines | Select-Object -Skip ($tb.Start + 2))
+                    Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') (($cut -join "`n") + "`n")
+                }
+                (Get-SplitHistoryProblems -Root $root).Count | Should BeGreaterThan 0
+            } finally { $script:SplitHistoryText = $null }
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It 'fails when only one language gets a new history row, or a new history row lands in another chapter or the legal chapter' {
@@ -925,6 +982,17 @@ Describe 'README 분리: 내용이 줄지 않았다' {
                 $bad = @($ls | Select-Object -First $tbx.End) + @('', '| 2026-12-19 | after the table |') + @($ls | Select-Object -Skip $tbx.End)
                 Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') (($bad -join "`n") + "`n")
                 if ((Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count -eq 0) { throw ('표 밖 새 행이 통과함: ' + $lang) }
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') $orig14
+            }
+            # 14장 안의 다른 표(표 아래)에 넣은 유효 모양 행: 줄 대조가 막는다
+            foreach ($lang in @('ko', 'en')) {
+                $p14 = Join-Path $root ('docs\guide\' + $lang + '\14-changelog.md')
+                $orig14 = Read-SplitText $p14
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') ($orig14.TrimEnd("`n") + "`n`n| Date | Text |`n| --- | --- |`n| 2026-12-19 | other table |`n")
+                if ((Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count -eq 0) { throw ('다른 머리의 표 행이 통과함: ' + $lang) }
+                Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') ($orig14.TrimEnd("`n") + "`n`n| a | b |`n|---|---|`n| 2026-12-19 | other table |`n")
+                if ((Get-SplitHistoryProblems -Root $root).Count -eq 0) { throw ('다른 표의 구분선이 통과함: ' + $lang) }
+                if ((Get-SplitLosslessReport -Root $root -Lang $lang).Problems.Count -eq 0) { throw ('다른 표의 행이 통과함: ' + $lang) }
                 Write-SplitTemp $root ('docs\guide\' + $lang + '\14-changelog.md') $orig14
             }
             # 다른 장과 17장의 같은 모양 새 행
