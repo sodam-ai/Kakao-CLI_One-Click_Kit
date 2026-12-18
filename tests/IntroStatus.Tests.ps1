@@ -1,6 +1,6 @@
 ﻿# kakao 만 쳤을 때의 "지금 상태 + 다음 할 일" 블록(K-117 묶음 4, src\lib\IntroStatus.ps1). 카카오톡을 건드리지 않는다: 임시 데이터 폴더(KAKAO_KIT_HOME)만 쓰고, 실제 레지스트리·PATH 는 읽기만 하며 쓰지 않는다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('ErrorCodes', 'Config', 'Log', 'Consent', 'Help', 'IntroStatus')
+$libs = @('ErrorCodes', 'Config', 'Log', 'Consent', 'Help', 'PathRegistry', 'IntroStatus')
 . (Join-Path $here '_Load.ps1')
 
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -32,7 +32,7 @@ function Invoke-IntroCli {
         $proc.StandardInput.Close()
         $out = $proc.StandardOutput.ReadToEndAsync()
         $err = $proc.StandardError.ReadToEndAsync()
-        if (-not $proc.WaitForExit(60000)) { throw 'kakao timed out' }
+        if (-not $proc.WaitForExit(20000)) { throw 'kakao timed out' }
         return @{ Exit = $proc.ExitCode; Out = $out.Result; Err = $err.Result }
     }
     finally { $proc.Dispose() }
@@ -183,6 +183,14 @@ Describe 'Get-KitIntroStatusLines (eight cells)' {
                 if ($s -eq 'stale' -and $c -eq 'accepted') { $text | Should Match '처음 등록했던 폴더의 3_등록취소\.bat' }
             }
         }
+        # 등록 기록과 "이 셸에서 실제로 되는 명령"을 섞지 않는다: 어느 상태의 어느 줄도 전역 kakao 로 쳐도 된다고 말하지 않는다.
+        foreach ($s in $script:States) {
+            foreach ($c in 'accepted', 'notAccepted') {
+                $all = @(Get-KitIntroStatusLines -Probe @{ PathState = $s; Consent = $c }) -join "`n"
+                $all | Should Not Match '(?<![\w.\\])kakao (로|를|가 나)'
+                $all | Should Not Match '어느 폴더에서나|다른 폴더에서는'
+            }
+        }
         $first = @(Get-KitIntroStatusLines -Probe @{ PathState = 'registered'; Consent = 'accepted' })[0]
         $first | Should Match '\.\\kakao\.cmd'
         $first | Should Not Match '어느 폴더에서나'
@@ -228,75 +236,56 @@ Describe 'Get-KitIntroStatusLines (eight cells)' {
     }
 }
 
-Describe 'Invoke-KitIntroProbe (separate job, hard time limit, any failure is a null)' {
-    It 'the limit is pinned at 2 seconds' {
-        $script:KitIntroProbeTimeoutMs | Should Be 2000
+Describe 'Get-KitIntroProbe (synchronous, bounded reads, any failure is a null)' {
+    It 'there is no time-limit machinery left: no job, runspace, wait or forced exit in the intro files' {
+        $isText = [System.IO.File]::ReadAllText((Join-Path $script:LibDirPath 'IntroStatus.ps1'), $script:Utf8)
+        $kakaoText = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\kakao.ps1'), $script:Utf8)
+        foreach ($word in '\[powershell\]', 'BeginInvoke', 'BeginStop', 'WaitOne', 'Runspace', 'Start-Job', 'Environment\]::Exit', 'Stopwatch', 'TimeoutMs') {
+            $isText | Should Not Match $word
+            $kakaoText | Should Not Match $word
+        }
     }
 
-    It 'the real reader returns a known state and a consent value, writes nothing, and creates no data folder' {
+    It 'the read limits are pinned: a file of at most 64KB, a path of at most 200 characters' {
+        $script:KitConsentReadMaxBytes | Should Be 65536
+        $script:KitConsentReadMaxPathChars | Should Be 200
+    }
+
+    It 'the real reads return a known state and a consent value, write nothing, and create no data folder' {
         Use-TempHome {
-            $r = Invoke-KitIntroProbe
+            $r = Get-KitIntroProbe
             $r | Should Not Be $null
             ($script:States -contains $r.PathState) | Should Be $true
             $r.Consent | Should BeExactly 'notAccepted'
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
             Set-TestConsent
             $before = Get-TestFileList $env:KAKAO_KIT_HOME
-            (Invoke-KitIntroProbe).Consent | Should BeExactly 'accepted'
+            (Get-KitIntroProbe).Consent | Should BeExactly 'accepted'
             Get-TestFileList $env:KAKAO_KIT_HOME | Should BeExactly $before
         }
     }
 
-    It 'a never-returning reader that cannot even be interrupted (a blocking .NET sleep) still ends at the limit: null, no waiting for it, no Dispose wait' {
-        $clock = [System.Diagnostics.Stopwatch]::StartNew()
-        $r = Invoke-KitIntroProbe -ReaderScript 'param($LibDir) [System.Threading.Thread]::Sleep(30000); @{ PathState = ''registered''; Consent = ''accepted'' }' -TimeoutMs 400
-        $clock.Stop()
-        $r | Should Be $null
-        ($clock.ElapsedMilliseconds -ge 350) | Should Be $true
-        ($clock.ElapsedMilliseconds -lt 2500) | Should Be $true
-    }
-
-    It 'a reader that is done only after the limit is dropped, even if it returns a valid answer' {
-        $clock = [System.Diagnostics.Stopwatch]::StartNew()
-        $r = Invoke-KitIntroProbe -ReaderScript 'param($LibDir) Start-Sleep -Milliseconds 1500; @{ PathState = ''registered''; Consent = ''accepted'' }' -TimeoutMs 300
-        $clock.Stop()
-        $r | Should Be $null
-        ($clock.ElapsedMilliseconds -lt 1400) | Should Be $true
-    }
-
-    It 'failures give null: throw, no output, two outputs, wrong type, unknown state, invalid consent, missing key, wrong case' {
-        $cases = @(
-            'param($LibDir) throw ''x''',
-            'param($LibDir) $null',
-            'param($LibDir) @{ PathState = ''registered''; Consent = ''accepted'' }; @{ PathState = ''registered''; Consent = ''accepted'' }',
-            'param($LibDir) ''registered''',
-            'param($LibDir) @{ PathState = ''weird''; Consent = ''accepted'' }',
-            'param($LibDir) @{ PathState = ''registered''; Consent = ''invalid'' }',
-            'param($LibDir) @{ PathState = ''registered'' }',
-            'param($LibDir) @{ Consent = ''accepted'' }',
-            'param($LibDir) @{ PathState = ''REGISTERED''; Consent = ''accepted'' }',
-            'param($LibDir) Write-Error ''boom''; @{ PathState = ''registered''; Consent = ''accepted'' }'
-        )
-        foreach ($s in $cases) { (Invoke-KitIntroProbe -ReaderScript $s -TimeoutMs 5000) | Should Be $null }
-        (Invoke-KitIntroProbe -ReaderScript 'param($LibDir) @{ PathState = ''stale''; Consent = ''notAccepted'' }' -TimeoutMs 5000).PathState | Should BeExactly 'stale'
-    }
-
-    It 'a missing lib folder (reader cannot load) gives null; corrupted or invalid-date config makes the real reader return null or an empty block, never an error' {
-        (Invoke-KitIntroProbe -LibDir (Join-Path $env:TEMP 'no-such-kit-lib-folder')) | Should Be $null
+    It 'a failing registration read, an unknown state or a wrong-case state is a null (whole block omitted)' {
         Use-TempHome {
-            foreach ($text in '{ not json', '{"consentAcceptedAt":"2026-13-45T09:00:00"}', '{"consentAcceptedAt":"yes"}', '{"consentAcceptedAt":false}', '{"consentAcceptedAt":0}') {
-                Set-TestConfigText $text
-                (Invoke-KitIntroProbe) | Should Be $null
-                @(Get-KitIntroStatusBlock).Count | Should Be 0
-            }
+            function Get-KitPathState { param($Settings) throw 'x' }
+            Get-KitIntroProbe | Should Be $null
+            function Get-KitPathState { param($Settings) return @{ State = 'weird' } }
+            Get-KitIntroProbe | Should Be $null
+            function Get-KitPathState { param($Settings) return @{ State = 'Registered' } }
+            Get-KitIntroProbe | Should Be $null
+            function Get-KitPathState { param($Settings) return @{ State = 'stale' } }
+            (Get-KitIntroProbe).PathState | Should BeExactly 'stale'
         }
     }
 
-    It 'one failing read (path only or consent only) is a whole-block omission' {
-        $a = 'param($LibDir) @{ PathState = ''registered'' }'
-        $b = 'param($LibDir) @{ Consent = ''accepted'' }'
-        (Invoke-KitIntroProbe -ReaderScript $a -TimeoutMs 5000) | Should Be $null
-        (Invoke-KitIntroProbe -ReaderScript $b -TimeoutMs 5000) | Should Be $null
+    It 'a failing consent read (corrupted, invalid date, big file, directory) is a null even when the registration read works' {
+        Use-TempHome {
+            foreach ($text in '{ not json', '{"consentAcceptedAt":"2026-13-45T09:00:00"}', '{"consentAcceptedAt":"yes"}', '{"consentAcceptedAt":false}', '{"consentAcceptedAt":0}', '[]') {
+                Set-TestConfigText $text
+                Get-KitIntroProbe | Should Be $null
+                @(Get-KitIntroStatusBlock).Count | Should Be 0
+            }
+        }
     }
 }
 
@@ -339,51 +328,50 @@ Describe 'bare kakao shows the status block above the intro' {
         }
     }
 
-    It 'the real command path with a reader that never returns: after the limit the output is exactly the plain intro (same as the normal run minus its status block), stderr empty, exit 0, and the process does not wait for the reader' {
-        $tmp = New-TestHomeParent -Roots @($env:TMP, $env:TEMP)
-        try {
-            Copy-Item -LiteralPath (Join-Path $kitRoot 'src') -Destination (Join-Path $tmp 'src') -Recurse
-            $script2 = Join-Path $tmp 'src\kakao.ps1'
-            $run = {
-                $psi = New-Object System.Diagnostics.ProcessStartInfo
-                $psi.FileName = 'powershell.exe'
-                $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $script2 + '"'
-                $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-                $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
-                $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
-                $clock = [System.Diagnostics.Stopwatch]::StartNew()
-                $proc = [System.Diagnostics.Process]::Start($psi)
-                $proc.StandardInput.Close()
-                $o = $proc.StandardOutput.ReadToEndAsync(); $e = $proc.StandardError.ReadToEndAsync()
-                $done = $proc.WaitForExit(30000)
-                $clock.Stop()
-                $res = @{ Done = $done; Exit = $(if ($done) { $proc.ExitCode } else { -1 }); Out = $o.Result; Err = $e.Result; Ms = $clock.ElapsedMilliseconds }
-                $proc.Dispose()
-                return $res
+    It 'real command path: a big config, a too-long data path, a directory in the config place, or a link on the way each give the plain intro only (exit 0, empty stderr, same lines as the normal run minus its block)' {
+        Use-TempHome {
+            $base = Invoke-IntroCli @()
+            $base.Exit | Should Be 0
+            $baseLines = @($base.Out -split "`r?`n")
+            $baseLines[0] | Should Match '^지금 상태: '
+            $plain = ($baseLines | Select-Object -Skip 6) -join "`n"
+            $home1 = $env:KAKAO_KIT_HOME
+            $check = {
+                param($r)
+                $r.Exit | Should Be 0
+                $r.Err | Should BeNullOrEmpty
+                ($r.Out -replace "`r`n", "`n").TrimEnd("`n") | Should BeExactly $plain.TrimEnd("`n")
             }
-            Use-TempHome {
-                $base = & $run
-                $base.Done | Should Be $true
-                $baseLines = @($base.Out -split "`r?`n")
-                $baseLines[0] | Should Match '^지금 상태: '
-                $baseIntro = ($baseLines | Select-Object -Skip 6) -join "`n"
-                $isFile = Join-Path $tmp 'src\lib\IntroStatus.ps1'
-                $text = [System.IO.File]::ReadAllText($isFile, $script:Utf8)
-                $needle = "param(`$LibDir)`n`$ErrorActionPreference = 'Stop'"
-                $text.Contains($needle) | Should Be $true
-                $text = $text.Replace($needle, "param(`$LibDir)`n[System.Threading.Thread]::Sleep(60000)`n`$ErrorActionPreference = 'Stop'")
-                [System.IO.File]::WriteAllText($isFile, $text, (New-Object System.Text.UTF8Encoding($true)))
-                $slow = & $run
-                $slow.Done | Should Be $true
-                $slow.Exit | Should Be 0
-                $slow.Err | Should BeNullOrEmpty
-                ($slow.Out -replace "`r`n", "`n") | Should BeExactly $baseIntro
-                ($slow.Ms -ge 1900) | Should Be $true
-                ($slow.Ms -lt 15000) | Should Be $true
-                Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            # 큰 설정 파일
+            $p = Get-KitPaths
+            New-Item -ItemType Directory -Path $p.DataDir -Force | Out-Null
+            [System.IO.File]::WriteAllText($p.ConfigFile, ('{"consentAcceptedAt":"2026-11-20T09:00:00","x":"' + ('a' * ($script:KitConsentReadMaxBytes + 10)) + '"}'), $script:Utf8)
+            & $check (Invoke-IntroCli @())
+            Remove-Item -LiteralPath $p.ConfigFile -Force
+            # 설정 자리에 폴더
+            New-Item -ItemType Directory -Path $p.ConfigFile -Force | Out-Null
+            & $check (Invoke-IntroCli @())
+            Remove-Item -LiteralPath $p.ConfigFile -Force
+            # 너무 긴 데이터 폴더 경로
+            $env:KAKAO_KIT_HOME = Join-Path $home1 ('d' * 190)
+            & $check (Invoke-IntroCli @())
+            $env:KAKAO_KIT_HOME = $home1
+            # 상위 링크
+            $parent = Split-Path -Parent $home1
+            $target = Join-Path $parent 'target2'
+            $link = Join-Path $parent 'link2'
+            New-Item -ItemType Directory -Path (Join-Path $target 'home') -Force | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $target 'home\config.json'), '{"consentAcceptedAt":"2026-11-20T09:00:00"}', $script:Utf8)
+            & cmd.exe /c ('mklink /J "' + $link + '" "' + $target + '"') | Out-Null
+            try {
+                $env:KAKAO_KIT_HOME = Join-Path $link 'home'
+                & $check (Invoke-IntroCli @())
+            }
+            finally {
+                $env:KAKAO_KIT_HOME = $home1
+                if (Test-Path -LiteralPath $link) { [System.IO.Directory]::Delete($link) }
             }
         }
-        finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
     }
 
     It 'help, version and --json outputs carry no status block' {
