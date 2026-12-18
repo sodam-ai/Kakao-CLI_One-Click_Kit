@@ -7,7 +7,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-19 | `v1.10.16`(병합 뒤 시험판 게시 예정). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: `1_처음한번_등록.bat`(예전 `설치.bat`), `2_메뉴열기.bat`(예전 `시작.bat`), `3_등록취소.bat`(예전 `되돌리기.bat`). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. **안전 규칙은 바뀌지 않았습니다:** 사용 동의, 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다. |",
+        "| 2026-12-19 | `v1.10.17`(병합 뒤 시험판 게시 예정). 명령 없이 `kakao` 만 치면 입문 안내 위에 지금 상태와 다음 할 일 6줄이 먼저 나옵니다. 전역 등록 상태 4가지와 사용 동의 2가지를 합친 8가지 화면이 있고, 전역 등록이 끝났으면 `kakao ...`, 아니면 키트 폴더의 `.\\kakao.cmd ...` 로 안내합니다. 읽기만 하고 아무것도 쓰지 않으며, 읽기는 합쳐서 2초 안에 끝나야 합니다. 시간이 넘거나 읽지 못하거나 값이 이상하면 상태를 짐작하지 않고 예전 입문 안내만 보여 줍니다(종료 코드 0). 전역 등록 전이면 `.\\kakao.cmd` 로 쳐야 해서 번거롭지만 그 이유와 등록하는 길을 화면이 알려 줍니다. 경로·계정·방 이름·동의 시각은 나오지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드와 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 22개를 더해 선언된 시험 수는 1433개에서 1455개로 바뀌었습니다. |",
+        "| 2026-12-19 | `v1.10.16`(2026-12-19 시험판 게시됨). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: `1_처음한번_등록.bat`(예전 `설치.bat`), `2_메뉴열기.bat`(예전 `시작.bat`), `3_등록취소.bat`(예전 `되돌리기.bat`). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. **안전 규칙은 바뀌지 않았습니다:** 사용 동의, 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.15`(2026-12-19 시험판 게시됨). 확인 질문(동의·PATH 등록·PATH 해제)을 더 알기 쉽게 했습니다. 질문마다 사람이 직접 확인해야 하는 이유와 입력 방법(한/영 키로 한글 상태, 붙여넣기도 됨)을 먼저 알려 줍니다. `설치.bat`·`되돌리기.bat` 은 `'Terminate batch job (Y/N)?'` 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이라는 안내를 더했습니다. 취소 문구는 작업별로 나눠, 등록과 해제 각각 그 작업만 하지 않았다는 것과 입력이 확인 낱말과 같지 않았다는 이유를 알려 줍니다(앞 단계에서 이미 저장된 동의 같은 결과는 남을 수 있습니다). 동의하지 않았을 때 문구는 \"동의를 기록하지 않았습니다\"로 바뀌었습니다. **안전 규칙은 바뀌지 않았습니다:** 확인 낱말은 그대로 정확히 같아야 하고, `--human` 은 사람이 키보드로 직접 할 때만 되며, 허용 키·가드·보내기 판정·보호 값도 그대로입니다. 시험 6개를 더해 선언된 시험 수는 1418개에서 1424개로 바뀌었습니다. |",
         "| 2026-12-18 | `v1.10.14`(2026-12-18 시험판 게시됨). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 8개를 더해 선언된 시험 수는 1410개에서 1418개로 바뀌었습니다. |"
       ]
@@ -19,7 +20,7 @@
         "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ],
       "add": [
-        "문서 기준일: 2026-12-19 · 키트 버전 1.10.16(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
+        "문서 기준일: 2026-12-19 · 키트 버전 1.10.17(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
         "",
         "**더블클릭 파일은 3개입니다. 지금 하려는 일에 맞는 것 하나만 여세요.**",
         "",
@@ -71,7 +72,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.16"
+        "카카오톡 키트 1.10.17"
       ]
     },
     {
@@ -81,7 +82,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.16"
+        "카카오톡 키트 1.10.17"
       ]
     },
     {
@@ -121,7 +122,7 @@
         "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.13`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ],
       "add": [
-        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.15`(2026-12-19)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.16`(2026-12-19)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
     },
     {
@@ -214,7 +215,7 @@
         "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ],
       "add": [
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.16` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.16\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.17` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.17\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -224,7 +225,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.16"
+        "카카오톡 키트 1.10.17"
       ]
     },
     {
@@ -244,7 +245,96 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.16: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.17: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 421,
+      "remove": [],
+      "add": [
+        "```",
+        "",
+        "- 명령 없이 `.\\kakao.cmd` 만 치면 입문 안내 **위에** 지금 상태와 다음 할 일이 6줄로 나올 수 있습니다(종료 코드 0, 입력은 필요 없음). 줄 구성은 상태와 동의 1줄, 다음 할 일 3줄, 확인 방법 1줄, 빈 줄 1줄입니다. 읽기만 하고 아무것도 쓰거나 만들지 않으며, 동의가 없어도 나옵니다. 전역 등록 상태와 동의 날짜를 읽는 일은 합쳐서 2초 안에 끝나야 하고, 시간이 넘거나 읽지 못하거나 값이 이상하면 이 줄들을 통째로 빼고 위의 입문 안내만 보여 줍니다(상태를 짐작해서 보여 주지 않습니다). 전역 등록이 끝났으면 `kakao ...` 로, 등록 전이거나 다른 폴더에 등록돼 있거나 이 폴더의 기록이 없으면 키트 폴더의 `.\\kakao.cmd ...` 로 안내합니다. `--human` 이 든 명령은 사람이 직접 칠 문구로만 보여 주고 키트가 대신 실행하지 않습니다. 경로·계정·방 이름·동의 시각은 화면에 나오지 않습니다. **쓰는 사람 불편 한 줄:** 전역 등록 전이면 `kakao` 대신 키트 폴더에서 `.\\kakao.cmd` 로 쳐야 해서 번거롭지만, 화면이 그 이유를 알려 주고 `1_처음한번_등록.bat` 을 한 번 열면 어느 폴더에서나 `kakao` 만 치면 됩니다. 등록 상태 4가지와 동의 2가지를 합친 8가지 화면은 다음과 같습니다(입문 안내는 이 줄들 아래에 그대로 이어집니다):",
+        "",
+        "**전역 등록이 끝난 경우, 동의 전:**",
+        "",
+        "```text",
+        "지금 상태: 전역 등록이 끝났습니다. 어느 폴더에서나 kakao 를 칠 수 있습니다. 사용 동의: 아직 안 함.",
+        "  다음 1. kakao consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. kakao status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 3. kakao help   모든 명령을 봅니다.",
+        "  확인: kakao consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**전역 등록이 끝난 경우, 동의 뒤:**",
+        "",
+        "```text",
+        "지금 상태: 전역 등록이 끝났습니다. 어느 폴더에서나 kakao 를 칠 수 있습니다. 사용 동의: 함.",
+        "  다음 1. kakao status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 2. kakao rooms list   허용한 방을 봅니다.",
+        "  다음 3. kakao help   모든 명령을 봅니다.",
+        "  확인: kakao status 가 나오면 준비가 끝난 것입니다.",
+        "```",
+        "",
+        "**아직 전역 등록 전인 경우, 동의 전:**",
+        "",
+        "```text",
+        "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
+        "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**아직 전역 등록 전인 경우, 동의 뒤:**",
+        "",
+        "```text",
+        "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
+        "  다음 1. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 2. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd path status 로 등록 상태를 봅니다.",
+        "```",
+        "",
+        "**kakao 가 다른 폴더에 등록된 경우, 동의 전:**",
+        "",
+        "```text",
+        "지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
+        "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. .\\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**kakao 가 다른 폴더에 등록된 경우, 동의 뒤:**",
+        "",
+        "```text",
+        "지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
+        "  다음 1. .\\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.",
+        "  다음 2. 3_등록취소.bat 을 연 뒤 1_처음한번_등록.bat 을 열면 이 폴더로 다시 등록합니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd path status 로 등록 상태를 봅니다.",
+        "```",
+        "",
+        "**이 폴더가 PATH 에 있으나 키트 기록이 없는 경우, 동의 전:**",
+        "",
+        "```text",
+        "지금 상태: 이 폴더가 PATH 에 있으나 키트가 더한 기록은 없습니다(3_등록취소.bat 은 이 줄을 지우지 않습니다). 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
+        "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. .\\kakao.cmd path status   등록 상태를 봅니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**이 폴더가 PATH 에 있으나 키트 기록이 없는 경우, 동의 뒤:**",
+        "",
+        "```text",
+        "지금 상태: 이 폴더가 PATH 에 있으나 키트가 더한 기록은 없습니다(3_등록취소.bat 은 이 줄을 지우지 않습니다). 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
+        "  다음 1. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 2. .\\kakao.cmd path status   등록 상태를 봅니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd status 가 나오면 준비가 끝난 것입니다."
       ]
     },
     {
@@ -351,10 +441,12 @@
       "file": "docs/guide/ko/08-commands.md",
       "afterLine": 847,
       "remove": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.13` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.13` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
+        "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다. 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.16` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.17` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
+        "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다(`kakao` 단독은 상태 줄을 위해 전역 등록 상태와 동의 날짜를 읽기만 하고 아무것도 쓰지 않습니다). 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ]
     },
     {
@@ -405,7 +497,7 @@
         "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
       ],
       "add": [
-        "            -> \"카카오톡 키트 1.10.16\" 출력, 종료 코드 0"
+        "            -> \"카카오톡 키트 1.10.17\" 출력, 종료 코드 0"
       ]
     },
     {
@@ -416,6 +508,14 @@
       ],
       "add": [
         " 사람 · AI ---- kakao.cmd (명령줄)          2_메뉴열기.bat (버전 확인 후 메뉴)"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/11-architecture.md",
+      "afterLine": 1092,
+      "remove": [],
+      "add": [
+        "| `IntroStatus.ps1` | `kakao` 만 쳤을 때 입문 안내 위에 나오는 \"지금 상태와 다음 할 일\"(6줄)을 만듭니다. 전역 등록 상태와 사용 동의 날짜를 읽기만 하고, 읽기는 별도 작업 하나가 2초 안에 끝내야 합니다. 못 읽거나 시간이 넘으면 이 줄들을 빼고 기존 입문 안내만 냅니다. 아무것도 쓰거나 만들지 않습니다. | ✅ 부품 (연결됨) |"
       ]
     },
     {
@@ -585,6 +685,7 @@
         "| `Config.Tests.ps1` | # | 허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정(손상 오류의 경로 비공개 포함), 방별 `noDraft`(초안 없음) 표시, 다른 프로그램이 파일을 잠깐 잡아도 다시 해서 저장, 사람 작업 거부 안내가 `시작.bat` 을 가리키지 않음 |"
       ],
       "add": [
+        "| `IntroStatus.Tests.ps1` | # | `kakao` 단독 화면의 상태 줄과 다음 할 일(임시 폴더·가짜 레지스트리·가짜 지연만 씀): 등록 4가지 × 동의 2가지 8칸이 각각 6줄이고 등록 전·다른 폴더·기록 없음이면 `.\\kakao.cmd` 로 안내함, 동의 읽기 판정(있음·없음·손상)과 동의 가드가 그대로임, 읽기만 하고 파일을 만들지 않음, 2초 상한과 조회 실패(시간 초과·손상·일부만 성공)면 기존 입문 안내만 나옴, 안내에 적은 명령이 모두 실제 명령이고 개인 정보가 없음, `help`·`--version`·`--json` 에는 상태 줄이 없음 |",
         "| `Config.Tests.ps1` | # | 허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정(손상 오류의 경로 비공개 포함), 방별 `noDraft`(초안 없음) 표시, 다른 프로그램이 파일을 잠깐 잡아도 다시 해서 저장, 사람 작업 거부 안내가 `2_메뉴열기.bat` 을 가리키지 않음 |"
       ]
     },
@@ -615,7 +716,7 @@
         "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ],
       "add": [
-        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.15`(2026-12-19)입니다(앞선 `v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.16`(2026-12-19)입니다(앞선 `v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     }
   ],
@@ -626,7 +727,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-19 | `v1.10.16` (pre-release to be published after merge). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly `설치.bat`), `2_메뉴열기.bat` (formerly `시작.bat`), `3_등록취소.bat` (formerly `되돌리기.bat`). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433. |",
+        "| 2026-12-19 | `v1.10.17` (pre-release to be published after merge). Typing `kakao` alone now shows 6 lines with the current state and the next steps above the getting-started guide. There are 8 screens (4 global registration states times 2 consent values); if global registration is done it points to `kakao ...`, otherwise to `.\\kakao.cmd ...` in the kit folder. It only reads and writes nothing, and the reading must finish within 2 seconds in total. If time runs out, a read fails or a value looks wrong, it does not guess a state and shows only the old getting-started guide (exit code 0). Before global registration you must type `.\\kakao.cmd`, which is more work, but the screen tells you why and how to register. No path, account, room name or consent time appears. **No safety rule changed:** the consent guard and the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. 22 tests were added, so the declared number of tests changed from 1433 to 1455. |",
+        "| 2026-12-19 | `v1.10.16` (pre-release published on 2026-12-19). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly `설치.bat`), `2_메뉴열기.bat` (formerly `시작.bat`), `3_등록취소.bat` (formerly `되돌리기.bat`). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433. |",
         "| 2026-12-19 | `v1.10.15` (pre-release published on 2026-12-19). The confirmation questions (consent, PATH registration, PATH removal) are easier to understand. Each question first says why a person must confirm it and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). `설치.bat` and `되돌리기.bat` now add a note that if `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch. The cancel texts are split by task: for registering and for removing, each says that only that task was not done and that the input was not the same as the confirmation word (results of an earlier step, such as a consent already saved, can remain). The text for not consenting now says that the consent was not recorded. **No safety rule changed:** the confirmation word must still match exactly, `--human` still works only when a person types at the keyboard, and the allowed keys, the guards, the send verdict and the protected values are the same. 6 tests were added, so the declared number of tests changed from 1418 to 1424. |",
         "| 2026-12-18 | `v1.10.14` (pre-release published on 2026-12-18). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 8 tests were added, so the declared number of tests changed from 1410 to 1418. |"
       ]
@@ -638,7 +740,7 @@
         "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ],
       "add": [
-        "Document date: 2026-12-19 · kit version 1.10.16 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
+        "Document date: 2026-12-19 · kit version 1.10.17 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
         "",
         "**There are 3 double-click files. Open only the one that matches what you want to do now.**",
         "",
@@ -690,7 +792,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.16"
+        "카카오톡 키트 1.10.17"
       ]
     },
     {
@@ -700,7 +802,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.16"
+        "카카오톡 키트 1.10.17"
       ]
     },
     {
@@ -740,7 +842,7 @@
         "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.13` (2026-12-18) as the latest (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ],
       "add": [
-        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.15` (2026-12-19) as the latest (the earlier `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.16` (2026-12-19) as the latest (the earlier `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ]
     },
     {
@@ -833,7 +935,7 @@
         "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ],
       "add": [
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.16` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.16\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.17` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.17\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
@@ -843,7 +945,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.16"
+        "카카오톡 키트 1.10.17"
       ]
     },
     {
@@ -863,7 +965,96 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.16: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.17: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 421,
+      "remove": [],
+      "add": [
+        "```",
+        "",
+        "- Typing `.\\kakao.cmd` alone can also show the current state and the next steps **above** the getting-started guide, in 6 lines (exit code 0, no input needed). The lines are one for state and consent, three for next steps, one for how to check, and one blank line. It only reads, writes and creates nothing, and it appears even without consent. Reading the global registration state and the consent date must finish within 2 seconds together; if time runs out, a read fails or a value looks wrong, these lines are left out completely and you see only the getting-started guide above (the kit never guesses a state). If global registration is done it points to `kakao ...`; if it is not done yet, another folder is registered, or this folder has no record, it points to `.\\kakao.cmd ...` in the kit folder. A command that contains `--human` is shown only as words for a person to type; the kit never runs it for you. No path, account, room name or consent time appears on the screen. **A line about the inconvenience for you:** before global registration you must type `.\\kakao.cmd` in the kit folder instead of `kakao`, which is a little more work, but the screen tells you why, and after you open `1_처음한번_등록.bat` once you can type just `kakao` in any folder. The 8 screens (4 registration states times 2 consent values) are as follows (the getting-started guide continues unchanged below these lines):",
+        "",
+        "**Global registration is done, before consent:**",
+        "",
+        "```text",
+        "지금 상태: 전역 등록이 끝났습니다. 어느 폴더에서나 kakao 를 칠 수 있습니다. 사용 동의: 아직 안 함.",
+        "  다음 1. kakao consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. kakao status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 3. kakao help   모든 명령을 봅니다.",
+        "  확인: kakao consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**Global registration is done, after consent:**",
+        "",
+        "```text",
+        "지금 상태: 전역 등록이 끝났습니다. 어느 폴더에서나 kakao 를 칠 수 있습니다. 사용 동의: 함.",
+        "  다음 1. kakao status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 2. kakao rooms list   허용한 방을 봅니다.",
+        "  다음 3. kakao help   모든 명령을 봅니다.",
+        "  확인: kakao status 가 나오면 준비가 끝난 것입니다.",
+        "```",
+        "",
+        "**Not registered globally yet, before consent:**",
+        "",
+        "```text",
+        "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
+        "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**Not registered globally yet, after consent:**",
+        "",
+        "```text",
+        "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
+        "  다음 1. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 2. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd path status 로 등록 상태를 봅니다.",
+        "```",
+        "",
+        "**kakao is registered to another folder, before consent:**",
+        "",
+        "```text",
+        "지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
+        "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. .\\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**kakao is registered to another folder, after consent:**",
+        "",
+        "```text",
+        "지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
+        "  다음 1. .\\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.",
+        "  다음 2. 3_등록취소.bat 을 연 뒤 1_처음한번_등록.bat 을 열면 이 폴더로 다시 등록합니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd path status 로 등록 상태를 봅니다.",
+        "```",
+        "",
+        "**This folder is in PATH but the kit has no record, before consent:**",
+        "",
+        "```text",
+        "지금 상태: 이 폴더가 PATH 에 있으나 키트가 더한 기록은 없습니다(3_등록취소.bat 은 이 줄을 지우지 않습니다). 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
+        "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
+        "  다음 2. .\\kakao.cmd path status   등록 상태를 봅니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
+        "```",
+        "",
+        "**This folder is in PATH but the kit has no record, after consent:**",
+        "",
+        "```text",
+        "지금 상태: 이 폴더가 PATH 에 있으나 키트가 더한 기록은 없습니다(3_등록취소.bat 은 이 줄을 지우지 않습니다). 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
+        "  다음 1. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
+        "  다음 2. .\\kakao.cmd path status   등록 상태를 봅니다.",
+        "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
+        "  확인: .\\kakao.cmd status 가 나오면 준비가 끝난 것입니다."
       ]
     },
     {
@@ -970,10 +1161,12 @@
       "file": "docs/guide/en/08-commands.md",
       "afterLine": 847,
       "remove": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.13` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.13` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
+        "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0. A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.16` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.17` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
+        "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0 (`kakao` alone only reads the global registration state and the consent date for its status line, and writes nothing). A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ]
     },
     {
@@ -1024,7 +1217,7 @@
         "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
       ],
       "add": [
-        "            -> prints \"카카오톡 키트 1.10.16\", exit code 0"
+        "            -> prints \"카카오톡 키트 1.10.17\", exit code 0"
       ]
     },
     {
@@ -1035,6 +1228,14 @@
       ],
       "add": [
         " Person / AI -- kakao.cmd (command line)        2_메뉴열기.bat (version, then menu)"
+      ]
+    },
+    {
+      "file": "docs/guide/en/11-architecture.md",
+      "afterLine": 1092,
+      "remove": [],
+      "add": [
+        "| `IntroStatus.ps1` | Builds the \"current state and next steps\" (6 lines) shown above the getting-started guide when you type `kakao` alone. It only reads the global registration state and the consent date, in one separate job that must finish within 2 seconds. If it cannot read, or time runs out, these lines are left out and only the old getting-started guide is shown. It writes and creates nothing. | ✅ part (connected) |"
       ]
     },
     {
@@ -1194,6 +1395,7 @@
         "| `Config.Tests.ps1` | # | Allowed list, permissions, only a person may change, consent, strange hand-edited settings (including hiding the path on damaged-config errors), per-room `noDraft` (draft-free) mark, saving still works when another program holds the file for a moment, the refusal message for human-only work does not point to `시작.bat` |"
       ],
       "add": [
+        "| `IntroStatus.Tests.ps1` | # | The status line and next steps on the `kakao` alone screen (temporary folders, fake registry and fake delays only): each of the 4 registration states × 2 consent values gives 6 lines, and before registration, with another folder registered, or with no record it points to `.\\kakao.cmd`; the consent read check (present, absent, damaged) and the consent guard are unchanged; it only reads and creates no file; the 2-second limit, and any failed lookup (timeout, damaged, only one part read) shows only the old getting-started guide; every command named is a real command and no personal data appears; `help`, `--version` and `--json` carry no status line |",
         "| `Config.Tests.ps1` | # | Allowed list, permissions, only a person may change, consent, strange hand-edited settings (including hiding the path on damaged-config errors), per-room `noDraft` (draft-free) mark, saving still works when another program holds the file for a moment, the refusal message for human-only work does not point to `2_메뉴열기.bat` |"
       ]
     },
@@ -1224,7 +1426,7 @@
         "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ],
       "add": [
-        "- Release: the latest pre-release published now is `v1.10.15` (2026-12-19) (the earlier `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+        "- Release: the latest pre-release published now is `v1.10.16` (2026-12-19) (the earlier `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     }
   ]
