@@ -4,6 +4,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $libs = @('Config', 'Help')
 . (Join-Path $here '_Load.ps1')
 . (Join-Path $kitRoot 'tools\Build-Readme.ps1')
+. (Join-Path $here '_ReadmeSplit.ps1')
 
 function Join-Lines([string[]]$Lines) { return ($Lines -join "`n") }
 function Get-Flat([string]$Html) { return ($Html -replace "`r?`n", '') }
@@ -69,8 +70,35 @@ $docs = @{
     en = @{ Md = (Join-Path $kitRoot 'README.en.md'); Html = (Join-Path $kitRoot 'README.en.html'); Lang = 'en' }
 }
 
-function Get-DocShape([string]$Path) {
-    $text = Read-Utf8 $Path
+# K-112: 장을 docs\guide 로 옮겨도 같은 대조를 그대로 유지하려고, 내용 시험은 "안내 전체 글"(루트 README + docs\guide\<언어>\*.md 이름순을 이어 붙인 글)을 본다.
+# 파일 하나씩 봐야 하는 시험(쪽 안 링크, html 안전, 최신성)은 아래 $allTargets(루트 두 개 + 폴더를 훑어 찾은 모든 장 파일)를 돈다.
+$allTargets = @(Get-ReadmeTargets -Root $kitRoot)
+function Get-GuideMdFiles([string]$Lang) {
+    $dir = Join-Path $kitRoot ('docs\guide\' + $Lang)
+    if (-not (Test-Path -LiteralPath $dir)) { return @() }
+    return @(Get-ChildItem -LiteralPath $dir -Filter '*.md' -File | Sort-Object Name | ForEach-Object { $_.FullName })
+}
+function Read-GuideText($d) {
+    $parts = @(Read-Utf8 $d.Md)
+    foreach ($f in (Get-GuideMdFiles $d.Lang)) { $parts += (Read-Utf8 $f) }
+    return ($parts -join "`n")
+}
+# 한글·영문 링크 비교용: 언어가 다른 쪽 파일 이름만 같게 맞춘다(docs/guide/ko|en/, README.en, CHANGELOG.en).
+function Get-LinkNorm([string[]]$Links) {
+    return ((@($Links) | ForEach-Object { ($_ -replace 'docs/guide/(ko|en)/', 'docs/guide/L/') -replace 'README\.en\.(md|html)', 'README.$1' -replace 'CHANGELOG\.en\.md', 'CHANGELOG.md' }) -join ' ')
+}
+function Assert-NoProblems($Problems) {
+    $p = @($Problems | Where-Object { $null -ne $_ -and ([string]$_) -ne '' })
+    if ($p.Count -gt 0) { throw ('문제 ' + $p.Count + '개: ' + ((@($p | Select-Object -First 15)) -join ' | ')) }
+}
+function New-SplitTempTree {
+    $root = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-split-' + [guid]::NewGuid().ToString('N'))
+    foreach ($d in @('', 'docs\guide\ko', 'docs\guide\en')) { New-Item -ItemType Directory -Path (Join-Path $root $d) -Force | Out-Null }
+    return $root
+}
+function Write-SplitTemp([string]$Root, [string]$Rel, [string]$Text) { [System.IO.File]::WriteAllText((Join-Path $Root $Rel), $Text, (New-Object System.Text.UTF8Encoding($false))) }
+
+function Get-DocShapeFromText([string]$text) {
     $plain = Remove-CodeBlocks $text
     return [pscustomobject]@{
         Anchors   = @([regex]::Matches($text, '(?m)^<a id="([^"]+)"></a>[ \t]*$') | ForEach-Object { $_.Groups[1].Value })
@@ -83,6 +111,7 @@ function Get-DocShape([string]$Path) {
         Links     = @([regex]::Matches($plain, '\]\(([^)\s]+)\)') | ForEach-Object { $_.Groups[1].Value })
     }
 }
+function Get-DocShape([string]$Path) { return (Get-DocShapeFromText (Read-Utf8 $Path)) }
 
 Describe 'Readme 변환기: 문법' {
     It 'converts headings, paragraphs, bold and code spans' {
@@ -187,22 +216,22 @@ Describe 'README: 파일과 최신 상태' {
 
 Describe 'README: 한글과 영문의 구조가 같다' {
     It 'has the same anchors and heading levels in the same order' {
-        $ko = Get-DocShape $docs.ko.Md
-        $en = Get-DocShape $docs.en.Md
+        $ko = Get-DocShapeFromText (Read-GuideText $docs.ko)
+        $en = Get-DocShapeFromText (Read-GuideText $docs.en)
         ($ko.Anchors -join ',') | Should Be ($en.Anchors -join ',')
         $ko.Levels | Should Be $en.Levels
         $ko.Anchors.Count -ge 19 | Should Be $true
     }
 
     It 'has the same number of tables, table rows, code blocks, toggles, list items and links' {
-        $ko = Get-DocShape $docs.ko.Md
-        $en = Get-DocShape $docs.en.Md
+        $ko = Get-DocShapeFromText (Read-GuideText $docs.ko)
+        $en = Get-DocShapeFromText (Read-GuideText $docs.en)
         $ko.Tables | Should Be $en.Tables
         $ko.TableRows | Should Be $en.TableRows
         $ko.Fences | Should Be $en.Fences
         $ko.Details | Should Be $en.Details
         $ko.ListItems | Should Be $en.ListItems
-        ($ko.Links -join ' ') | Should Be ($en.Links -join ' ')
+        (Get-LinkNorm $ko.Links) | Should Be (Get-LinkNorm $en.Links)
     }
 
     It 'links the two languages to each other' {
@@ -213,7 +242,7 @@ Describe 'README: 한글과 영문의 구조가 같다' {
 
 Describe 'README: 링크' {
     It 'every in-page link (#name) points to an existing anchor' {
-        foreach ($d in $docs.Values) {
+        foreach ($d in $allTargets) {
             $shape = Get-DocShape $d.Md
             foreach ($t in $shape.Links) {
                 if ($t.StartsWith('#')) { ($shape.Anchors -contains $t.Substring(1)) | Should Be $true }
@@ -222,27 +251,28 @@ Describe 'README: 링크' {
     }
 
     It 'every link to another file points to a file that exists' {
-        foreach ($d in $docs.Values) {
+        foreach ($d in $allTargets) {
             foreach ($t in (Get-DocShape $d.Md).Links) {
                 # 웹 주소(https://)는 파일이 아니다. 공식 사이트로만 가는지는 아래 'README: 안전' 의 html 시험이 검사한다.
+                # 상대 경로는 그 문서가 놓인 폴더 기준으로 풀어서 본다(장 파일은 docs\guide\ko|en 에 있다).
                 if (-not $t.StartsWith('#') -and -not $t.StartsWith('https://')) {
-                    $rel = ($t -split '#')[0]
-                    Test-Path -LiteralPath (Join-Path $kitRoot $rel) | Should Be $true
+                    $r = Resolve-ReadmeLink -Root $kitRoot -Source $d.Md -Dest $t
+                    ($r.Inside -and $r.Exists) | Should Be $true
                 }
             }
         }
     }
 }
 
-function Get-GuideSection([string]$Path, [string]$Id) {
+function Get-GuideSection([string]$Text, [string]$Id) {
     $pattern = '(?ms)^<a id="' + $Id + '"></a>\r?\n### (.+?)(?=^### |^<a id=)'
-    return [regex]::Match((Read-Utf8 $Path), $pattern).Groups[1].Value
+    return [regex]::Match($Text, $pattern).Groups[1].Value
 }
 
 Describe 'README: 처음 쓰는 분과 AI 도구 안내' {
     It 'shows how to open PowerShell, paste a command and recognise its output in both guides' {
         foreach ($d in $docs.Values) {
-            $first = Get-GuideSection $d.Md 'first-use'
+            $first = Get-GuideSection (Read-GuideText $d) 'first-use'
             $terms = if ($d.Lang -eq 'ko') {
                 @('처음 쓰는 분', '주소창', '명령 창', '복사', '붙여넣기', '화면 예시', '자주 막히는 곳', '화면에서 본 말', '조치', '인식되지', '동의', '맨 앞')
             } else {
@@ -259,7 +289,7 @@ Describe 'README: 처음 쓰는 분과 AI 도구 안내' {
         $table = Get-KitHelpTable
         $examples = @{}
         foreach ($d in $docs.Values) {
-            $text = (Get-GuideSection $d.Md 'first-use') + "`n" + (Get-GuideSection $d.Md 'ai-tools')
+            $text = (Get-GuideSection (Read-GuideText $d) 'first-use') + "`n" + (Get-GuideSection (Read-GuideText $d) 'ai-tools')
             $lines = @([regex]::Matches($text, '(?m)(?:^|`)(?:\.\\kakao\.cmd|kakao) ([^`\r\n]+)') | ForEach-Object { $_.Groups[1].Value })
             ($lines -ccontains 'version') | Should Be $true
             ($lines -ccontains 'home check') | Should Be $true
@@ -285,7 +315,7 @@ Describe 'README: 처음 쓰는 분과 AI 도구 안내' {
 
     It 'pairs AI permission and error guidance with a short approval rule in each language' {
         foreach ($d in $docs.Values) {
-            $ai = Get-GuideSection $d.Md 'ai-tools'
+            $ai = Get-GuideSection (Read-GuideText $d) 'ai-tools'
             $terms = if ($d.Lang -eq 'ko') { @('AI 도구에서 쓰기', '종료 코드', '비대화 모드', '미리보기') } else { @('Using AI tools', 'exit code', 'non-interactive mode', 'preview') }
             foreach ($term in ($terms + @('--non-interactive', 'aiRead', 'aiSend', 'needsHuman', 'focusKakao', 'usage.unknownCommand', 'usage.invalid', 'send.unknownResult', 'send.unresolvedAttempt'))) {
                 $ai | Should Match ([regex]::Escape($term))
@@ -307,7 +337,7 @@ Describe 'README: 내용이 실제와 같다' {
         $verified = @(Get-VerifiedKakaoVersions)
         $verified.Count | Should BeGreaterThan 0
         foreach ($d in $docs.Values) {
-            $text = Read-Utf8 $d.Md
+            $text = Read-GuideText $d
             $text.Contains($version) | Should Be $true
             # 목록의 모든 버전이 문서에 나와야 한다(K-081: 26.9.0.5337, 26.10.0.5364, 26.11.0.5380).
             foreach ($v in $verified) { $text.Contains($v) | Should Be $true }
@@ -332,7 +362,7 @@ Describe 'README: 내용이 실제와 같다' {
     It 'every "카카오톡 키트 X.Y.Z" output example in the guide equals the real kit version' {
         $version = Get-KitVersion
         foreach ($d in $docs.Values) {
-            $lines = @((Read-Utf8 $d.Md) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })
+            $lines = @((Read-GuideText $d) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })
             $found = @($lines | ForEach-Object { [regex]::Matches($_, '(?:카카오톡 키트|KakaoTalk Kit) (\d+\.\d+\.\d+)') } | ForEach-Object { $_.Groups[1].Value })
             $found.Count -ge 4 | Should Be $true
             foreach ($f in $found) { $f | Should Be $version }
@@ -349,7 +379,7 @@ Describe 'README: 내용이 실제와 같다' {
         $published = [string](Get-PublishedVersion (Read-Utf8 $changelogPath))
         $published | Should Not BeNullOrEmpty
         foreach ($d in $docs.Values) {
-            $text = Read-Utf8 $d.Md
+            $text = Read-GuideText $d
             $lines = @($text -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })
             $body = $lines -join "`n"
             # 현재 버전 바로 뒤(같은 문장 안)에 준비 중·미게시 류 말이 붙으면 안 된다. 이미 게시된 버전에만 적용한다(후보판은 "병합 뒤 게시 예정" 이라고 적는 것이 맞다).
@@ -384,7 +414,7 @@ Describe 'README: 내용이 실제와 같다' {
         $real = @([regex]::Matches($router, "(?m)^\s+'(\w+)'\s*\{") | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
         $real.Count -ge 1 | Should Be $true
         foreach ($d in $docs.Values) {
-            $plain = Remove-CodeBlocks (Read-Utf8 $d.Md)
+            $plain = Remove-CodeBlocks (Read-GuideText $d)
             $claimed = @([regex]::Matches($plain, '(?m)^\|\s*`kakao (\w+)[^`]*`\s*\|\s*✅') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)
             ($claimed -join ',') | Should Be ($real -join ',')
         }
@@ -395,7 +425,7 @@ Describe 'README: 내용이 실제와 같다' {
     It 'every Korean on-screen message quoted in the guide is word for word in the message dictionary' {
         $known = @($script:KitMessages.Values)
         foreach ($d in $docs.Values) {
-            $plain = Remove-CodeBlocks (Read-Utf8 $d.Md)
+            $plain = Remove-CodeBlocks (Read-GuideText $d)
             $checked = 0
             foreach ($m in [regex]::Matches($plain, '`([^`]+)`')) {
                 $s = $m.Groups[1].Value
@@ -413,7 +443,7 @@ Describe 'README: 내용이 실제와 같다' {
     # 자리 표시자({0}) 앞부분이 글자 그대로 들어 있으면 된다. "(방:" 처럼 끝에 걸친 열린 괄호는 뺀다.
     It 'every message the kit can show is described in the guide (report lines excepted)' {
         foreach ($d in $docs.Values) {
-            $text = Read-Utf8 $d.Md
+            $text = Read-GuideText $d
             foreach ($key in $script:KitMessages.Keys) {
                 if ($key.StartsWith('report.')) { continue }
                 $full = [string]$script:KitMessages[$key]
@@ -449,7 +479,7 @@ Describe 'README: 내용이 실제와 같다' {
         if ([version]$kit -gt $published) {
             # 후보판: 설명서의 최근 시험판 안내가 후보판을 게시됐다고 하면 안 된다.
             foreach ($d in $docs.Values) {
-                $body = (@((Read-Utf8 $d.Md) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })) -join "`n"
+                $body = (@((Read-GuideText $d) -split "`n" | Where-Object { $_ -notmatch '^\| \d{4}-\d{2}-\d{2} \|' })) -join "`n"
                 ([regex]::IsMatch($body, '(?:Releases 에는 시험판 |지금 게시된 가장 최근 시험판은 |has the pre-release |latest pre-release published now is )`v' + [regex]::Escape($kit) + '`')) | Should Be $false
             }
         }
@@ -476,7 +506,7 @@ Describe 'README: 내용이 실제와 같다' {
         # K-075 PR 03: 5(동의 필요)·6(권한 없음)·7(사람 전용)이 더해졌다. PR 07: 8(비대화 모드에서 카카오톡이 맨 앞이 아님)을 코드가 쓴다.
         $source | Should Be '0,1,2,3,4,5,6,7,8'
         foreach ($d in $docs.Values) {
-            $plain = Remove-CodeBlocks (Read-Utf8 $d.Md)
+            $plain = Remove-CodeBlocks (Read-GuideText $d)
             $head = if ($d.Lang -eq 'ko') { '### 종료 코드 (결과 번호)' } else { '### Exit codes (result numbers)' }
             $start = $plain.IndexOf($head)
             $start | Should BeGreaterThan -1
@@ -506,7 +536,7 @@ Describe 'README: 내용이 실제와 같다' {
         foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $kitRoot 'tests') -Filter '*.Tests.ps1' -File)) { $total += [regex]::Matches((Read-Utf8 $f.FullName), "(?m)^\s+It '").Count }
         $total | Should BeGreaterThan 0
         foreach ($d in $docs.Values) {
-            $headLines = (((Read-Utf8 $d.Md) -split "`n") | Select-Object -First 14) -join "`n"
+            $headLines = (((Read-GuideText $d) -split "`n") | Select-Object -First 14) -join "`n"
             $pat = if ($d.Lang -eq 'ko') { '선언된 자동 시험 (\d+)개' } else { '(\d+) declared automated tests' }
             $m = @([regex]::Matches($headLines, $pat))
             $m.Count | Should Be 1
@@ -527,7 +557,7 @@ Describe 'README: 내용이 실제와 같다' {
         $total = 0
         foreach ($v in $actual.Values) { $total += $v }
         foreach ($d in $docs.Values) {
-            $plain = Remove-CodeBlocks (Read-Utf8 $d.Md)
+            $plain = Remove-CodeBlocks (Read-GuideText $d)
             $claimed = @{}
             foreach ($m in [regex]::Matches($plain, '(?m)^\|\s*`(\w+)\.Tests\.ps1`\s*\|\s*(\d+)\s*\|')) { $claimed[$m.Groups[1].Value] = [int]$m.Groups[2].Value }
             $claimed.Count | Should Be $actual.Count
@@ -551,10 +581,10 @@ Describe 'README: 라이선스' {
         $lic.Contains('Copyright 2026 SoDam AI Studio') | Should Be $true
         ($lic -match '\[yyyy\]|\[name of copyright owner\]') | Should Be $false
         foreach ($d in $docs.Values) {
-            $t = Read-Utf8 $d.Md
+            $t = Read-GuideText $d
             $t.Contains('Apache License 2.0') | Should Be $true
             $t.Contains('SoDam AI Studio') | Should Be $true
-            $t.Contains('](LICENSE)') | Should Be $true
+            ([regex]::IsMatch($t, '\]\((?:\.\./)*LICENSE\)')) | Should Be $true
         }
     }
 }
@@ -566,7 +596,7 @@ Describe 'README: 안전' {
         # 아래 공식 사이트로 가는 https 링크(사칭·추적 주소가 섞이지 않게). 그래서 http 주소, //로 시작하는 주소,
         # 문자 코드(&#…;)로 감춘 주소, 링크가 아닌 곳에 쓴 주소도 막힌다.
         $official = @('www.kakaocorp.com', 'www.kakao.com', 'talksafety.kakao.com', 'git-scm.com', 'cli.github.com', 'www.apache.org', 'www.law.go.kr')
-        foreach ($d in $docs.Values) {
+        foreach ($d in $allTargets) {
             $html = Read-Utf8 $d.Html
             $html -match '<script|<link|<img|<iframe|<object|<embed|<source|<base|<form|http-equiv|src=|@import|url\(' | Should Be $false
             [regex]::Matches($html, '(?i)https?://').Count | Should Be ([regex]::Matches($html, '<a href="https://[^"]*">')).Count
@@ -575,13 +605,13 @@ Describe 'README: 안전' {
             foreach ($m in $hrefs) {
                 $v = $m.Groups[1].Value
                 if ($v -match '^https://([^/]+)(/|$)') { $official -contains $Matches[1] | Should Be $true }
-                else { $v -match '^(#[^:&]*|[A-Za-z0-9][A-Za-z0-9._/-]*(#[^:&]*)?)$' | Should Be $true }
+                else { $v -match '^(#[^:&]*|(?:\.\./)*[A-Za-z0-9][A-Za-z0-9._/-]*(#[^:&]*)?)$' | Should Be $true }
             }
         }
     }
 
     It 'contains no e-mail address, phone number or personal user folder' {
-        foreach ($d in $docs.Values) {
+        foreach ($d in $allTargets) {
             foreach ($path in $d.Md, $d.Html) {
                 $text = Read-Utf8 $path
                 ($text -match '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}') | Should Be $false
@@ -592,7 +622,7 @@ Describe 'README: 안전' {
     }
 
     It 'has no unfinished-work markers' {
-        foreach ($d in $docs.Values) {
+        foreach ($d in $allTargets) {
             # 대문자 표식만 본다: 실제 파일 이름 tasks/todo.md 의 소문자 todo 는 미완성 표식이 아니다.
             (Read-Utf8 $d.Md) -cmatch '\bTBD\b|\bTODO\b|\bFIXME\b|추후 결정|미정입니다' | Should Be $false
         }
@@ -602,8 +632,8 @@ Describe 'README: 안전' {
 # 실물로 확인한 범위와 가짜 자료로만 확인한 범위가 문서 안에서 어긋나지 않게 한다(K-003 검토 6).
 Describe 'Readme: 실물 시험 범위 설명' {
     It 'separates what a person checked on the real app from what was only tested with synthetic data, in both languages' {
-        $ko = Read-Utf8 $docs.ko.Md
-        $en = Read-Utf8 $docs.en.Md
+        $ko = Read-GuideText $docs.ko
+        $en = Read-GuideText $docs.en
         ($ko -match '실제 카카오톡 내보내기 파일로 보관해 본 적이 없') | Should Be $false
         ($en -match 'never kept a real KakaoTalk export') | Should Be $false
         $koRow = [regex]::Match($ko, '(?m)^\| `kakao export [^\r\n]*').Value
@@ -614,5 +644,216 @@ Describe 'Readme: 실물 시험 범위 설명' {
         $enRow | Should Match 'not deliberately checked on the real KakaoTalk'
         [regex]::Match($ko, '(?m)^> - \*\*지금 되는 것:[^\r\n]*').Value | Should Match '`read`·`search` 는 합성'
         [regex]::Match($en, '(?m)^> - \*\*What works now:[^\r\n]*').Value | Should Match '`read` and `search` were tested only with synthetic'
+    }
+}
+
+# K-112: 설명서를 장 파일(docs\guide\ko|en\NN-slug.md)로 나눈 뒤에도 내용이 줄거나 어긋나지 않게 지킨다.
+# 기준 = 분리 직전 main(d4affdf)의 README 고정 사본(tests\fixtures\readme-split\baseline) + 장 기준표(chapters.json) + 앵커 대응표(anchor-map.csv). .git 이 없어도 돈다.
+# 읽기만 한다: 네트워크·카카오톡·클립보드·레지스트리를 쓰지 않는다.
+Describe 'README 분리: 장 목록과 파일' {
+    It 'has exactly the chapter files listed in chapters.json (both directions), as md and html, in ko and en, and every chapter anchor and heading' {
+        $list = Get-SplitChapterList
+        @($list.chapters).Count | Should Be 19
+        $problems = @()
+        foreach ($lang in @('ko', 'en')) {
+            $want = @($list.chapters | Where-Object { $_.location -ne 'root' } | ForEach-Object { $_.fileName } | Sort-Object)
+            $have = @(Get-GuideMdFiles $lang | ForEach-Object { [System.IO.Path]::GetFileName($_) } | Sort-Object)
+            foreach ($n in $want) { if ($have -cnotcontains $n) { $problems += ($lang + ' 장 파일 없음: ' + $n) } }
+            foreach ($n in $have) { if ($want -cnotcontains $n) { $problems += ($lang + ' 기준표에 없는 장 파일: ' + $n) } }
+            foreach ($n in $want) {
+                if (-not (Test-Path -LiteralPath (Join-Path $kitRoot ('docs\guide\' + $lang + '\' + [System.IO.Path]::ChangeExtension($n, '.html'))))) { $problems += ($lang + ' html 없음: ' + $n) }
+            }
+            $rootText = Read-Utf8 (Join-Path $kitRoot (Get-SplitRootName $lang))
+            foreach ($c in $list.chapters) {
+                if ($rootText -cnotmatch ('(?m)^<a id="' + [regex]::Escape($c.anchor) + '"></a>\s*$')) { $problems += ($lang + ' 루트에 장 앵커 없음: ' + $c.anchor) }
+                $body = $rootText
+                if ($c.location -ne 'root') {
+                    $f = Join-Path $kitRoot ('docs\guide\' + $lang + '\' + $c.fileName)
+                    if (-not (Test-Path -LiteralPath $f)) { continue }
+                    $body = Read-Utf8 $f
+                    if ($body -cnotmatch ('(?m)^<a id="' + [regex]::Escape($c.anchor) + '"></a>\s*$')) { $problems += ($lang + ' 장 파일에 앵커 없음: ' + $c.fileName) }
+                }
+                if (-not (($body -split "`n" | ForEach-Object { $_.TrimEnd() }) -ccontains ('## ' + $c.$lang.title))) { $problems += ($lang + ' ' + $c.n + '장 제목 줄 없음: ' + $c.$lang.title) }
+            }
+        }
+        Assert-NoProblems $problems
+    }
+
+    It 'has every guide html fresh, no orphan html, and a ko/en pair for every chapter file' {
+        $problems = @()
+        foreach ($t in @(Get-ReadmeTargets -Root $kitRoot)) {
+            $want = New-ReadmePage -Markdown (Read-Utf8 $t.Md) -Lang $t.Lang
+            if (-not (Test-Path -LiteralPath $t.Html)) { $problems += ('html 없음: ' + $t.Html); continue }
+            if ((Read-Utf8 $t.Html) -cne $want) { $problems += ('최신이 아님: ' + $t.Html) }
+        }
+        foreach ($p in @(Get-ReadmeGuideProblems -Root $kitRoot)) { $problems += $p }
+        Assert-NoProblems $problems
+    }
+
+    It 'keeps the checkers honest: a temporary tree with a missing pair, an orphan html, a broken anchor and a bad link is reported' {
+        $root = New-SplitTempTree
+        try {
+            Write-SplitTemp $root 'README.md' "<a id=`"top`"></a>`n# t`n[ok](docs/guide/ko/01-a.md#a) [bad](docs/guide/ko/01-a.md#nope) [gone](docs/guide/ko/09-z.md) [out](../outside.md)`n"
+            Write-SplitTemp $root 'README.en.md' "<a id=`"top`"></a>`n# t`n"
+            Write-SplitTemp $root 'docs\guide\ko\01-a.md' "<a id=`"a`"></a>`n## 1. a`n"
+            Write-SplitTemp $root 'docs\guide\ko\02-b.html' '<html></html>'
+            Write-SplitTemp $root 'docs\guide\en\03-c.md' "<a id=`"c`"></a>`n## 3. c`n"
+            $guide = (@(Get-ReadmeGuideProblems -Root $root)) -join "`n"
+            $links = (@(Get-ReadmeLinkProblems -Root $root)) -join "`n"
+            $guide | Should Match '낡은 html'
+            $guide | Should Match '영문 짝이 없는'
+            $guide | Should Match '한글 짝이 없는'
+            $links | Should Match '#nope'
+            $links | Should Match '09-z'
+            $links | Should Match 'outside'
+            ($links -match '#a\)') | Should Be $false
+        }
+        finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'README 분리: 링크와 앵커' {
+    It 'has no broken link in any md or html (file, fragment, outside-repo, html-to-md)' {
+        Assert-NoProblems (Get-ReadmeLinkProblems -Root $kitRoot)
+    }
+
+    It 'keeps every old anchor working through the anchor map (md and html, ko and en)' {
+        $rows = Get-SplitMapRows
+        @($rows).Count | Should Be 92
+        Assert-NoProblems (Get-SplitAnchorMapProblems -Root $kitRoot)
+    }
+}
+
+Describe 'README 분리: 내용이 줄지 않았다' {
+    It 'keeps the fixed baseline copies equal to the recorded sha256 values and chapter ranges' {
+        $list = Get-SplitChapterList
+        foreach ($lang in @('ko', 'en')) {
+            $base = Get-SplitBaselineLines $lang
+            $base.Count | Should Be 2352
+            $h = $list.rootHead.$lang
+            (Get-TextSha256 ((@($base | Select-Object -Skip ($h.startLine - 1) -First $h.lineCount)) -join "`n")) | Should Be $h.sha256
+            $next = $h.startLine + $h.lineCount
+            foreach ($c in @($list.chapters | Sort-Object { [int]$_.n })) {
+                $e = $c.$lang
+                $e.startLine | Should Be $next
+                (Get-TextSha256 ((@($base | Select-Object -Skip ($e.startLine - 1) -First $e.lineCount)) -join "`n")) | Should Be $e.sha256
+                $next = $e.startLine + $e.lineCount
+            }
+            $next | Should Be 2353
+        }
+    }
+
+    It 'detects tampering: one changed character, one dropped line or one added line is not accepted' {
+        $list = Get-SplitChapterList
+        $c = $list.chapters | Where-Object { $_.n -eq 17 }
+        $base = Get-SplitBaselineLines 'ko'
+        $lines = @($base | Select-Object -Skip ($c.ko.startLine - 1) -First $c.ko.lineCount)
+        (Get-TextSha256 ($lines -join "`n")) | Should Be $c.ko.sha256
+        $changed = @($lines); $changed[3] = $changed[3] + '.'
+        (Get-TextSha256 ($changed -join "`n")) | Should Not Be $c.ko.sha256
+        (Get-TextSha256 ((@($lines | Select-Object -First ($lines.Count - 1))) -join "`n")) | Should Not Be $c.ko.sha256
+        (Get-TextSha256 ((@($lines) + @('x')) -join "`n")) | Should Not Be $c.ko.sha256
+        $same = @(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'b', 'c'))
+        $same.Count | Should Be 0
+        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'c'))).Count | Should Be 1
+        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'b', 'x', 'c'))).Count | Should Be 1
+        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'b', 'c', 'x'))).Count | Should Be 1
+        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('c', 'b', 'a'))).Count | Should BeGreaterThan 0
+        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'x', 'c') -AllowRemoved @('b') -AllowAdded @('x'))).Count | Should Be 0
+    }
+
+    It 'keeps every baseline line (root and moved chapters, ko and en) in order, except values masked as volatile or edits listed in approved-edits.json' {
+        $problems = @()
+        foreach ($lang in @('ko', 'en')) {
+            $r = Get-SplitLosslessReport -Root $kitRoot -Lang $lang
+            foreach ($p in $r.Problems) { $problems += $p }
+        }
+        Assert-NoProblems $problems
+    }
+
+    It 'keeps chapter 17 (legal) identical to the baseline apart from link destinations rewritten for the new folder' {
+        $problems = @()
+        foreach ($lang in @('ko', 'en')) { foreach ($p in (Get-SplitVerbatimShaProblems -Root $kitRoot -Lang $lang)) { $problems += $p } }
+        Assert-NoProblems $problems
+    }
+
+    It 'has the same shape in the ko and en file of every chapter (anchors, headings, tables, fences, lists, links)' {
+        $problems = @()
+        foreach ($c in @((Get-SplitChapterList).chapters | Where-Object { $_.location -ne 'root' })) {
+            $kf = Join-Path $kitRoot ('docs\guide\ko\' + $c.fileName)
+            $ef = Join-Path $kitRoot ('docs\guide\en\' + $c.fileName)
+            if (-not ((Test-Path -LiteralPath $kf) -and (Test-Path -LiteralPath $ef))) { $problems += ('짝 파일 없음: ' + $c.fileName); continue }
+            $k = Get-DocShape $kf
+            $e = Get-DocShape $ef
+            foreach ($f in @('Levels', 'Tables', 'TableRows', 'Fences', 'Details', 'ListItems')) { if ($k.$f -ne $e.$f) { $problems += ($c.fileName + ' ' + $f + ' 다름: ' + $k.$f + ' / ' + $e.$f) } }
+            if (($k.Anchors -join ',') -cne ($e.Anchors -join ',')) { $problems += ($c.fileName + ' 앵커 다름') }
+            if ((Get-LinkNorm $k.Links) -cne (Get-LinkNorm $e.Links)) { $problems += ($c.fileName + ' 링크 다름') }
+        }
+        Assert-NoProblems $problems
+    }
+}
+
+Describe 'CHANGELOG 영문판' {
+    $enPath = Join-Path $kitRoot 'CHANGELOG.en.md'
+
+    It 'exists and has the same version headings as the Korean CHANGELOG for every version from 1.10.0 on' {
+        Test-Path -LiteralPath $enPath | Should Be $true
+        $ko = Get-ChangelogSections (Read-Utf8 $changelogPath)
+        $en = Get-ChangelogSections (Read-Utf8 $enPath)
+        $koNew = @($ko.Sections | Where-Object { $_.Version -and [version]$_.Version -ge [version]'1.10.0' })
+        $koNew.Count | Should BeGreaterThan 13
+        $enNew = @($en.Sections | Where-Object { $_.Version })
+        ($enNew | ForEach-Object { $_.Version }) -join ',' | Should Be (@($koNew | ForEach-Object { $_.Version }) -join ',')
+        for ($i = 0; $i -lt $koNew.Count; $i++) { $enNew[$i].Heading.TrimEnd() | Should BeExactly $koNew[$i].Heading.TrimEnd() }
+        $scope = @(Get-ChangelogScope | Where-Object { $_.Kind -eq 'translate' } | ForEach-Object { $_.Version.TrimStart('v') })
+        $scope.Count | Should Be 14
+        foreach ($v in $scope) { (@($enNew | ForEach-Object { $_.Version }) -contains $v) | Should Be $true }
+    }
+
+    It 'keeps every number and `code span` of each Korean section (and the preface) in the English one, with the same counts' {
+        $ko = Get-ChangelogSections (Read-Utf8 $changelogPath)
+        $en = Get-ChangelogSections (Read-Utf8 $enPath)
+        $problems = @()
+        foreach ($p in (Compare-ChangelogTokens $ko.Preface $en.Preface '머리말')) { $problems += $p }
+        foreach ($s in @($en.Sections | Where-Object { $_.Version })) {
+            $k = @($ko.Sections | Where-Object { $_.Version -eq $s.Version })
+            if ($k.Count -ne 1) { $problems += ('한글판에 없는 버전 ' + $s.Version); continue }
+            foreach ($p in (Compare-ChangelogTokens @($k[0].Lines) @($s.Lines) ('v' + $s.Version))) { $problems += $p }
+        }
+        Assert-NoProblems $problems
+    }
+
+    It 'contains no Hangul outside the version headings, code spans and link URLs, and points older history to the Korean file' {
+        $text = Read-Utf8 $enPath
+        $problems = @()
+        $inCode = $false
+        $n = 0
+        foreach ($line in ($text -split "`n")) {
+            $n++
+            if ($line -match '^```') { $inCode = -not $inCode; continue }
+            if ($inCode -or $line -match '^## v\d') { continue }
+            $x = [regex]::Replace($line, '`[^`]*`', ' ')
+            $x = [regex]::Replace($x, '\]\([^)]*\)', '] ')
+            if ($x -match '[\uAC00-\uD7A3\u3131-\u318E]') { $problems += ('줄 ' + $n + ' 에 한글') }
+        }
+        Assert-NoProblems $problems
+        # 이전 기록 안내: 버전 절이 아닌 `## ` 절(영문 제목)에 '이전' 뜻의 말과 한글판 CHANGELOG.md 링크가 있어야 한다.
+        $older = @((Get-ChangelogSections $text).Sections | Where-Object { -not $_.Version -and ($_.Heading -match '(?i)older|earlier|previous') })
+        $older.Count | Should Be 1
+        (($older[0].Lines -join "`n") -match '\]\(CHANGELOG\.md[^)]*\)') | Should Be $true
+    }
+
+    It 'links only to files and anchors that exist, and the English guide points to CHANGELOG.en.md rather than the Korean file' {
+        $problems = @()
+        foreach ($dest in @(Get-ReadmeLinkTargets -Path $enPath)) {
+            $r = Resolve-ReadmeLink -Root $kitRoot -Source $enPath -Dest $dest
+            if ($r.External) { continue }
+            if (-not ($r.Inside -and $r.Exists)) { $problems += ('링크 대상 없음: ' + $dest); continue }
+            if ($r.Fragment -ne '' -and (@(Get-ReadmeAnchors -Path $r.Full) -cnotcontains $r.Fragment)) { $problems += ('앵커 없음: ' + $dest) }
+        }
+        $guideEn = Read-GuideText $docs.en
+        if ([regex]::IsMatch($guideEn, '\]\((?:\.\./)*CHANGELOG\.md\)')) { $problems += '영문 설명서가 한글 CHANGELOG.md 로 바로 이어짐' }
+        ([regex]::IsMatch($guideEn, '\]\((?:\.\./)*CHANGELOG\.en\.md[^)]*\)')) | Should Be $true
+        Assert-NoProblems $problems
     }
 }
