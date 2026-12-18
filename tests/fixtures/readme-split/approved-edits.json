@@ -7,7 +7,7 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-19 | `v1.10.17`(병합 뒤 시험판 게시 예정). 명령 없이 `kakao` 만 치면 입문 안내 위에 지금 상태와 다음 할 일 6줄이 먼저 나옵니다. 전역 등록 상태 4가지와 사용 동의 2가지를 합친 8가지 화면이 있고, 모든 상태에서 이 키트 폴더용 `.\\kakao.cmd ...` 를 먼저 안내하고, 전역 등록 기록이 있으면 다른 폴더에서는 `kakao ...` 로 치라고 덧붙입니다. 읽기만 하고 아무것도 쓰지 않으며, 읽기 시작부터 결과를 받을 때까지 전부 2초 안에 끝나야 합니다. 동의 파일이 없음이 분명할 때만 '아직 안 함'으로 보고, 접근 거부·경로 오류·원격(네트워크) 폴더·링크는 읽을 수 없는 것으로 봐서 새 줄을 뺍니다. 시간이 넘거나 읽지 못하거나 값이 이상하면 상태를 짐작하지 않고 예전 입문 안내만 보여 줍니다(종료 코드 0). 전역 등록 전이면 `.\\kakao.cmd` 로 쳐야 해서 번거롭지만 그 이유와 등록하는 길을 화면이 알려 줍니다. 경로·계정·방 이름·동의 시각은 나오지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드와 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 26개를 더해 선언된 시험 수는 1433개에서 1459개로 바뀌었습니다. |",
+        "| 2026-12-19 | `v1.10.17`(병합 뒤 시험판 게시 예정). 명령 없이 `kakao` 만 치면 입문 안내 위에 지금 상태와 다음 할 일 6줄이 먼저 나옵니다. 전역 등록 상태 4가지와 사용 동의 2가지를 합친 8가지 화면이 있고, 모든 상태에서 이 키트 폴더의 `.\\kakao.cmd ...` 만 안내합니다. 읽기만 하고 아무것도 쓰지 않으며, 시간 상한 장치는 없고 읽는 대상과 양에 한도를 둡니다(전역 등록 값 둘과 설정 파일 하나, 설정 파일은 내 PC 고정·이동식 드라이브의 200자 이하 경로에 있는 64KB 이하 파일만). 원격(네트워크) 폴더·링크·상대 경로·한도를 넘는 경로나 파일·읽기 예외는 조회를 생략하고 예전 입문 안내만 보여 줍니다(종료 코드 0). 사용 동의는 설정 파일이 없거나 동의 기록이 없음·비어 있을 때만 '아직 안 함'으로 보고, 그 밖은 읽을 수 없는 것으로 봅니다. 모든 상태에서 `.\\kakao.cmd` 로 쳐야 해서 조금 길지만 틀린 명령을 치게 하지는 않습니다. 경로·계정·방 이름·동의 시각은 나오지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드와 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 24개를 더해 선언된 시험 수는 1433개에서 1457개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.16`(2026-12-19 시험판 게시됨). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: `1_처음한번_등록.bat`(예전 `설치.bat`), `2_메뉴열기.bat`(예전 `시작.bat`), `3_등록취소.bat`(예전 `되돌리기.bat`). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. **안전 규칙은 바뀌지 않았습니다:** 사용 동의, 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.15`(2026-12-19 시험판 게시됨). 확인 질문(동의·PATH 등록·PATH 해제)을 더 알기 쉽게 했습니다. 질문마다 사람이 직접 확인해야 하는 이유와 입력 방법(한/영 키로 한글 상태, 붙여넣기도 됨)을 먼저 알려 줍니다. `설치.bat`·`되돌리기.bat` 은 `'Terminate batch job (Y/N)?'` 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이라는 안내를 더했습니다. 취소 문구는 작업별로 나눠, 등록과 해제 각각 그 작업만 하지 않았다는 것과 입력이 확인 낱말과 같지 않았다는 이유를 알려 줍니다(앞 단계에서 이미 저장된 동의 같은 결과는 남을 수 있습니다). 동의하지 않았을 때 문구는 \"동의를 기록하지 않았습니다\"로 바뀌었습니다. **안전 규칙은 바뀌지 않았습니다:** 확인 낱말은 그대로 정확히 같아야 하고, `--human` 은 사람이 키보드로 직접 할 때만 되며, 허용 키·가드·보내기 판정·보호 값도 그대로입니다. 시험 6개를 더해 선언된 시험 수는 1418개에서 1424개로 바뀌었습니다. |",
         "| 2026-12-18 | `v1.10.14`(2026-12-18 시험판 게시됨). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 8개를 더해 선언된 시험 수는 1410개에서 1418개로 바뀌었습니다. |"
@@ -255,12 +255,12 @@
       "add": [
         "```",
         "",
-        "- 명령 없이 `.\\kakao.cmd` 만 치면 입문 안내 **위에** 지금 상태와 다음 할 일이 6줄로 나올 수 있습니다(종료 코드 0, 입력은 필요 없음). 줄 구성은 상태와 동의 1줄, 다음 할 일 3줄, 확인 방법 1줄, 빈 줄 1줄입니다. 읽기만 하고 아무것도 쓰거나 만들지 않으며, 동의가 없어도 나옵니다. 전역 등록 상태와 동의 날짜를 읽는 일은 시작부터 결과를 받을 때까지 전부 2초 안에 끝나야 하고, 동의 파일이 없음이 분명할 때만 '아직 안 함'으로 보고, 접근 거부·경로 오류·원격(네트워크) 폴더·링크는 읽을 수 없는 것으로 봐서 새 줄을 뺍니다.  시간이 넘거나 읽지 못하거나 값이 이상하면 이 줄들을 통째로 빼고 위의 입문 안내만 보여 줍니다(상태를 짐작해서 보여 주지 않습니다). 모든 상태에서 이 키트 폴더용 `.\\kakao.cmd ...` 를 먼저 안내하고, 전역 등록 기록이 있으면 다른 폴더에서는 `kakao ...` 로 치라고 덧붙입니다. `--human` 이 든 명령은 사람이 직접 칠 문구로만 보여 주고 키트가 대신 실행하지 않습니다. 경로·계정·방 이름·동의 시각은 화면에 나오지 않습니다. **쓰는 사람 불편 한 줄:** 전역 등록 전이면 `kakao` 대신 키트 폴더에서 `.\\kakao.cmd` 로 쳐야 해서 번거롭지만, 화면이 그 이유를 알려 주고 `1_처음한번_등록.bat` 을 한 번 열면 어느 폴더에서나 `kakao` 만 치면 됩니다. 등록 상태 4가지와 동의 2가지를 합친 8가지 화면은 다음과 같습니다(입문 안내는 이 줄들 아래에 그대로 이어집니다):",
+        "- 명령 없이 `.\\kakao.cmd` 만 치면 입문 안내 **위에** 지금 상태와 다음 할 일이 6줄로 나올 수 있습니다(종료 코드 0, 입력은 필요 없음). 줄 구성은 상태와 동의 1줄, 다음 할 일 3줄, 확인 방법 1줄, 빈 줄 1줄입니다. 읽기만 하고 아무것도 쓰거나 만들지 않으며, 동의가 없어도 나옵니다. 시간 상한 장치는 두지 않고, 대신 읽는 대상과 양에 한도를 둡니다: 읽는 것은 현재 사용자의 전역 등록 값 둘과 설정 파일 하나뿐이고, 설정 파일은 내 PC 고정 드라이브나 이동식 드라이브의 200자 이하 경로에 있는 64KB 이하 파일만 읽습니다. 원격(네트워크) 폴더·링크·상대 경로·한도를 넘는 경로나 파일·읽는 중 예외는 조회를 생략해서, 이 줄들을 통째로 빼고 위의 입문 안내만 보여 줍니다(상태를 짐작해서 보여 주지 않습니다). 사용 동의는 설정 파일이 없거나, 읽었는데 동의 기록이 없음·비어 있음일 때만 '아직 안 함'으로 보고, 그 밖(접근 거부·경로 오류·손상·날짜가 아닌 값·서식이 다른 날짜)은 읽을 수 없는 것으로 봅니다. 모든 상태에서 이 키트 폴더의 `.\\kakao.cmd ...` 만 안내합니다(지금 셸의 전역 `kakao` 가 이 키트를 가리키는지는 보장할 수 없어서입니다). `--human` 이 든 명령은 사람이 직접 칠 문구로만 보여 주고 키트가 대신 실행하지 않습니다. 경로·계정·방 이름·동의 시각은 화면에 나오지 않습니다. **쓰는 사람 불편 한 줄:** 모든 상태에서 `.\\kakao.cmd` 로 쳐야 해서 조금 길지만, 틀린 명령을 치게 하지는 않습니다. 전역 등록 전이면 화면이 `1_처음한번_등록.bat` 으로 이 폴더를 전역으로 등록하는 길을 알려 주고, 드물게 한도에 걸리면 상태 줄 없이 입문 안내만 보입니다. 등록 상태 4가지와 동의 2가지를 합친 8가지 화면은 다음과 같습니다(입문 안내는 이 줄들 아래에 그대로 이어집니다):",
         "",
         "**전역 등록이 끝난 경우, 동의 전:**",
         "",
         "```text",
-        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 치면 틀림없고, 다른 폴더에서는 kakao 로 칩니다. 사용 동의: 아직 안 함.",
+        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
         "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
         "  다음 2. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
@@ -270,7 +270,7 @@
         "**전역 등록이 끝난 경우, 동의 뒤:**",
         "",
         "```text",
-        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 치면 틀림없고, 다른 폴더에서는 kakao 로 칩니다. 사용 동의: 함.",
+        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
         "  다음 1. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
         "  다음 2. .\\kakao.cmd rooms list   허용한 방을 봅니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
@@ -282,7 +282,7 @@
         "```text",
         "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
         "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
-        "  다음 2. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 2. 1_처음한번_등록.bat 을 더블클릭   이 폴더를 전역으로 등록합니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
         "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
         "```",
@@ -291,7 +291,7 @@
         "",
         "```text",
         "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
-        "  다음 1. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 1. 1_처음한번_등록.bat 을 더블클릭   이 폴더를 전역으로 등록합니다.",
         "  다음 2. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
         "  확인: .\\kakao.cmd path status 로 등록 상태를 봅니다.",
@@ -515,7 +515,7 @@
       "afterLine": 1092,
       "remove": [],
       "add": [
-        "| `IntroStatus.ps1` | `kakao` 만 쳤을 때 입문 안내 위에 나오는 \"지금 상태와 다음 할 일\"(6줄)을 만듭니다. 전역 등록 상태와 사용 동의 날짜를 읽기만 하고, 읽기는 별도 작업 하나가 시작부터 결과를 받을 때까지 2초 안에 끝내야 합니다. 못 읽거나 시간이 넘으면 이 줄들을 빼고 기존 입문 안내만 냅니다. 아무것도 쓰거나 만들지 않습니다. | ✅ 부품 (연결됨) |"
+        "| `IntroStatus.ps1` | `kakao` 만 쳤을 때 입문 안내 위에 나오는 \"지금 상태와 다음 할 일\"(6줄)을 만듭니다. 전역 등록 상태와 사용 동의 날짜를 읽기만 하고, 시간 상한 장치 없이 읽는 대상과 양에 한도를 둡니다(설정 파일은 내 PC 고정·이동식 드라이브의 200자 이하 경로에 있는 64KB 이하 파일만). 한도를 넘거나 못 읽으면 이 줄들을 빼고 기존 입문 안내만 냅니다. 아무것도 쓰거나 만들지 않습니다. | ✅ 부품 (연결됨) |"
       ]
     },
     {
@@ -685,7 +685,7 @@
         "| `Config.Tests.ps1` | # | 허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정(손상 오류의 경로 비공개 포함), 방별 `noDraft`(초안 없음) 표시, 다른 프로그램이 파일을 잠깐 잡아도 다시 해서 저장, 사람 작업 거부 안내가 `시작.bat` 을 가리키지 않음 |"
       ],
       "add": [
-        "| `IntroStatus.Tests.ps1` | # | `kakao` 단독 화면의 상태 줄과 다음 할 일(임시 폴더·가짜 레지스트리·가짜 지연만 씀): 등록 4가지 × 동의 2가지 8칸이 각각 6줄이고 등록 전·다른 폴더·기록 없음이면 `.\\kakao.cmd` 로 안내함, 동의 읽기 판정(있음, 없음이 확정일 때만 미동의, 접근 오류·원격 폴더·링크·손상은 판독 불가)과 동의 가드가 그대로임, 읽기만 하고 파일을 만들지 않음, 2초 상한과 조회 실패(시간 초과·손상·일부만 성공)면 기존 입문 안내만 나옴, 안내에 적은 명령이 모두 실제 명령이고 개인 정보가 없음, `help`·`--version`·`--json` 에는 상태 줄이 없음 |",
+        "| `IntroStatus.Tests.ps1` | # | `kakao` 단독 화면의 상태 줄과 다음 할 일(임시 폴더·가짜 레지스트리·가짜 지연만 씀): 등록 4가지 × 동의 2가지 8칸이 각각 6줄이고 등록 전·다른 폴더·기록 없음이면 `.\\kakao.cmd` 로 안내함, 동의 읽기 판정(있음, 파일 없음이나 동의 기록 없음·null 은 미동의, 그 밖은 판독 불가)과 동의 가드가 그대로임, 읽기만 하고 파일을 만들지 않음, 읽는 대상·양의 한도(원격·링크·긴 경로·큰 파일·읽기 예외)와 조회 실패(손상·일부만 성공)면 기존 입문 안내만 나옴, 안내에 적은 명령이 모두 실제 명령이고 개인 정보가 없음, `help`·`--version`·`--json` 에는 상태 줄이 없음 |",
         "| `Config.Tests.ps1` | # | 허용 목록, 권한, 사람만 변경, 동의, 손으로 고친 이상한 설정(손상 오류의 경로 비공개 포함), 방별 `noDraft`(초안 없음) 표시, 다른 프로그램이 파일을 잠깐 잡아도 다시 해서 저장, 사람 작업 거부 안내가 `2_메뉴열기.bat` 을 가리키지 않음 |"
       ]
     },
@@ -727,7 +727,7 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-19 | `v1.10.17` (pre-release to be published after merge). Typing `kakao` alone now shows 6 lines with the current state and the next steps above the getting-started guide. There are 8 screens (4 global registration states times 2 consent values); in every state it first points to `.\\kakao.cmd ...` for this kit folder, and if a global registration record exists it adds that in other folders you type `kakao ...`. It only reads and writes nothing, and everything from starting the reading to receiving the result must finish within 2 seconds. The consent counts as not given only when it is clear that the settings file does not exist; an access error, a path error, a network folder or a link counts as unreadable, so the new lines are left out. If time runs out, a read fails or a value looks wrong, it does not guess a state and shows only the old getting-started guide (exit code 0). Before global registration you must type `.\\kakao.cmd`, which is more work, but the screen tells you why and how to register. No path, account, room name or consent time appears. **No safety rule changed:** the consent guard and the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. 26 tests were added, so the declared number of tests changed from 1433 to 1459. |",
+        "| 2026-12-19 | `v1.10.17` (pre-release to be published after merge). Typing `kakao` alone now shows 6 lines with the current state and the next steps above the getting-started guide. There are 8 screens (4 global registration states times 2 consent values); in every state it points only to `.\\kakao.cmd ...` in this kit folder. It only reads and writes nothing; there is no timer, and what it reads has limits (two global registration values and one settings file, which is read only if it is on a fixed or removable drive of this PC, its path is 200 characters or fewer and it is 64 KB or smaller). A network folder, a link, a relative path, a path or file over the limit, or an exception while reading skips the lookup and shows only the old getting-started guide (exit code 0). The consent counts as not given only when the settings file does not exist or holds no consent record (missing or empty); anything else counts as unreadable. In every state you must type `.\\kakao.cmd`, which is a little longer, but you are never made to type a wrong command. No path, account, room name or consent time appears. **No safety rule changed:** the consent guard and the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. 24 tests were added, so the declared number of tests changed from 1433 to 1457. |",
         "| 2026-12-19 | `v1.10.16` (pre-release published on 2026-12-19). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly `설치.bat`), `2_메뉴열기.bat` (formerly `시작.bat`), `3_등록취소.bat` (formerly `되돌리기.bat`). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433. |",
         "| 2026-12-19 | `v1.10.15` (pre-release published on 2026-12-19). The confirmation questions (consent, PATH registration, PATH removal) are easier to understand. Each question first says why a person must confirm it and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). `설치.bat` and `되돌리기.bat` now add a note that if `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch. The cancel texts are split by task: for registering and for removing, each says that only that task was not done and that the input was not the same as the confirmation word (results of an earlier step, such as a consent already saved, can remain). The text for not consenting now says that the consent was not recorded. **No safety rule changed:** the confirmation word must still match exactly, `--human` still works only when a person types at the keyboard, and the allowed keys, the guards, the send verdict and the protected values are the same. 6 tests were added, so the declared number of tests changed from 1418 to 1424. |",
         "| 2026-12-18 | `v1.10.14` (pre-release published on 2026-12-18). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 8 tests were added, so the declared number of tests changed from 1410 to 1418. |"
@@ -975,12 +975,12 @@
       "add": [
         "```",
         "",
-        "- Typing `.\\kakao.cmd` alone can also show the current state and the next steps **above** the getting-started guide, in 6 lines (exit code 0, no input needed). The lines are one for state and consent, three for next steps, one for how to check, and one blank line. It only reads, writes and creates nothing, and it appears even without consent. Reading the global registration state and the consent date must finish within 2 seconds, counted from the start until the result is received. The consent counts as not given only when it is clear that the settings file does not exist; an access error, a path error, a network folder or a link counts as unreadable, so the new lines are left out. Also, if time runs out, a read fails or a value looks wrong, these lines are left out completely and you see only the getting-started guide above (the kit never guesses a state). In every state it first points to `.\\kakao.cmd ...` for this kit folder, and if a global registration record exists it adds that in other folders you type `kakao ...`. A command that contains `--human` is shown only as words for a person to type; the kit never runs it for you. No path, account, room name or consent time appears on the screen. **A line about the inconvenience for you:** before global registration you must type `.\\kakao.cmd` in the kit folder instead of `kakao`, which is a little more work, but the screen tells you why, and after you open `1_처음한번_등록.bat` once you can type just `kakao` in any folder. The 8 screens (4 registration states times 2 consent values) are as follows (the getting-started guide continues unchanged below these lines):",
+        "- Typing `.\\kakao.cmd` alone can also show the current state and the next steps **above** the getting-started guide, in 6 lines (exit code 0, no input needed). The lines are 1 for state and consent, 3 for next steps, 1 for how to check, and 1 blank line. It only reads, writes and creates nothing, and it appears even without consent. There is no timer; instead what it reads has limits: only two global registration values of the current user and one settings file, and the settings file is read only if it is on a fixed or removable drive of this PC, its path is 200 characters or fewer and it is 64 KB or smaller. A network folder, a link, a relative path, a path or file over the limit, or an exception while reading skips the lookup, so these lines are left out completely and you see only the getting-started guide above (the kit never guesses a state). The consent counts as not given only when the settings file does not exist, or it was read and holds no consent record (missing or empty); anything else (an access error, a path error, damage, a value that is not a date, a date in another format) counts as unreadable. In every state it points only to `.\\kakao.cmd ...` in this kit folder (the kit cannot be sure that the global `kakao` of the current shell points to this kit). A command that contains `--human` is shown only as words for a person to type; the kit never runs it for you. No path, account, room name or consent time appears on the screen. **A line about the inconvenience for you:** in every state you must type `.\\kakao.cmd`, which is a little longer, but it never makes you type a wrong command. Before global registration the screen tells you how to register this folder globally with `1_처음한번_등록.bat`, and in rare cases where a limit is hit you see only the getting-started guide without the status lines. The 8 screens (4 registration states times 2 consent values) are as follows (the getting-started guide continues unchanged below these lines):",
         "",
         "**Global registration is done, before consent:**",
         "",
         "```text",
-        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 치면 틀림없고, 다른 폴더에서는 kakao 로 칩니다. 사용 동의: 아직 안 함.",
+        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
         "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
         "  다음 2. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
@@ -990,7 +990,7 @@
         "**Global registration is done, after consent:**",
         "",
         "```text",
-        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 치면 틀림없고, 다른 폴더에서는 kakao 로 칩니다. 사용 동의: 함.",
+        "지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
         "  다음 1. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
         "  다음 2. .\\kakao.cmd rooms list   허용한 방을 봅니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
@@ -1002,7 +1002,7 @@
         "```text",
         "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.",
         "  다음 1. .\\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.",
-        "  다음 2. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 2. 1_처음한번_등록.bat 을 더블클릭   이 폴더를 전역으로 등록합니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
         "  확인: .\\kakao.cmd consent status 로 동의 여부를 봅니다.",
         "```",
@@ -1011,7 +1011,7 @@
         "",
         "```text",
         "지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\\kakao.cmd 로 칩니다. 사용 동의: 함.",
-        "  다음 1. 1_처음한번_등록.bat 을 더블클릭   어느 폴더에서나 kakao 를 치게 등록합니다.",
+        "  다음 1. 1_처음한번_등록.bat 을 더블클릭   이 폴더를 전역으로 등록합니다.",
         "  다음 2. .\\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.",
         "  다음 3. .\\kakao.cmd help   모든 명령을 봅니다.",
         "  확인: .\\kakao.cmd path status 로 등록 상태를 봅니다.",
@@ -1235,7 +1235,7 @@
       "afterLine": 1092,
       "remove": [],
       "add": [
-        "| `IntroStatus.ps1` | Builds the \"current state and next steps\" (6 lines) shown above the getting-started guide when you type `kakao` alone. It only reads the global registration state and the consent date, in one separate job; everything from the start to receiving the result must finish within 2 seconds. If it cannot read, or time runs out, these lines are left out and only the old getting-started guide is shown. It writes and creates nothing. | ✅ part (connected) |"
+        "| `IntroStatus.ps1` | Builds the \"current state and next steps\" (6 lines) shown above the getting-started guide when you type `kakao` alone. It only reads the global registration state and the consent date, with no timer but with limits on what it reads (the settings file only if it is on a fixed or removable drive of this PC, its path is 200 characters or fewer and it is 64 KB or smaller). If it cannot read or a limit is exceeded, these lines are left out and only the old getting-started guide is shown. It writes and creates nothing. | ✅ part (connected) |"
       ]
     },
     {
@@ -1395,7 +1395,7 @@
         "| `Config.Tests.ps1` | # | Allowed list, permissions, only a person may change, consent, strange hand-edited settings (including hiding the path on damaged-config errors), per-room `noDraft` (draft-free) mark, saving still works when another program holds the file for a moment, the refusal message for human-only work does not point to `시작.bat` |"
       ],
       "add": [
-        "| `IntroStatus.Tests.ps1` | # | The status line and next steps on the `kakao` alone screen (temporary folders, fake registry and fake delays only): each of the 4 registration states × 2 consent values gives 6 lines, and before registration, with another folder registered, or with no record it points to `.\\kakao.cmd`; the consent read check (present; not accepted only when the file is clearly absent; an access error, a network folder, a link or damage is unreadable) and the consent guard are unchanged; it only reads and creates no file; the 2-second limit, and any failed lookup (timeout, damaged, only one part read) shows only the old getting-started guide; every command named is a real command and no personal data appears; `help`, `--version` and `--json` carry no status line |",
+        "| `IntroStatus.Tests.ps1` | # | The status line and next steps on the `kakao` alone screen (temporary folders, fake registry and fake delays only): each of the 4 registration states × 2 consent values gives 6 lines, and before registration, with another folder registered, or with no record it points to `.\\kakao.cmd`; the consent read check (present; a missing file or a missing or null consent record is not accepted; anything else is unreadable) and the consent guard are unchanged; it only reads and creates no file; the limits on what it reads (network folder, link, long path, large file, read exception), and any failed lookup (damaged, only one part read) shows only the old getting-started guide; every command named is a real command and no personal data appears; `help`, `--version` and `--json` carry no status line |",
         "| `Config.Tests.ps1` | # | Allowed list, permissions, only a person may change, consent, strange hand-edited settings (including hiding the path on damaged-config errors), per-room `noDraft` (draft-free) mark, saving still works when another program holds the file for a moment, the refusal message for human-only work does not point to `2_메뉴열기.bat` |"
       ]
     },

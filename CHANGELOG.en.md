@@ -6,16 +6,16 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.10.17 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.16` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.17`. The declared automated tests number 1459 (26 tests for the `kakao` alone screen were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.16` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.17`. The declared automated tests number 1457 (24 tests for the `kakao` alone screen were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
-- **Current state and next steps:** Typing `kakao` alone now shows 6 lines above the getting-started guide (1 line for state and consent, 3 for next steps, 1 for how to check, and 1 blank line). There are 8 screens (4 global registration states times 2 consent values); in every state it first points to `.\kakao.cmd ...` for this kit folder, and if a global registration record exists it adds that in other folders you type `kakao ...`. A command that contains `--human` is shown only as words for a person to type.
-- **Read only, 2-second limit:** It only reads the global registration state and the consent date and writes or creates nothing. Everything from starting the reading to receiving the result must finish within 2 seconds. The consent counts as not given only when it is clear that the settings file does not exist; an access error, a path error, a network folder or a link counts as unreadable, so the new lines are left out.
-- **Old screen if the lookup fails:** If time runs out, a read fails or a value looks wrong, it does not guess a state; it leaves the new lines out completely and shows only the old getting-started guide. The exit code stays 0.
-- **Inconvenience for you:** Before global registration you must type `.\kakao.cmd` in the kit folder instead of `kakao`, which is more work. The screen tells you why and how to register with `1_처음한번_등록.bat`.
+- **Current state and next steps:** Typing `kakao` alone now shows 6 lines above the getting-started guide (1 line for state and consent, 3 for next steps, 1 for how to check, and 1 blank line). There are 8 screens (4 global registration states times 2 consent values); in every state it points only to `.\kakao.cmd ...` in this kit folder. A command that contains `--human` is shown only as words for a person to type.
+- **Read only, limits on what it reads:** It reads only two global registration values and one settings file and writes or creates nothing. There is no timer; the settings file is read only if it is on a fixed or removable drive of this PC, its path is 200 characters or fewer and it is 64 KB or smaller. The consent counts as not given only when the settings file does not exist or holds no consent record (missing or empty); anything else counts as unreadable.
+- **Old screen if the lookup fails:** For a network folder, a link, a relative path, a path or file over the limit, an exception while reading or a strange value, it does not guess a state; it leaves the new lines out completely and shows only the old getting-started guide. The exit code stays 0.
+- **Inconvenience for you:** In every state you must type `.\kakao.cmd`, which is a little longer than `kakao`, but you are never made to type a wrong command even if you cannot tell whether the global `kakao` of the current shell points to this kit. Before global registration the screen tells you how to register this folder globally with `1_처음한번_등록.bat`.
 - **No personal data:** No path, account, room name or consent time appears on the screen.
 - **No safety change:** The usage consent guard (exit code 5) and the consent check, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, the protected values, and the output of `help`, `--version` and `--json` are unchanged.
-- **Tests:** 26 were added (the 8 screens, reading only, the 2-second limit and failed lookups, the consent guard unchanged, and that every command named is a real command).
+- **Tests:** 24 were added (the 8 screens, reading only, the limits on what it reads and the skipped lookups, the consent guard unchanged, and that every command named is a real command).
 
 ## v1.10.16 (2026-12-19, pre-release published)
 
