@@ -117,7 +117,7 @@ These can appear in commands that send input to KakaoTalk, such as `open`. Messa
 | `클립보드를 다른 프로그램이 쓰고 있어 작업하지 못했습니다. 잠시 뒤 다시 해 주세요.` | Another program is holding the clipboard. | Run it again a little later. |
 | `클립보드를 원래대로 되돌리지 못했습니다. 복사해 두었던 내용이 바뀌었을 수 있습니다.` | Restoring failed, so what you had copied may have changed. | Copy the text you need again. |
 | `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` (A person must do this directly. It cannot be done by automatic execution.) | Changing the allowed list or giving consent was tried without `--human`. | Open a black window yourself and type the command with `--human`. |
-| `먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.` | `open`, `export`, `send`, `read`, `search`, `menu` and `rooms add/remove/set` do not run before consent is given. | At the keyboard, type `kakao consent --human`, read the notice and give consent yourself. |
+| `먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.` | `open`, `export`, `send`, `read`, `search`, `menu` and `rooms add/remove/set` do not run before consent is given. | At the keyboard, type `.\kakao.cmd consent --human`, read the notice and give consent yourself. |
 
 ### Messages shown when opening a room stopped
 

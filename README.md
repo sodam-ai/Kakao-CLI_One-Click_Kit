@@ -26,7 +26,7 @@
 
 | 궁금한 것 | 답 |
 |---|---|
-| 지금 쓸 수 있는 명령 | `version`·`help`·`status`·`consent`·`rooms`·`menu`·`open`·`export`·`read`·`search`·`send`·`login`·`update`·`uninstall` 이 연결되어 있습니다(`login` 과 `update` 는 안내 문구만 보여 주고, `uninstall` 의 지우기는 임시 폴더 시험만 했습니다). 이 중 `menu`·`open`·`export`·`send`·`read`·`search`·`rooms add/remove/set` 은 사람이 먼저 `kakao consent --human` 으로 동의해야 실행됩니다. `send` 는 2026-12-15 사용자 승인으로 열렸지만 실제 카카오톡에서 이 명령으로 보내 본 적이 없고 이 PC의 카카오톡 26.11.0.5380 은 2026-12-17 부터 시험 목록에 있어 버전 때문에는 멈추지 않고(26.10.0.5364 도 유지, 다른 안전 확인은 그대로), `export` 는 실제 카카오톡에서 3번 성공했을 뿐 반복 안정성은 확인하지 못했으며, `read`·`search` 는 `export` 로 보관한 파일만 읽습니다(8장). |
+| 지금 쓸 수 있는 명령 | `version`·`help`·`status`·`consent`·`rooms`·`menu`·`open`·`export`·`read`·`search`·`send`·`login`·`update`·`uninstall` 이 연결되어 있습니다(`login` 과 `update` 는 안내 문구만 보여 주고, `uninstall` 의 지우기는 임시 폴더 시험만 했습니다). 이 중 `menu`·`open`·`export`·`send`·`read`·`search`·`rooms add/remove/set` 은 사람이 먼저 `.\kakao.cmd consent --human` 으로 동의해야 실행됩니다. `send` 는 2026-12-15 사용자 승인으로 열렸지만 실제 카카오톡에서 이 명령으로 보내 본 적이 없고 이 PC의 카카오톡 26.11.0.5380 은 2026-12-17 부터 시험 목록에 있어 버전 때문에는 멈추지 않고(26.10.0.5364 도 유지, 다른 안전 확인은 그대로), `export` 는 실제 카카오톡에서 3번 성공했을 뿐 반복 안정성은 확인하지 못했으며, `read`·`search` 는 `export` 로 보관한 파일만 읽습니다(8장). |
 | 사용법 보기 | `kakao` 만 입력하면 처음 쓰는 순서가 나옵니다. `kakao help` 는 모든 명령을, `kakao help <명령>` 또는 `kakao <명령> --help` 는 그 명령의 옵션 한 줄 설명·사용법·예시를 보여 줍니다(하위 명령도 됩니다). AI 는 `kakao help --json` 으로 읽습니다. 모두 동의 없이 되고 아무것도 만들거나 바꾸지 않습니다(7장). |
 | 메시지 보내기, 대화 읽기 | **일상 사용은 아직 권하지 않습니다.** 보내기는 열렸지만 실제 카카오톡에서 확인한 적이 없고, 대화를 저장해 오는 `export` 는 가짜 부품 시험과 실제 카카오톡에서의 성공 3번만 거쳤습니다(2장). |
 | 설치와 준비 | 폴더를 복사하면 끝입니다. 설치 프로그램, 회원가입, 관리자 권한, 인터넷이 모두 필요 없습니다(3~4장). |
