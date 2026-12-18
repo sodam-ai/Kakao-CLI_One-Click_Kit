@@ -49,7 +49,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>This is an unofficial tool.</strong> It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read <a href="docs/guide/en/17-legal.html#legal">Chapter 17, Law, Copyright and License</a>.
 </li></ul>
 </blockquote>
-<p>Document date: 2026-12-18 · kit version 1.10.14 (pre-release to be published after merge, <a href="CHANGELOG.en.md">what changed</a>) · 1418 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after <code>Ctrl+S</code>. Earlier test results are in <a href="docs/guide/en/18-dev.html#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
+<p>Document date: 2026-12-19 · kit version 1.10.15 (pre-release to be published after merge, <a href="CHANGELOG.en.md">what changed</a>) · 1424 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after <code>Ctrl+S</code>. Earlier test results are in <a href="docs/guide/en/18-dev.html#dev">Chapter 18</a>) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in <a href="#quickstart">Chapter 5</a>.</p>
 <p><strong>If this is your first time, follow these steps.</strong> The full steps and what to do when you get stuck are in <a href="#quickstart">Chapter 5</a>.</p>
 <ol>
 <li>Open the kit folder. If it is a zip file, first right-click it and choose "Extract All".
@@ -71,7 +71,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>What you may wonder</th><th>Answer</th></tr></thead>
 <tbody>
-<tr><td>Commands you can use now</td><td><code>version</code>, <code>help</code>, <code>status</code>, <code>consent</code>, <code>rooms</code>, <code>menu</code>, <code>open</code>, <code>export</code>, <code>read</code>, <code>search</code>, <code>send</code>, <code>login</code>, <code>update</code> and <code>uninstall</code> are connected (<code>login</code> and <code>update</code> only show a notice, and the removal of <code>uninstall</code> was tested only in temporary folders). Of these, <code>menu</code>, <code>open</code>, <code>export</code>, <code>send</code>, <code>read</code>, <code>search</code> and <code>rooms add/remove/set</code> run only after a person has agreed with <code>kakao consent --human</code>. <code>send</code> was opened by the user's approval on 2026-12-15, but it has never been used on the real KakaoTalk and, because this PC's KakaoTalk 26.11.0.5380 has been on the tried list since 2026-12-17, the version no longer stops it (26.10.0.5364 is also kept; the other safety checks are unchanged); <code>export</code> has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and <code>read</code> and <code>search</code> only read files kept by <code>export</code> (Chapter 8).</td></tr>
+<tr><td>Commands you can use now</td><td><code>version</code>, <code>help</code>, <code>status</code>, <code>consent</code>, <code>rooms</code>, <code>menu</code>, <code>open</code>, <code>export</code>, <code>read</code>, <code>search</code>, <code>send</code>, <code>login</code>, <code>update</code> and <code>uninstall</code> are connected (<code>login</code> and <code>update</code> only show a notice, and the removal of <code>uninstall</code> was tested only in temporary folders). Of these, <code>menu</code>, <code>open</code>, <code>export</code>, <code>send</code>, <code>read</code>, <code>search</code> and <code>rooms add/remove/set</code> run only after a person has agreed with <code>.\kakao.cmd consent --human</code>. <code>send</code> was opened by the user's approval on 2026-12-15, but it has never been used on the real KakaoTalk and, because this PC's KakaoTalk 26.11.0.5380 has been on the tried list since 2026-12-17, the version no longer stops it (26.10.0.5364 is also kept; the other safety checks are unchanged); <code>export</code> has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and <code>read</code> and <code>search</code> only read files kept by <code>export</code> (Chapter 8).</td></tr>
 <tr><td>How to read the usage</td><td>Typing only <code>kakao</code> prints the first steps. <code>kakao help</code> lists every command; <code>kakao help &lt;command&gt;</code> or <code>kakao &lt;command&gt; --help</code> shows that command's one-line option descriptions, usage and examples (sub-commands too). An AI reads <code>kakao help --json</code>. All of it needs no consent and creates or changes nothing (chapter 7).</td></tr>
 <tr><td>Sending messages, reading chats</td><td><strong>Not recommended for everyday use yet.</strong> Sending has been opened but has never been checked on the real KakaoTalk, and <code>export</code>, which saves chats, has been tested with fake parts and has succeeded three times on the real KakaoTalk, nothing more (Chapter 2).</td></tr>
 <tr><td>Setup and preparation</td><td>Copy the folder and you are done. No installer, no sign-up, no administrator rights and no internet are needed (Chapters 3-4).</td></tr>
@@ -157,7 +157,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <pre><code class="language-text">  카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.14
+카카오톡 키트 1.10.15
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.</code></pre>
@@ -175,7 +175,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <pre><code class="language-powershell">.\kakao.cmd version</code></pre>
 <p><strong>Example output</strong> appears below. Do not type this line. The number is the version of the kit you installed.</p>
-<pre><code class="language-text">카카오톡 키트 1.10.14</code></pre>
+<pre><code class="language-text">카카오톡 키트 1.10.15</code></pre>
 <p><strong>Common problems</strong> can be identified by the words on screen.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>On screen</th><th>Action</th></tr></thead>

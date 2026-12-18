@@ -1186,13 +1186,108 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             foreach ($answer in $wrong) {
                 $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @($answer)
                 $r.Exit | Should Be 1
-                $r.Text | Should Be (Get-Msg -Key 'path.cancelled')
+                $r.Text | Should Be (Get-Msg -Key 'path.add.cancelled')
             }
             $r = Invoke-TestPathCommand @('add', '--human') $s
             $r.Exit | Should Be 1
             (Get-FakePath $s).Exists | Should Be $false
             (Get-FakeRecord $s 'PathEntry').Exists | Should Be $false
             (Get-FakeRecord $s 'PathOriginalValue').Exists | Should Be $false
+        }
+    }
+
+    It '등록은 정확히 등록 이라는 낱말로만 PATH·기록을 바꾸고, 다른 일의 낱말·대소문자·공백 변형·빈 입력·EOF 는 PATH 와 기록을 그대로 둔다' {
+        Use-FakePathRegistry {
+            param($s)
+            $before = (Get-FakePath $s).Value
+            foreach ($answer in @('해제', '동의합니다', '제거', '변경', ' 등록', '등록 ', '등록 등록', '', $null)) {
+                $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @($answer)
+                $r.Exit | Should Be 1
+                (Get-FakePath $s).Value | Should Be $before
+                (Get-FakePath $s).Exists | Should Be $false
+                (Get-FakeRecord $s 'PathEntry').Exists | Should Be $false
+                (Get-FakeRecord $s 'PathOriginalValue').Exists | Should Be $false
+            }
+            $r = Invoke-TestPathCommand @('add', '--human') $s
+            $r.Exit | Should Be 1
+            (Get-FakePath $s).Exists | Should Be $false
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+        }
+    }
+
+    It '해제는 정확히 해제 라는 낱말로만 PATH·기록을 바꾸고, 등록·동의 낱말과 변형 입력은 등록 상태를 그대로 둔다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](Add-KitPathEntry -Settings $s)
+            $before = (Get-FakePath $s).Value
+            $recBefore = (Get-FakeRecord $s 'PathEntry').Value
+            foreach ($answer in @('등록', '동의합니다', '제거', ' 해제', '해제 ', '해제 해제', '', $null)) {
+                $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @($answer)
+                $r.Exit | Should Be 1
+                (Get-FakePath $s).Value | Should Be $before
+                (Get-FakeRecord $s 'PathEntry').Value | Should Be $recBefore
+                (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            }
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+        }
+    }
+
+    It '등록·해제 취소 화면은 그 일의 이유와 그 일의 다음 명령만 담고 다른 일의 명령을 섞지 않으며 전체 상태를 단정하지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            . (Join-Path $kitLibDir 'ErrorCodes.ps1')
+            $add = (Invoke-TestPathCommand @('add', '--human') $s -Answers @('해제')).Text
+            $add | Should Match '등록하지 않았습니다'
+            $add | Should Match ([regex]::Escape('kakao path add --human'))
+            $add | Should Match ([regex]::Escape('설치.bat'))
+            $add | Should Not Match 'path remove'
+            $add | Should Not Match '되돌리기'
+            $add | Should Not Match 'consent'
+            [void](Add-KitPathEntry -Settings $s)
+            $rem = (Invoke-TestPathCommand @('remove', '--human') $s -Answers @('등록')).Text
+            $rem | Should Match '해제하지 않았습니다'
+            $rem | Should Match ([regex]::Escape('kakao path remove --human'))
+            $rem | Should Match ([regex]::Escape('되돌리기.bat'))
+            $rem | Should Not Match 'path add'
+            $rem | Should Not Match '설치'
+            $rem | Should Not Match 'consent'
+        }
+        foreach ($k in 'path.add.cancelled', 'path.remove.cancelled', 'path.add.confirm', 'path.remove.confirm', 'consent.declined', 'consent.prompt', 'input.help', 'batch.terminateNote') {
+            (Get-Msg -Key $k) | Should Not Match '아무것도 바뀌지 않'
+            (Get-Msg -Key $k) | Should Not Match '아무것도 바꾸지 않'
+        }
+        $note = Get-Msg -Key 'batch.terminateNote'
+        $note | Should Match 'Terminate batch job'
+        $note | Should Match '현재 단계와 결과를 확인'
+    }
+
+    It '등록·해제 확인 질문은 입력 방법·사람 확인 이유·Terminate 안내를 그 일의 낱말과 함께 한 번에 보여 준다 (실제 cmd 질문·키보드·IME 는 이 시험이 확인하지 못한다)' {
+        Use-FakePathRegistry {
+            param($s)
+            function Test-KitPathConsole { return $true }
+            $script:seenPrompt = @()
+            function Read-Host { param([string]$Prompt) $script:seenPrompt += $Prompt; return '' }
+            [void](@(Invoke-PathCommand -Argv @('add', '--human') -Settings $s 6>&1))
+            $addPrompt = $script:seenPrompt[0]
+            $addPrompt | Should Match '입력 방법'
+            $addPrompt | Should Match '붙여넣기'
+            $addPrompt | Should Match 'Terminate batch job'
+            $addPrompt | Should Match '내 계정의 PATH 를 바꾸기'
+            $addPrompt | Should Match '등록 이라고 입력'
+            $addPrompt | Should Not Match '해제 라고'
+            [void](Add-KitPathEntry -Settings $s)
+            $script:seenPrompt = @()
+            [void](@(Invoke-PathCommand -Argv @('remove', '--human') -Settings $s 6>&1))
+            $remPrompt = $script:seenPrompt[0]
+            $remPrompt | Should Match '입력 방법'
+            $remPrompt | Should Match 'Terminate batch job'
+            $remPrompt | Should Match 'PATH 한 줄을 빼기'
+            $remPrompt | Should Match '해제 라고 입력'
+            $remPrompt | Should Not Match '등록 이라고'
         }
     }
 
@@ -1239,7 +1334,7 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             foreach ($answer in (@('등록', 'y', '', '네') + @(Get-HiddenCharAnswers '해제'))) {
                 $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @($answer)
                 $r.Exit | Should Be 1
-                $r.Text | Should Be (Get-Msg -Key 'path.cancelled')
+                $r.Text | Should Be (Get-Msg -Key 'path.remove.cancelled')
             }
             (Get-FakePath $s).Value | Should Be $before
             (Get-KitPathState -Settings $s).State | Should Be 'registered'

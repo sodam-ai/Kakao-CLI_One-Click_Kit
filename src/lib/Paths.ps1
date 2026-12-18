@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.10.14' }
+function Get-KitVersion { '1.10.15' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {

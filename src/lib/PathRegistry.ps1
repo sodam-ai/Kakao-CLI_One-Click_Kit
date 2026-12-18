@@ -407,8 +407,9 @@ function Invoke-PathCommand {
                 Write-KitNextHint -Key 'path.state.stale'
                 return 1
             }
-            if (-not (Test-KitTypedWord (Read-Host (Get-Msg -Key 'path.add.confirm')) '등록')) {
-                Write-Host (Get-Msg -Key 'path.cancelled')
+            if (-not (Test-KitTypedWord (Read-Host ((Get-Msg -Key 'path.add.confirm') + [Environment]::NewLine + (Get-Msg -Key 'input.help') + [Environment]::NewLine + (Get-Msg -Key 'batch.terminateNote'))) '등록')) {
+                Write-Host (Get-Msg -Key 'path.add.cancelled')
+                Write-KitNextHint -Key 'path.add.cancelled'
                 return 1
             }
             $result = Add-KitPathEntry -Settings $Settings
@@ -428,8 +429,9 @@ function Invoke-PathCommand {
             return 3
         }
         $expected = @{ Id = [string]$record.Id; Path = (Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path') }
-        if (-not (Test-KitTypedWord (Read-Host (Get-Msg -Key 'path.remove.confirm')) '해제')) {
-            Write-Host (Get-Msg -Key 'path.cancelled')
+        if (-not (Test-KitTypedWord (Read-Host ((Get-Msg -Key 'path.remove.confirm') + [Environment]::NewLine + (Get-Msg -Key 'input.help') + [Environment]::NewLine + (Get-Msg -Key 'batch.terminateNote'))) '해제')) {
+            Write-Host (Get-Msg -Key 'path.remove.cancelled')
+            Write-KitNextHint -Key 'path.remove.cancelled'
             return 1
         }
         $result = Remove-KitPathEntry -Settings $Settings -Expected $expected

@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but nobody has checked it yet by sending a real message with this command. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-18 · kit version 1.10.14 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1418 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-19 · kit version 1.10.15 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1424 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **If this is your first time, follow these steps.** The full steps and what to do when you get stuck are in [Chapter 5](#quickstart).
 
@@ -26,7 +26,7 @@ Document date: 2026-12-18 · kit version 1.10.14 (pre-release to be published af
 
 | What you may wonder | Answer |
 |---|---|
-| Commands you can use now | `version`, `help`, `status`, `consent`, `rooms`, `menu`, `open`, `export`, `read`, `search`, `send`, `login`, `update` and `uninstall` are connected (`login` and `update` only show a notice, and the removal of `uninstall` was tested only in temporary folders). Of these, `menu`, `open`, `export`, `send`, `read`, `search` and `rooms add/remove/set` run only after a person has agreed with `kakao consent --human`. `send` was opened by the user's approval on 2026-12-15, but it has never been used on the real KakaoTalk and, because this PC's KakaoTalk 26.11.0.5380 has been on the tried list since 2026-12-17, the version no longer stops it (26.10.0.5364 is also kept; the other safety checks are unchanged); `export` has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and `read` and `search` only read files kept by `export` (Chapter 8). |
+| Commands you can use now | `version`, `help`, `status`, `consent`, `rooms`, `menu`, `open`, `export`, `read`, `search`, `send`, `login`, `update` and `uninstall` are connected (`login` and `update` only show a notice, and the removal of `uninstall` was tested only in temporary folders). Of these, `menu`, `open`, `export`, `send`, `read`, `search` and `rooms add/remove/set` run only after a person has agreed with `.\kakao.cmd consent --human`. `send` was opened by the user's approval on 2026-12-15, but it has never been used on the real KakaoTalk and, because this PC's KakaoTalk 26.11.0.5380 has been on the tried list since 2026-12-17, the version no longer stops it (26.10.0.5364 is also kept; the other safety checks are unchanged); `export` has succeeded only three times on the real KakaoTalk and its repeat stability was not checked, and `read` and `search` only read files kept by `export` (Chapter 8). |
 | How to read the usage | Typing only `kakao` prints the first steps. `kakao help` lists every command; `kakao help <command>` or `kakao <command> --help` shows that command's one-line option descriptions, usage and examples (sub-commands too). An AI reads `kakao help --json`. All of it needs no consent and creates or changes nothing (chapter 7). |
 | Sending messages, reading chats | **Not recommended for everyday use yet.** Sending has been opened but has never been checked on the real KakaoTalk, and `export`, which saves chats, has been tested with fake parts and has succeeded three times on the real KakaoTalk, nothing more (Chapter 2). |
 | Setup and preparation | Copy the folder and you are done. No installer, no sign-up, no administrator rights and no internet are needed (Chapters 3-4). |
@@ -91,7 +91,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.14
+카카오톡 키트 1.10.15
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -116,7 +116,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.10.14
+카카오톡 키트 1.10.15
 ```
 
 **Common problems** can be identified by the words on screen.

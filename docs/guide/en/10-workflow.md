@@ -10,7 +10,7 @@ Double-click 시작.bat
   -> call kakao.cmd version
        -> powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -> the router (Invoke-KakaoCommand) recognises 'version'
-            -> prints "카카오톡 키트 1.10.14", exit code 0
+            -> prints "카카오톡 키트 1.10.15", exit code 0
   -> on success, run kakao.cmd menu
        -> show the menu after consent or explain how to give consent
   -> print "Press any key to close" (in Korean) and wait

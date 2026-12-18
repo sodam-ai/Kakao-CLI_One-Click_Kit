@@ -211,9 +211,9 @@ Describe 'ErrorCodes: 소스 훑기 (표와 코드가 어긋나지 않는다)' {
         $missing = @($found.Keys | Where-Object { $null -eq (Get-KitErrorInfo -Key $_) } | ForEach-Object { $_ + ' at ' + $found[$_] } | Sort-Object)
         ($missing -join ', ') | Should BeNullOrEmpty
         # 이 훑기가 실제로 동적 키를 잡는지 몇 개를 본다(메뉴·path·제거가 고르는 키).
-        foreach ($k in 'uninstall.failed', 'uninstall.runFailed', 'menu.failed', 'path.cancelled', 'uninstall.cancelled', 'send.unknownResult') { $found.ContainsKey($k) | Should Be $true }
+        foreach ($k in 'uninstall.failed', 'uninstall.runFailed', 'menu.failed', 'path.add.cancelled', 'path.remove.cancelled', 'uninstall.cancelled', 'send.unknownResult') { $found.ContainsKey($k) | Should Be $true }
         # 실행 때 고르는 키 16개(재작업에서 표에 더한 줄)는 훑기로 모두 잡혀야 한다(하나라도 빠지면 훑기가 못 보는 동적 키가 있다는 뜻).
-        foreach ($k in 'consent.argInvalid', 'consent.declined', 'menu.cancelled', 'path.cancelled', 'path.state.stale', 'uninstall.cancelled', 'menu.noExport', 'menu.error', 'menu.failed', 'uninstall.failed', 'uninstall.runFailed', 'uninstall.restored', 'uninstall.changed', 'uninstall.partial', 'uninstall.leftover', 'send.unknownResult') {
+        foreach ($k in 'consent.argInvalid', 'consent.declined', 'menu.cancelled', 'path.add.cancelled', 'path.remove.cancelled', 'path.state.stale', 'uninstall.cancelled', 'menu.noExport', 'menu.error', 'menu.failed', 'uninstall.failed', 'uninstall.runFailed', 'uninstall.restored', 'uninstall.changed', 'uninstall.partial', 'uninstall.leftover', 'send.unknownResult') {
             if (-not $found.ContainsKey($k)) { throw ('the run-time key scan does not see: ' + $k) }
         }
     }

@@ -27,7 +27,7 @@ The kit does not send chat content outside. However, if you hand a chat you have
 
 **Q7. Can I send a message right now?**
 
-**You cannot send messages.** The lock of the `send` command was released by the user's approval on 2026-12-15, but a safety check may still stop it. Check, in order: consent (`kakao consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 on this PC has been on the list since 2026-12-17), the 90-second same-text block, and the 2-second gap. Nobody has checked a send with this command on the real KakaoTalk yet, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
+**You cannot send messages.** The lock of the `send` command was released by the user's approval on 2026-12-15, but a safety check may still stop it. Check, in order: consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 on this PC has been on the list since 2026-12-17), the 90-second same-text block, and the 2-second gap. Nobody has checked a send with this command on the real KakaoTalk yet, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
 
 **Q8. Does it work on a Mac or a smartphone?**
 

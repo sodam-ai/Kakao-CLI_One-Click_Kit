@@ -134,6 +134,7 @@ function Invoke-ConsentCommand {
             return 0
         }
         Write-Host (Get-Msg -Key 'consent.declined')
+        Write-KitNextHint -Key 'consent.declined'
         return 1
     }
     catch [KakaoKitException] {
