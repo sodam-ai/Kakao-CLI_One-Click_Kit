@@ -447,8 +447,14 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
                     $r.Out | Should Match 'stub=consent,--human'
                     $r.Out | Should Not Match ('stub=' + $case[2])
                     ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 1
-                    $r.Out | Should Match ('동의하지 않아 ' + $case[1] + '를 마치지 않았어요')
-                    $r.Out | Should Match ('다시 하려면 ' + [regex]::Escape($case[0]) + ' 을 실행하세요')
+                    $r.Out | Should Match ('동의 단계가 끝나지 않아 ' + $case[1] + '를 마치지 않았어요')
+                    $r.Out | Should Match '바로 위에 표시된 안내를 따르세요'
+                    $r.Out | Should Match ([regex]::Escape('.\kakao.cmd consent --human'))
+                    $r.Out | Should Match ([regex]::Escape($case[0]) + ' 을 다시 여세요')
+                    $r.Out | Should Not Match '동의하지 않아'
+                    $r.Out | Should Not Match '입력이 .* 같지 않'
+                    $r.Out | Should Not Match 'kakao path (add|remove)'
+                    $r.Out | Should Not Match '(?<!\.\\)kakao consent --human'
                     $r.Out | Should Match 'PATH 는 바꾸지 않았습니다'
                     $r.Out | Should Match '아무 키나 누르면 닫힙니다'
                     $r.Out | Should Not Match '실행하지 못했습니다'
@@ -505,7 +511,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
                 $out = $proc.StandardOutput.ReadToEnd()
                 $done | Should Be $true
                 $proc.ExitCode | Should Be 7
-                $out | Should Match '동의하지 않아 (설치|되돌리기)를 마치지 않았어요'
+                $out | Should Match '동의 단계가 끝나지 않아 (설치|되돌리기)를 마치지 않았어요'
                 $out | Should Not Match '이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다'
                 $out | Should Not Match '등록했습니다|등록을 풀었습니다|동의했습니다'
                 (Test-Path -LiteralPath $home2) | Should Be $false

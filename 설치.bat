@@ -35,9 +35,9 @@ goto :done
 :declined
 popd
 echo.
-echo   동의하지 않아 설치를 마치지 않았어요. 다시 하려면 설치.bat 을 실행하세요.
-echo   동의는 사용 책임과 개인 정보 흐름에 대한 것이라 사람이 직접 확인합니다. 동의를 기록하지 않았고 PATH 는 바꾸지 않았습니다.
-echo   다음: 설치.bat 을 다시 열거나 키보드로 직접 kakao consent --human 을 실행하세요.
+echo   동의 단계가 끝나지 않아 설치를 마치지 않았어요. PATH 는 바꾸지 않았습니다.
+echo   바로 위에 표시된 안내를 따르세요. 원인에 따라 안내가 다릅니다.
+echo   동의를 취소했다면 동의는 사용 책임과 개인 정보 흐름에 대한 것이라 사람이 직접 확인합니다. 이 폴더에서 키보드로 직접 .\kakao.cmd consent --human 을 실행하거나 설치.bat 을 다시 여세요.
 goto :done
 
 :failed_popd
