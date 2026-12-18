@@ -4,9 +4,21 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.14 (2026-12-18, pre-release to be published after merge)
+## v1.10.15 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.13` (published as a pre-release on 2026-12-18). The kit version shown on screen becomes `카카오톡 키트 1.10.14`. The declared automated tests number 1418 (8 tests for the save retry were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.14` (published as a pre-release on 2026-12-18). The kit version shown on screen becomes `카카오톡 키트 1.10.15`. The declared automated tests number 1424 (6 tests for the confirmation questions and cancel texts were added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **Input guidance:** Each question for consent, PATH registration and PATH removal first says why a person must confirm it (consent is about your responsibility for use and how personal information flows; registering and removing change your own account's PATH) and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). `설치.bat` and `되돌리기.bat` show the same input hint first, and when they end because you did not consent they say what to do next (open `설치.bat` again, or run `kakao consent --human` yourself at the keyboard).
+- **Note on `Terminate batch job (Y/N)?`:** A Windows batch file asks this question when you press Ctrl+C. `설치.bat`, `되돌리기.bat` and the consent question now say first that N only declines ending the batch, and that you should check the current step and result on the screen and follow that step's guidance. The kit does not answer this question for you.
+- **Cancel texts by task:** The single PATH cancel text (`path.cancelled`) is split into one for registering (`path.add.cancelled`) and one for removing (`path.remove.cancelled`). Each says that the input was not the same as the confirmation word, that only that task was not done (for registering PATH stays as it was; for removing the registration stays as it was), and how to do it again. They do not claim that nothing at all changed overall (results of an earlier step, such as a consent already saved, can remain). The text for not consenting now reads `동의하지 않아 동의를 기록하지 않았습니다.` (consent was not recorded).
+- **No safety change:** The confirmation words (`동의합니다`, `등록`, `해제`) must still match exactly, and no new English words are accepted. `--human` still works only when a person types at the keyboard, and the kit never types the consent answer for you.
+- **Not changed:** the allowed keys, the guards, sending and its verdict, `--human` keyboard input, the comparison rule (exact match of the word), the protected values and the error keys.
+- **Tests:** 6 were added (2 for consent, 4 for PATH registration and removal).
+
+## v1.10.14 (2026-12-18, pre-release published)
+
+This follows `v1.10.13` (published as a pre-release on 2026-12-18) and was published as a pre-release on 2026-12-18 (tag `v1.10.14` = commit `296e2a136c7b7a87967ea25cd013624ff2364367`). The kit version shown on screen is `카카오톡 키트 1.10.14`. The declared automated tests number 1418 (8 tests for the save retry were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Stronger save retry:** The settings and the send record are first written to a temp file and then swapped into the place of the original file. This step very rarely failed with the error `0x80070497`. It is now retried up to 4 times, at 50, 100, 200 and 400 milliseconds, the same way as the `0x80070020` that was already retried. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. If it still fails, the save is refused as before and the original file stays as it was.

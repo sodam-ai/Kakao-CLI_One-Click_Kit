@@ -7,7 +7,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-18 | `v1.10.14`(병합 뒤 시험판 게시 예정). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 8개를 더해 선언된 시험 수는 1410개에서 1418개로 바뀌었습니다. |"
+        "| 2026-12-19 | `v1.10.15`(병합 뒤 시험판 게시 예정). 확인 질문(동의·PATH 등록·PATH 해제)을 더 알기 쉽게 했습니다. 질문마다 사람이 직접 확인해야 하는 이유와 입력 방법(한/영 키로 한글 상태, 붙여넣기도 됨)을 먼저 알려 줍니다. `설치.bat`·`되돌리기.bat` 은 `'Terminate batch job (Y/N)?'` 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이라는 안내를 더했습니다. 취소 문구는 작업별로 나눠, 등록과 해제 각각 그 작업만 하지 않았다는 것과 입력이 확인 낱말과 같지 않았다는 이유를 알려 줍니다(앞 단계에서 이미 저장된 동의 같은 결과는 남을 수 있습니다). 동의하지 않았을 때 문구는 \"동의를 기록하지 않았습니다\"로 바뀌었습니다. **안전 규칙은 바뀌지 않았습니다:** 확인 낱말은 그대로 정확히 같아야 하고, `--human` 은 사람이 키보드로 직접 할 때만 되며, 허용 키·가드·보내기 판정·보호 값도 그대로입니다. 시험 6개를 더해 선언된 시험 수는 1418개에서 1424개로 바뀌었습니다. |",
+        "| 2026-12-18 | `v1.10.14`(2026-12-18 시험판 게시됨). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 8개를 더해 선언된 시험 수는 1410개에서 1418개로 바뀌었습니다. |"
       ]
     },
     {
@@ -17,7 +18,7 @@
         "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ],
       "add": [
-        "문서 기준일: 2026-12-18 · 키트 버전 1.10.14(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
+        "문서 기준일: 2026-12-19 · 키트 버전 1.10.15(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ]
     },
     {
@@ -27,7 +28,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.14"
+        "카카오톡 키트 1.10.15"
       ]
     },
     {
@@ -37,7 +38,17 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.14"
+        "카카오톡 키트 1.10.15"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/04-download.md",
+      "afterLine": 204,
+      "remove": [
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.13`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
+      ],
+      "add": [
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.14`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
     },
     {
@@ -47,7 +58,7 @@
         "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ],
       "add": [
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.14` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.14\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.15` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.15\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -57,7 +68,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.14"
+        "카카오톡 키트 1.10.15"
       ]
     },
     {
@@ -67,7 +78,37 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.14: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.15: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 657,
+      "remove": [
+        "- `kakao consent` 의 화면 문구입니다. 사용법이 틀리면 `사용법: kakao consent [status] [--json] | kakao consent --human  (--human 없이 쓰면 동의 상태만 보여 주고, --human 은 사람이 키보드로 직접 동의할 때 씁니다)` 가 나옵니다(종료 코드 1). 옵션 없이 쓰면 `아직 동의하지 않았습니다. 동의하려면 키보드로 직접 kakao consent --human 을 실행하세요.` 또는 `동의했습니다. (동의한 때: <날짜>)` 를 보여 줍니다(종료 코드 0). `--human` 이면 먼저 안내 다섯 줄 `1. 이 키트는 카카오와 관계없는 비공식 개인용 도구입니다.` `2. 카카오톡 운영정책이 자동 입력을 제한할 수 있어 계정 이용이 제한될 가능성이 있습니다. 사용 책임은 사용자에게 있습니다.` `3. AI 읽기를 허용한 방의 대화는 AI 서비스로 전달되어 PC 밖으로 나갈 수 있습니다.` `4. 키트는 허용한 방에만, 정해진 키(Ctrl+S, Ctrl+V, Ctrl+C, Ctrl+F, Enter, Esc)만 사용합니다. Esc 는 카카오톡 메인 창의 검색을 닫을 때만 보냅니다.` `5. 이 안내는 참고용이며 법적 효력이 없습니다. 확정이 필요하면 전문가 확인을 권장합니다.` 를 보여 주고 `위 내용을 모두 읽었고 동의하면 동의합니다 라고 그대로 입력하세요. 다른 입력은 모두 동의하지 않은 것으로 처리됩니다:` 라고 묻습니다. 정확히 `동의합니다` 를 입력하면 `동의를 기록했습니다. 이제 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 있습니다. (보내기는 허용한 방에만, 안전 확인을 모두 통과해야 합니다)` 가 나오고(종료 코드 0), 그 밖의 입력은 모두 `동의하지 않아 아무것도 기록하지 않았습니다. 동의 없이는 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 없습니다.` 가 나옵니다(종료 코드 1). 이미 동의했으면 `이미 동의한 상태입니다. (동의한 때: <날짜>)` 만 보여 주고 다시 묻지 않습니다(종료 코드 0)."
+      ],
+      "add": [
+        "- `kakao consent` 의 화면 문구입니다. 사용법이 틀리면 `사용법: kakao consent [status] [--json] | kakao consent --human  (--human 없이 쓰면 동의 상태만 보여 주고, --human 은 사람이 키보드로 직접 동의할 때 씁니다)` 가 나옵니다(종료 코드 1). 옵션 없이 쓰면 `아직 동의하지 않았습니다. 동의하려면 키보드로 직접 kakao consent --human 을 실행하세요.` 또는 `동의했습니다. (동의한 때: <날짜>)` 를 보여 줍니다(종료 코드 0). `--human` 이면 먼저 안내 다섯 줄 `1. 이 키트는 카카오와 관계없는 비공식 개인용 도구입니다.` `2. 카카오톡 운영정책이 자동 입력을 제한할 수 있어 계정 이용이 제한될 가능성이 있습니다. 사용 책임은 사용자에게 있습니다.` `3. AI 읽기를 허용한 방의 대화는 AI 서비스로 전달되어 PC 밖으로 나갈 수 있습니다.` `4. 키트는 허용한 방에만, 정해진 키(Ctrl+S, Ctrl+V, Ctrl+C, Ctrl+F, Enter, Esc)만 사용합니다. Esc 는 카카오톡 메인 창의 검색을 닫을 때만 보냅니다.` `5. 이 안내는 참고용이며 법적 효력이 없습니다. 확정이 필요하면 전문가 확인을 권장합니다.` 를 보여 주고 `위 내용을 모두 읽었고 동의하면 동의합니다 라고 그대로 입력하세요. 사람이 직접 확인해야 하는 단계입니다: 사용 책임과 개인 정보 흐름에 동의하는 일이기 때문입니다. 한/영 키로 한글 상태에서 입력하고, 붙여넣기도 됩니다. 'Terminate batch job (Y/N)?' 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이니 화면의 현재 단계와 결과를 확인한 뒤 그 안내를 따르세요. 다른 입력은 모두 동의하지 않은 것으로 처리됩니다:` 라고 묻습니다. 정확히 `동의합니다` 를 입력하면 `동의를 기록했습니다. 이제 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 있습니다. (보내기는 허용한 방에만, 안전 확인을 모두 통과해야 합니다)` 가 나오고(종료 코드 0), 그 밖의 입력은 모두 `동의하지 않아 동의를 기록하지 않았습니다. 동의 없이는 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 없습니다.` 가 나옵니다(종료 코드 1). 이 문구의 \"기록하지 않았습니다\"는 동의 기록에 대한 말이며, 설치.bat 이 앞 단계에서 이미 한 일의 결과를 되돌린다는 뜻은 아닙니다. 이미 동의했으면 `이미 동의한 상태입니다. (동의한 때: <날짜>)` 만 보여 주고 다시 묻지 않습니다(종료 코드 0)."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 725,
+      "remove": [
+        "지금까지는 키트 폴더 안에서 `.\\kakao.cmd` 로 불러야 했습니다. 전역 등록을 하면 새로 연 명령 창(cmd·PowerShell)에서 어느 폴더에서나 `kakao version` 처럼 이름만 입력해도 됩니다. 내 계정의 PATH(윈도우가 프로그램을 찾는 폴더 목록)에 키트 폴더 한 줄을 더하는 일이며, 관리자 권한은 필요 없고 **사람이 직접 할 때만** 됩니다. `설치.bat` 을 더블클릭하거나 키보드로 직접 `.\\kakao.cmd path add --human` 을 실행하고, 풀 때는 `되돌리기.bat` 이나 `.\\kakao.cmd path remove --human` 을 씁니다. **처음 설치할 때는 사용 동의가 한 번 필요합니다**(바꾸는 명령은 동의 전에 종료 코드 5 로 멈춥니다). `설치.bat`·`되돌리기.bat` 은 먼저 같은 창에서 `kakao consent --human` 을 열어 사람이 키보드로 직접 답하게 하고(이미 동의했다면 묻지 않고 넘어감), 동의하지 않으면 PATH 를 바꾸지 않고 \"동의하지 않아 설치를 마치지 않았어요\" 와 0 이 아닌 종료 코드로 끝납니다. 이 파일들은 동의 답을 대신 넣지 않습니다. 키보드로 직접 하려면 먼저 `.\\kakao.cmd consent --human` 을 한 번 하세요. `--human` 이 없으면 `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` 가 나오고 종료 코드 7로 멈추며, 입력이나 출력을 다른 곳으로 연결해도 거절합니다. 상태 보기(`path status [--json]`, 번호 메뉴 `7` 다음 `6`)는 읽기만 하고 동의 없이도 됩니다. 화면 예시입니다."
+      ],
+      "add": [
+        "지금까지는 키트 폴더 안에서 `.\\kakao.cmd` 로 불러야 했습니다. 전역 등록을 하면 새로 연 명령 창(cmd·PowerShell)에서 어느 폴더에서나 `kakao version` 처럼 이름만 입력해도 됩니다. 내 계정의 PATH(윈도우가 프로그램을 찾는 폴더 목록)에 키트 폴더 한 줄을 더하는 일이며, 관리자 권한은 필요 없고 **사람이 직접 할 때만** 됩니다. `설치.bat` 을 더블클릭하거나 키보드로 직접 `.\\kakao.cmd path add --human` 을 실행하고, 풀 때는 `되돌리기.bat` 이나 `.\\kakao.cmd path remove --human` 을 씁니다. **처음 설치할 때는 사용 동의가 한 번 필요합니다**(바꾸는 명령은 동의 전에 종료 코드 5 로 멈춥니다). `설치.bat`·`되돌리기.bat` 은 먼저 같은 창에서 `kakao consent --human` 을 열어 사람이 키보드로 직접 답하게 하고(이미 동의했다면 묻지 않고 넘어감), 동의하지 않으면 PATH 를 바꾸지 않고 \"동의하지 않아 설치를 마치지 않았어요\" 와 0 이 아닌 종료 코드로 끝납니다. 이 파일들은 동의 답을 대신 넣지 않습니다. 키보드로 직접 하려면 먼저 `.\\kakao.cmd consent --human` 을 한 번 하세요. `--human` 이 없으면 `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` 가 나오고 종료 코드 7로 멈추며, 입력이나 출력을 다른 곳으로 연결해도 거절합니다. 상태 보기(`path status [--json]`, 번호 메뉴 `7` 다음 `6`)는 읽기만 하고 동의 없이도 됩니다. 확인 질문마다 사람이 직접 확인해야 하는 이유를 먼저 알려 주고, `설치.bat`·`되돌리기.bat` 은 먼저 `입력 방법: 한/영 키로 한글 상태에서 입력하세요. 붙여넣기도 됩니다.` 와 `'Terminate batch job (Y/N)?' 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐입니다. 화면에 나온 현재 단계와 결과를 확인한 뒤 그 단계 안내를 따르세요.` 라는 안내를 보여 줍니다(이 질문은 윈도우 배치 파일이 Ctrl+C 에 묻는 것입니다). 확인 낱말이 다르면 그 작업만 취소하고(`등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 설치.bat 으로도 다시 할 수 있습니다.` 또는 `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 되돌리기.bat 으로도 다시 할 수 있습니다.`), 앞 단계에서 이미 저장된 동의 같은 결과는 남을 수 있습니다. 화면 예시입니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 728,
+      "remove": [
+        "이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록"
+      ],
+      "add": [
+        "이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록"
       ]
     },
     {
@@ -77,7 +118,7 @@
         "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.13` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.14` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.15` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
       ]
     },
     {
@@ -87,7 +128,37 @@
         "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
       ],
       "add": [
-        "            -> \"카카오톡 키트 1.10.14\" 출력, 종료 코드 0"
+        "            -> \"카카오톡 키트 1.10.15\" 출력, 종료 코드 0"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1973,
+      "remove": [
+        "| `키트가 더한 PATH 한 줄만 뺍니다. 다른 항목과 설정·보관한 대화는 그대로입니다. 풀려면 해제 라고 입력하세요. 그 밖의 입력은 모두 취소됩니다` | `path remove --human` 이 묻는 확인입니다. | 풀려면 `해제` 를 그대로 입력하세요. 그 밖의 입력은 모두 취소됩니다. |"
+      ],
+      "add": [
+        "| `키트가 더한 PATH 한 줄만 뺍니다. 다른 항목과 설정·보관한 대화는 그대로입니다. 사람이 직접 확인해야 하는 단계입니다: 키트가 더한 PATH 한 줄을 빼기 때문입니다. 풀려면 해제 라고 입력하세요. 그 밖의 입력은 모두 취소됩니다` | `path remove --human` 이 묻는 확인입니다. | 풀려면 `해제` 를 그대로 입력하세요. 그 밖의 입력은 모두 취소됩니다. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1976,
+      "remove": [
+        "| `취소했습니다. 아무것도 바꾸지 않았습니다.` | `등록`·`해제` 가 아닌 입력을 해서 취소했습니다(종료 코드 1). | 다시 하려면 명령을 다시 실행해 정확히 입력하세요. |"
+      ],
+      "add": [
+        "| `등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 설치.bat 으로도 다시 할 수 있습니다.` 또는 `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 되돌리기.bat 으로도 다시 할 수 있습니다.` | `등록` 이나 `해제` 가 아닌 입력을 해서 그 작업만 취소했습니다(종료 코드 1). | 한/영 키로 한글 상태인지 보고 다시 입력하세요. 붙여넣기도 됩니다. `'Terminate batch job (Y/N)?'` 가 보이면 N 은 종료를 거부하는 선택일 뿐이니 화면의 현재 단계와 결과를 확인한 뒤 그 안내를 따르세요. 설치.bat 이나 되돌리기.bat 을 다시 열어도 됩니다. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/18-dev.md",
+      "afterLine": 2306,
+      "remove": [
+        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+      ],
+      "add": [
+        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.14`(2026-12-18)입니다(앞선 `v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     }
   ],
@@ -98,7 +169,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-18 | `v1.10.14` (pre-release to be published after merge). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 8 tests were added, so the declared number of tests changed from 1410 to 1418. |"
+        "| 2026-12-19 | `v1.10.15` (pre-release to be published after merge). The confirmation questions (consent, PATH registration, PATH removal) are easier to understand. Each question first says why a person must confirm it and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). `설치.bat` and `되돌리기.bat` now add a note that if `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch. The cancel texts are split by task: for registering and for removing, each says that only that task was not done and that the input was not the same as the confirmation word (results of an earlier step, such as a consent already saved, can remain). The text for not consenting now says that the consent was not recorded. **No safety rule changed:** the confirmation word must still match exactly, `--human` still works only when a person types at the keyboard, and the allowed keys, the guards, the send verdict and the protected values are the same. 6 tests were added, so the declared number of tests changed from 1418 to 1424. |",
+        "| 2026-12-18 | `v1.10.14` (pre-release published on 2026-12-18). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 8 tests were added, so the declared number of tests changed from 1410 to 1418. |"
       ]
     },
     {
@@ -108,7 +180,7 @@
         "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ],
       "add": [
-        "Document date: 2026-12-18 · kit version 1.10.14 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
+        "Document date: 2026-12-19 · kit version 1.10.15 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ]
     },
     {
@@ -118,7 +190,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.14"
+        "카카오톡 키트 1.10.15"
       ]
     },
     {
@@ -128,7 +200,17 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.14"
+        "카카오톡 키트 1.10.15"
+      ]
+    },
+    {
+      "file": "docs/guide/en/04-download.md",
+      "afterLine": 204,
+      "remove": [
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.13` (2026-12-18) as the latest (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
+      ],
+      "add": [
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.14` (2026-12-18) as the latest (the earlier `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ]
     },
     {
@@ -138,7 +220,7 @@
         "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ],
       "add": [
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.14` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.14\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.15` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.15\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
@@ -148,7 +230,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.14"
+        "카카오톡 키트 1.10.15"
       ]
     },
     {
@@ -158,7 +240,37 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.14: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.15: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 657,
+      "remove": [
+        "- The messages of `kakao consent`. A wrong usage prints `사용법: kakao consent [status] [--json] | kakao consent --human  (--human 없이 쓰면 동의 상태만 보여 주고, --human 은 사람이 키보드로 직접 동의할 때 씁니다)` (\"Usage: ... without options it only shows the consent state; --human is for a person giving consent at the keyboard\") (exit code 1). Without options it shows `아직 동의하지 않았습니다. 동의하려면 키보드로 직접 kakao consent --human 을 실행하세요.` (\"Not agreed yet. To agree, run kakao consent --human yourself at the keyboard.\") or `동의했습니다. (동의한 때: <날짜>)` (\"Agreed. (agreed at: date)\") (exit code 0). With `--human` it first shows five notice lines `1. 이 키트는 카카오와 관계없는 비공식 개인용 도구입니다.` (an unofficial personal tool unrelated to Kakao) `2. 카카오톡 운영정책이 자동 입력을 제한할 수 있어 계정 이용이 제한될 가능성이 있습니다. 사용 책임은 사용자에게 있습니다.` (the operating policy may limit automated input and the account may be restricted; the user is responsible) `3. AI 읽기를 허용한 방의 대화는 AI 서비스로 전달되어 PC 밖으로 나갈 수 있습니다.` (chats of rooms with AI reading allowed can go to an AI service outside the PC) `4. 키트는 허용한 방에만, 정해진 키(Ctrl+S, Ctrl+V, Ctrl+C, Ctrl+F, Enter, Esc)만 사용합니다. Esc 는 카카오톡 메인 창의 검색을 닫을 때만 보냅니다.` (only allowed rooms, only the fixed keys; `Esc` only to close the search of the main window) `5. 이 안내는 참고용이며 법적 효력이 없습니다. 확정이 필요하면 전문가 확인을 권장합니다.` (for reference only, no legal effect; consult a professional if you need certainty), then asks `위 내용을 모두 읽었고 동의하면 동의합니다 라고 그대로 입력하세요. 다른 입력은 모두 동의하지 않은 것으로 처리됩니다:` (\"If you have read all of this and agree, type 동의합니다 exactly. Any other input counts as not agreeing:\"). Typing exactly `동의합니다` prints `동의를 기록했습니다. 이제 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 있습니다. (보내기는 허용한 방에만, 안전 확인을 모두 통과해야 합니다)` (\"Consent recorded. You can now use open, export, send, read, search, menu and rooms management; sending works only in allowed rooms and only after every safety check passes\") (exit code 0); any other input prints `동의하지 않아 아무것도 기록하지 않았습니다. 동의 없이는 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 없습니다.` (\"Nothing was recorded because you did not agree. Without consent those commands cannot be used\") (exit code 1). If consent already exists it shows only `이미 동의한 상태입니다. (동의한 때: <날짜>)` (\"Already agreed\") and does not ask again (exit code 0)."
+      ],
+      "add": [
+        "- The messages of `kakao consent`. A wrong usage prints `사용법: kakao consent [status] [--json] | kakao consent --human  (--human 없이 쓰면 동의 상태만 보여 주고, --human 은 사람이 키보드로 직접 동의할 때 씁니다)` (\"Usage: ... without options it only shows the consent state; --human is for a person giving consent at the keyboard\") (exit code 1). Without options it shows `아직 동의하지 않았습니다. 동의하려면 키보드로 직접 kakao consent --human 을 실행하세요.` (\"Not agreed yet. To agree, run kakao consent --human yourself at the keyboard.\") or `동의했습니다. (동의한 때: <날짜>)` (\"Agreed. (agreed at: date)\") (exit code 0). With `--human` it first shows five notice lines `1. 이 키트는 카카오와 관계없는 비공식 개인용 도구입니다.` (an unofficial personal tool unrelated to Kakao) `2. 카카오톡 운영정책이 자동 입력을 제한할 수 있어 계정 이용이 제한될 가능성이 있습니다. 사용 책임은 사용자에게 있습니다.` (the operating policy may limit automated input and the account may be restricted; the user is responsible) `3. AI 읽기를 허용한 방의 대화는 AI 서비스로 전달되어 PC 밖으로 나갈 수 있습니다.` (chats of rooms with AI reading allowed can go to an AI service outside the PC) `4. 키트는 허용한 방에만, 정해진 키(Ctrl+S, Ctrl+V, Ctrl+C, Ctrl+F, Enter, Esc)만 사용합니다. Esc 는 카카오톡 메인 창의 검색을 닫을 때만 보냅니다.` (only allowed rooms, only the fixed keys; `Esc` only to close the search of the main window) `5. 이 안내는 참고용이며 법적 효력이 없습니다. 확정이 필요하면 전문가 확인을 권장합니다.` (for reference only, no legal effect; consult a professional if you need certainty), then asks `위 내용을 모두 읽었고 동의하면 동의합니다 라고 그대로 입력하세요. 사람이 직접 확인해야 하는 단계입니다: 사용 책임과 개인 정보 흐름에 동의하는 일이기 때문입니다. 한/영 키로 한글 상태에서 입력하고, 붙여넣기도 됩니다. 'Terminate batch job (Y/N)?' 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이니 화면의 현재 단계와 결과를 확인한 뒤 그 안내를 따르세요. 다른 입력은 모두 동의하지 않은 것으로 처리됩니다:` (\"If you have read all of this and agree, type 동의합니다 exactly. This is a step a person must confirm, because it is agreement to your own responsibility for use and to how personal information flows. Type it in Korean input mode with the Han/Eng key; pasting also works. If Terminate batch job (Y/N)? appears, N only declines ending the batch, so check the current step and result on the screen and follow its guidance. Any other input counts as not agreeing:\"). Typing exactly `동의합니다` prints `동의를 기록했습니다. 이제 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 있습니다. (보내기는 허용한 방에만, 안전 확인을 모두 통과해야 합니다)` (\"Consent recorded. You can now use open, export, send, read, search, menu and rooms management; sending works only in allowed rooms and only after every safety check passes\") (exit code 0); any other input prints `동의하지 않아 동의를 기록하지 않았습니다. 동의 없이는 open, export, send, read, search, menu, rooms 관리 명령을 쓸 수 없습니다.` (\"Because you did not agree, no consent was recorded. Without consent those commands cannot be used\") (exit code 1). \"No consent was recorded\" speaks only of the consent record; it does not mean that anything a setup file already did in an earlier step is undone. If consent already exists it shows only `이미 동의한 상태입니다. (동의한 때: <날짜>)` (\"Already agreed\") and does not ask again (exit code 0)."
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 725,
+      "remove": [
+        "Until now you had to call `.\\kakao.cmd` from inside the kit folder. With global registration, `kakao version` works by name alone in any newly opened command window (cmd or PowerShell), from any folder. It adds one line, the kit folder, to your own account's PATH (the list of folders Windows searches for programs). No administrator rights are needed, and it works **only when a person does it**: double-click `설치.bat`, or type `.\\kakao.cmd path add --human` yourself at the keyboard. To undo it, use `되돌리기.bat` or `.\\kakao.cmd path remove --human`. **The first time, one usage consent is needed** (a command that changes something stops with exit code 5 before consent). `설치.bat` and `되돌리기.bat` first open `kakao consent --human` in the same window so that a person answers at the keyboard (it does not ask again if consent is already given); if the person does not consent, PATH is left unchanged and the file ends with \"동의하지 않아 설치를 마치지 않았어요\" (\"not consented, setup not finished\") and a non-zero exit code. These files never type the consent answer for you. To do it by hand, first run `.\\kakao.cmd consent --human` once. Without `--human` the command prints `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` (\"This must be done by a person. It cannot be done by automatic execution.\") and stops with exit code 7; it also refuses when input or output is redirected. Reading the state (`path status [--json]`, or `7` then `6` in the number menu) only reads and works without consent. Example screen (the kit prints Korean):"
+      ],
+      "add": [
+        "Until now you had to call `.\\kakao.cmd` from inside the kit folder. With global registration, `kakao version` works by name alone in any newly opened command window (cmd or PowerShell), from any folder. It adds one line, the kit folder, to your own account's PATH (the list of folders Windows searches for programs). No administrator rights are needed, and it works **only when a person does it**: double-click `설치.bat`, or type `.\\kakao.cmd path add --human` yourself at the keyboard. To undo it, use `되돌리기.bat` or `.\\kakao.cmd path remove --human`. **The first time, one usage consent is needed** (a command that changes something stops with exit code 5 before consent). `설치.bat` and `되돌리기.bat` first open `kakao consent --human` in the same window so that a person answers at the keyboard (it does not ask again if consent is already given); if the person does not consent, PATH is left unchanged and the file ends with \"동의하지 않아 설치를 마치지 않았어요\" (\"not consented, setup not finished\") and a non-zero exit code. These files never type the consent answer for you. To do it by hand, first run `.\\kakao.cmd consent --human` once. Without `--human` the command prints `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` (\"This must be done by a person. It cannot be done by automatic execution.\") and stops with exit code 7; it also refuses when input or output is redirected. Reading the state (`path status [--json]`, or `7` then `6` in the number menu) only reads and works without consent. Each confirmation first says why a person must confirm it, and `설치.bat` and `되돌리기.bat` first show an input hint (`입력 방법: 한/영 키로 한글 상태에서 입력하세요. 붙여넣기도 됩니다.`, meaning: type in Korean input mode with the Han/Eng key; pasting also works) and a note (`'Terminate batch job (Y/N)?' 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐입니다. 화면에 나온 현재 단계와 결과를 확인한 뒤 그 단계 안내를 따르세요.`, meaning: if the Windows question Terminate batch job (Y/N)? appears, N only declines ending the batch; check the current step and result on the screen and follow its guidance). That question is what a Windows batch file asks after Ctrl+C. If the confirmation word differs, only that task is cancelled (`등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 설치.bat 으로도 다시 할 수 있습니다.` for registering, `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 되돌리기.bat 으로도 다시 할 수 있습니다.` for removing), and results of an earlier step, such as a consent that was already saved, can remain. Example screen (the kit prints Korean):"
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 728,
+      "remove": [
+        "이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록"
+      ],
+      "add": [
+        "이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록"
       ]
     },
     {
@@ -168,7 +280,7 @@
         "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.13` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.14` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.15` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
       ]
     },
     {
@@ -178,7 +290,37 @@
         "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
       ],
       "add": [
-        "            -> prints \"카카오톡 키트 1.10.14\", exit code 0"
+        "            -> prints \"카카오톡 키트 1.10.15\", exit code 0"
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1973,
+      "remove": [
+        "| `키트가 더한 PATH 한 줄만 뺍니다. 다른 항목과 설정·보관한 대화는 그대로입니다. 풀려면 해제 라고 입력하세요. 그 밖의 입력은 모두 취소됩니다` | The confirmation that `path remove --human` asks for. | To remove it, type `해제` exactly. Any other input cancels. |"
+      ],
+      "add": [
+        "| `키트가 더한 PATH 한 줄만 뺍니다. 다른 항목과 설정·보관한 대화는 그대로입니다. 사람이 직접 확인해야 하는 단계입니다: 키트가 더한 PATH 한 줄을 빼기 때문입니다. 풀려면 해제 라고 입력하세요. 그 밖의 입력은 모두 취소됩니다` | The confirmation that `path remove --human` asks for. | To remove it, type `해제` exactly. Any other input cancels. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1976,
+      "remove": [
+        "| `취소했습니다. 아무것도 바꾸지 않았습니다.` | You typed something other than `등록` or `해제`, so it was cancelled (exit code 1). | To try again, run the command again and type it exactly. |"
+      ],
+      "add": [
+        "| `등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 설치.bat 으로도 다시 할 수 있습니다.` or `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 되돌리기.bat 으로도 다시 할 수 있습니다.` | You typed something other than `등록` or `해제`, so only that task was cancelled (exit code 1). | Check that the Korean input mode is on (Han/Eng key) and type it again; pasting works too. If `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch, so check the current step and result on the screen and follow its guidance. You can also open 설치.bat or 되돌리기.bat again. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/18-dev.md",
+      "afterLine": 2306,
+      "remove": [
+        "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+      ],
+      "add": [
+        "- Release: the latest pre-release published now is `v1.10.14` (2026-12-18) (the earlier `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     }
   ]
