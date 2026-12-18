@@ -6,7 +6,88 @@
       "afterLine": 1287,
       "remove": [],
       "add": [
-        "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |"
+        "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
+        "| 2026-12-18 | `v1.10.14`(병합 뒤 시험판 게시 예정). 설정·보내기 기록을 저장할 때 파일을 바꿔 넣는 단계가 아주 드물게 실패하던 것을 보강했습니다. 이미 다시 하던 `0x80070020` 에 더해 `0x80070497` 오류도 같은 방식으로 잠깐 기다렸다 최대 4번 다시 합니다. 원인이 백신·색인 프로그램이 파일을 잠깐 잡은 것이라는 점은 **추정**이며 확인하지 못했습니다. 허용 키·가드·보내기 판정·오류 키는 그대로입니다. 시험 8개를 더해 선언된 시험 수는 1410개에서 1418개로 바뀌었습니다. |"
+      ]
+    },
+    {
+      "file": "README.md",
+      "afterLine": 11,
+      "remove": [
+        "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
+      ],
+      "add": [
+        "문서 기준일: 2026-12-18 · 키트 버전 1.10.14(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
+      ]
+    },
+    {
+      "file": "README.md",
+      "afterLine": 224,
+      "remove": [
+        "카카오톡 키트 1.10.13"
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14"
+      ]
+    },
+    {
+      "file": "README.md",
+      "afterLine": 249,
+      "remove": [
+        "카카오톡 키트 1.10.13"
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 402,
+      "remove": [
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+      ],
+      "add": [
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.14` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.14\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 405,
+      "remove": [
+        "카카오톡 키트 1.10.13"
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 413,
+      "remove": [
+        "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/08-commands.md",
+      "afterLine": 847,
+      "remove": [
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.13` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
+      ],
+      "add": [
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.14` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/10-workflow.md",
+      "afterLine": 987,
+      "remove": [
+        "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
+      ],
+      "add": [
+        "            -> \"카카오톡 키트 1.10.14\" 출력, 종료 코드 0"
       ]
     }
   ],
@@ -16,7 +97,88 @@
       "afterLine": 1287,
       "remove": [],
       "add": [
-        "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |"
+        "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
+        "| 2026-12-18 | `v1.10.14` (pre-release to be published after merge). The step that swaps the file into place when saving the settings or the send record very rarely failed, and this is now handled better. In addition to `0x80070020`, which was already retried, the error `0x80070497` is now retried the same way, up to 4 times after a short wait. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. The allowed keys, the guards, the send verdict and the error keys are unchanged. 8 tests were added, so the declared number of tests changed from 1410 to 1418. |"
+      ]
+    },
+    {
+      "file": "README.en.md",
+      "afterLine": 11,
+      "remove": [
+        "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
+      ],
+      "add": [
+        "Document date: 2026-12-18 · kit version 1.10.14 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
+      ]
+    },
+    {
+      "file": "README.en.md",
+      "afterLine": 224,
+      "remove": [
+        "카카오톡 키트 1.10.13"
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14"
+      ]
+    },
+    {
+      "file": "README.en.md",
+      "afterLine": 249,
+      "remove": [
+        "카카오톡 키트 1.10.13"
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14"
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 402,
+      "remove": [
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+      ],
+      "add": [
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.14` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.14\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 405,
+      "remove": [
+        "카카오톡 키트 1.10.13"
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14"
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 413,
+      "remove": [
+        "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ],
+      "add": [
+        "카카오톡 키트 1.10.14: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+      ]
+    },
+    {
+      "file": "docs/guide/en/08-commands.md",
+      "afterLine": 847,
+      "remove": [
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.13` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
+      ],
+      "add": [
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.14` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/10-workflow.md",
+      "afterLine": 987,
+      "remove": [
+        "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
+      ],
+      "add": [
+        "            -> prints \"카카오톡 키트 1.10.14\", exit code 0"
       ]
     }
   ]

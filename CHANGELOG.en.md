@@ -4,6 +4,16 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
+## v1.10.14 (2026-12-18, pre-release to be published after merge)
+
+This follows `v1.10.13` (published as a pre-release on 2026-12-18). The kit version shown on screen becomes `카카오톡 키트 1.10.14`. The declared automated tests number 1418 (8 tests for the save retry were added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **Stronger save retry:** The settings and the send record are first written to a temp file and then swapped into the place of the original file. This step very rarely failed with the error `0x80070497`. It is now retried up to 4 times, at 50, 100, 200 and 400 milliseconds, the same way as the `0x80070020` that was already retried. That a virus scanner or an indexing program briefly holding the file is the cause is only an **assumption** and was not confirmed. If it still fails, the save is refused as before and the original file stays as it was.
+- **Save lock:** Reading, changing and swapping the settings are now held under the same lock, so that saves cannot overlap.
+- **Not changed:** the allowed keys, the closing method, all guards, sending and its verdict, contact with KakaoTalk, the notice texts and the error keys.
+- **Tests:** 8 were added (they check the retry for both the settings and the send record, and that the original file stays unchanged when the retries run out).
+
 ## v1.10.13 (2026-12-18, pre-release published)
 
 This follows `v1.10.12` (published as a pre-release on 2026-12-18, tag target `016a7188f50762bc3d3e5ca77f37044c84bff01f`) and was published as a pre-release on 2026-12-18 (tag `v1.10.13` = commit `b6a3d505752ccbef0f74b37c317d7fc27cb13dc1`). The kit version shown on screen is `카카오톡 키트 1.10.13`. The declared automated tests number 1392 (1 test for cleaning up the input-box reading child process was added). Sending to the real KakaoTalk has still not been checked.
