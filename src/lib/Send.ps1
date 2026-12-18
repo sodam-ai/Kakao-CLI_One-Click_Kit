@@ -31,6 +31,8 @@ $script:SendKeyDeadlineSeconds = 25
 # 붙여넣기(Ctrl+V)를 보낸 뒤 클립보드를 되돌리기 전에 기다리는 시간. 카카오톡이 아직 붙여넣기 전인데 사용자의 원래 클립보드 글로 되돌리면
 # 그 글이 대신 전송될 수 있다(위험 R-04). Enter 가 실패해도 기다린다. 값(0.8초)은 측정 전 추정이며 실제 시험에서 확인해야 한다.
 $script:SendSettleMs = 800
+# 입력란 관찰 읽기(붙여넣기 직후·Enter 뒤)의 시간 상한(ms). 키 기한(25초)보다 훨씬 짧다. 넘으면 읽기를 버리고 timeout 으로만 기록한다.
+$script:SendObserveMs = 1000
 # 입력란이 키보드 포커스를 갖기를 기다리는 시간과 확인 간격(밀리초). 포커스 확인은 읽기만 하며 키·클릭은 없다.
 $script:SendFocusWaitMs = 2000
 $script:SendFocusPollMs = 100
@@ -62,6 +64,90 @@ function Get-SendBoxStateKind {
     if (@($list | Where-Object { $_ -is [string] -and [string]::Equals($_, 'draft', [System.StringComparison]::Ordinal) }).Count -gt 0) { return 'draft' }
     if ($list.Count -eq 1 -and $list[0] -is [string] -and [string]::Equals($list[0], 'empty', [System.StringComparison]::Ordinal)) { return 'empty' }
     return 'other'
+}
+
+# 입력란 관찰 기록용 낱말(기록만 하고 판정에는 쓰지 않는다): draft·empty 는 그대로, 그 밖(못 읽음·애매함·던짐)은 unknown.
+function Get-SendObserveWord {
+    param($Kind)
+    $list = @($Kind)
+    if ($list.Count -ne 1 -or $list[0] -isnot [string]) { return 'unknown' }
+    foreach ($w in 'draft', 'empty', 'timeout', 'stuck') { if ([string]::Equals($list[0], $w, [System.StringComparison]::Ordinal)) { return $w } }
+    return 'unknown'
+}
+
+# 시간 상한이 있는 읽기(자식 PowerShell). 키트가 직접 띄운 자식 프로세스 하나에서 글(ScriptText)을 돌리고, TimeoutMs 안에 끝나지 않으면 timeout 을 돌려준다.
+# 자식이 시작된 뒤에는 어떤 길로 돌아가든(정상·시간 초과·스트림 예외) finally 에서 그 프로세스 객체(내가 시작한 것만)가 끝났는지 확인한다:
+# 살아 있으면 Kill 하고 최대 500ms 기다려 HasExited 를 다시 본다. Kill 이 던지거나 끝남을 확인하지 못하면 결과를 timeout 이 아닌 고정 상태 stuck 으로 돌려준다.
+# 자식은 부르는 글이 시키는 읽기만 하고(키·클릭·포커스 없음), 표준 출력의 첫 줄만 돌려준다. State: ok(Value 에 첫 줄) / timeout / error / stuck.
+# 걸리는 시간은 최대 TimeoutMs + 500ms 안팎이다(프로세스 시작 호출 자체는 제외). NewProcess 는 시험용으로 프로세스 객체를 대신 만드는 블록이다.
+function Invoke-SendObserveChild {
+    param([string]$ScriptText, [int]$TimeoutMs = 1000, [scriptblock]$NewProcess = $null)
+    $ErrorActionPreference = 'Stop'
+    $proc = $null
+    $started = $false
+    $state = 'error'
+    $value = $null
+    $childId = 0
+    try {
+        $exe = [System.IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+        $enc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($ScriptText))
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $exe
+        $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $enc
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardInput = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        if ($null -ne $NewProcess) { $proc = & $NewProcess $psi } else { $proc = New-Object System.Diagnostics.Process; $proc.StartInfo = $psi }
+        [void]$proc.Start()
+        $started = $true
+        $childId = [int]$proc.Id
+        try { $proc.StandardInput.Close() } catch { }
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        [void]$proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit([Math]::Max(1, $TimeoutMs))) { $state = 'timeout' }
+        else {
+            [void]$outTask.Wait(500)
+            $out = if ($outTask.IsCompleted) { [string]$outTask.Result } else { '' }
+            if ([int]$proc.ExitCode -ne 0) { $state = 'error' }
+            else {
+                $state = 'ok'
+                $value = [string](@($out -split "`r?`n") | Where-Object { $_ -ne '' } | Select-Object -First 1)
+            }
+        }
+    }
+    catch { $state = 'error'; $value = $null }
+    finally {
+        if ($started -and $null -ne $proc) {
+            # 시작한 자식은 어떤 길이든 끝났는지 확인한다. 살아 있으면 그 객체만 Kill 한다.
+            $gone = $false
+            try {
+                if (-not $proc.HasExited) {
+                    try { $proc.Kill() } catch { }
+                    try { [void]$proc.WaitForExit(500) } catch { }
+                }
+                $gone = [bool]$proc.HasExited
+            }
+            catch { $gone = $false }
+            if (-not $gone) { $state = 'stuck'; $value = $null }
+            try { $proc.Dispose() } catch { }
+        }
+    }
+    return [pscustomobject]@{ State = $state; Value = $value; ChildId = $childId }
+}
+
+# 입력란을 읽기만 해서 empty / draft / unknown / timeout 한 낱말로 돌려준다. 시간 상한(TimeoutMs) 안에 못 읽으면 timeout. 읽은 글은 돌려주지 않는다.
+# 자식은 입력 상태 읽기(UIA 속성 조회)만 하고 고정 낱말 하나만 표준 출력에 쓴다(방 이름·글 없음).
+function Read-InputBoxObserved {
+    param([long]$Hwnd, [int]$TimeoutMs = 1000)
+    $probe = (Join-Path $PSScriptRoot 'InputProbe.ps1') -replace "'", "''"
+    $script = ". '$probe'; try { `$r = @(Get-KakaoInputState -Hwnd ([long]HWND)); if (`$r.Count -eq 1 -and `$r[0] -is [string] -and `$r[0] -ceq 'empty') { 'empty' } elseif (@(`$r | Where-Object { `$_ -is [string] -and `$_ -ceq 'draft' }).Count -gt 0) { 'draft' } else { 'unknown' } } catch { 'unknown' }".Replace('HWND', ([long]$Hwnd).ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    $r = Invoke-SendObserveChild -ScriptText $script -TimeoutMs $TimeoutMs
+    if ($r.State -ceq 'timeout') { return 'timeout' }
+    if ($r.State -ceq 'stuck') { return 'stuck' }
+    if ($r.State -ceq 'ok') { return (Get-SendObserveWord -Kind @($r.Value)) }
+    return 'unknown'
 }
 
 # 방을 연 직후(그리고 재순환으로 다시 연 직후)의 입력란 확인. 쓰다 만 글(draft)이 보이면 사람·AI 모두 키 0 으로 멈추고, 사람이 보내면 방을 연 뒤 y/N 으로 묻는다.
@@ -312,6 +398,8 @@ function Get-DefaultSendProvider {
         OpenRoom   = { param($name, $caller) Open-KakaoRoom -Name $name -Caller $caller -Action 'send' }
         # 입력란을 읽기만 해서 empty / draft / unknown 을 돌려준다(키·클릭·쓰기 없음). 읽지 못하면 unknown 이다.
         ReadInputState = { param($hwnd, $title) Get-KakaoInputState -Hwnd ([long]$hwnd) }
+        # 관찰 전용 읽기(시간 상한 있음, 한 낱말만 돌려줌). 보내기 판정에 쓰지 않는다.
+        ReadInputObserve = { param($hwnd, $timeoutMs) Read-InputBoxObserved -Hwnd ([long]$hwnd) -TimeoutMs ([int]$timeoutMs) }
         # 사람에게 "입력란이 비었습니까?"를 묻는다. 사람이 키보드 앞에 있을 때만 통과하고, y/Y 만 "예"다(그 밖의 모든 답은 "아니오").
         # 카카오톡은 방 창을 닫았다 열어도 쓰다 만 글을 남기고(2026-11-14 시험), 키트는 지우는 키를 쓸 수 없어서 비어 있는지 스스로 알 수 없다.
         ConfirmInputEmpty = { param($title)
@@ -809,7 +897,11 @@ function Send-KakaoMessage {
             }
             catch { Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('repeatTimeNotUpdated id={0}' -f $id) }
             $recycleMs = if ($recycled -and $ctx.ContainsKey('RecycleMs')) { [int]$ctx.RecycleMs } else { -1 }
-            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs) }
+            # 입력란 관찰 기록(결정에 쓰지 않음): 방을 다시 열었을 때만 붙여넣기 직전(S2)과 Enter 뒤(S4)를 한 줄로 남긴다. Ctrl+V 와 Enter 사이는 읽지 않는다.
+            # Enter 뒤 읽기(S4)는 보내기가 모두 끝나고(Enter 확인, 클립보드 복원) 판정이 정해진 뒤에만 한다(아래). 중단됐으면 읽지 않고 '-' 로 둔다.
+            $inputSeq = ''
+            if ($recycled -and $interrupted) { $inputSeq = ('{0}/-' -f (Get-SendObserveWord -Kind $recheckKind)) }
+            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -InputSeq $inputSeq) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
@@ -822,7 +914,13 @@ function Send-KakaoMessage {
             }
             # 재순환 때문에 확인됨으로 올리지 않은 경우(비교는 참)를 일반 불명과 기록에서 구별한다. 판정은 위 조건 그대로다.
             $unknownReason = if ($recycled -and $verifyState -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' }
-            return (New-SendResult -Status 'unknown' -Reason $unknownReason -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -VerifyState $verifyState)
+            # 판정은 위에서 이미 정해졌다(읽기는 판정·종료 코드·키·가드에 쓰지 않는다). 방이 아직 열려 있는 지금, 시간 상한이 있는 자식 읽기를 한 번만 한다.
+            $s4 = '-'
+            if ($recycled -and $Provider.ContainsKey('ReadInputObserve')) {
+                try { $s4 = Get-SendObserveWord -Kind @(& $Provider.ReadInputObserve ([long]$opened.Hwnd) $script:SendObserveMs) } catch { $s4 = 'unknown' }
+            }
+            if ($recycled) { $inputSeq = ('{0}/{1}' -f (Get-SendObserveWord -Kind $recheckKind), $s4) }
+            return (New-SendResult -Status 'unknown' -Reason $unknownReason -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -VerifyState $verifyState -InputSeq $inputSeq)
         }
         finally {
             $toClose = $ctx.Close
@@ -851,7 +949,7 @@ function Send-KakaoMessage {
 
 # 키가 나간 뒤의 결과 객체를 만들고 기록한다(본문 없음).
 function New-SendResult {
-    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark, [bool]$Reopened = $false, [int]$ReopenMs = -1, [string]$VerifyState = '')
+    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark, [bool]$Reopened = $false, [int]$ReopenMs = -1, [string]$VerifyState = '', [string]$InputSeq = '')
     $message = $null
     if ($Status -ceq 'unknown') { $message = Get-Msg -Key 'send.unknownResult' }
     # 방을 한 번 닫았다 다시 열었으면 자동 확인을 하지 않았다는 것을 안내문에 덧붙인다(보내졌다고 단정하지 않는다).
@@ -862,6 +960,8 @@ function New-SendResult {
         $detail = ' reason=' + ($Reason -replace '[^A-Za-z0-9_.-]', '?')
         if ($Reopened) { $detail += ' reopened=1'; if ($ReopenMs -ge 0) { $detail += (' reopenMs=' + $ReopenMs + ' end=ok') } }
         if ($VerifyState -cin 'true', 'false', 'threw') { $detail += ' verify=' + $VerifyState }
+        # 입력란 관찰: 고정 낱말 두 칸(empty|draft|unknown|timeout|stuck|-)만 통과시킨다. 읽은 글은 어디에도 없다.
+        if ($InputSeq -cmatch '^(empty|draft|unknown|timeout|stuck|-)/(empty|draft|unknown|timeout|stuck|-)$') { $detail += ' input=' + $InputSeq }
     }
     Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}{2}' -f $Status, $AttemptId, $detail)
     # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).

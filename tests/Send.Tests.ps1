@@ -853,6 +853,92 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         $progress.KeysSent | Should Be $true
     }
 
+    It 'real provider: nothing is read between Ctrl+V and Enter, even if a reader is handed in (the key order is exactly as before)' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) [void]$script:ev.Add('set'); try { & $Action } finally { [void]$script:ev.Add('restore') } }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
+        $p = Get-DefaultSendProvider
+        $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer); ReadInput = { [void]$script:ev.Add('read'); 'draft' } }
+        & $p.PasteEnter 20 'hello' '테스트방' $progress
+        ($script:ev -join ',') | Should Be 'set,key:Ctrl+V,key:Enter,sleep:800,restore'
+        $progress.ContainsKey('MidInput') | Should Be $false
+    }
+
+    It 'child read: a child that finishes returns its first line; a child that never returns is killed at the limit (only the one the kit started) and no process is left; a failing child is an error' {
+        $ok = Invoke-SendObserveChild -ScriptText '"empty"; "second"' -TimeoutMs 20000
+        $ok.State | Should Be 'ok'
+        $ok.Value | Should Be 'empty'
+        (Invoke-SendObserveChild -ScriptText 'exit 3' -TimeoutMs 20000).State | Should Be 'error'
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $slow = Invoke-SendObserveChild -ScriptText 'Start-Sleep -Seconds 120' -TimeoutMs 1000
+        $sw.Stop()
+        $slow.State | Should Be 'timeout'
+        $sw.ElapsedMilliseconds | Should BeLessThan 8000
+        $slow.ChildId | Should BeGreaterThan 0
+        # 끝난 뒤 그 PID 의 프로세스가 남아 있지 않다(PID 가 다른 프로세스에 다시 쓰였을 수 있어 시작 시각까지 맞는 것만 본다: 여기서는 간단히 존재 여부).
+        $left = $null
+        for ($i = 0; $i -lt 20 -and $null -eq $left; $i++) { $left = $null; $pr = Get-Process -Id $slow.ChildId -ErrorAction SilentlyContinue; if ($null -eq $pr) { $left = 'gone' } else { Start-Sleep -Milliseconds 250 } }
+        $left | Should Be 'gone'
+        $busy = Invoke-SendObserveChild -ScriptText 'while ($true) { [System.Threading.Thread]::Sleep(200) }' -TimeoutMs 1000
+        $busy.State | Should Be 'timeout'
+        (Get-Process -Id $busy.ChildId -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+    }
+
+    It 'child read cleanup: after the child has started, every way out (normal, timeout, stream or wait exception, kill exception, no exit confirmed) ends in a checked child; a child that cannot be confirmed gone is the fixed state stuck, not timeout' {
+        $mk = {
+            param($S)
+            $std = New-Object psobject
+            $std | Add-Member -MemberType NoteProperty -Name S -Value $S
+            $std | Add-Member -MemberType ScriptMethod -Name ReadToEndAsync -Value { if ($this.S.StreamThrows) { throw 'stream failed' }; [System.Threading.Tasks.Task]::FromResult([string]$this.S.Out) }
+            $std | Add-Member -MemberType ScriptMethod -Name Close -Value { }
+            $o = New-Object psobject
+            $o | Add-Member -MemberType NoteProperty -Name S -Value $S
+            $o | Add-Member -MemberType NoteProperty -Name Id -Value 4242
+            $o | Add-Member -MemberType NoteProperty -Name ExitCode -Value 0
+            $o | Add-Member -MemberType NoteProperty -Name StandardInput -Value $std
+            $o | Add-Member -MemberType NoteProperty -Name StandardOutput -Value $std
+            $o | Add-Member -MemberType NoteProperty -Name StandardError -Value $std
+            $o | Add-Member -MemberType ScriptProperty -Name HasExited -Value { [bool]$this.S.Exited }
+            $o | Add-Member -MemberType ScriptMethod -Name Start -Value { if ($this.S.StartThrows) { throw 'start failed' }; $this.S.Started++; $this.S.Exited = [bool]$this.S.ExitsOnStart; $true }
+            $o | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($ms) if ($this.S.WaitThrows) { throw 'wait failed' }; [bool]$this.S.Exited }
+            $o | Add-Member -MemberType ScriptMethod -Name Kill -Value { $this.S.Kills++; if ($this.S.KillThrows) { throw 'kill failed' }; if (-not $this.S.KillNoEffect) { $this.S.Exited = $true } }
+            $o | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.S.Disposed++ }
+            $o
+        }
+        $cases = @(
+            @{ N = 'normal'; Exits = $true; Out = 'empty'; Want = 'ok'; Kills = 0 }
+            @{ N = 'timeout'; Exits = $false; Want = 'timeout'; Kills = 1 }
+            @{ N = 'stream'; Exits = $false; StreamThrows = $true; Want = 'error'; Kills = 1 }
+            @{ N = 'wait'; Exits = $false; WaitThrows = $true; Want = 'error'; Kills = 1 }
+            @{ N = 'killthrows'; Exits = $false; KillThrows = $true; Want = 'stuck'; Kills = 1 }
+            @{ N = 'noexit'; Exits = $false; KillNoEffect = $true; Want = 'stuck'; Kills = 1 }
+            @{ N = 'start'; Exits = $false; StartThrows = $true; Want = 'error'; Kills = 0 }
+        )
+        foreach ($c in $cases) {
+            $S = @{ Started = 0; Kills = 0; Disposed = 0; Exited = $false; ExitsOnStart = [bool]$c.Exits; Out = [string]$c.Out; StreamThrows = [bool]$c.StreamThrows; WaitThrows = [bool]$c.WaitThrows; KillThrows = [bool]$c.KillThrows; KillNoEffect = [bool]$c.KillNoEffect; StartThrows = [bool]$c.StartThrows }
+            $np = { param($psi) & $mk $S }.GetNewClosure()
+            $r = Invoke-SendObserveChild -ScriptText 'x' -TimeoutMs 50 -NewProcess $np
+            ('{0}:{1}' -f $c.N, $r.State) | Should Be ('{0}:{1}' -f $c.N, $c.Want)
+            ('{0}:kills={1}' -f $c.N, $S.Kills) | Should Be ('{0}:kills={1}' -f $c.N, $c.Kills)
+            if ($c.Want -ceq 'ok') { $r.Value | Should Be 'empty' }
+            # 시작된 자식은 stuck 이 아니면 끝난 것으로 확인됐고(잔류 0), 시작 못 했으면 정리할 것이 없다.
+            if ($c.N -cne 'start' -and $c.Want -cne 'stuck') { $S.Exited | Should Be $true }
+            if ($c.N -cne 'start') { $S.Disposed | Should Be 1 }
+        }
+        # stuck 은 고정 낱말로만 기록에 남고 판정은 바뀌지 않는다.
+        (Get-SendObserveWord -Kind 'stuck') | Should Be 'stuck'
+    }
+
+    It 'child read: the real observe reader gives one fixed word (no window -> unknown, no UI contact), never any read text; the limit is much shorter than the key deadline' {
+        (Read-InputBoxObserved -Hwnd 0 -TimeoutMs 20000) | Should Be 'unknown'
+        $script:SendObserveMs | Should BeLessThan 5000
+        $script:SendObserveMs | Should BeGreaterThan 0
+        (Get-DefaultSendProvider).ContainsKey('ReadInputObserve') | Should Be $true
+        $src = (Get-Content -LiteralPath (Join-Path $kitRoot 'src\lib\Send.ps1') -Raw -Encoding UTF8)
+        $src -match 'AttachThreadInput' | Should Be $false
+    }
+
     It 'real provider: still waits before restoring when Enter fails after Ctrl+V went out, and says keys were sent' {
         $script:ev = New-Object System.Collections.ArrayList
         function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) [void]$script:ev.Add('set:' + $Text); try { & $Action } finally { [void]$script:ev.Add('restore') } }
@@ -3184,10 +3270,117 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
                 $unk.Count | Should Be 1
                 $result = ($unk[0] -split ' \| ')[4]
                 $reasonWord = $(if ($case -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' })
-                $result | Should Match ('^unknown id=\S+ reason=' + $reasonWord + ' reopened=1 reopenMs=\d+ end=ok verify=' + $case + '$')
+                $result | Should Match ('^unknown id=\S+ reason=' + $reasonWord + ' reopened=1 reopenMs=\d+ end=ok verify=' + $case + ' input=\S+$')
                 $result.Length | Should BeLessThan 240
                 $result -match '테스트방|hi' | Should Be $false
             }
+        }
+    }
+
+    It 'input observation after a recycle: every read combination only fills the input= token; the decision (unknown, reason, keys, guidance) is the same as without it; no room name, text or read content in the line; fits in 240' {
+        Use-TempHome {
+            $words = @('empty', 'draft', 'unknown', 'throw', 'timeout', 'stuck')
+            $i = 0
+            foreach ($w2 in 'empty', 'unknown', 'throw') {
+                foreach ($w4 in $words) {
+                    $i++
+                    $f = New-RecycleFake
+                    $f.Now = $f.Now.AddSeconds(300 * $i)
+                    # 읽기 순서: 재열기 전(S1a)·재열기 뒤(S1b)·붙여넣기 직전(S2)·Enter 뒤(S4, 관찰 읽기). S2 가 empty 가 아니면 앞의 둘도 empty 로 두지 않는다(전후 근거 규칙).
+                    $pre = if ($w2 -ceq 'empty') { 'empty' } else { 'unknown' }
+                    $q = @{ Q = @($pre, $pre, $w2); At = 0 }
+                    $f.Provider.ReadInputState = { param($hwnd, $title)
+                        [void]$f.Calls.Add('ReadInput')
+                        $v = $q.Q[[Math]::Min($q.At, $q.Q.Count - 1)]
+                        $q.At++
+                        if ($v -ceq 'throw') { throw 'read failed' }
+                        return $v }.GetNewClosure()
+                    $f.Provider.ReadInputObserve = { param($hwnd, $ms)
+                        [void]$f.Calls.Add('Observe')
+                        if ($w4 -ceq 'throw') { throw 'read failed' }
+                        return $w4 }.GetNewClosure()
+                    $o = Invoke-RecycleSend $f
+                    $o.Error | Should BeNullOrEmpty
+                    $o.Result.Status | Should Be 'unknown'
+                    $o.Result.Reason | Should Be 'reopenedUnverifiable'
+                    $o.Result.Message | Should BeExactly (Get-Msg -Key 'send.unknownReopened')
+                    @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+                    $unk = @(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)
+                    $result = ($unk[0] -split ' \| ')[4]
+                    $expect = '{0}/{1}' -f $w2.Replace('throw', 'unknown'), $w4.Replace('throw', 'unknown')
+                    $result | Should Match ('^unknown id=\S+ reason=reopenedUnverifiable reopened=1 reopenMs=\d+ end=ok verify=true input=' + [regex]::Escape($expect) + '$')
+                    $result.Length | Should BeLessThan 240
+                    $result -match '테스트방|hi' | Should Be $false
+                }
+            }
+        }
+    }
+
+    It 'input observation: the one read after the send happens only after the paste and the comparison are done and before the room is closed; the paste is never given a reader' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $f.Provider.ReadInputObserve = { param($hwnd, $ms) [void]$f.Calls.Add('Observe'); 'draft' }.GetNewClosure()
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress)
+                [void]$f.Bodies.Add($text); [void]$f.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title))
+                $progress.KeysSent = $true
+                $progress.ContainsKey('ReadInput') | Should Be $false }.GetNewClosure()
+            $o = Invoke-RecycleSend $f
+            $o.Result.Status | Should Be 'unknown'
+            $seq = @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' -or $_ -eq 'Verify' -or $_ -eq 'Observe' -or $_ -like 'Close:*' })
+            ($seq -join ' | ') | Should Be 'Close:20 | PasteEnter:30:테스트방 | Verify | Observe | Close:30'
+        }
+    }
+
+    It 'input observation: an interrupted paste after a recycle records S2 and "-" and reads nothing after Enter; without a recycle the token is never written (the line stays as before)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $f.PasteThrows = $true
+            $q = @{ Q = @('empty', 'empty', 'empty'); At = 0 }
+            $f.Provider.ReadInputState = { param($hwnd, $title) [void]$f.Calls.Add('ReadInput'); $v = $q.Q[[Math]::Min($q.At, $q.Q.Count - 1)]; $q.At++; $v }.GetNewClosure()
+            $f.Provider.ReadInputObserve = { param($hwnd, $ms) [void]$f.Calls.Add('Observe'); 'draft' }.GetNewClosure()
+            $o = Invoke-RecycleSend $f
+            $o.Error | Should BeNullOrEmpty
+            $o.Result.Reason | Should Be 'inputInterrupted'
+            $result = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
+            $result | Should Match '^unknown id=\S+ reason=inputInterrupted reopened=1 reopenMs=\d+ end=ok input=empty/-$'
+            $f2 = New-RecycleFake -Popup $false
+            $f2.Now = $f2.Now.AddSeconds(900)
+            $f2.Verify = $false
+            [void](Invoke-RecycleSend $f2)
+            @($f2.Calls | Where-Object { $_ -eq 'ReadInput' }).Count | Should Be 2
+            $line = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
+            $line | Should Not Match 'input='
+            @($f.Calls | Where-Object { $_ -eq 'Observe' }).Count | Should Be 0
+            @($f2.Calls | Where-Object { $_ -eq 'Observe' }).Count | Should Be 0
+        }
+    }
+
+    It 'input observation: a read that never returns is killed at the limit (only the child the kit started); the send ends as before (unknown, same reason, key sent once, room closed), the log says timeout and no child is left' {
+        Use-TempHome {
+            $old = $script:SendObserveMs
+            $script:SendObserveMs = 1000
+            try {
+                $f = New-RecycleFake
+                $script:rcChildId = 0
+                $f.Provider.ReadInputObserve = { param($hwnd, $ms)
+                    $r = Invoke-SendObserveChild -ScriptText 'Start-Sleep -Seconds 120' -TimeoutMs $ms
+                    $script:rcChildId = $r.ChildId
+                    if ($r.State -ceq 'timeout') { 'timeout' } else { 'unknown' } }
+                $sw = [System.Diagnostics.Stopwatch]::StartNew()
+                $o = Invoke-RecycleSend $f
+                $sw.Stop()
+                $o.Error | Should BeNullOrEmpty
+                $o.Result.Status | Should Be 'unknown'
+                $o.Result.Reason | Should Be 'reopenedUnverifiable'
+                @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+                @($f.Calls | Where-Object { $_ -eq 'Close:30' }).Count | Should Be 1
+                $sw.ElapsedMilliseconds | Should BeLessThan 15000
+                $result = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
+                $result | Should Match 'input=unknown/timeout$'
+                $script:rcChildId | Should BeGreaterThan 0
+                (Get-Process -Id $script:rcChildId -ErrorAction SilentlyContinue) | Should BeNullOrEmpty
+            }
+            finally { $script:SendObserveMs = $old }
         }
     }
 
