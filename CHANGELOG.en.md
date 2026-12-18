@@ -6,17 +6,17 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.10.19 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.18` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.19`. The declared automated tests number 1468 (5 numbered-menu tests were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.18` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.19`. The declared automated tests number 1470 (7 numbered-menu tests were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **4 groups:** the first screen of the numbered menu is split into the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The More and Manage rooms screens also show group titles.
 - **One-line descriptions and the current place:** each item has a one-line description, and the top of every screen always shows where you are and what `0` does. The English command names in brackets were removed from the screen; look up command names in the help.
 - **Numbers, functions and confirmation steps are unchanged:** the link between numbers and functions, the one-key `choice` selection, the `변경` and `--human` confirmation steps and the number of inputs did not change. The `[사람 확인 필요]` mark appears only on items that really have a confirmation step.
-- **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns (a Hangul character counts as 2).
+- **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns, with the column where descriptions start aligned on each screen (a Hangul character counts as 2).
 - **Send guidance:** the guidance is split into 2 lines, and both commands start with `.\kakao.cmd` whether or not global registration was done, with a note to run them in the kit folder. The menu still sends nothing and does not ask for a room or a message.
 - **Inconvenience for you:** the first screen grows from 10 lines to 16 and item `1` (send guidance) now appears in the `[조심해서 쓰는 일]` group instead of at the top. Changing the numbers would break habits, so they stay, and the group titles and number text help you find your way. The number of inputs and the confirmation steps did not grow.
-- **No safety change:** the consent guard, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are unchanged. The only changes in the code (`src`) are building the menu screens, the display messages, one send-guidance line (`menu.sendHint2`) and the kit version number.
-- **Tests:** 5 were added (each number shown exactly once, display order kept apart from key order, confirmation marks matching confirmation steps, no colour or box characters and at most 78 columns, and the two `.\kakao.cmd` lines of the item 1 send guidance).
+- **No safety change:** the consent guard, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are unchanged. The only changes in the code (`src`) are building the menu screens, the display messages, a fixed table for aligning the description column, one send-guidance line (`menu.sendHint2`) and the kit version number.
+- **Tests:** 7 were added (each number shown exactly once, the aligned column where descriptions start, display order kept apart from key order, confirmation marks matching confirmation steps, no colour or box characters and at most 78 columns, and the two `.\kakao.cmd` lines of the item 1 send guidance).
 
 ## v1.10.18 (2026-12-19, pre-release published)
 

@@ -467,16 +467,16 @@ After giving consent, open `2_메뉴열기.bat` or run `.\kakao.cmd menu` in a t
 카카오톡 키트 > 첫 화면 (0 = 종료)
 ==============================================================
 [자주 쓰는 일]
-   2. 대화 읽기 : 허용한 방의 대화를 화면에 보여 줍니다
-   3. 대화 검색 : 허용한 방에서 낱말을 찾습니다
+   2. 대화 읽기          : 허용한 방의 대화를 화면에 보여 줍니다
+   3. 대화 검색          : 허용한 방에서 낱말을 찾습니다
    4. 대화를 파일로 저장 : 대화를 내 컴퓨터 파일로 저장합니다
 [설정·점검]
-   5. 내 방 관리 : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)
-   6. 점검 : 지금 키트 상태를 확인합니다
+   5. 내 방 관리         : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)
+   6. 점검               : 지금 키트 상태를 확인합니다
 [조심해서 쓰는 일]
-   1. 메시지 보내기 : 보내지 않고 명령 입력법만 안내합니다
+   1. 메시지 보내기      : 보내지 않고 명령 입력법만 안내합니다
 [그 밖]
-   7. 더 보기 : 버전·도움말·등록 상태·제거
+   7. 더 보기            : 버전·도움말·등록 상태·제거
    0. 종료
 숫자 하나를 누르세요. Enter는 필요 없습니다.
 
@@ -484,14 +484,14 @@ After giving consent, open `2_메뉴열기.bat` or run `.\kakao.cmd menu` in a t
 카카오톡 키트 > 더 보기 (0 = 뒤로, 첫 화면에서 0 = 종료)
 ==============================================================
 [알아보기]
-   1. 버전 확인 : 키트 버전을 보여 줍니다
-   2. 업데이트 안내 : 새 버전을 확인하는 방법을 안내합니다
-   3. 도움말 : 명령 사용법을 보여 줍니다
+   1. 버전 확인            : 키트 버전을 보여 줍니다
+   2. 업데이트 안내        : 새 버전을 받는 방법을 안내합니다
+   3. 도움말               : 명령 사용법을 보여 줍니다
 [연결·등록]
-   4. 카카오톡 로그인 안내 : 로그인이 필요할 때 할 일을 안내합니다
-   6. 등록 상태 : 전역 등록 여부만 보여 줍니다
+   4. 카카오톡 로그인 안내 : 카카오톡은 직접 로그인하라고 안내합니다
+   6. 등록 상태            : 전역 등록 여부만 보여 줍니다
 [조심해서 쓰는 일]
-   5. 제거 : 키트 제거를 시작합니다 [사람 확인 필요]
+   5. 제거                 : 지울 대상을 보고 직접 확인합니다 [사람 확인 필요]
 [그 밖]
    0. 뒤로
 숫자 하나를 누르세요. Enter는 필요 없습니다.
@@ -500,11 +500,11 @@ After giving consent, open `2_메뉴열기.bat` or run `.\kakao.cmd menu` in a t
 카카오톡 키트 > 내 방 관리 (0 = 뒤로, 첫 화면에서 0 = 종료)
 ==============================================================
 [보기]
-   1. 허용 목록 보기 : 허용한 방 목록을 보여 줍니다
+   1. 허용 목록 보기     : 허용한 방 목록을 보여 줍니다
 [바꾸기]
-   2. 방 추가 : 방을 허용 목록에 더합니다 [사람 확인 필요]
+   2. 방 추가            : 방을 허용 목록에 더합니다 [사람 확인 필요]
    3. 허용 목록에서 삭제 : 보관한 대화 파일은 지우지 않습니다 [사람 확인 필요]
-   4. 방 권한 변경 : 방마다 AI 권한을 켜고 끕니다 [사람 확인 필요]
+   4. 방 권한 변경       : 방별 읽기·보내기 등 권한 변경 [사람 확인 필요]
 [그 밖]
    0. 뒤로
 숫자 하나를 누르세요. Enter는 필요 없습니다.
@@ -515,7 +515,7 @@ Since 1.10.19 the screens are split into 4 groups and each item has a one-line d
 - **Groups and numbers:** the main screen has the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The numbers are the same as before, so `1` (send guidance) appears in the `[조심해서 쓰는 일]` group, not at the top. The More and Manage rooms screens also show group titles. Choose by the group title and the number text.
 - **Current place and exit:** the top of every screen always shows `카카오톡 키트 > 이름` and what `0` does. The title `카카오톡 키트 번호 메뉴` that was on the first line up to 1.10.18 was replaced by this line.
 - **Confirmation marks:** `[사람 확인 필요]` appears only on items that really have a confirmation step (adding or removing a room, changing permissions, removal). Item `5` on the main screen says that a change is confirmed. The confirmation steps (`변경`, `--human`) are unchanged.
-- **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.
+- **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns, with the column where descriptions start aligned (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.
 - **Inconvenience for you:** the main screen grows from 10 lines to 16 and item `1` appears about halfway down. Changing the numbers would break habits, so they stay, and the group titles and number text help you find your way. The number of inputs and the confirmation steps did not grow.
 
 - **Read and search** Press `2` to read saved messages from an allowed room. Press `3`, enter the room name, then enter a word to search that room only. Use a private terminal because the room list and messages appear on screen.

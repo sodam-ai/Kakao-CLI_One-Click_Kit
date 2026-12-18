@@ -7,7 +7,7 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-19 | `v1.10.19`(병합 뒤 시험판 게시 예정). 번호 메뉴를 읽기 쉽게 바꿨습니다. 첫 화면이 `[자주 쓰는 일]`·`[설정·점검]`·`[조심해서 쓰는 일]`·`[그 밖]` 4개 묶음으로 나뉘고, 항목마다 한 줄 설명이 붙으며, 모든 화면 맨 위에 현재 위치와 `0` 이 하는 일이 항상 보입니다. 한 줄은 78칸 이하이고 색이나 상자 글자는 쓰지 않습니다. 보내기 안내(`1`)는 2줄로 나뉘고 두 명령은 `.\\kakao.cmd` 로 시작합니다(키트 폴더에서 실행). 쓰는 사람 불편: 첫 화면이 10줄에서 16줄로 길어지고 `1` 번이 `[조심해서 쓰는 일]` 묶음에 나옵니다(번호는 그대로이고 묶음 제목과 번호 글자로 구분). **안전 규칙은 바뀌지 않았습니다:** 번호와 기능의 연결, `변경`·`--human` 확인 단계, 입력 횟수, 동의 가드, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 5개를 더해 선언된 시험 수는 1463개에서 1468개로 바뀌었습니다. |",
+        "| 2026-12-19 | `v1.10.19`(병합 뒤 시험판 게시 예정). 번호 메뉴를 읽기 쉽게 바꿨습니다. 첫 화면이 `[자주 쓰는 일]`·`[설정·점검]`·`[조심해서 쓰는 일]`·`[그 밖]` 4개 묶음으로 나뉘고, 항목마다 한 줄 설명이 붙으며, 모든 화면 맨 위에 현재 위치와 `0` 이 하는 일이 항상 보입니다. 한 줄은 78칸 이하이고 설명이 시작하는 칸은 같은 열로 맞춰지며 색이나 상자 글자는 쓰지 않습니다. 보내기 안내(`1`)는 2줄로 나뉘고 두 명령은 `.\\kakao.cmd` 로 시작합니다(키트 폴더에서 실행). 쓰는 사람 불편: 첫 화면이 10줄에서 16줄로 길어지고 `1` 번이 `[조심해서 쓰는 일]` 묶음에 나옵니다(번호는 그대로이고 묶음 제목과 번호 글자로 구분). **안전 규칙은 바뀌지 않았습니다:** 번호와 기능의 연결, `변경`·`--human` 확인 단계, 입력 횟수, 동의 가드, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 7개를 더해 선언된 시험 수는 1463개에서 1470개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.18`(2026-12-19 시험판 게시됨). `1_처음한번_등록.bat` 이 [1/3] 준비 확인, [2/3] 사용 동의, [3/3] 전역 등록 순서로 단계 제목과 안내(왜 하는지·끝난 뒤 확인·다음 할 일)를 보여 줍니다. 동의는 등록과 별개로 먼저 저장되며, 등록을 취소하거나 마치지 못해도 남는다는 한 줄을 보여 줍니다. 등록이 0 이 아닌 종료 코드로 끝나면 키트가 낸 안내를 그대로 두고 \"동의는 저장됐고 등록 단계가 완료되지 않았습니다\" 한 줄만 더하며, 등록 상태를 단정하지 않고 성공 안내도 내지 않습니다. 부르는 명령은 전과 같이 둘뿐이고 상태 조회는 더하지 않았습니다. 쓰는 사람 불편: 입력 2번은 안전 때문에 그대로이고 화면만 조금 길어졌습니다. **안전 규칙은 바뀌지 않았습니다:** 질문, 확인 낱말, 입력 횟수, `--human` 키보드 직접 입력, 동의 가드, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 5개를 더해 선언된 시험 수는 1458개에서 1463개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.17`(2026-12-19 시험판 게시됨). 명령 없이 `kakao` 만 치면 입문 안내 위에 지금 상태와 다음 할 일 6줄이 먼저 나옵니다. 전역 등록 상태 4가지와 사용 동의 2가지를 합친 8가지 화면이 있고, 모든 상태에서 이 키트 폴더의 `.\\kakao.cmd ...` 만 안내합니다. 읽기만 하고 아무것도 쓰지 않으며, 시간 상한 장치는 없고 읽는 대상과 양에 한도를 둡니다(전역 등록 값 둘과 설정 파일 하나, 설정 파일은 내 PC 고정·이동식·RAM 드라이브의 200자 이하 경로의 파일만 열고 같은 열린 파일에서 최대 64KB+1바이트만 읽어 64KB 초과면 생략). 원격(네트워크) 폴더·링크·상대 경로·한도를 넘는 경로나 파일·읽기 예외는 조회를 생략하고 예전 입문 안내만 보여 줍니다(종료 코드 0). 사용 동의는 설정 파일이 없거나 동의 기록이 없거나 JSON null 일 때만 '아직 안 함'으로 보고, 그 밖은 읽을 수 없는 것으로 봅니다. 모든 상태에서 `.\\kakao.cmd` 로 쳐야 해서 조금 길지만 틀린 명령을 치게 하지는 않습니다. 경로·계정·방 이름·동의 시각은 나오지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드와 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 25개를 더해 선언된 시험 수는 1433개에서 1458개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.16`(2026-12-19 시험판 게시됨). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: `1_처음한번_등록.bat`(예전 `설치.bat`), `2_메뉴열기.bat`(예전 `시작.bat`), `3_등록취소.bat`(예전 `되돌리기.bat`). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. **안전 규칙은 바뀌지 않았습니다:** 사용 동의, 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다. |",
@@ -481,16 +481,16 @@
         "카카오톡 키트 > 첫 화면 (0 = 종료)",
         "==============================================================",
         "[자주 쓰는 일]",
-        "   2. 대화 읽기 : 허용한 방의 대화를 화면에 보여 줍니다",
-        "   3. 대화 검색 : 허용한 방에서 낱말을 찾습니다",
+        "   2. 대화 읽기          : 허용한 방의 대화를 화면에 보여 줍니다",
+        "   3. 대화 검색          : 허용한 방에서 낱말을 찾습니다",
         "   4. 대화를 파일로 저장 : 대화를 내 컴퓨터 파일로 저장합니다",
         "[설정·점검]",
-        "   5. 내 방 관리 : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)",
-        "   6. 점검 : 지금 키트 상태를 확인합니다",
+        "   5. 내 방 관리         : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)",
+        "   6. 점검               : 지금 키트 상태를 확인합니다",
         "[조심해서 쓰는 일]",
-        "   1. 메시지 보내기 : 보내지 않고 명령 입력법만 안내합니다",
+        "   1. 메시지 보내기      : 보내지 않고 명령 입력법만 안내합니다",
         "[그 밖]",
-        "   7. 더 보기 : 버전·도움말·등록 상태·제거",
+        "   7. 더 보기            : 버전·도움말·등록 상태·제거",
         "   0. 종료"
       ]
     },
@@ -512,14 +512,14 @@
         "카카오톡 키트 > 더 보기 (0 = 뒤로, 첫 화면에서 0 = 종료)",
         "==============================================================",
         "[알아보기]",
-        "   1. 버전 확인 : 키트 버전을 보여 줍니다",
-        "   2. 업데이트 안내 : 새 버전을 확인하는 방법을 안내합니다",
-        "   3. 도움말 : 명령 사용법을 보여 줍니다",
+        "   1. 버전 확인            : 키트 버전을 보여 줍니다",
+        "   2. 업데이트 안내        : 새 버전을 받는 방법을 안내합니다",
+        "   3. 도움말               : 명령 사용법을 보여 줍니다",
         "[연결·등록]",
-        "   4. 카카오톡 로그인 안내 : 로그인이 필요할 때 할 일을 안내합니다",
-        "   6. 등록 상태 : 전역 등록 여부만 보여 줍니다",
+        "   4. 카카오톡 로그인 안내 : 카카오톡은 직접 로그인하라고 안내합니다",
+        "   6. 등록 상태            : 전역 등록 여부만 보여 줍니다",
         "[조심해서 쓰는 일]",
-        "   5. 제거 : 키트 제거를 시작합니다 [사람 확인 필요]",
+        "   5. 제거                 : 지울 대상을 보고 직접 확인합니다 [사람 확인 필요]",
         "[그 밖]",
         "   0. 뒤로"
       ]
@@ -540,11 +540,11 @@
         "카카오톡 키트 > 내 방 관리 (0 = 뒤로, 첫 화면에서 0 = 종료)",
         "==============================================================",
         "[보기]",
-        "   1. 허용 목록 보기 : 허용한 방 목록을 보여 줍니다",
+        "   1. 허용 목록 보기     : 허용한 방 목록을 보여 줍니다",
         "[바꾸기]",
-        "   2. 방 추가 : 방을 허용 목록에 더합니다 [사람 확인 필요]",
+        "   2. 방 추가            : 방을 허용 목록에 더합니다 [사람 확인 필요]",
         "   3. 허용 목록에서 삭제 : 보관한 대화 파일은 지우지 않습니다 [사람 확인 필요]",
-        "   4. 방 권한 변경 : 방마다 AI 권한을 켜고 끕니다 [사람 확인 필요]",
+        "   4. 방 권한 변경       : 방별 읽기·보내기 등 권한 변경 [사람 확인 필요]",
         "[그 밖]",
         "   0. 뒤로"
       ]
@@ -560,7 +560,7 @@
         "- **묶음과 번호:** 첫 화면은 `[자주 쓰는 일]`·`[설정·점검]`·`[조심해서 쓰는 일]`·`[그 밖]` 4개 묶음입니다. 번호는 예전 그대로라서 `1`(메시지 보내기 안내)은 위가 아니라 `[조심해서 쓰는 일]` 묶음에 나옵니다. 더 보기와 내 방 관리 화면도 묶음 제목을 보여 줍니다. 묶음 제목과 번호 글자를 보고 고르세요.",
         "- **현재 위치와 종료:** 모든 화면 맨 위에 `카카오톡 키트 > 이름` 과 `0` 이 하는 일이 항상 보입니다. 1.10.18 까지 첫 줄에 있던 `카카오톡 키트 번호 메뉴` 제목은 이 줄로 바뀌었습니다.",
         "- **확인 표시:** `[사람 확인 필요]` 는 실제로 확인 단계가 있는 항목(방 추가·삭제·권한 변경·제거)에만 붙습니다. 첫 화면 `5` 는 \"바꿀 때 확인\" 이라고 적혀 있습니다. 확인 단계(`변경`, `--human`)는 그대로입니다.",
-        "- **읽기 쉬운 모양:** 색이나 상자 글자 없이 글자만으로 구분하고, 한 줄은 78칸 이하입니다(한글은 2칸으로 셉니다). 화면에서 영어 명령 이름 괄호는 뺐으므로 명령 이름은 도움말에서 확인하세요.",
+        "- **읽기 쉬운 모양:** 색이나 상자 글자 없이 글자만으로 구분하고, 한 줄은 78칸 이하이고 설명이 시작하는 칸은 같은 열로 맞춰집니다(한글은 2칸으로 셉니다). 화면에서 영어 명령 이름 괄호는 뺐으므로 명령 이름은 도움말에서 확인하세요.",
         "- **쓰는 사람 불편:** 첫 화면이 10줄에서 16줄로 길어지고 `1` 번이 가운데쯤에 나옵니다. 번호를 바꾸면 쓰던 습관이 깨져서 그대로 두고, 묶음 제목과 번호 글자로 길을 찾게 했습니다. 입력 횟수와 확인 단계는 늘지 않았습니다."
       ]
     },
@@ -858,7 +858,7 @@
         "| `Menu.Tests.ps1` | # | 세 화면의 키 위치와 뒤로·종료·취소·오류, 합성 자료 조회, 방 관리 확인과 동의 재검사, 기록·경로 보호, 저장 연결과 미검증 버전 질문, 두 보내기 명령 해석과 `--yes` 누락 거절, 출력 전환 시 첫 화면 차단과 입력 종료(EOF), 선택 후 출력 전환 재검사, 안 보이는 문자가 섞인 `변경` 거절, 업데이트·로그인 안내·제거 연결, 더 보기 6번 등록 상태 |"
       ],
       "add": [
-        "| `Menu.Tests.ps1` | # | 첫 화면 4개 묶음과 한 줄 설명, 현재 위치와 `0` 안내, 번호가 정확히 한 번씩 나오고 표시 순서와 키 순서가 분리됨, `[사람 확인 필요]` 표시와 확인 단계의 일치, 색·상자 글자 없음, 모든 줄 78칸 이하, 1번의 `.\\kakao.cmd` 보내기 안내 두 줄, 세 화면의 키 위치와 뒤로·종료·취소·오류, 합성 자료 조회, 방 관리 확인과 동의 재검사, 기록·경로 보호, 저장 연결과 미검증 버전 질문, 두 보내기 명령 해석과 `--yes` 누락 거절, 출력 전환 시 첫 화면 차단과 입력 종료(EOF), 선택 후 출력 전환 재검사, 안 보이는 문자가 섞인 `변경` 거절, 업데이트·로그인 안내·제거 연결, 더 보기 6번 등록 상태 |"
+        "| `Menu.Tests.ps1` | # | 첫 화면 4개 묶음과 한 줄 설명, 현재 위치와 `0` 안내, 번호가 정확히 한 번씩 나오고 표시 순서와 키 순서가 분리됨, `[사람 확인 필요]` 표시와 확인 단계의 일치, 색·상자 글자 없음, 모든 줄 78칸 이하, 설명이 시작하는 칸의 열 맞춤, 1번의 `.\\kakao.cmd` 보내기 안내 두 줄, 세 화면의 키 위치와 뒤로·종료·취소·오류, 합성 자료 조회, 방 관리 확인과 동의 재검사, 기록·경로 보호, 저장 연결과 미검증 버전 질문, 두 보내기 명령 해석과 `--yes` 누락 거절, 출력 전환 시 첫 화면 차단과 입력 종료(EOF), 선택 후 출력 전환 재검사, 안 보이는 문자가 섞인 `변경` 거절, 업데이트·로그인 안내·제거 연결, 더 보기 6번 등록 상태 |"
       ]
     },
     {
@@ -889,7 +889,7 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-19 | `v1.10.19` (pre-release to be published after merge). The numbered menu is easier to read. The first screen is split into the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`, each item has a one-line description, and the top of every screen always shows the current place and what `0` does. Every line is at most 78 columns and no colour or box characters are used. The send guidance (`1`) is split into 2 lines and both commands start with `.\\kakao.cmd` (run them in the kit folder). Inconvenience for you: the first screen grows from 10 lines to 16 and item `1` appears in the `[조심해서 쓰는 일]` group (the numbers stay the same, and the group titles and number text tell them apart). **No safety rule changed:** the link between numbers and functions, the `변경` and `--human` confirmation steps, the number of inputs, the consent guard, send approval and its verdict, and the protected values are the same. 5 tests were added, so the declared number of tests changed from 1463 to 1468. |",
+        "| 2026-12-19 | `v1.10.19` (pre-release to be published after merge). The numbered menu is easier to read. The first screen is split into the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`, each item has a one-line description, and the top of every screen always shows the current place and what `0` does. Every line is at most 78 columns, the column where descriptions start is aligned, and no colour or box characters are used. The send guidance (`1`) is split into 2 lines and both commands start with `.\\kakao.cmd` (run them in the kit folder). Inconvenience for you: the first screen grows from 10 lines to 16 and item `1` appears in the `[조심해서 쓰는 일]` group (the numbers stay the same, and the group titles and number text tell them apart). **No safety rule changed:** the link between numbers and functions, the `변경` and `--human` confirmation steps, the number of inputs, the consent guard, send approval and its verdict, and the protected values are the same. 7 tests were added, so the declared number of tests changed from 1463 to 1470. |",
         "| 2026-12-19 | `v1.10.18` (pre-release published on 2026-12-19). `1_처음한번_등록.bat` shows the step titles and guidance (why it is done, what to check afterwards, what to do next) in the order [1/3] check, [2/3] usage consent, [3/3] global registration. The consent is saved first, separately from the registration, and one line says it stays even if you cancel or cannot finish the registration. If the registration ends with an exit code other than 0, the guidance the kit printed is left as it is and only one line is added saying that the consent is saved and the registration step is not complete; it does not claim a registration state and prints no success message. It calls the same 2 commands as before and adds no state lookup. Inconvenience for you: the 2 inputs stay as they were for safety, and only the screen is a little longer. **No safety rule changed:** the questions, the confirmation words, the number of inputs, `--human` keyboard-only input, the consent guard, send approval and its verdict, and the protected values are the same. 5 tests were added, so the declared number of tests changed from 1458 to 1463. |",
         "| 2026-12-19 | `v1.10.17` (pre-release published on 2026-12-19). Typing `kakao` alone now shows 6 lines with the current state and the next steps above the getting-started guide. There are 8 screens (4 global registration states times 2 consent values); in every state it points only to `.\\kakao.cmd ...` in this kit folder. It only reads and writes nothing; there is no timer, and what it reads has limits (two global registration values and one settings file, which is read only if it is on a fixed, removable or RAM drive of this PC, its path is 200 characters or fewer, and at most 64 KB plus 1 byte are read from the same open file (over 64 KB skips the lookup)). A network folder, a link, a relative path, a path or file over the limit, or an exception while reading skips the lookup and shows only the old getting-started guide (exit code 0). The consent counts as not given only when the settings file does not exist or holds no consent record (missing or JSON null); anything else counts as unreadable. In every state you must type `.\\kakao.cmd`, which is a little longer, but you are never made to type a wrong command. No path, account, room name or consent time appears. **No safety rule changed:** the consent guard and the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. 25 tests were added, so the declared number of tests changed from 1433 to 1458. |",
         "| 2026-12-19 | `v1.10.16` (pre-release published on 2026-12-19). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly `설치.bat`), `2_메뉴열기.bat` (formerly `시작.bat`), `3_등록취소.bat` (formerly `되돌리기.bat`). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433. |",
@@ -1363,16 +1363,16 @@
         "카카오톡 키트 > 첫 화면 (0 = 종료)",
         "==============================================================",
         "[자주 쓰는 일]",
-        "   2. 대화 읽기 : 허용한 방의 대화를 화면에 보여 줍니다",
-        "   3. 대화 검색 : 허용한 방에서 낱말을 찾습니다",
+        "   2. 대화 읽기          : 허용한 방의 대화를 화면에 보여 줍니다",
+        "   3. 대화 검색          : 허용한 방에서 낱말을 찾습니다",
         "   4. 대화를 파일로 저장 : 대화를 내 컴퓨터 파일로 저장합니다",
         "[설정·점검]",
-        "   5. 내 방 관리 : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)",
-        "   6. 점검 : 지금 키트 상태를 확인합니다",
+        "   5. 내 방 관리         : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)",
+        "   6. 점검               : 지금 키트 상태를 확인합니다",
         "[조심해서 쓰는 일]",
-        "   1. 메시지 보내기 : 보내지 않고 명령 입력법만 안내합니다",
+        "   1. 메시지 보내기      : 보내지 않고 명령 입력법만 안내합니다",
         "[그 밖]",
-        "   7. 더 보기 : 버전·도움말·등록 상태·제거",
+        "   7. 더 보기            : 버전·도움말·등록 상태·제거",
         "   0. 종료"
       ]
     },
@@ -1394,14 +1394,14 @@
         "카카오톡 키트 > 더 보기 (0 = 뒤로, 첫 화면에서 0 = 종료)",
         "==============================================================",
         "[알아보기]",
-        "   1. 버전 확인 : 키트 버전을 보여 줍니다",
-        "   2. 업데이트 안내 : 새 버전을 확인하는 방법을 안내합니다",
-        "   3. 도움말 : 명령 사용법을 보여 줍니다",
+        "   1. 버전 확인            : 키트 버전을 보여 줍니다",
+        "   2. 업데이트 안내        : 새 버전을 받는 방법을 안내합니다",
+        "   3. 도움말               : 명령 사용법을 보여 줍니다",
         "[연결·등록]",
-        "   4. 카카오톡 로그인 안내 : 로그인이 필요할 때 할 일을 안내합니다",
-        "   6. 등록 상태 : 전역 등록 여부만 보여 줍니다",
+        "   4. 카카오톡 로그인 안내 : 카카오톡은 직접 로그인하라고 안내합니다",
+        "   6. 등록 상태            : 전역 등록 여부만 보여 줍니다",
         "[조심해서 쓰는 일]",
-        "   5. 제거 : 키트 제거를 시작합니다 [사람 확인 필요]",
+        "   5. 제거                 : 지울 대상을 보고 직접 확인합니다 [사람 확인 필요]",
         "[그 밖]",
         "   0. 뒤로"
       ]
@@ -1422,11 +1422,11 @@
         "카카오톡 키트 > 내 방 관리 (0 = 뒤로, 첫 화면에서 0 = 종료)",
         "==============================================================",
         "[보기]",
-        "   1. 허용 목록 보기 : 허용한 방 목록을 보여 줍니다",
+        "   1. 허용 목록 보기     : 허용한 방 목록을 보여 줍니다",
         "[바꾸기]",
-        "   2. 방 추가 : 방을 허용 목록에 더합니다 [사람 확인 필요]",
+        "   2. 방 추가            : 방을 허용 목록에 더합니다 [사람 확인 필요]",
         "   3. 허용 목록에서 삭제 : 보관한 대화 파일은 지우지 않습니다 [사람 확인 필요]",
-        "   4. 방 권한 변경 : 방마다 AI 권한을 켜고 끕니다 [사람 확인 필요]",
+        "   4. 방 권한 변경       : 방별 읽기·보내기 등 권한 변경 [사람 확인 필요]",
         "[그 밖]",
         "   0. 뒤로"
       ]
@@ -1442,7 +1442,7 @@
         "- **Groups and numbers:** the main screen has the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The numbers are the same as before, so `1` (send guidance) appears in the `[조심해서 쓰는 일]` group, not at the top. The More and Manage rooms screens also show group titles. Choose by the group title and the number text.",
         "- **Current place and exit:** the top of every screen always shows `카카오톡 키트 > 이름` and what `0` does. The title `카카오톡 키트 번호 메뉴` that was on the first line up to 1.10.18 was replaced by this line.",
         "- **Confirmation marks:** `[사람 확인 필요]` appears only on items that really have a confirmation step (adding or removing a room, changing permissions, removal). Item `5` on the main screen says that a change is confirmed. The confirmation steps (`변경`, `--human`) are unchanged.",
-        "- **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.",
+        "- **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns, with the column where descriptions start aligned (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.",
         "- **Inconvenience for you:** the main screen grows from 10 lines to 16 and item `1` appears about halfway down. Changing the numbers would break habits, so they stay, and the group titles and number text help you find your way. The number of inputs and the confirmation steps did not grow."
       ]
     },
@@ -1730,7 +1730,7 @@
         "| `Menu.Tests.ps1` | # | Key positions on three screens, back, exit, cancellation, errors, synthetic chat queries, room changes, consent rechecks, log and path protection, export routing and the unverified version prompt, both send examples and refusal without `--yes`, redirected output before the first screen and end of input (EOF), output redirection after selection, refusing `변경` mixed with invisible characters, the update and login notices and removal links, item 6 \"registration state\" on the More screen |"
       ],
       "add": [
-        "| `Menu.Tests.ps1` | # | The 4 groups and one-line descriptions on the main screen, the current place and the `0` hint, each number shown exactly once with the display order kept apart from the key order, `[사람 확인 필요]` marks matching real confirmation steps, no colour or box characters, every line at most 78 columns, the two `.\\kakao.cmd` send lines of item 1, key positions on three screens, back, exit, cancellation, errors, synthetic chat queries, room changes, consent rechecks, log and path protection, export routing and the unverified version prompt, both send examples and refusal without `--yes`, redirected output before the first screen and end of input (EOF), output redirection after selection, refusing `변경` mixed with invisible characters, the update and login notices and removal links, item 6 \"registration state\" on the More screen |"
+        "| `Menu.Tests.ps1` | # | The 4 groups and one-line descriptions on the main screen, the current place and the `0` hint, each number shown exactly once with the display order kept apart from the key order, `[사람 확인 필요]` marks matching real confirmation steps, no colour or box characters, every line at most 78 columns, the aligned column where descriptions start, the two `.\\kakao.cmd` send lines of item 1, key positions on three screens, back, exit, cancellation, errors, synthetic chat queries, room changes, consent rechecks, log and path protection, export routing and the unverified version prompt, both send examples and refusal without `--yes`, redirected output before the first screen and end of input (EOF), output redirection after selection, refusing `변경` mixed with invisible characters, the update and login notices and removal links, item 6 \"registration state\" on the More screen |"
       ]
     },
     {
