@@ -26,25 +26,132 @@ function Invoke-TestMenu([int[]]$Positions, [string[]]$Answers = @(), [switch]$R
     return @{ Exit = $codes[0]; Keys = $calls -join ','; Text = ($result -join "`n") }
 }
 
+# 시험 전용 폭 계산: 한글 음절·자모·한자·전각 문자는 2칸, 결합·폭 0 문자는 0칸, 나머지는 1칸. 실행 코드에는 쓰지 않는다.
+function Get-TestDisplayWidth([string]$Text) {
+    $w = 0
+    foreach ($ch in $Text.ToCharArray()) {
+        $c = [int]$ch
+        if ($c -eq 0x200B -or $c -eq 0x200C -or $c -eq 0x200D -or $c -eq 0xFEFF -or ($c -ge 0x0300 -and $c -le 0x036F)) { continue }
+        if (($c -ge 0x1100 -and $c -le 0x115F) -or ($c -ge 0x2E80 -and $c -le 0xA4CF) -or ($c -ge 0xAC00 -and $c -le 0xD7A3) -or ($c -ge 0xF900 -and $c -le 0xFAFF) -or ($c -ge 0xFE30 -and $c -le 0xFE6F) -or ($c -ge 0xFF00 -and $c -le 0xFF60) -or ($c -ge 0xFFE0 -and $c -le 0xFFE6)) { $w += 2 } else { $w += 1 }
+    }
+    return $w
+}
+
+# 실제로 그려진 화면에서 '묶음 제목 아래의 번호 목록'과 설명 시작 칸(폭 기준)을 읽는다. 시험 전용.
+function Get-TestScreenGroups([string]$Screen) {
+    $groups = New-Object System.Collections.ArrayList
+    foreach ($line in ($Screen -split '\r?\n')) {
+        if ($line -match '^\[(.+)\]$') { [void]$groups.Add(@{ Title = $Matches[1]; Keys = '' ; Cols = @() }) }
+        elseif ($line -match '^   ([0-9])\. ') {
+            $g = $groups[$groups.Count - 1]
+            $g.Keys = if ($g.Keys) { $g.Keys + ',' + $Matches[1] } else { $Matches[1] }
+            $at = $line.IndexOf(' : ')
+            if ($at -ge 0) { $g.Cols += (Get-TestDisplayWidth $line.Substring(0, $at)) }
+        }
+    }
+    return $groups
+}
+function Get-TestScreenGroupText([string]$Screen) {
+    return ((Get-TestScreenGroups $Screen | ForEach-Object { $_.Title + ':' + $_.Keys }) -join '|')
+}
+
 Describe '번호 메뉴 표시와 선택' {
-    It '첫 화면은 한 문자열로 한글 이름과 명령을 순서대로 표시한다' {
+    It '첫 화면은 한 문자열로 네 묶음과 모든 번호(0 포함)를 정확히 한 번씩, 이름과 한 줄 설명으로 표시한다' {
         $screen = Show-MainMenu
         ($screen -is [string]) | Should Be $true
-        $screen | Should Match '번호 메뉴'
-        $screen | Should Not Match '선택만'
-        $items = [regex]::Matches($screen, '(?m)^([0-9])\. [가-힣 ]+ \(([a-z]+)\)')
-        (($items | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value }) -join ',') | Should Be '1send,2read,3search,4export,5rooms,6status'
-        $screen | Should Match '7\. 더 보기'
-        $screen | Should Match '0\. 종료'
-        $screen | Should Not Match '로그인됨|검증됨'
+        $screen | Should Match '카카오톡 키트 > 첫 화면 \(0 = 종료\)'
+        $screen | Should Not Match '선택만|로그인됨|검증됨'
+        $titles = @([regex]::Matches($screen, '(?m)^\[(.+)\]\r?$') | ForEach-Object { $_.Groups[1].Value })
+        ($titles -join ',') | Should Be '자주 쓰는 일,설정·점검,조심해서 쓰는 일,그 밖'
+        $items = @([regex]::Matches($screen, '(?m)^   ([0-9])\. (.+?) *( : (.+))?\r?$'))
+        (($items | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should Be '2,3,4,5,6,1,7,0'
+        (($items | ForEach-Object { $_.Groups[2].Value }) -join ',') | Should Be '대화 읽기,대화 검색,대화를 파일로 저장,내 방 관리,점검,메시지 보내기,더 보기,종료'
+        foreach ($item in ($items | Where-Object { $_.Groups[1].Value -ne '0' })) { $item.Groups[4].Value.Length | Should BeGreaterThan 0 }
+        $screen | Should Match '(?m)^   1\. 메시지 보내기 +: 보내지 않고 명령 입력법만 안내합니다\r?$'
+        $screen | Should Match '숫자 하나를 누르세요. Enter는 필요 없습니다.'
     }
 
-    It '더 보기 화면은 한 문자열로 여섯 항목과 뒤로를 표시한다' {
-        $screen = Show-MoreMenu
-        ($screen -is [string]) | Should Be $true
-        $items = [regex]::Matches($screen, '(?m)^([0-9])\. [가-힣 ]+ \(([a-z]+)\)')
-        (($items | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value }) -join ',') | Should Be '1version,2update,3help,4login,5uninstall,6path'
-        $screen | Should Match '0\. 뒤로'
+    It '더 보기와 방 관리 화면도 묶음 제목·현재 위치·0 안내를 보이고 번호를 정확히 한 번씩 표시한다' {
+        $more = Show-MoreMenu
+        ($more -is [string]) | Should Be $true
+        $more | Should Match '카카오톡 키트 > 더 보기 \(0 = 뒤로, 첫 화면에서 0 = 종료\)'
+        $mi = @([regex]::Matches($more, '(?m)^   ([0-9])\. (.+?) *( : (.+))?\r?$'))
+        (($mi | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should Be '1,2,3,4,6,5,0'
+        (($mi | ForEach-Object { $_.Groups[2].Value }) -join ',') | Should Be '버전 확인,업데이트 안내,도움말,카카오톡 로그인 안내,등록 상태,제거,뒤로'
+        $rooms = Format-MenuScreen 'rooms'
+        $rooms | Should Match '카카오톡 키트 > 내 방 관리 \(0 = 뒤로, 첫 화면에서 0 = 종료\)'
+        $ri = @([regex]::Matches($rooms, '(?m)^   ([0-9])\. (.+?) *( : (.+))?\r?$'))
+        (($ri | ForEach-Object { $_.Groups[1].Value }) -join ',') | Should Be '1,2,3,4,0'
+        (($ri | ForEach-Object { $_.Groups[2].Value }) -join ',') | Should Be '허용 목록 보기,방 추가,허용 목록에서 삭제,방 권한 변경,뒤로'
+    }
+
+    It '세 화면의 묶음 제목과 항목 소속(어느 묶음 아래 어떤 번호)이 실제 출력에서 정해진 대로이고, 묶음 제목이 빠지거나 경계가 달라지면 실패한다' {
+        Get-TestScreenGroupText (Format-MenuScreen 'main') | Should BeExactly '자주 쓰는 일:2,3,4|설정·점검:5,6|조심해서 쓰는 일:1|그 밖:7,0'
+        Get-TestScreenGroupText (Format-MenuScreen 'more') | Should BeExactly '알아보기:1,2,3|연결·등록:4,6|조심해서 쓰는 일:5|그 밖:0'
+        Get-TestScreenGroupText (Format-MenuScreen 'rooms') | Should BeExactly '보기:1|바꾸기:2,3,4|그 밖:0'
+    }
+
+    It '설명은 화면마다 같은 칸에서 시작한다 (한글 2칸 기준, 모든 항목)' {
+        foreach ($page in 'main', 'more', 'rooms') {
+            $cols = @(Get-TestScreenGroups (Format-MenuScreen $page) | ForEach-Object { $_.Cols } | Select-Object -Unique)
+            $cols.Count | Should Be 1
+        }
+        # 알려 준 이름 폭이 가장 긴 항목 바로 뒤에서 설명이 시작한다(앞쪽 칸이 헛되이 넓지 않다).
+        @(Get-TestScreenGroups (Format-MenuScreen 'main') | ForEach-Object { $_.Cols } | Select-Object -Unique)[0] | Should Be 24
+    }
+
+    It '표시 순서는 키 순서($script:MenuKeys)를 바꾸지 않고, 화면의 번호 집합과 키가 같으며 중복이 없다' {
+        $script:MenuKeys['main'] | Should BeExactly '12345670'
+        $script:MenuKeys['more'] | Should BeExactly '1234560'
+        $script:MenuKeys['rooms'] | Should BeExactly '12340'
+        foreach ($page in 'main', 'more', 'rooms') {
+            $screen = Format-MenuScreen $page
+            $shown = @([regex]::Matches($screen, '(?m)^   ([0-9])\. ') | ForEach-Object { $_.Groups[1].Value })
+            ($shown | Sort-Object) -join '' | Should Be (($script:MenuKeys[$page].ToCharArray() | Sort-Object) -join '')
+            @($shown | Select-Object -Unique).Count | Should Be $shown.Count
+        }
+    }
+
+    It '[사람 확인 필요] 표시는 실제로 확인 단계가 있는 항목(방 추가·삭제·권한 변경·제거)에만 있다' {
+        $marked = @()
+        foreach ($page in 'main', 'more', 'rooms') {
+            foreach ($key in $script:MenuKeys[$page].ToCharArray()) {
+                if ($key -eq '0') { continue }
+                if ((Get-Msg -Key "menu.$page.$key.d") -match '\[사람 확인 필요\]') { $marked += "$page.$key" }
+            }
+        }
+        ($marked -join ',') | Should Be 'more.5,rooms.2,rooms.3,rooms.4'
+    }
+
+    It '화면은 색·박스 문자 없이 글자만으로 구분되고 Menu.ps1 은 색 인자를 쓰지 않는다' {
+        foreach ($page in 'main', 'more', 'rooms') {
+            $screen = Format-MenuScreen $page
+            $screen.Contains([string][char]27) | Should Be $false
+            $screen | Should Not Match '[\u2500-\u257F\u2580-\u259F]'
+        }
+        [IO.File]::ReadAllText((Join-Path $kitLibDir 'Menu.ps1')) | Should Not Match '-ForegroundColor|-BackgroundColor|\[char\]\s*27|`e\['
+    }
+
+    It 'Get-DisplayWidth 시험 도구: 영문 1칸, 한글·전각 문자 2칸, 결합·폭 0 문자 0칸' {
+        (Get-TestDisplayWidth 'abc [1].') | Should Be 8
+        (Get-TestDisplayWidth '대화') | Should Be 4
+        (Get-TestDisplayWidth '가a') | Should Be 3
+        (Get-TestDisplayWidth ([string][char]0xFF21 + [char]0x3001)) | Should Be 4
+        (Get-TestDisplayWidth ('a' + [char]0x200B + [char]0x0301)) | Should Be 1
+    }
+
+    It '세 화면과 보내기 안내의 고정 출력은 모든 줄이 78칸 이하다 (한글 2칸, 들여쓰기·명령 접두어 포함)' {
+        Use-TempHome {
+            Set-TestConsent
+            $texts = @((Format-MenuScreen 'main'), (Format-MenuScreen 'more'), (Format-MenuScreen 'rooms'))
+            function Invoke-KakaoCommand { throw 'unexpected command' }
+            $texts += (Invoke-TestMenu @(1)).Text
+            foreach ($text in $texts) {
+                foreach ($line in ($text -split '\r?\n')) {
+                    (Get-TestDisplayWidth $line) | Should BeLessThan 79
+                }
+            }
+        }
     }
 
     It '첫 화면 여덟 번째 위치는 숫자 0으로 종료한다' {
@@ -102,7 +209,7 @@ Describe '번호 메뉴 표시와 선택' {
         }
     }
 
-    It '1번은 방이나 본문을 묻거나 명령을 실행하지 않고 호출 이름에 맞춘 두 줄만 안내한다' {
+    It '1번은 방이나 본문을 묻거나 명령을 실행하지 않고, PATH 에 키트가 있든 없든 같은 .\kakao.cmd 두 줄과 안내 네 종류를 정해진 순서로 보인다' {
         Use-TempHome {
             Set-TestConsent
             function Invoke-KakaoCommand { throw 'unexpected command' }
@@ -116,10 +223,15 @@ Describe '번호 메뉴 표시와 선택' {
                 $r.Text | Should Not Match '방 이름|본문|받는 사람|메뉴 미지원'
                 $lines = @($r.Text -split '\r?\n' | Where-Object { $_ -match ' send ' })
                 $lines.Count | Should Be 2
-                $lines[0] | Should BeExactly ($callNameFixture + ' send --room "<방>" --file <파일> --dry-run --human')
-                $lines[1] | Should BeExactly ($callNameFixture + ' send --room "<방>" --file <파일> --human --yes')
+                $lines[0] | Should BeExactly '.\kakao.cmd send --room "<방>" --file <파일> --dry-run --human'
+                $lines[1] | Should BeExactly '.\kakao.cmd send --room "<방>" --file <파일> --human --yes'
+                $r.Text | Should Not Match '(?<![\w.\\-])kakao send'
                 $r.Text.Contains((Get-Msg -Key 'tail.sendDryRun')) | Should Be $true
+                $r.Text | Should Match '키트 폴더에서 실행하세요'
                 $r.Text | Should Match '--yes .*사람이 직접 입력할 때만'
+                $ix = @($r.Text.IndexOf((Get-Msg -Key 'tail.sendDryRun')), $r.Text.IndexOf((Get-Msg -Key 'menu.sendHint')), $r.Text.IndexOf((Get-Msg -Key 'menu.sendHint2')), $r.Text.IndexOf($lines[0]), $r.Text.IndexOf($lines[1]))
+                for ($n = 1; $n -lt $ix.Count; $n++) { $ix[$n] | Should BeGreaterThan $ix[$n - 1] }
+                $ix[0] | Should BeGreaterThan $r.Text.IndexOf('숫자 하나를 누르세요')
             }
             Get-TestHomeSnapshot | Should BeExactly $before
         }

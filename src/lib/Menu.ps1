@@ -1,14 +1,32 @@
 ﻿# 표시와 선택에 같은 키 순서를 쓴다. 숫자 0은 모든 화면에서 마지막 키다.
 $script:MenuKeys = @{ main = '12345670'; more = '1234560'; rooms = '12340' }
 
+# 화면에 보이는 순서(묶음)만 정한다. 번호와 기능의 연결은 위의 $script:MenuKeys 와 Invoke-MenuAction 이 정하고, 여기서는 바꾸지 않는다.
+$script:MenuLayout = @{
+    main  = @(@{ Title = 'menu.group.common'; Keys = '234' }, @{ Title = 'menu.group.setup'; Keys = '56' }, @{ Title = 'menu.group.careful'; Keys = '1' }, @{ Title = 'menu.group.other'; Keys = '70' })
+    more  = @(@{ Title = 'menu.group.learn'; Keys = '123' }, @{ Title = 'menu.group.link'; Keys = '46' }, @{ Title = 'menu.group.careful'; Keys = '5' }, @{ Title = 'menu.group.other'; Keys = '0' })
+    rooms = @(@{ Title = 'menu.group.view'; Keys = '1' }, @{ Title = 'menu.group.change'; Keys = '234' }, @{ Title = 'menu.group.other'; Keys = '0' })
+}
+
+# 설명이 시작하는 칸을 화면마다 같게 맞추는 고정 표: 이름 뒤에 넣을 공백 수(이름 폭은 한글 2칸·영문 1칸으로 미리 셈). 실행 중에는 폭을 재지 않는다.
+$script:MenuPad = @{
+    main  = @{ '1' = 5; '2' = 9; '3' = 9; '4' = 0; '5' = 8; '6' = 14; '7' = 11 }
+    more  = @{ '1' = 11; '2' = 7; '3' = 14; '4' = 0; '5' = 16; '6' = 11 }
+    rooms = @{ '1' = 4; '2' = 11; '3' = 0; '4' = 6 }
+}
+
 function Format-MenuScreen([string]$Page) {
-    $lines = @(
-        Get-Msg -Key "menu.$Page"
-        foreach ($key in $script:MenuKeys[$Page].ToCharArray()) {
-            "$key. " + (Get-Msg -Key "menu.$Page.$key")
+    $bar = '=' * 62
+    $lines = @($bar, (Get-Msg -Key "menu.screen.$Page"), $bar)
+    foreach ($group in $script:MenuLayout[$Page]) {
+        $lines += (Get-Msg -Key $group.Title)
+        foreach ($key in $group.Keys.ToCharArray()) {
+            $text = "   $key. " + (Get-Msg -Key "menu.$Page.$key")
+            if ($key -ne '0') { $text += (' ' * [int]$script:MenuPad[$Page][[string]$key]) + ' : ' + (Get-Msg -Key "menu.$Page.$key.d") }
+            $lines += $text
         }
-        Get-Msg -Key 'menu.prompt'
-    )
+    }
+    $lines += (Get-Msg -Key 'menu.prompt')
     return ($lines -join [Environment]::NewLine)
 }
 
@@ -40,6 +58,7 @@ function Invoke-MenuAction([string]$Action) {
             'main.1' {
                 Write-Host (Get-Msg -Key 'tail.sendDryRun')
                 Write-Host (Get-Msg -Key 'menu.sendHint')
+                Write-Host (Get-Msg -Key 'menu.sendHint2')
                 Write-Host (Get-Msg -Key 'menu.sendPreview')
                 Write-Host (Get-Msg -Key 'menu.sendActual')
                 return 0
