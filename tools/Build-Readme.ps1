@@ -313,18 +313,21 @@ function ConvertTo-HeadingSlug {
     return $t.Replace(' ', '-')
 }
 
-# 문서 파일 하나의 앵커 목록. html: <a id="..."></a>. md: <a id> 줄 + 제목 앵커(코드 블록 안은 뺌).
-function Get-ReadmeAnchors {
-    param([Parameter(Mandatory)][string]$Path)
-    $utf8 = New-Object System.Text.UTF8Encoding($false)
-    $text = [System.IO.File]::ReadAllText($Path, $utf8)
+# 문서 글 하나의 앵커 목록(순서대로, 같은 것이 두 번 있으면 두 번). html: <a id="..."></a>.
+# md: 한 줄이 <a id="..."></a> 만으로 이루어진 줄(한 줄에 여러 개 가능) + 제목 앵커(코드 블록 안은 뺌). 제목 앵커는 GitHub 방식(같은 제목이 또 나오면 -1, -2).
+function Get-ReadmeAnchorsFromText {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text, [switch]$Html)
     $found = New-Object 'System.Collections.Generic.List[string]'
-    if ($Path.EndsWith('.html')) {
-        foreach ($m in [regex]::Matches($text, '<a id="([^"]+)"></a>')) { $found.Add($m.Groups[1].Value) }
+    if ($Html) {
+        foreach ($m in [regex]::Matches($Text, '<a id="([^"]+)"></a>')) { $found.Add($m.Groups[1].Value) }
         return @($found.ToArray())
     }
-    $plain = [regex]::Replace($text, '(?ms)^```.*?^```[ \t]*$', '')
-    foreach ($m in [regex]::Matches($plain, '(?m)^<a id="([^"]+)"></a>[ \t]*\r?$')) { $found.Add($m.Groups[1].Value) }
+    $plain = [regex]::Replace($Text, '(?ms)^```.*?^```[ \t]*$', '')
+    foreach ($line in ($plain -split "`n")) {
+        if ($line -match '^(?:<a id="[^"]+"></a>)+[ \t\r]*$') {
+            foreach ($m in [regex]::Matches($line, '<a id="([^"]+)"></a>')) { $found.Add($m.Groups[1].Value) }
+        }
+    }
     $seen = @{}
     foreach ($m in [regex]::Matches($plain, '(?m)^#{1,6} (.+?)\s*$')) {
         $slug = ConvertTo-HeadingSlug $m.Groups[1].Value
@@ -332,6 +335,20 @@ function Get-ReadmeAnchors {
         else { $seen[$slug] = 0; $found.Add($slug) }
     }
     return @($found.ToArray())
+}
+
+# 문서 파일 하나의 앵커 목록(위 함수의 파일판).
+function Get-ReadmeAnchors {
+    param([Parameter(Mandatory)][string]$Path)
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $text = [System.IO.File]::ReadAllText($Path, $utf8)
+    return @(Get-ReadmeAnchorsFromText -Text $text -Html:$Path.EndsWith('.html'))
+}
+
+# 한 파일 안에서 같은 앵커가 두 번 이상 나오는 것(명시 id 끼리, 명시 id 와 제목 앵커, html 의 id 끼리 모두). 앵커가 둘이면 어느 쪽으로 갈지 정해지지 않는다.
+function Get-ReadmeDuplicateAnchors {
+    param([Parameter(Mandatory)][string]$Path)
+    return @(Get-ReadmeAnchors -Path $Path | Group-Object -CaseSensitive | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
 }
 
 # 링크 하나를 "실제 파일 위치"로 푼다. 웹 주소(https: 등)는 External. 저장소 밖으로 나가면 Inside=$false.
@@ -416,6 +433,12 @@ function Invoke-ReadmeBuild {
     }
     foreach ($p in @(Get-ReadmeGuideProblems -Root $Root)) { Write-Host ('문제: ' + $p); $stale++ }
     foreach ($p in @(Get-ReadmeLinkProblems -Root $Root)) { Write-Host ('깨진 링크: ' + $p); $stale++ }
+    foreach ($t in (Get-ReadmeTargets -Root $Root)) {
+        foreach ($file in @($t.Md, $t.Html)) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            foreach ($a in @(Get-ReadmeDuplicateAnchors -Path $file)) { Write-Host ('중복 앵커: ' + $file + ' #' + $a); $stale++ }
+        }
+    }
     return $stale
 }
 

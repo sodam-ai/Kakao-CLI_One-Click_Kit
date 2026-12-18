@@ -98,10 +98,12 @@ function New-SplitTempTree {
 }
 function Write-SplitTemp([string]$Root, [string]$Rel, [string]$Text) { [System.IO.File]::WriteAllText((Join-Path $Root $Rel), $Text, (New-Object System.Text.UTF8Encoding($false))) }
 
+$script:KnownAnchors = @(Get-SplitMapRows | ForEach-Object { $_.old_anchor } | Sort-Object -Unique)
 function Get-DocShapeFromText([string]$text) {
     $plain = Remove-CodeBlocks $text
     return [pscustomobject]@{
-        Anchors   = @([regex]::Matches($text, '(?m)^<a id="([^"]+)"></a>[ \t]*$') | ForEach-Object { $_.Groups[1].Value })
+        # 설명서 앵커 23개(앵커 대응표의 옛 앵커)만 센다: 옮긴 장 안내 구간에 복원한 제목 앵커는 언어마다 달라서 한·영 비교에서 뺀다.
+        Anchors   = @([regex]::Matches($text, '(?m)^(?:<a id="[^"]+"></a>)+[ \t]*$') | ForEach-Object { [regex]::Matches($_.Value, '<a id="([^"]+)"></a>') | ForEach-Object { $_.Groups[1].Value } } | Where-Object { $script:KnownAnchors -ccontains $_ })
         Levels    = (@([regex]::Matches($plain, '(?m)^(#{1,4}) ') | ForEach-Object { $_.Groups[1].Value.Length }) -join ',')
         Tables    = [regex]::Matches($plain, '(?m)^\|[\s:|-]+\|[ \t]*$').Count
         TableRows = [regex]::Matches($plain, '(?m)^\|').Count
@@ -722,6 +724,27 @@ Describe 'README 분리: 링크와 앵커' {
         @($rows).Count | Should Be 92
         Assert-NoProblems (Get-SplitAnchorMapProblems -Root $kitRoot)
     }
+
+    It 'keeps every baseline anchor including the automatic heading anchors (duplicate suffixes, Korean headings), points them to the moved chapter, and has no anchor twice in one file' {
+        Assert-NoProblems (Get-SplitHeadingAnchorProblems -Root $kitRoot)
+    }
+
+    It 'splits the root guide into kept lines and one stub per moved chapter (a stub ends at the first anchor that is not its own)' {
+        $info = @(
+            [pscustomobject]@{ Anchor = 'about'; Ids = @('r1', 'r2') },
+            [pscustomobject]@{ Anchor = 'status'; Ids = @('s1') }
+        )
+        $lines = @('head', '<a id="about"></a>', '<a id="r1"></a><a id="r2"></a>', '', '> link', '<a id="status"></a>', '<a id="s1"></a>', '> link2', '', '<a id="quickstart"></a>', '## 5.')
+        $p = Split-SplitRootStubs $lines $info
+        ($p.Kept -join '|') | Should Be 'head|<a id="quickstart"></a>|## 5.'
+        $p.Stubs.Count | Should Be 2
+        @($p.Stubs['about']).Count | Should Be 4
+        @($p.Stubs['status']).Count | Should Be 4
+        # 다른 장의 앵커가 끼면 구간이 거기서 끝난다
+        $p2 = Split-SplitRootStubs @('<a id="about"></a>', '<a id="s1"></a>', '> x') $info
+        @($p2.Stubs['about']).Count | Should Be 1
+        (@($p2.Kept) -join '|') | Should Be '<a id="s1"></a>|> x'
+    }
 }
 
 Describe 'README 분리: 내용이 줄지 않았다' {
@@ -753,13 +776,23 @@ Describe 'README 분리: 내용이 줄지 않았다' {
         (Get-TextSha256 ($changed -join "`n")) | Should Not Be $c.ko.sha256
         (Get-TextSha256 ((@($lines | Select-Object -First ($lines.Count - 1))) -join "`n")) | Should Not Be $c.ko.sha256
         (Get-TextSha256 ((@($lines) + @('x')) -join "`n")) | Should Not Be $c.ko.sha256
-        $same = @(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'b', 'c'))
-        $same.Count | Should Be 0
-        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'c'))).Count | Should Be 1
-        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'b', 'x', 'c'))).Count | Should Be 1
-        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'b', 'c', 'x'))).Count | Should Be 1
-        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('c', 'b', 'a'))).Count | Should BeGreaterThan 0
-        (@(Compare-SplitLines -Base @('a', 'b', 'c') -New @('a', 'x', 'c') -AllowRemoved @('b') -AllowAdded @('x'))).Count | Should Be 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c') -Got @('a', 'b', 'c'))).Count | Should Be 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c', '') -Got @('a', 'b', 'c'))).Count | Should Be 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c') -Got @('a', 'c'))).Count | Should BeGreaterThan 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c') -Got @('a', 'b', 'x', 'c'))).Count | Should BeGreaterThan 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c') -Got @('a', 'b', 'c', 'x'))).Count | Should BeGreaterThan 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c') -Got @('a', 'b', 'c', 'c'))).Count | Should BeGreaterThan 0
+        (@(Compare-SplitExact -Want @('a', 'b', 'c') -Got @('c', 'b', 'a'))).Count | Should BeGreaterThan 0
+        (@(Compare-SplitExact -Want @('a', '', 'c') -Got @('a', 'c'))).Count | Should BeGreaterThan 0
+        # 허용 편집: 기준 줄 번호 한 곳에만, 한 번만 적용된다(번호가 없거나 remove 가 기준과 다르면 문제).
+        $probs = New-Object 'System.Collections.Generic.List[string]'
+        $edit = [pscustomobject]@{ File = 'f'; AfterLine = 1; Remove = @('b'); Add = @('B', 'B2') }
+        $r1 = Add-SplitEdits -Texts @('a', 'b', 'c') -Nums @(1, 2, 3) -Edits @($edit) -Label 'x' -Problems $probs
+        ($r1.Texts -join ',') | Should Be 'a,B,B2,c'
+        $probs.Count | Should Be 0
+        $null = Add-SplitEdits -Texts @('a', 'b', 'c') -Nums @(1, 2, 3) -Edits @([pscustomobject]@{ File = 'f'; AfterLine = 9; Remove = @(); Add = @('x') }) -Label 'x' -Problems $probs
+        $null = Add-SplitEdits -Texts @('a', 'b', 'c') -Nums @(1, 2, 3) -Edits @([pscustomobject]@{ File = 'f'; AfterLine = 1; Remove = @('zzz'); Add = @('x') }) -Label 'x' -Problems $probs
+        $probs.Count | Should Be 2
     }
 
     It 'keeps every baseline line (root and moved chapters, ko and en) in order, except values masked as volatile or edits listed in approved-edits.json' {
@@ -775,6 +808,29 @@ Describe 'README 분리: 내용이 줄지 않았다' {
         $problems = @()
         foreach ($lang in @('ko', 'en')) { foreach ($p in (Get-SplitVerbatimShaProblems -Root $kitRoot -Lang $lang)) { $problems += $p } }
         Assert-NoProblems $problems
+    }
+
+    It 'ends every guide md and CHANGELOG.en.md with exactly one line feed (no blank line at the end, no CR)' {
+        Assert-NoProblems (Get-SplitWhitespaceProblems -Root $kitRoot)
+    }
+
+    It 'rejects approved edits that sit outside their chapter file, in the legal chapter, or in a file that is not in the chapter table' {
+        $list = Get-SplitChapterList
+        $dev = $list.chapters | Where-Object { $_.n -eq 18 }
+        $legal = $list.chapters | Where-Object { $_.n -eq 17 }
+        $edits = @(
+            @{ file = 'docs/guide/ko/18-dev.md'; afterLine = 10; remove = @(); add = @('x') },
+            @{ file = 'docs/guide/ko/17-legal.md'; afterLine = ($legal.ko.startLine + 1); remove = @(); add = @('x') },
+            @{ file = 'docs/guide/ko/99-nope.md'; afterLine = 5; remove = @(); add = @('x') },
+            @{ file = 'docs/guide/ko/18-dev.md'; afterLine = ($dev.ko.startLine + 1); remove = @('이 줄은 기준에 없습니다'); add = @('x') }
+        )
+        $script:SplitEditsText = (@{ ko = $edits; en = @() } | ConvertTo-Json -Depth 6)
+        try { $r = Get-SplitLosslessReport -Root $kitRoot -Lang 'ko' } finally { $script:SplitEditsText = $null }
+        $all = $r.Problems -join "`n"
+        $all | Should Match '장 밖'
+        $all | Should Match '편집을 둘 수 없음'
+        $all | Should Match '기준표에 없음'
+        $all | Should Match 'remove 가 기준 줄과 다름'
     }
 
     It 'has the same shape in the ko and en file of every chapter (anchors, headings, tables, fences, lists, links)' {
@@ -804,7 +860,19 @@ Describe 'CHANGELOG 영문판' {
         $koNew.Count | Should BeGreaterThan 13
         $enNew = @($en.Sections | Where-Object { $_.Version })
         ($enNew | ForEach-Object { $_.Version }) -join ',' | Should Be (@($koNew | ForEach-Object { $_.Version }) -join ',')
-        for ($i = 0; $i -lt $koNew.Count; $i++) { $enNew[$i].Heading.TrimEnd() | Should BeExactly $koNew[$i].Heading.TrimEnd() }
+        # 제목은 글자까지 같을 필요가 없다: 버전·날짜·게시 상태를 각각 비교한다(영문은 `(날짜, pre-release published)` 꼴, 한글 낱말을 쓰지 않는다).
+        for ($i = 0; $i -lt $koNew.Count; $i++) {
+            $kp = Get-ChangelogHeadingParts $koNew[$i].Heading 'ko'
+            $ep = Get-ChangelogHeadingParts $enNew[$i].Heading 'en'
+            ($null -ne $kp) | Should Be $true
+            ($null -ne $ep) | Should Be $true
+            $ep.Version | Should Be $kp.Version
+            $ep.Date | Should Be $kp.Date
+            $ep.Status | Should Be $kp.Status
+        }
+        (Get-ChangelogHeadingParts '## v1.0.0 (2026-01-01, 시험판 게시됨)' 'en') | Should BeNullOrEmpty
+        (Get-ChangelogHeadingParts '## v1.0.0 (2026-01-01, pre-release published)' 'en').Status | Should Be 'published'
+        (Get-ChangelogHeadingParts '## v1.0.0 (2026-01-01, pre-release to be published after merge)' 'en').Status | Should Be 'pending'
         $scope = @(Get-ChangelogScope | Where-Object { $_.Kind -eq 'translate' } | ForEach-Object { $_.Version.TrimStart('v') })
         $scope.Count | Should Be 14
         foreach ($v in $scope) { (@($enNew | ForEach-Object { $_.Version }) -contains $v) | Should Be $true }
@@ -823,7 +891,7 @@ Describe 'CHANGELOG 영문판' {
         Assert-NoProblems $problems
     }
 
-    It 'contains no Hangul outside the version headings, code spans and link URLs, and points older history to the Korean file' {
+    It 'contains no Hangul outside code spans and link URLs (the version headings are English too), and points older history to the Korean file' {
         $text = Read-Utf8 $enPath
         $problems = @()
         $inCode = $false
@@ -831,7 +899,7 @@ Describe 'CHANGELOG 영문판' {
         foreach ($line in ($text -split "`n")) {
             $n++
             if ($line -match '^```') { $inCode = -not $inCode; continue }
-            if ($inCode -or $line -match '^## v\d') { continue }
+            if ($inCode) { continue }
             $x = [regex]::Replace($line, '`[^`]*`', ' ')
             $x = [regex]::Replace($x, '\]\([^)]*\)', '] ')
             if ($x -match '[\uAC00-\uD7A3\u3131-\u318E]') { $problems += ('줄 ' + $n + ' 에 한글') }
