@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.17` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.17","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.18` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.18","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.17
+카카오톡 키트 1.10.18
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.17: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.18: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -420,6 +420,29 @@ Until now you had to call `.\kakao.cmd` from inside the kit folder. With global 
 - **The original value is kept:** before changing anything, the kit writes the previous PATH value and its type, the time, the kit version, the added folder and a new identifier made at each registration (a random GUID) under `HKCU\Software\KakaoKit` (no room names or chat content). Removing takes out only the one line that is exactly the folder the kit works out now, not whatever the record says; the record (added folder, identifier, original value) is only a check. Other spellings of the same folder (`%variables%`, different case, a trailing backslash) and lines a person added later are left as they are. If the record is damaged, the folder in the record differs from the kit's current folder (the record was edited or the kit folder was moved), the saved original value already contains this folder (checked with the same comparison as registering, so a different case, trailing backslash, quotes or `%variables%` spelling counts as the same folder), the identical line appears more than once, or only look-alike lines exist so the kit's own line cannot be told apart, it stops and changes nothing. Fields of the record that contradict each other (it says PATH did not exist originally, yet the saved original value is not empty) are not trusted either (after a move, first remove it with `3_등록취소.bat` of the old folder).
 - **Safety checks:** only a folder that starts with a drive letter, contains `kakao.cmd` and has no `;` or `%` in its name is registered. If PATH would become too long, it stops. If another folder is already registered, it does not overwrite it and tells you how to fix it. If this same folder is already in PATH without a kit record, the kit leaves it alone. Before it asks for the confirmation word, removal reads the identifier and the PATH value and type; inside a lock that keeps two kit runs apart it reads PATH and the kit record again just before writing, and if anything differs it stops and changes nothing. Registering also reads PATH again just before the write (existence, type, text); if it differs from the first read, PATH is not touched, only the record being written is put back to how it was, and it stops (`path.add.changed`). When it stops for the reasons above before starting, nothing was changed. If a step fails midway, what was already changed is put back. PATH is restored by compare-then-replace only: it is written back to the original value only if the current PATH is exactly the value the kit just wrote (text and type), and if another program changed it in between, PATH is left alone. The kit never deletes registry keys in any case; it only puts values back. So if a first registration fails and the values are restored to how they were, an empty `HKCU\Software\KakaoKit` key may remain (a limit: the key holds no values, so it has no effect, and a person can delete it by hand if wanted). If that is not possible, a fixed message (`path.partial`) tells you and asks you to check.
 - **Exit codes:** 0 on success or when nothing needed changing; 1 when the usage is wrong, you cancel, or another folder is already registered; 7 when `--human` is missing or input or output is redirected; 3 when PATH or the record cannot be read or changed, something changed between the question and the write, or the record cannot be trusted.
+
+**The [1/3] to [3/3] screens of `1_처음한번_등록.bat` (since 1.10.18)**
+
+When you double-click `1_처음한번_등록.bat`, the one-time job is shown in 3 steps. The questions and the confirmation words (`동의합니다`, `등록`), the number of inputs (2) and the real-keyboard `--human` input are the same as before; only the step titles and the guidance sentences are new. The file calls only two commands, `.\kakao.cmd consent --human` and `.\kakao.cmd path add --human`, and makes no call that reads the state beforehand. When everything goes well, the lines on the screen are as follows (the questions and input lines of the two commands appear in between, unchanged):
+
+```text
+  [1/3] 준비 확인: 이 폴더에서 실행할 수 있는지 파일이 있는지만 확인합니다. 설정은 건드리지 않습니다.
+  확인 끝: 키트 실행 파일을 찾았습니다. 다음은 [2/3] 입니다.
+
+  [2/3] 사용 동의: 동의가 없으면 등록과 전송이 막혀 있어 먼저 확인합니다. 처음 한 번만 직접 답하면 되고, 이미 동의하셨다면 묻지 않고 넘어갑니다.
+
+  확인 끝: 동의는 이 PC 에 저장되었습니다. 이후 등록을 취소하거나 마치지 못해도 동의는 남습니다. 다음은 [3/3] 입니다.
+
+  [3/3] 전역 등록: 이 폴더를 내 계정의 PATH 에 한 줄 더하는 단계입니다. 아래 안내에 따라 직접 입력하세요.
+
+  확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
+```
+
+- **The consent may be saved first:** the consent is saved on this PC in [2/3], separately from the registration. So even if you cancel or cannot finish [3/3], the consent stays. If you refuse the consent or it is not finished, [3/3] does not start and PATH is not changed.
+- **If the registration ends with an exit code other than 0:** this includes a cancel, a failure and a partial result. The screen then leaves the guidance the kit printed as it is and adds only one line saying that the consent is saved and the registration step is not complete, so check the guidance just above. It does not claim that the registration did not happen and does not tell you to run it again, so read the guidance just above first. The success guidance telling you to open `2_메뉴열기.bat` in the kit folder is not shown, and the exit code is returned unchanged.
+- **If it stops at [1/3]:** when `kakao.cmd` is missing from the folder, no command is called and it ends with a "could not run" message and exit code 3. [2/3] and [3/3] do not appear in that case.
+- **The result is judged only by the exit code:** the file does not read the text the kit printed; it chooses the guidance above from the exit code alone.
+- **A line about the inconvenience for you:** the 2 inputs were not reduced for safety. The step titles and guidance make the screen a little longer, you see one more line saying that the consent stays even if you cancel, and you press a key once at the end to close the window.
 - **Limits:** tested only with test-only fake registry keys; it was never run against this PC's real PATH. The lock only keeps kit runs apart, so it cannot stop another program, such as the Windows settings window, from changing PATH in the very short moment between the re-read and the write. The very short gap between the compare and the replace while restoring is the same. The kit-only record names (such as `PathEntry`) are assumed to be written only by the kit inside the lock, so they are put back to how they were without a compare. The registry has no way to change several values at once, so if even the restore fails, PATH and the record can be left out of step (the `path.partial` message appears then; check with `kakao path status`). `uninstall --human` does not remove the PATH line, so use `3_등록취소.bat` for that.
 
 **Storage check (`home check`)**

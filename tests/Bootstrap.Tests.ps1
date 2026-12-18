@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.10.17 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.10.17'
-        (Get-KitVersionPattern) | Should BeExactly '1\.10\.17'
+    It 'Get-KitVersion is pinned to 1.10.18 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.10.18'
+        (Get-KitVersionPattern) | Should BeExactly '1\.10\.18'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -312,14 +312,15 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
     # 그러면 실패(1)가 성공(0)으로, 성공(0)이 실패(1)로 바뀐다. 결과를 종료 코드로 판단하는 호출자(2_메뉴열기.bat, 앞으로의 메뉴)가 속는다.
     # 키트 코드·카카오톡·클립보드는 쓰지 않는다: src\kakao.ps1 자리에 "KK_STUB_CODE 의 숫자로 그냥 끝나는" 가짜를 두고 kakao.cmd 와 2_메뉴열기.bat 만 진짜로 실행한다.
     # 변수는 자식 프로세스에만 넣는다(시험 프로세스의 환경은 건드리지 않는다).
-    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0', [string]$ConsentCode = '0') {
-        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
+    function Invoke-WrapperWithStub([string]$Wrapper, [string]$Code, [string]$ShadowErrorlevel, [string]$MenuCode = '0', [string]$ConsentCode = '0', [string]$StubLine = '', [string]$FolderName = '', [string]$StartDir = '') {
+        $base = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-errlvl-' + [guid]::NewGuid().ToString('N'))
+        $dir = if ($FolderName) { Join-Path $base $FolderName } else { $base }
         try {
             New-Item -ItemType Directory -Path (Join-Path $dir 'src') -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $root 'kakao.cmd') -Destination $dir
             Copy-Item -LiteralPath (Join-Path $root '2_메뉴열기.bat') -Destination $dir
             if ($Wrapper -in '1_처음한번_등록.bat', '3_등록취소.bat') { Copy-Item -LiteralPath (Join-Path $root $Wrapper) -Destination $dir }
-            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; if ($args[0] -eq "consent") { exit ([int]$env:KK_CONSENT_CODE) }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
+            [System.IO.File]::WriteAllText((Join-Path $dir 'src\kakao.ps1'), 'Write-Host ("stub=" + ($args -join ",")); if ($args[0] -eq "menu") { exit ([int]$env:KK_MENU_CODE) }; if ($args[0] -eq "consent") { exit ([int]$env:KK_CONSENT_CODE) }; if ($env:KK_STUB_LINE) { Write-Host $env:KK_STUB_LINE }; exit ([int]$env:KK_STUB_CODE)', (New-Object System.Text.UTF8Encoding($false)))
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = $env:ComSpec
             $psi.Arguments = '/c ""' + (Join-Path $dir $Wrapper) + '""'
@@ -329,9 +330,11 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             $psi.RedirectStandardError = $true
             $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
             $psi.CreateNoWindow = $true
+            if ($StartDir) { New-Item -ItemType Directory -Path $StartDir -Force | Out-Null; $psi.WorkingDirectory = $StartDir }
             $psi.EnvironmentVariables['KK_STUB_CODE'] = $Code
             $psi.EnvironmentVariables['KK_MENU_CODE'] = $MenuCode
             $psi.EnvironmentVariables['KK_CONSENT_CODE'] = $ConsentCode
+            if ($StubLine) { $psi.EnvironmentVariables['KK_STUB_LINE'] = $StubLine }
             if ($ShadowErrorlevel) { $psi.EnvironmentVariables['errorlevel'] = $ShadowErrorlevel }
             $proc = [System.Diagnostics.Process]::Start($psi)
             $proc.StandardInput.Close()
@@ -340,7 +343,7 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             $out = $proc.StandardOutput.ReadToEnd()
             return @{ TimedOut = (-not $done); ExitCode = $proc.ExitCode; Out = $out }
         }
-        finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+        finally { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It 'control: kakao.cmd passes exit code 1 through when no errorlevel variable exists (proves the stub setup works)' {
@@ -530,6 +533,105 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
             (Invoke-WrapperWithStub $wrapper '3' '0').ExitCode | Should Be 3
             (Invoke-WrapperWithStub $wrapper '0' '1').ExitCode | Should Be 0
         }
+    }
+
+    It '1_처음한번_등록.bat 은 [1/3] [2/3] [3/3] 단계 제목을 이 순서로 보이고 각 단계에 왜·끝난 뒤 확인·다음 할 일이 있다 (호출은 여전히 두 번뿐)' {
+        $r = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' ''
+        $r.ExitCode | Should Be 0
+        $i1 = $r.Out.IndexOf('[1/3] 준비 확인'); $i2 = $r.Out.IndexOf('[2/3] 사용 동의'); $i3 = $r.Out.IndexOf('[3/3] 전역 등록')
+        $i1 | Should BeGreaterThan -1
+        $i2 | Should BeGreaterThan $i1
+        $i3 | Should BeGreaterThan $i2
+        $r.Out.IndexOf('stub=consent,--human') | Should BeGreaterThan $i2
+        $r.Out.IndexOf('stub=consent,--human') | Should BeLessThan $i3
+        $r.Out.IndexOf('stub=path,add,--human') | Should BeGreaterThan $i3
+        $r.Out | Should Match '동의가 없으면 등록과 전송이 막혀'
+        $r.Out | Should Match '동의는 이 PC 에 저장되었습니다. 이후 등록을 취소하거나 마치지 못해도 동의는 남습니다'
+        $r.Out | Should Match '다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요'
+        $r.Out | Should Not Match '새 명령 창|새 창|전역 kakao|\.\\kakao\.cmd 로 입력'
+        ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
+        $r.Out | Should Not Match '완료되지 않았습니다'
+        $r.Out | Should Not Match '(?<!\.\\)kakao (consent|path|status|rooms|menu)\b[^\r\n]*--human'
+    }
+    It '1_처음한번_등록.bat 은 동의 뒤 등록이 0 이 아니면(취소·실패·path.partial 부분 실패) 종료 코드를 그대로 돌리고, 엔진 안내를 보존한 채 등록 상태를 단정하지 않으며 성공 안내를 찍지 않는다' {
+        foreach ($code in '1', '3', '4', '7') {
+            foreach ($shadow in '', '0') {
+                $r = Invoke-WrapperWithStub '1_처음한번_등록.bat' $code $shadow '0' '0' 'ENGINE-GUIDE-MARKER'
+                $r.TimedOut | Should Be $false
+                $r.ExitCode | Should Be ([int]$code)
+                ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
+                $r.Out | Should Match 'ENGINE-GUIDE-MARKER'
+                $r.Out.IndexOf('ENGINE-GUIDE-MARKER') | Should BeLessThan $r.Out.IndexOf('동의는 저장됐고 등록 단계가 완료되지 않았습니다')
+                $r.Out | Should Match '동의는 저장됐고 등록 단계가 완료되지 않았습니다. 바로 위 안내를 확인하세요'
+                $r.Out | Should Not Match '등록 안 됨|등록되지 않았|등록하지 못했|다시 여세요|다시 실행'
+                $r.Out | Should Not Match '새 명령 창을 연 뒤|다음 할 일|확인 끝: 위 안내가 등록 결과'
+                $r.Out | Should Not Match '실행하지 못했습니다'
+                $r.Out | Should Match '아무 키나 누르면 닫힙니다'
+            }
+        }
+    }
+    It '1_처음한번_등록.bat 은 폴더 이름에 ^ & % ! 한글이 있고 시작 작업 폴더가 달라도 직접 실행해 같은 호출 순서와 종료 코드를 지킨다' {
+        foreach ($name in 'A^B', 'A%20B', 'A&B', 'A!B', '한글 (복사본) 1') {
+            $start = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-b3start-' + [guid]::NewGuid().ToString('N'))
+            try {
+                $ok = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' '' '0' '0' '' $name $start
+                $ok.TimedOut | Should Be $false
+                $ok.ExitCode | Should Be 0
+                ([regex]::Matches($ok.Out, 'stub=')).Count | Should Be 2
+                $ok.Out.IndexOf('stub=consent,--human') | Should BeGreaterThan -1
+                $ok.Out.IndexOf('stub=consent,--human') | Should BeLessThan $ok.Out.IndexOf('stub=path,add,--human')
+                $ok.Out | Should Match '다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요'
+                $bad = Invoke-WrapperWithStub '1_처음한번_등록.bat' '4' '0' '0' '0' 'ENGINE-GUIDE-MARKER' $name $start
+                $bad.ExitCode | Should Be 4
+                ([regex]::Matches($bad.Out, 'stub=')).Count | Should Be 2
+                $bad.Out | Should Match '동의는 저장됐고 등록 단계가 완료되지 않았습니다'
+                $bad.Out | Should Not Match '다음 할 일'
+                $no = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' '' '0' '7' '' $name $start
+                $no.ExitCode | Should Be 7
+                ([regex]::Matches($no.Out, 'stub=')).Count | Should Be 1
+                $no.Out | Should Not Match 'stub=path'
+            }
+            finally { Remove-Item -LiteralPath $start -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    It '1_처음한번_등록.bat 은 kakao.cmd 가 없으면 아무것도 부르지 않고 종료 3 으로 끝나며 단계 안내는 [1/3] 까지만 나온다' {
+        $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-b3none-' + [guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root '1_처음한번_등록.bat') -Destination $dir
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $env:ComSpec
+            $psi.Arguments = '/c ""' + (Join-Path $dir '1_처음한번_등록.bat') + '""'
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.CreateNoWindow = $true
+            $psi.EnvironmentVariables['errorlevel'] = '0'
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $proc.StandardInput.Close()
+            $done = $proc.WaitForExit(30000)
+            if (-not $done) { $proc.Kill() }
+            $out = $proc.StandardOutput.ReadToEnd()
+            $done | Should Be $true
+            $proc.ExitCode | Should Be 3
+            $out | Should Match '\[1/3\] 준비 확인'
+            $out | Should Match '실행하지 못했습니다'
+            $out | Should Not Match '\[2/3\]|\[3/3\]|stub='
+        }
+        finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    It '1_처음한번_등록.bat 은 고정 상대 호출·지연 확장 끔·errorlevel 변수 제거·pushd 실패 시 종료 3 을 파일에 그대로 두고, 읽기 호출·답 흘리기가 없다' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $root '1_처음한번_등록.bat'))
+        $text | Should Match '(?m)^setlocal EnableExtensions DisableDelayedExpansion\r?$'
+        $text | Should Match '(?m)^set "errorlevel="\r?$'
+        $text | Should Match '(?m)^set "kitExit=3"\r?$'
+        $text | Should Match '(?m)^pushd "%~dp0" 2>nul \|\| goto :failed\r?$'
+        $code = @($text -split "`r?`n" | Where-Object { $_ -notmatch '^\s*(rem\b|echo\b)' })
+        @($code | Where-Object { $_ -match '^\s*call ' }).Count | Should Be 2
+        @($code | Where-Object { $_ -match '\b(status|timeout|ping|choice)\b|set /p|\|' }).Count | Should Be 1   # 유일한 '|' 는 pushd 줄의 '||'
+        $text | Should Match '(?m)^exit /b %kitExit%\r?$'
     }
 }
 

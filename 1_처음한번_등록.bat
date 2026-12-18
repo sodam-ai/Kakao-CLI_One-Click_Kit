@@ -20,17 +20,32 @@ rem 그래서 이 폴더로 들어간 뒤 특수 글자가 없는 상대 경로(
 rem PATH 를 직접 바꾸지 않는다. 바꾸는 일과 확인 질문은 모두 kakao path 가 한다(사람이 낱말을 직접 입력해야 진행된다).
 rem 사용 동의도 이 파일이 대신 입력하지 않는다: kakao consent --human 을 그대로 부르면 사람이 키보드로 직접 답한다(이미 동의했다면 묻지 않고 0 으로 끝난다).
 rem 동의 답을 미리 넣거나(echo·파이프·리디렉션) --human 을 빼는 일은 하지 않는다.
+echo   [1/3] 준비 확인: 이 폴더에서 실행할 수 있는지 파일이 있는지만 확인합니다. 설정은 건드리지 않습니다.
 pushd "%~dp0" 2>nul || goto :failed
 if not exist ".\kakao.cmd" goto :failed_popd
-echo   먼저 사용 동의를 확인합니다. 처음 한 번만 직접 답하면 되고, 이미 동의하셨다면 묻지 않고 넘어갑니다.
+echo   확인 끝: 키트 실행 파일을 찾았습니다. 다음은 [2/3] 입니다.
+echo.
+echo   [2/3] 사용 동의: 동의가 없으면 등록과 전송이 막혀 있어 먼저 확인합니다. 처음 한 번만 직접 답하면 되고, 이미 동의하셨다면 묻지 않고 넘어갑니다.
 echo.
 call .\kakao.cmd consent --human
 set "kitExit=%errorlevel%"
 if not "%kitExit%"=="0" goto :declined
 echo.
+echo   확인 끝: 동의는 이 PC 에 저장되었습니다. 이후 등록을 취소하거나 마치지 못해도 동의는 남습니다. 다음은 [3/3] 입니다.
+echo.
+echo   [3/3] 전역 등록: 이 폴더를 내 계정의 PATH 에 한 줄 더하는 단계입니다. 아래 안내에 따라 직접 입력하세요.
+echo.
 call .\kakao.cmd path add --human
 set "kitExit=%errorlevel%"
 popd
+if not "%kitExit%"=="0" goto :addIncomplete
+echo.
+echo   확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
+goto :done
+
+:addIncomplete
+echo.
+echo   동의는 저장됐고 등록 단계가 완료되지 않았습니다. 바로 위 안내를 확인하세요.
 goto :done
 
 :declined

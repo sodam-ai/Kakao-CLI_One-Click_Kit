@@ -4,9 +4,22 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.17 (2026-12-19, pre-release to be published after merge)
+## v1.10.18 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.16` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.17`. The declared automated tests number 1458 (25 tests for the `kakao` alone screen were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.17` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.18`. The declared automated tests number 1463 (5 tests for the screens of `1_처음한번_등록.bat` were added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **Step guide:** `1_처음한번_등록.bat` shows the titles [1/3] check, [2/3] usage consent and [3/3] global registration in that order, and each step says why it is done, what to check afterwards and what to do next.
+- **Consent is saved first:** once [2/3] is done, the consent is saved on this PC and stays even if you cancel or cannot finish the [3/3] registration. The screen says so in one line.
+- **When registration is not finished:** if [3/3] ends with an exit code other than 0, the guidance the kit printed is left as it is and only one line is added saying that the consent is saved and the registration step is not complete, so check the guidance just above. It does not claim that registration did not happen, does not tell you to run it again, prints no success message, and returns the exit code unchanged.
+- **No lookup:** no call that reads the state beforehand was added. The file calls only two commands, `.\kakao.cmd consent --human` and `.\kakao.cmd path add --human`.
+- **Inconvenience for you:** the 2 inputs (`동의합니다`, `등록`) stay as they were for safety. The step titles and guidance make the screen a little longer, and you see one more line saying that the consent stays even if you cancel.
+- **No safety change:** the questions, the confirmation words, the number of inputs, `--human` keyboard-only input, the consent guard, send approval and its verdict, and the protected values are unchanged. The only change in the code (`src`) is the kit version number.
+- **Tests:** 5 were added (the order of the step titles, an exit code other than 0 from the registration, a missing `kakao.cmd`, the fixed shape of the calls in the file, and a direct run with folder names that hold special characters, spaces or Hangul and with different starting folders, checking that the call order and exit code are the same for success, a failed registration and a refused consent).
+
+## v1.10.17 (2026-12-19, pre-release published)
+
+This follows `v1.10.16` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.17` = commit `b7d334e527bad6c9c893bec96f6ff4c133b088fc`). The kit version shown on screen is `카카오톡 키트 1.10.17`. The declared automated tests number 1458 (25 tests for the `kakao` alone screen were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Current state and next steps:** Typing `kakao` alone now shows 6 lines above the getting-started guide (1 line for state and consent, 3 for next steps, 1 for how to check, and 1 blank line). There are 8 screens (4 global registration states times 2 consent values); in every state it points only to `.\kakao.cmd ...` in this kit folder. A command that contains `--human` is shown only as words for a person to type.
