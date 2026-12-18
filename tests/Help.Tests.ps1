@@ -753,13 +753,37 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
                 @($e.data.commands | Where-Object { $_.name -eq 'send' }).Count | Should Be 1
                 @($e.data.commands)[0].PSObject.Properties.Name -contains 'usage' | Should Be $false
             }
-            (Invoke-HelpCli @('help', 'rooms', '--brief')).Exit | Should Be 1
-            (Invoke-HelpCli @('help', '--brief', '--brief')).Exit | Should Be 1
+            foreach ($bad in @(@('help', 'rooms', '--brief'), @('help', '--brief', '--brief'), @('help', '--json', '--brief', '--brief'))) {
+                $r = Invoke-HelpCli $bad
+                $r.Exit | Should Be 1
+                $r.Out | Should Not Match '\n'
+                $e = $r.Out | ConvertFrom-Json
+                $e.ok | Should Be $false
+                $e.code | Should Be 'usage.invalid'
+            }
+            # 기준판(1.10.11 의 help --json 출력)과 값까지 비교한다(실행 위치에 따라 달라지는 명령 앞부분 .\kakao.cmd 는 kakao 로 맞춘다). 예외는 버전값과 help 항목의 사용법·옵션·예시뿐이다.
+            $baseline = ([System.IO.File]::ReadAllText((Join-Path $here 'fixtures\help-json-1.10.11.json'), $script:Utf8).Replace('.\\kakao.cmd', 'kakao') | ConvertFrom-Json).data
             $full = Invoke-HelpCli @('help', '--json')
             $full.Exit | Should Be 0
-            (($full.Out | ConvertFrom-Json).data.PSObject.Properties.Name -join ',') | Should Be 'kitVersion,commands,globalOptions,glossary,permissions'
+            $cur = ($full.Out.Replace('.\\kakao.cmd', 'kakao') | ConvertFrom-Json).data
+            function Get-HelpComparable($d) {
+                $d.kitVersion = ''
+                foreach ($c in @($d.commands | Where-Object { $_.name -eq 'help' })) { $c.usage = $null; $c.options = $null; $c.examples = $null }
+                ConvertTo-Json -InputObject $d -Depth 20 -Compress
+            }
+            $baseHelp = @($baseline.commands | Where-Object { $_.name -eq 'help' })[0]
+            $curHelp = @($cur.commands | Where-Object { $_.name -eq 'help' })[0]
+            foreach ($u in @($baseHelp.usage)) { @($curHelp.usage) -contains $u | Should Be $true }
+            foreach ($u in @($baseHelp.examples)) { @($curHelp.examples) -contains $u | Should Be $true }
+            @($curHelp.options | Where-Object { $_.name -eq '--json' }).Count | Should Be 1
+            @($curHelp.options | ForEach-Object { $_.name }) -join ',' | Should Be '--json,--brief'
+            $curText = Get-HelpComparable $cur
+            $baseText = Get-HelpComparable $baseline
+            $curText | Should BeExactly $baseText
             $part = Invoke-HelpCli @('help', 'send', '--json')
-            @(($part.Out | ConvertFrom-Json).data.commands).Count | Should Be 1
+            $partData = ($part.Out.Replace('.\\kakao.cmd', 'kakao') | ConvertFrom-Json).data
+            @($partData.commands).Count | Should Be 1
+            (ConvertTo-Json -InputObject $partData.commands[0] -Depth 20 -Compress) | Should BeExactly (ConvertTo-Json -InputObject @($baseline.commands | Where-Object { $_.name -eq 'send' })[0] -Depth 20 -Compress)
             Test-HomeAbsent | Should Be $true
         }
     }
