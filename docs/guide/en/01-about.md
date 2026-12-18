@@ -38,4 +38,3 @@ There is an open-source tool for macOS only (named kakaocli), but it works only 
 | English menus are written in Korean or in Korean plus English | ✅ The menu lists Korean names first and command names in parentheses. |
 | Keep menu navigation short | ✅ Press a number once. Press Enter after typing text such as a room name. |
 | Keep the menu simple and informative | ✅ Choose `4` to save a chat or `1` to see the sending commands. |
-

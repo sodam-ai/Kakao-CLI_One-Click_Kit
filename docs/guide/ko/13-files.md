@@ -68,4 +68,3 @@
 | `manifest.json` | 키트가 새로 만든 것의 분류 이름(`config`·`logs`·`send-state`·`send-unresolved`·`verify`·`export:` 뒤 해시 12자리)과 데이터 폴더를 키트가 만들었는지만 적음. 경로·방 이름 없음. 이 기록이 생기기 전에 있던 것은 적지 않음 | ✅ 적습니다. 이 목록은 `uninstall` 미리보기와 `uninstall --human` 이 읽습니다 |
 
 **레지스트리(전역 등록을 한 경우에만):** 파일이 아니라 `HKCU\Software\KakaoKit` 에 `PathEntry`(더한 폴더), `PathRegistrationId`(등록마다 새로 만드는 식별자), `PathOriginalValue`·`PathOriginalKind`(바꾸기 전 PATH 값과 종류), `RegisteredAt`, `KitVersion`, 풀었을 때 `PathRemovedAt` 를 적습니다. 내 계정의 `HKCU\Environment` 의 `Path` 도 한 줄 늘어납니다. `uninstall --human` 은 이것을 지우지 않습니다(`되돌리기.bat` 사용).
-

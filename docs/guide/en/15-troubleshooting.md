@@ -209,4 +209,3 @@ The messages below are shown only when the feature runs. Messages of features th
 ### When you report a problem
 
 For now, the message shown on screen and `%LOCALAPPDATA%\KakaoKit\logs\kakao.log` (if it exists) are your clues. The part that builds an error report exists, but it is not connected to a command yet (⏳ step 11). The report contains no chat content and the room name column of the records is hidden. Still, read it once before sending it to anyone. The `kakao.log` file itself keeps room names. The report holds, under the title `카카오톡 키트 오류 보고서 (대화 내용은 들어 있지 않습니다)`, the kit, KakaoTalk, Windows and PowerShell versions, whether it runs as administrator, and the last 50 record lines.
-

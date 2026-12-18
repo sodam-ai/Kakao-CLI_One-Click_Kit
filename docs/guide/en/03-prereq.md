@@ -26,4 +26,3 @@
 | Disk space | About 2 MB | All files managed by the repository are text files, and together they were about 1.8 MB on 2026-11-29 (including the html guides; not counting Git history or folders of other development tools). Settings and records created by use add to this separately. |
 | Hardware (CPU, memory) | No set minimum | No specification was set for the kit itself, and none was measured. Any computer that runs Windows 11 and KakaoTalk PC well is enough. A keyboard (to type `y` when a person confirms) and a mouse (to click the KakaoTalk window) are needed. For display scaling, see the verified environment in Chapter 2. |
 | Cost | Free | The kit has no price, subscription or paid feature, and uses no paid API or cloud. Getting KakaoTalk PC costs nothing either. Being free to download is not the same as being free to use in any way. For what you may do with it, see Chapter 17. |
-

@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but nobody has checked it yet by sending a real message with this command. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.en.md)) · 1406 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.en.md)) · 1410 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **If this is your first time, follow these steps.** The full steps and what to do when you get stuck are in [Chapter 5](#quickstart).
 
@@ -60,18 +60,22 @@ Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what c
 - [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 
 <a id="about"></a>
+<a id="1-what-is-this-project"></a><a id="why-is-it-needed"></a><a id="what-it-aims-to-do-goals"></a><a id="what-it-does-not-do-non-goals"></a><a id="what-was-used-as-a-reference"></a><a id="the-4-promises-set-by-the-user"></a>
 
 > [1. What is this project?](docs/guide/en/01-about.md#about)
 
 <a id="status"></a>
+<a id="2-current-status-what-works-and-what-does-not-yet"></a><a id="verification-environment-the-conditions-that-were-actually-checked"></a><a id="what-has-not-been-verified-yet-an-honest-list"></a>
 
 > [2. Current status: what works and what does not yet](docs/guide/en/02-status.md#status)
 
 <a id="prereq"></a>
+<a id="3-prerequisites-and-required-programs"></a><a id="prerequisites-checklist"></a><a id="required-programs-nothing-extra-to-install"></a>
 
 > [3. Prerequisites and required programs](docs/guide/en/03-prereq.md#prereq)
 
 <a id="download"></a>
+<a id="4-download-and-installation"></a><a id="how-to-download"></a><a id="how-to-install-copy-the-folder"></a><a id="how-to-update"></a><a id="how-to-uninstall"></a>
 
 > [4. Download and installation](docs/guide/en/04-download.md#download)
 
@@ -188,58 +192,71 @@ If a reply is missing, the outcome is unknown or the room is locked, never resen
 ```
 
 <a id="run"></a>
+<a id="6-how-to-run"></a><a id="method-1-command-prompt-cmd"></a><a id="method-2-powershell-or-windows-terminal"></a><a id="double-click-시작bat-to-check-the-version-and-open-the-menu"></a><a id="why-kakaocmd-and-not-kakao"></a><a id="running-from-another-folder"></a><a id="environment-variables-settings"></a><a id="what-happens-inside-when-you-run-it"></a><a id="exit-codes-result-numbers"></a>
 
 > [6. How to run](docs/guide/en/06-run.md#run)
 
 <a id="usage"></a>
+<a id="7-how-to-use"></a><a id="what-you-can-do-now"></a><a id="how-it-will-look--planned-based-on-the-design-document"></a><a id="rules-for-safe-use"></a>
 
 > [7. How to use](docs/guide/en/07-usage.md#usage)
 
 <a id="commands"></a>
+<a id="8-command-reference"></a><a id="json-output"></a><a id="options"></a>
 
 > [8. Command reference](docs/guide/en/08-commands.md#commands)
 
 <a id="how"></a>
+<a id="9-how-it-works-principles"></a><a id="the-big-picture-an-analogy"></a><a id="three-approaches-and-the-choice"></a><a id="how-sending-a-message-works-opened-by-the-users-approval-on-2026-12-15-not-checked-on-the-real-app-yet"></a><a id="how-reading-chats-works-keep-with-export-read-with-read-and-search-export-succeeded-three-times-on-real-kakaotalk-repeat-stability-not-checked"></a><a id="how-opening-a-room-works-connected-to-kakao-open"></a><a id="what-the-gatekeeper-blocks"></a>
 
 > [9. How it works (principles)](docs/guide/en/09-how.md#how)
 
 <a id="workflow"></a>
+<a id="10-workflows"></a><a id="a-opening-시작bat-version-check-and-numbered-menu"></a><a id="b-sending-a-message-kakao-send"></a><a id="c-reading-chats-kakao-read-does-not-operate-kakaotalk"></a><a id="d-the-order-in-which-the-gatekeeper-allows-input-parts--tested-with-fake-parts"></a><a id="e-opening-a-room-parts--tested-in-real-kakaotalk-only-in-part"></a>
 
 > [10. Workflows](docs/guide/en/10-workflow.md#workflow)
 
 <a id="architecture"></a>
+<a id="11-architecture"></a><a id="layer-diagram"></a><a id="parts-modules-table"></a><a id="why-it-was-built-this-way"></a>
 
 > [11. Architecture](docs/guide/en/11-architecture.md#architecture)
 
 <a id="security"></a>
+<a id="12-security-and-data-flow"></a><a id="121-the-promises-that-are-kept"></a><a id="122-data-flow"></a><a id="123-known-security-limits-written-down-not-hidden"></a>
 
 > [12. Security and data flow](docs/guide/en/12-security.md#security)
 
 <a id="files"></a>
+<a id="13-where-files-and-documents-are"></a><a id="folder-structure"></a><a id="where-the-documents-are"></a><a id="where-user-data-is"></a>
 
 > [13. Where files and documents are](docs/guide/en/13-files.md#files)
 
 <a id="changelog"></a>
+<a id="14-update-summary-click-to-expand"></a>
 
 > [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog)
 
 <a id="troubleshooting"></a>
+<a id="15-troubleshooting"></a><a id="by-symptom"></a><a id="messages-shown-when-a-safety-device-stopped-the-work"></a><a id="messages-shown-when-opening-a-room-stopped"></a><a id="other-messages"></a><a id="when-you-report-a-problem"></a>
 
 > [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting)
 
 <a id="faq"></a>
+<a id="16-frequently-asked-questions-faq"></a>
 
 > [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq)
 
 <a id="legal"></a>
+<a id="17-legal-copyright-license-and-commercial-use"></a><a id="171-relationship-with-kakao-and-trademarks"></a><a id="172-kakaos-terms-of-service-and-operating-policy"></a><a id="173-copyright-and-license"></a><a id="174-parts-made-with-the-help-of-ai"></a><a id="175-third-party-components"></a><a id="176-commercial-use-strict-standard"></a><a id="177-personal-information-and-chat-content"></a><a id="178-what-is-and-is-not-allowed-summary"></a><a id="179-when-changing-the-license-or-accepting-contributions-a-note-for-the-owner"></a>
 
 > [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal)
 
 <a id="dev"></a>
+<a id="18-for-developers-tests-and-building-this-document"></a><a id="running-the-automated-tests"></a><a id="test-counts-an-automated-test-checks-that-this-table-equals-the-real-counts"></a><a id="test-results-including-older-records"></a><a id="building-the-guide-html"></a><a id="how-to-build"></a><a id="deployment-and-running-the-repository-github"></a><a id="development-rules-enforced-by-the-automated-tests"></a>
 
 > [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev)
 
 <a id="glossary"></a>
+<a id="19-glossary"></a>
 
 > [19. Glossary](docs/guide/en/19-glossary.md#glossary)
-

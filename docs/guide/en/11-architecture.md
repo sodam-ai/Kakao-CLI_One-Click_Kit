@@ -65,4 +65,3 @@
 - **C# code snippets**: the Windows feature for sending key input precisely is hard to use from PowerShell syntax alone, so it is made as a C# snippet that is compiled while running. Only the .NET that comes with Windows is used.
 - **One Korean message dictionary**: it stops English text from leaking out and makes it easy for tests to check the messages.
 - **Testing with fake parts (Provider)**: the gatekeeper is fitted with fake parts instead of real Windows features, so that "no input was delivered even once" can be proven with a number.
-

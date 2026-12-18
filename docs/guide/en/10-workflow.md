@@ -84,4 +84,3 @@ Open-KakaoRoom <room name>
      (whether it succeeds or stops, at the end the search in the main window is closed with 1 Esc: only when the search reads as open)
   8. at the end, close only the window the kit opened (never one that was already open)
 ```
-

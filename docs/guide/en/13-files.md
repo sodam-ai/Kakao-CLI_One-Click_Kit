@@ -68,4 +68,3 @@ The settings and records the kit creates are stored separately in your **user fo
 | `manifest.json` | Only the category names of what the kit newly created (`config`, `logs`, `send-state`, `send-unresolved`, `verify`, `export:` followed by 12 hash characters) and whether the kit made the data folder. No paths, no room names. Things that existed before this record are not listed | ✅ written. The `uninstall` preview and `uninstall --human` read this list |
 
 **Registry (only if you registered globally):** not a file but `HKCU\Software\KakaoKit`, which holds `PathEntry` (the added folder), `PathRegistrationId` (a new identifier made at each registration), `PathOriginalValue` and `PathOriginalKind` (the PATH value and type before the change), `RegisteredAt`, `KitVersion` and, after removal, `PathRemovedAt`. The `Path` value under your account's `HKCU\Environment` also grows by one line. `uninstall --human` does not remove them (use `되돌리기.bat`).
-

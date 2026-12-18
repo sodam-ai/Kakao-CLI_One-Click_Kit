@@ -108,4 +108,3 @@ Follow the two steps of "How to uninstall" in [Chapter 4](04-download.md#downloa
 **Q27. Can this kit send a message by mistake?**
 
 `send` currently stops before any input. `open` has no step that writes or sends text, and uses `Enter` only to open a search result. Still, nobody can guarantee that software has no defects (no warranty, 17.3), so test only in a room containing only you and watch the screen while it runs.
-

@@ -76,4 +76,3 @@ For `home check`, `data` holds `dataDir` (the text `KAKAO_KIT_HOME 지정` or `%
 | `--stdin` | `send` | ✅ connected (sending open, not checked on the real app) | Reads redirected UTF-8 input. Use it once, without `--file` or `--human`. See Chapter 8. |
 | `--out <folder>` | `export` | ⏳ | Not included. It conflicts with the rule that chat files stay only in the kit data folder, so the first version leaves it out; typing it is a usage error. |
 | `--allow-unverified` | `send` | ⏳ | The command line does not accept it (it exists only inside the parts). |
-

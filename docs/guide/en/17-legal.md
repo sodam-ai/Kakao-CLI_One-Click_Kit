@@ -97,4 +97,3 @@ Before using it commercially, check the four points above and getting a lawyer's
 To change the license, the `LICENSE` file, this Chapter 17 and the same chapter of the Korean guide must be changed together. The rights of people who already received it under this license remain. No outside code is mixed into this project, so there is no restriction coming from third parties. When accepting contributions from outside people, unless stated otherwise, a contribution is treated as submitted under the same Apache License 2.0 terms (license section 5).
 
 > This chapter is for reference and does not guarantee legal effect. Responsibility for use rests with the user, and a lawyer's confirmation is recommended if you need a firm answer.
-
