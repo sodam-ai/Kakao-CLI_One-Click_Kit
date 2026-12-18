@@ -200,7 +200,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             @{ Path = 'menu'; Process = $true; Variants = @(, @()) },
             @{ Path = 'login'; Process = $true; Variants = @(, @()) },
             @{ Path = 'update'; Process = $true; Variants = @(, @()) },
-            @{ Path = 'help'; Process = $false; Variants = @(, @()) },
+            @{ Path = 'help'; Process = $false; Variants = @(, @('--brief')) },
             @{ Path = 'open'; Process = $false; Variants = @(, @('--room', '방', '--human', '--non-interactive')) },
             @{ Path = 'export'; Process = $false; Variants = @(@('방', '--human', '--non-interactive'), @('--room', '방', '--human')) },
             @{ Path = 'read'; Process = $false; Variants = @(@('방', '--since', '7d', '--last', '5', '--human'), @('--room', '방', '--since', '7d', '--last', '5', '--human')) },
@@ -368,6 +368,11 @@ Describe 'Help: 요청 해석과 비슷한 명령 제안' {
             @{ Argv = @('help', '--json'); Kind = 'help'; Topic = ''; Json = $true; Bad = $false },
             @{ Argv = @('help', 'status', '--json'); Kind = 'help'; Topic = 'status'; Json = $true; Bad = $false },
             @{ Argv = @('help', '--json', '--json'); Kind = 'help'; Topic = ''; Json = $true; Bad = $true },
+            @{ Argv = @('help', '--brief'); Kind = 'help'; Topic = ''; Json = $true; Bad = $false },
+            @{ Argv = @('help', '--brief', '--json'); Kind = 'help'; Topic = ''; Json = $true; Bad = $false },
+            @{ Argv = @('help', '--json', '--brief'); Kind = 'help'; Topic = ''; Json = $true; Bad = $false },
+            @{ Argv = @('help', 'rooms', '--brief'); Kind = 'help'; Topic = 'rooms'; Json = $true; Bad = $true },
+            @{ Argv = @('help', '--brief', '--brief'); Kind = 'help'; Topic = ''; Json = $true; Bad = $true },
             @{ Argv = @('help', '--bogus'); Kind = 'help'; Topic = ''; Json = $false; Bad = $true },
             @{ Argv = @('help', 'a', 'b', 'c'); Kind = 'help'; Topic = 'a b c'; Json = $false; Bad = $true },
             @{ Argv = @('send', '--help'); Kind = 'flag'; Topic = 'send'; Json = $false; Bad = $false },
@@ -712,6 +717,49 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             $same = Invoke-HelpCli @('--help')
             $same.Out | Should BeExactly $r.Out
             (Invoke-HelpCli @('-h')).Out | Should BeExactly $r.Out
+            Test-HomeAbsent | Should Be $true
+        }
+    }
+
+    It 'help --brief gives only names and one-line summaries (a small part of the full output); the full help --json and help <command> --json keep their shape and fields' {
+        $full = ConvertTo-Json -InputObject (Get-HelpJsonData) -Depth 10 -Compress
+        $brief = Get-HelpBriefData
+        $bj = ConvertTo-Json -InputObject $brief -Depth 10 -Compress
+        ($brief.Keys -join ',') | Should Be 'kitVersion,brief,commands'
+        $brief.brief | Should Be $true
+        @($brief.commands).Count | Should Be (Get-KitHelpTable).Count
+        foreach ($c in @($brief.commands)) {
+            ($c.Keys -join ',') | Should Be 'path,name,aliases,summary,subcommands'
+            foreach ($s in @($c.subcommands)) { ($s.Keys -join ',') | Should Be 'path,name,aliases,summary' }
+        }
+        $rooms = @($brief.commands | Where-Object { $_.name -eq 'rooms' })[0]
+        @($rooms.subcommands).Count | Should Be 4
+        $rooms.summary | Should BeExactly (Get-Msg -Key 'help.cmd.rooms')
+        $bj.Length * 3 | Should BeLessThan $full.Length
+        # 기존 출력은 그대로: 맨 위 필드와 명령 한 개의 필드가 전과 같다.
+        ((Get-HelpJsonData).Keys -join ',') | Should Be 'kitVersion,commands,globalOptions,glossary,permissions'
+        ((Get-HelpJsonData).commands[0].Keys -join ',') | Should Be 'path,name,aliases,summary,usage,options,examples,consentRequired,consentRequiredWith,humanOnly,subcommands'
+    }
+
+    It 'kakao help --brief (with or without --json) prints one JSON line, exit 0, no file or folder; with a topic or twice it is a usage error (exit 1); the other help forms are as before' {
+        Use-TempHome {
+            foreach ($row in @(@('help', '--brief'), @('help', '--brief', '--json'), @('help', '--json', '--brief'))) {
+                $r = Invoke-HelpCli $row
+                $r.Exit | Should Be 0
+                $r.Out | Should Not Match '\n'
+                $e = $r.Out | ConvertFrom-Json
+                $e.ok | Should Be $true
+                $e.data.brief | Should Be $true
+                @($e.data.commands | Where-Object { $_.name -eq 'send' }).Count | Should Be 1
+                @($e.data.commands)[0].PSObject.Properties.Name -contains 'usage' | Should Be $false
+            }
+            (Invoke-HelpCli @('help', 'rooms', '--brief')).Exit | Should Be 1
+            (Invoke-HelpCli @('help', '--brief', '--brief')).Exit | Should Be 1
+            $full = Invoke-HelpCli @('help', '--json')
+            $full.Exit | Should Be 0
+            (($full.Out | ConvertFrom-Json).data.PSObject.Properties.Name -join ',') | Should Be 'kitVersion,commands,globalOptions,glossary,permissions'
+            $part = Invoke-HelpCli @('help', 'send', '--json')
+            @(($part.Out | ConvertFrom-Json).data.commands).Count | Should Be 1
             Test-HomeAbsent | Should Be $true
         }
     }

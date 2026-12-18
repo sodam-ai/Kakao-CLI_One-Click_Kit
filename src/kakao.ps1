@@ -154,6 +154,7 @@ function Invoke-HelpRequest {
         }
         return (Write-KitFailure -Key 'help.extraArgs' -Json:$json)
     }
+    if ($json -and [bool]$Request.Brief) { return (Write-InfoJson -Code 0 -Data (Get-HelpBriefData)) }
     if ($json) { return (Write-InfoJson -Code 0 -Data (Get-HelpJsonData -Command $res.Command -Sub $res.Sub)) }
     $lines = if ($null -eq $res.Command) { Get-HelpOverviewLines } else { Get-HelpTopicLines -Command $res.Command -Sub $res.Sub }
     foreach ($line in $lines) { Write-Host $line }
