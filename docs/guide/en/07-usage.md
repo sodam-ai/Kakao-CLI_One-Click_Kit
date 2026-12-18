@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.16` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.16","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.17` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.17","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.16
+카카오톡 키트 1.10.17
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.16: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.17: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -22,6 +22,88 @@
   5. kakao read 예시방 --last 20 --human  보관한 대화를 읽습니다.
 예시방 자리에는 허용한 방 이름을 넣습니다. 이 안내는 아무것도 만들거나 바꾸지 않습니다.
 모든 명령은 kakao help, 명령 하나의 옵션과 예시는 kakao help <명령> 으로 봅니다. AI 가 읽을 목록은 kakao help --json 입니다.
+```
+
+- Typing `.\kakao.cmd` alone can also show the current state and the next steps **above** the getting-started guide, in 6 lines (exit code 0, no input needed). The lines are 1 for state and consent, 3 for next steps, 1 for how to check, and 1 blank line. It only reads, writes and creates nothing, and it appears even without consent. There is no timer; instead what it reads has limits: only two global registration values of the current user and one settings file, and the settings file is read only if it is on a fixed, removable or RAM drive of this PC, its path is 200 characters or fewer, and at most 64 KB plus 1 byte are read from the same open file (over 64 KB skips the lookup). A network folder, a link, a relative path, a path or file over the limit, or an exception while reading skips the lookup, so these lines are left out completely and you see only the getting-started guide above (the kit never guesses a state). The consent counts as not given only when the settings file does not exist, or it was read and holds no consent record (missing or JSON null); anything else (an access error, a path error, damage, a value that is not a date, a date in another format) counts as unreadable. In every state it points only to `.\kakao.cmd ...` in this kit folder (the kit cannot be sure that the global `kakao` of the current shell points to this kit). A command that contains `--human` is shown only as words for a person to type; the kit never runs it for you. No path, account, room name or consent time appears on the screen. **A line about the inconvenience for you:** in every state you must type `.\kakao.cmd`, which is a little longer, but it never makes you type a wrong command. Before global registration the screen tells you how to register this folder globally with `1_처음한번_등록.bat`, and in rare cases where a limit is hit you see only the getting-started guide without the status lines. The 8 screens (4 registration states times 2 consent values) are as follows (the getting-started guide continues unchanged below these lines):
+
+**Global registration is done, before consent:**
+
+```text
+지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.
+  다음 1. .\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.
+  다음 2. .\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd consent status 로 동의 여부를 봅니다.
+```
+
+**Global registration is done, after consent:**
+
+```text
+지금 상태: 전역 등록 기록이 있습니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 함.
+  다음 1. .\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.
+  다음 2. .\kakao.cmd rooms list   허용한 방을 봅니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd status 가 나오면 준비가 끝난 것입니다.
+```
+
+**Not registered globally yet, before consent:**
+
+```text
+지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.
+  다음 1. .\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.
+  다음 2. 1_처음한번_등록.bat 을 더블클릭   이 폴더를 전역으로 등록합니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd consent status 로 동의 여부를 봅니다.
+```
+
+**Not registered globally yet, after consent:**
+
+```text
+지금 상태: 아직 전역 등록 전입니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 함.
+  다음 1. 1_처음한번_등록.bat 을 더블클릭   이 폴더를 전역으로 등록합니다.
+  다음 2. .\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd path status 로 등록 상태를 봅니다.
+```
+
+**kakao is registered to another folder, before consent:**
+
+```text
+지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.
+  다음 1. .\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.
+  다음 2. .\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd consent status 로 동의 여부를 봅니다.
+```
+
+**kakao is registered to another folder, after consent:**
+
+```text
+지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 함.
+  다음 1. .\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.
+  다음 2. 처음 등록했던 폴더의 3_등록취소.bat 으로 풀고, 그 뒤 이 폴더의 1_처음한번_등록.bat 을 열면 이 폴더로 다시 등록합니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd path status 로 등록 상태를 봅니다.
+```
+
+**This folder is in PATH but the kit has no record, before consent:**
+
+```text
+지금 상태: 이 폴더가 PATH 에 있으나 키트가 더한 기록은 없습니다(3_등록취소.bat 은 이 줄을 지우지 않습니다). 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 아직 안 함.
+  다음 1. .\kakao.cmd consent --human   처음 한 번, 사람이 직접 사용 동의를 합니다.
+  다음 2. .\kakao.cmd path status   등록 상태를 봅니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd consent status 로 동의 여부를 봅니다.
+```
+
+**This folder is in PATH but the kit has no record, after consent:**
+
+```text
+지금 상태: 이 폴더가 PATH 에 있으나 키트가 더한 기록은 없습니다(3_등록취소.bat 은 이 줄을 지우지 않습니다). 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 함.
+  다음 1. .\kakao.cmd status   키트와 카카오톡의 상태를 읽기만 합니다.
+  다음 2. .\kakao.cmd path status   등록 상태를 봅니다.
+  다음 3. .\kakao.cmd help   모든 명령을 봅니다.
+  확인: .\kakao.cmd status 가 나오면 준비가 끝난 것입니다.
 ```
 
 - Typing an unknown command prints the text below (exit code 1). If you were one or two letters off, used another letter case, or typed only the first letters, a second line suggests up to three close commands. The typed word is never echoed, on screen or in `--json`; only fixed command names are shown ("Unknown command: ... (commands you can use now: ... For details: kakao help)", "Did you mean one of these? Similar command: status"):

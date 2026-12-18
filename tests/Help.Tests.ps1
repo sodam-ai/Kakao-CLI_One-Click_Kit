@@ -543,7 +543,9 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             $r.Exit | Should Be 0
             $r.Err | Should BeNullOrEmpty
             $lines = @($r.Out -split "`r?`n")
-            $lines[0] | Should BeExactly (Get-Msg -Key 'intro.title' -FormatArgs @(Get-KitVersion))
+            # 입문 안내 제목은 맨 위이거나, 상태 블록(6줄, K-117 묶음 4)이 있으면 그 바로 아래다.
+            $titleIdx = [array]::IndexOf($lines, (Get-Msg -Key 'intro.title' -FormatArgs @(Get-KitVersion)))
+            ($titleIdx -eq 0 -or $titleIdx -eq 6) | Should Be $true
             foreach ($k in 'intro.step.status', 'intro.step.consent', 'intro.step.rooms', 'intro.step.export', 'intro.step.read', 'intro.note', 'intro.more') {
                 ($lines -contains (Get-Msg -Key $k)) | Should Be $true
             }

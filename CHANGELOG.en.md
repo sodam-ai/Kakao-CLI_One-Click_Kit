@@ -4,9 +4,22 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.16 (2026-12-19, pre-release to be published after merge)
+## v1.10.17 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.15` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.16`. The declared automated tests number 1433 (9 tests for the file-name cleanup were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.16` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.17`. The declared automated tests number 1458 (25 tests for the `kakao` alone screen were added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **Current state and next steps:** Typing `kakao` alone now shows 6 lines above the getting-started guide (1 line for state and consent, 3 for next steps, 1 for how to check, and 1 blank line). There are 8 screens (4 global registration states times 2 consent values); in every state it points only to `.\kakao.cmd ...` in this kit folder. A command that contains `--human` is shown only as words for a person to type.
+- **Read only, limits on what it reads:** It reads only two global registration values and one settings file and writes or creates nothing. There is no timer; the settings file is read only if it is on a fixed, removable or RAM drive of this PC, its path is 200 characters or fewer, and at most 64 KB plus 1 byte are read from the same open file (over 64 KB skips the lookup). The consent counts as not given only when the settings file does not exist or holds no consent record (missing or JSON null); anything else counts as unreadable.
+- **Old screen if the lookup fails:** For a network folder, a link, a relative path, a path or file over the limit, an exception while reading or a strange value, it does not guess a state; it leaves the new lines out completely and shows only the old getting-started guide. The exit code stays 0.
+- **Inconvenience for you:** In every state you must type `.\kakao.cmd`, which is a little longer than `kakao`, but you are never made to type a wrong command even if you cannot tell whether the global `kakao` of the current shell points to this kit. Before global registration the screen tells you how to register this folder globally with `1_처음한번_등록.bat`.
+- **No personal data:** No path, account, room name or consent time appears on the screen.
+- **No safety change:** The usage consent guard (exit code 5) and the consent check, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, the protected values, and the output of `help`, `--version` and `--json` are unchanged.
+- **Tests:** 25 were added (the 8 screens, reading only, the limits on what it reads and the skipped lookups, the consent guard unchanged, and that every command named is a real command).
+
+## v1.10.16 (2026-12-19, pre-release published)
+
+This follows `v1.10.15` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.16` = commit `01631ae204ff1684886b4f993be9ea28329555a4`). The kit version shown on screen is `카카오톡 키트 1.10.16`. The declared automated tests number 1433 (9 tests for the file-name cleanup were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **File name cleanup:** The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` for the first time (formerly `설치.bat`), `2_메뉴열기.bat` for every day (formerly `시작.bat`), and `3_등록취소.bat` to undo the registration (formerly `되돌리기.bat`). What each one does is unchanged.
