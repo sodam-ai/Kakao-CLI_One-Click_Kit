@@ -8,6 +8,14 @@
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |"
       ]
+    },
+    {
+      "file": "docs/guide/ko/18-dev.md",
+      "afterLine": 2311,
+      "remove": [],
+      "add": [
+        "- 설명서 14장 이력 표의 새 행은 표 맨 위, 머리·구분선 바로 아래에 둡니다. 이미 승인된 행은 원문 그대로 표 끝쪽에 순서대로 남아야 하고, 한글판과 영문판의 행 수가 같아야 합니다."
+      ]
     }
   ],
   "en": [
@@ -17,6 +25,14 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/18-dev.md",
+      "afterLine": 2311,
+      "remove": [],
+      "add": [
+        "- A new row of the Chapter 14 history table goes at the very top of the table, directly below the header and separator lines. Rows that were already approved must stay word for word, in order, toward the end of the table, and the Korean and English guides must have the same number of rows."
       ]
     }
   ]

@@ -24,6 +24,11 @@ The guides (Korean and English) were split into one file per chapter, and the En
 - **Where it was split:** `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the other chapters moved to `docs\guide\ko` and `docs\guide\en`, one file per chapter (the text is unchanged, and html is built for them too). Old chapter links lead to the new place through a pointer line left at the same spot.
 - **English changelog:** `CHANGELOG.en.md` translates v1.10.13 to v1.10.0, and the older versions are linked to the Korean `CHANGELOG.md`.
 
+**2026-12-18 · same number (1.10.13) · history-row tests**
+
+Only the tests were strengthened. The code and the kit version are unchanged, and the declared number of tests changed from 1410 to 1413 (3 tests were added).
+- **History-row rule:** A new row of the Chapter 14 history table goes at the very top of the table, directly below the header and separator lines. Rows that were already approved must stay word for word, in order, toward the end of the table, and the Korean and English guides must have the same number of rows.
+
 ### What is in this number
 - **Stronger cleanup of the input-box reading child:** After a send ends, the kit cleans up the child PowerShell (started by the kit itself) that reads the input box. The code now guards once more against the case where reading `HasExited`, which asks whether the child has ended, fails. Even if the value cannot be read, the kit does not assume the child has ended: it tries `Kill` on that child, checks again, and records `stuck` only when it still cannot confirm that the child ended. Windows PowerShell 5.1 reads a failing property as no value without raising an exception, so the earlier code already tried `Kill` once, and the real behavior in the current environment does not change. This is a **hardening (defense) of existing behavior**. The text that was read is not kept, and the verdict, the exit codes and the `--json` format do not change.
 - **Not changed:** the allowed keys, the closing method, all guards, sending and its verdict, contact with KakaoTalk, the notice texts and the error keys.
