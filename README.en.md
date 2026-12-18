@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but nobody has checked it yet by sending a real message with this command. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-19 · kit version 1.10.16 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1429 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-19 · kit version 1.10.16 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1432 declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **There are 3 double-click files. Open only the one that matches what you want to do now.**
 
@@ -17,7 +17,7 @@ Document date: 2026-12-19 · kit version 1.10.16 (pre-release to be published af
 | --- | --- | --- |
 | Set up once so you can type just `kakao` in any folder | `1_처음한번_등록.bat` | Asks for your consent, then registers the `kakao` name with Windows (it does not install a program). Nothing to do if already registered. |
 | Pick tasks by number every day | `2_메뉴열기.bat` | Opens the numbered menu. Registration is not required. |
-| Undo the registration (before deleting the folder) | `3_등록취소.bat` | Removes only the one registered line. Your chats and settings stay as they are. |
+| Undo the registration (before deleting the folder) | `3_등록취소.bat` | Removes only the one registered line. Other PATH entries and your kept chats are not touched. If you have not consented yet, the consent question comes first, and if you consent, the consent record may be saved first. |
 
 The old names (`설치.bat`, `시작.bat`, `되돌리기.bat`) still open. They first show a notice that the name changed and then open the new file for you.
 

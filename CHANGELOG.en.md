@@ -6,16 +6,17 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.10.16 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.15` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.16`. The declared automated tests number 1429 (5 tests for the file-name cleanup were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.15` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.16`. The declared automated tests number 1432 (8 tests for the file-name cleanup were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **File name cleanup:** The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` for the first time (formerly `설치.bat`), `2_메뉴열기.bat` for every day (formerly `시작.bat`), and `3_등록취소.bat` to undo the registration (formerly `되돌리기.bat`). What each one does is unchanged.
 - **Old names still work:** Opening the old `설치.bat`, `시작.bat` or `되돌리기.bat` shows a notice that the name changed together with the new name, then opens the new file for you.
 - **First-line note:** Each of the three new files starts with one line that says what the file does and when to use it.
 - **File names in program texts:** The notices the program shows (`update.guide`, `home.advice.set`, `path.state.notRegistered`, `path.state.stale`, `path.add.cancelled`, `path.remove.cancelled`, `uninstall.pathNote`) now name the new files.
+- **Note on undoing the registration:** `3_등록취소.bat` now says first that other PATH entries and your kept chats are not touched, and that if you have not consented yet the consent question comes first and, if you consent, the consent record may be saved first.
 - **Table at the top of the README:** a 3-row table first shows which file to open when.
 - **No safety change:** The usage consent, the confirmation words for PATH registration and removal, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are unchanged. Only file names and notice texts changed.
-- **Tests:** 5 were added.
+- **Tests:** 8 were added (the search for old names outside the allowed places now covers the documents too, and the order in which an old-name file calls the new file is tested).
 
 ## v1.10.15 (2026-12-19, pre-release published)
 
