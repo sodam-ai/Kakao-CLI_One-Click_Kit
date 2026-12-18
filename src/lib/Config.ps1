@@ -60,11 +60,21 @@ function Get-KitConfig {
 
 # 임시 파일을 원본 자리에 한 번에 넣는다(원본이 있으면 바꿔 넣고, 없으면 옮긴다). Save-KitConfig 와 Send.ps1 의 Save-SendState 가 같이 쓴다.
 # 보안 검사 같은 다른 프로그램이 파일을 아주 잠깐 열고 있으면 바꿔 넣기가 "공유 위반"(0x80070020)으로 실패한다
-# (2026-12-11 W9 진단: 저장 약 4,800번 중 1번). 그 오류일 때만 잠깐 기다렸다 다시 한다(최대 4번, 합계 0.75초).
+# (2026-12-11 W9 진단: 저장 약 4,800번 중 1번). 같은 모양으로, 바꿔치울 파일을 잠깐 못 지울 때의 "바꿀 파일을 지우지 못함"(0x80070497)도 난다
+# (2026-12-18 K-114 시험: 저장 1만 5천 번 중 8번, 둘 다 같은 오류 값). 점유한 쪽이 보안 검사나 색인일 것이라는 것은 추정이고, 이 오류에서도
+# 원본과 임시 파일이 각자의 이름으로 남는 것까지만 믿는다. 그래서 두 오류일 때만 잠깐 기다렸다 같은 교체를 다시 한다(최대 4번, 합계 0.75초).
 # 다른 오류이거나 끝내 안 되면 그 오류를 그대로 던진다(부르는 쪽이 지금처럼 거절한다). 다시 한 일은 기록에 남겨 얼마나 자주 나는지 볼 수 있게 한다.
 # 백업 경로는 [NullString]::Value 여야 한다($null 은 빈 글자로 바뀌어 오류가 난다).
 $script:KitReplaceRetryDelaysMs = @(50, 100, 200, 400)
 $script:KitSharingViolation = -2147024864   # 0x80070020
+$script:KitUnableToRemoveReplaced = -2147023721   # 0x80070497 (ERROR_UNABLE_TO_REMOVE_REPLACED)
+
+# 실제 교체 단계 하나(원본이 있으면 바꿔 넣고, 없으면 옮긴다). 시험은 이 단계만 대신하는 함수로 오류를 흉내 낸다.
+function Invoke-KitReplaceStep {
+    param([Parameter(Mandatory)][string]$Temp, [Parameter(Mandatory)][string]$Target)
+    if ([System.IO.File]::Exists($Target)) { [System.IO.File]::Replace($Temp, $Target, [NullString]::Value) }
+    else { [System.IO.File]::Move($Temp, $Target) }
+}
 
 function Move-KitTempIntoPlace {
     param([Parameter(Mandatory)][string]$Temp, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Area)
@@ -72,14 +82,13 @@ function Move-KitTempIntoPlace {
     $attempt = 0
     while ($true) {
         try {
-            if ([System.IO.File]::Exists($Target)) { [System.IO.File]::Replace($Temp, $Target, [NullString]::Value) }
-            else { [System.IO.File]::Move($Temp, $Target) }
+            Invoke-KitReplaceStep -Temp $Temp -Target $Target
             return
         }
         catch {
             $inner = $_.Exception
             while ($null -ne $inner.InnerException) { $inner = $inner.InnerException }
-            if ($inner.HResult -ne $script:KitSharingViolation -or $attempt -ge $script:KitReplaceRetryDelaysMs.Count) { throw }
+            if (($inner.HResult -ne $script:KitSharingViolation -and $inner.HResult -ne $script:KitUnableToRemoveReplaced) -or $attempt -ge $script:KitReplaceRetryDelaysMs.Count) { throw }
             if (Get-Command Write-KitSaveFailure -ErrorAction SilentlyContinue) { try { Write-KitSaveFailure -Area $Area -Step 'replace-retry' -Exception $_.Exception } catch { } }
             Start-Sleep -Milliseconds $script:KitReplaceRetryDelaysMs[$attempt]
             $attempt++
