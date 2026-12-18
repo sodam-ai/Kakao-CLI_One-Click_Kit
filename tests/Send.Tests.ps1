@@ -930,6 +930,43 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         (Get-SendObserveWord -Kind 'stuck') | Should Be 'stuck'
     }
 
+    It 'child read cleanup: when HasExited itself throws, Kill is still tried; the child is stuck only if its end still cannot be confirmed afterwards (fake process objects, no real child)' {
+        $mk = {
+            param($S)
+            $std = New-Object psobject
+            $std | Add-Member -MemberType NoteProperty -Name S -Value $S
+            $std | Add-Member -MemberType ScriptMethod -Name ReadToEndAsync -Value { [System.Threading.Tasks.Task]::FromResult([string]$this.S.Out) }
+            $std | Add-Member -MemberType ScriptMethod -Name Close -Value { }
+            $o = New-Object psobject
+            $o | Add-Member -MemberType NoteProperty -Name S -Value $S
+            $o | Add-Member -MemberType NoteProperty -Name Id -Value 4243
+            $o | Add-Member -MemberType NoteProperty -Name ExitCode -Value 0
+            $o | Add-Member -MemberType NoteProperty -Name StandardInput -Value $std
+            $o | Add-Member -MemberType NoteProperty -Name StandardOutput -Value $std
+            $o | Add-Member -MemberType NoteProperty -Name StandardError -Value $std
+            $o | Add-Member -MemberType ScriptProperty -Name HasExited -Value { $this.S.Reads++; if ($this.S.HasAlwaysThrows) { throw 'has failed' }; if ($this.S.HasThrowsOnce -and $this.S.Reads -eq 1) { throw 'has failed once' }; [bool]$this.S.Exited }
+            $o | Add-Member -MemberType ScriptMethod -Name Start -Value { $this.S.Exited = [bool]$this.S.ExitsOnStart; $true }
+            $o | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($ms) [bool]$this.S.Exited }
+            $o | Add-Member -MemberType ScriptMethod -Name Kill -Value { $this.S.Kills++; $this.S.Exited = $true }
+            $o | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.S.Disposed++ }
+            $o
+        }
+        $cases = @(
+            @{ N = 'always-throws'; Exits = $false; Always = $true; Want = 'stuck'; Kills = 1 }
+            @{ N = 'first-throws-timeout'; Exits = $false; Once = $true; Want = 'timeout'; Kills = 1 }
+            @{ N = 'first-throws-normal'; Exits = $true; Once = $true; Out = 'empty'; Want = 'ok'; Kills = 1 }
+        )
+        foreach ($c in $cases) {
+            $S = @{ Kills = 0; Disposed = 0; Reads = 0; Exited = $false; ExitsOnStart = [bool]$c.Exits; Out = [string]$c.Out; HasAlwaysThrows = [bool]$c.Always; HasThrowsOnce = [bool]$c.Once }
+            $np = { param($psi) & $mk $S }.GetNewClosure()
+            $r = Invoke-SendObserveChild -ScriptText 'x' -TimeoutMs 50 -NewProcess $np
+            ('{0}:{1}' -f $c.N, $r.State) | Should Be ('{0}:{1}' -f $c.N, $c.Want)
+            ('{0}:kills={1}' -f $c.N, $S.Kills) | Should Be ('{0}:kills={1}' -f $c.N, $c.Kills)
+            $S.Disposed | Should Be 1
+            if ($c.Want -ceq 'stuck') { $r.Value | Should BeNullOrEmpty }
+        }
+    }
+
     It 'child read: the real observe reader gives one fixed word (no window -> unknown, no UI contact), never any read text; the limit is much shorter than the key deadline' {
         (Read-InputBoxObserved -Hwnd 0 -TimeoutMs 20000) | Should Be 'unknown'
         $script:SendObserveMs | Should BeLessThan 5000
