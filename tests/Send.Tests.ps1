@@ -853,6 +853,38 @@ Describe 'Send: 붙여넣기 뒤에 기다린 다음 클립보드를 복원한�
         $progress.KeysSent | Should Be $true
     }
 
+    It 'real provider: with an observer it reads the input box once between Ctrl+V and Enter (no extra key); a throwing read is recorded as unknown and Enter still goes out' {
+        foreach ($mode in 'draft', 'throw') {
+            $script:ev = New-Object System.Collections.ArrayList
+            $script:obsMode = $mode
+            function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) [void]$script:ev.Add('set'); try { & $Action } finally { [void]$script:ev.Add('restore') } }
+            function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+            function Start-Sleep { param([int]$Milliseconds) [void]$script:ev.Add('sleep:' + $Milliseconds) }
+            $p = Get-DefaultSendProvider
+            $progress = @{ KeysSent = $false; KeyTimer = (New-FakeKeyTimer); ReadInput = { param($h, $t) [void]$script:ev.Add('read'); if ($script:obsMode -ceq 'throw') { throw 'read failed' }; 'draft' } }
+            & $p.PasteEnter 20 'hello' '테스트방' $progress
+            ($script:ev -join ',') | Should Be 'set,key:Ctrl+V,read,key:Enter,sleep:800,restore'
+            $progress['MidInput'] | Should Be $(if ($mode -ceq 'draft') { 'draft' } else { 'unknown' })
+        }
+    }
+
+    It 'real provider: a late Enter still stops as before even when the observer read is on (the read time counts toward the Enter deadline; nothing looser)' {
+        $script:ev = New-Object System.Collections.ArrayList
+        function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) try { & $Action } finally { [void]$script:ev.Add('restore') } }
+        function Send-KeyCombo { param([long]$Hwnd, [string]$Keys, [string]$ExpectedTitle) [void]$script:ev.Add('key:' + $Keys) }
+        function Start-Sleep { param([int]$Milliseconds) }
+        $p = Get-DefaultSendProvider
+        # 읽는 동안 시간이 흘러 기한을 넘기는 상황: Ctrl+V 는 기한 안에 나가고, 읽기 뒤에는 늦어 Enter 를 누르지 않는다.
+        $script:lateNow = $false
+        $timer = New-Object psobject
+        $timer | Add-Member -MemberType ScriptProperty -Name Elapsed -Value { if ($script:lateNow) { [timespan]::FromSeconds(9999) } else { [timespan]::Zero } }
+        $progress = @{ KeysSent = $false; KeyTimer = $timer; ReadInput = { param($h, $t) [void]$script:ev.Add('read'); $script:lateNow = $true; 'draft' } }
+        { & $p.PasteEnter 20 'hello' '테스트방' $progress } | Should Throw
+        ((@($script:ev) -join ',') -match 'key:Ctrl\+V,read') | Should Be $true
+        (@($script:ev) -contains 'key:Enter') | Should Be $false
+        $progress.KeysSent | Should Be $true
+    }
+
     It 'real provider: still waits before restoring when Enter fails after Ctrl+V went out, and says keys were sent' {
         $script:ev = New-Object System.Collections.ArrayList
         function Use-TextClipboard { param([string]$Text, [scriptblock]$Action) [void]$script:ev.Add('set:' + $Text); try { & $Action } finally { [void]$script:ev.Add('restore') } }
@@ -2804,7 +2836,7 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
             $o = Invoke-RecycleSend $f
             $o.Error | Should BeNullOrEmpty
             $o.Result.Status | Should Be 'unknown'
-            Get-RecycleSeq $f | Should Be 'Open:테스트방:human | ReadInput | Confirm:테스트방 | Baseline:테스트방 | Close:20 | Open:테스트방:human | ReadInput | Confirm:테스트방 | Focus:30:테스트방 | ReadInput | KeyTimer | PasteEnter:30:테스트방 | Verify | Close:30'
+            Get-RecycleSeq $f | Should Be 'Open:테스트방:human | ReadInput | Confirm:테스트방 | Baseline:테스트방 | Close:20 | Open:테스트방:human | ReadInput | Confirm:테스트방 | Focus:30:테스트방 | ReadInput | KeyTimer | PasteEnter:30:테스트방 | ReadInput | Verify | Close:30'
         }
     }
 
@@ -3184,10 +3216,76 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
                 $unk.Count | Should Be 1
                 $result = ($unk[0] -split ' \| ')[4]
                 $reasonWord = $(if ($case -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' })
-                $result | Should Match ('^unknown id=\S+ reason=' + $reasonWord + ' reopened=1 reopenMs=\d+ end=ok verify=' + $case + '$')
+                $result | Should Match ('^unknown id=\S+ reason=' + $reasonWord + ' reopened=1 reopenMs=\d+ end=ok verify=' + $case + ' input=\S+$')
                 $result.Length | Should BeLessThan 240
                 $result -match '테스트방|hi' | Should Be $false
             }
+        }
+    }
+
+    It 'input observation after a recycle: every read combination only fills the input= token; the decision (unknown, reason, keys, guidance) is the same as without it; no room name, text or read content in the line; fits in 240' {
+        Use-TempHome {
+            $words = @('empty', 'draft', 'unknown', 'throw')
+            $i = 0
+            foreach ($w2 in 'empty', 'unknown', 'throw') {
+                foreach ($w3 in $words) {
+                    foreach ($w4 in $words) {
+                        $i++
+                        $f = New-RecycleFake
+                        $f.Now = $f.Now.AddSeconds(300 * $i)
+                        # 읽기 순서: 재열기 전(S1a)·재열기 뒤(S1b)·붙여넣기 직전(S2)·Ctrl+V 직후(S3, 붙여넣기 안)·Enter 뒤(S4). S2 가 empty 가 아니면 앞의 둘도 empty 로 두지 않는다(전후 근거 규칙).
+                        $pre = if ($w2 -ceq 'empty') { 'empty' } else { 'unknown' }
+                        $q = @{ Q = @($pre, $pre, $w2, $w3, $w4); At = 0 }
+                        $f.Provider.ReadInputState = { param($hwnd, $title)
+                            [void]$f.Calls.Add('ReadInput')
+                            $v = $q.Q[[Math]::Min($q.At, $q.Q.Count - 1)]
+                            $q.At++
+                            if ($v -ceq 'throw') { throw 'read failed' }
+                            return $v }.GetNewClosure()
+                        $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress)
+                            [void]$f.Bodies.Add($text); [void]$f.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title))
+                            $progress.KeysSent = $true
+                            if ($progress.ContainsKey('ReadInput')) { try { $v = @(& $progress['ReadInput'] $hwnd $title); $progress['MidInput'] = if ($v.Count -eq 1 -and $v[0] -is [string] -and ($v[0] -ceq 'draft' -or $v[0] -ceq 'empty')) { [string]$v[0] } else { 'unknown' } } catch { $progress['MidInput'] = 'unknown' } } }.GetNewClosure()
+                        $o = Invoke-RecycleSend $f
+                        $o.Error | Should BeNullOrEmpty
+                        $o.Result.Status | Should Be 'unknown'
+                        $o.Result.Reason | Should Be 'reopenedUnverifiable'
+                        $o.Result.Message | Should BeExactly (Get-Msg -Key 'send.unknownReopened')
+                        @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+                        $unk = @(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)
+                        $result = ($unk[0] -split ' \| ')[4]
+                        $expect = '{0}/{1}/{2}' -f $w2.Replace('throw', 'unknown'), $w3.Replace('throw', 'unknown'), $w4.Replace('throw', 'unknown')
+                        $result | Should Match ('^unknown id=\S+ reason=reopenedUnverifiable reopened=1 reopenMs=\d+ end=ok verify=true input=' + [regex]::Escape($expect) + '$')
+                        $result.Length | Should BeLessThan 240
+                        $result -match '테스트방|hi' | Should Be $false
+                    }
+                }
+            }
+        }
+    }
+
+    It 'input observation: an interrupted paste after a recycle still records the sequence; without a recycle the token is never written (the line stays as before)' {
+        Use-TempHome {
+            $f = New-RecycleFake
+            $f.PasteThrows = $true
+            $q = @{ Q = @('empty', 'empty', 'empty', 'draft', 'draft'); At = 0 }
+            $f.Provider.ReadInputState = { param($hwnd, $title) [void]$f.Calls.Add('ReadInput'); $v = $q.Q[[Math]::Min($q.At, $q.Q.Count - 1)]; $q.At++; $v }.GetNewClosure()
+            $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress)
+                [void]$f.Calls.Add(('PasteEnter:{0}:{1}' -f $hwnd, $title)); $progress.KeysSent = $true
+                if ($progress.ContainsKey('ReadInput')) { $progress['MidInput'] = [string]@(& $progress['ReadInput'] $hwnd $title)[0] }
+                throw 'paste interrupted' }.GetNewClosure()
+            $o = Invoke-RecycleSend $f
+            $o.Error | Should BeNullOrEmpty
+            $o.Result.Reason | Should Be 'inputInterrupted'
+            $result = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
+            $result | Should Match '^unknown id=\S+ reason=inputInterrupted reopened=1 reopenMs=\d+ end=ok input=empty/draft/draft$'
+            $f2 = New-RecycleFake -Popup $false
+            $f2.Now = $f2.Now.AddSeconds(900)
+            $f2.Verify = $false
+            [void](Invoke-RecycleSend $f2)
+            @($f2.Calls | Where-Object { $_ -eq 'ReadInput' }).Count | Should Be 2
+            $line = (@(Get-RecycleLog | Where-Object { $_ -match ' \| unknown id=' } | Select-Object -Last 1)[0] -split ' \| ')[4]
+            $line | Should Not Match 'input='
         }
     }
 

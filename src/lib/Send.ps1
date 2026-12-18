@@ -64,6 +64,14 @@ function Get-SendBoxStateKind {
     return 'other'
 }
 
+# 입력란 관찰 기록용 낱말(기록만 하고 판정에는 쓰지 않는다): draft·empty 는 그대로, 그 밖(못 읽음·애매함·던짐)은 unknown.
+function Get-SendObserveWord {
+    param($Kind)
+    if ($Kind -is [string] -and [string]::Equals($Kind, 'draft', [System.StringComparison]::Ordinal)) { return 'draft' }
+    if ($Kind -is [string] -and [string]::Equals($Kind, 'empty', [System.StringComparison]::Ordinal)) { return 'empty' }
+    return 'unknown'
+}
+
 # 방을 연 직후(그리고 재순환으로 다시 연 직후)의 입력란 확인. 쓰다 만 글(draft)이 보이면 사람·AI 모두 키 0 으로 멈추고, 사람이 보내면 방을 연 뒤 y/N 으로 묻는다.
 # 돌려주는 값: States(입력란 읽기 결과 전부. 뒤에서 붙여넣기 직전 다시 읽은 값과 비교한다).
 function Assert-SendBoxClear {
@@ -339,6 +347,11 @@ function Get-DefaultSendProvider {
                     if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) { $progress.ActionStarted = $false; throw (New-KitError -Key 'send.keyTooLate' -ExitCode 2) } }
                 $progress.KeysSent = $true
                 try {
+                    # 관찰 전용(결정에 쓰지 않음): 부르는 쪽이 읽기 함수를 주었을 때만, Ctrl+V 직후·Enter 직전에 입력란을 읽기만 한다(키·포커스·클릭 없음).
+                    # 읽기가 던지면 unknown 으로만 남기고 키 흐름은 그대로 간다. 읽는 시간은 아래 Enter 기한 확인이 그대로 잰다(늦으면 지금처럼 멈춘다).
+                    if ($progress.ContainsKey('ReadInput') -and $progress['ReadInput'] -is [scriptblock]) {
+                        try { $progress['MidInput'] = Get-SendObserveWord -Kind (Get-SendBoxStateKind -States @(& $progress['ReadInput'] $hwnd $title)) } catch { $progress['MidInput'] = 'unknown' }
+                    }
                     # 붙여넣기 뒤에 늦었으면 Enter 를 누르지 않는다. 글이 입력란에 남을 수 있어 경고한다.
                     $enterCheck = {
                         if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) {
@@ -787,6 +800,8 @@ function Send-KakaoMessage {
             # 같은 글 지문과 시각을 여기서 기록한다(키가 나가기 전). 기록하지 못하면 키를 하나도 보내지 않고 멈춘다.
             Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $recordTime })
             $progress = @{ KeysSent = $false; KeyTimer = $keyTimer }
+            # 방을 다시 열었을 때만 입력란 관찰(Ctrl+V 직후 읽기)을 켠다. 읽기 함수만 건네고, 방 창 번호·이름은 붙여넣기 제공자가 받은 값을 쓴다(블록을 닫지 않는다).
+            if ($recycled) { $progress['ReadInput'] = $Provider.ReadInputState }
             $interrupted = $false
             try { [void](& $Provider.PasteEnter ([long]$opened.Hwnd) $Text $title $progress) }
             catch {
@@ -809,7 +824,15 @@ function Send-KakaoMessage {
             }
             catch { Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('repeatTimeNotUpdated id={0}' -f $id) }
             $recycleMs = if ($recycled -and $ctx.ContainsKey('RecycleMs')) { [int]$ctx.RecycleMs } else { -1 }
-            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs) }
+            # 입력란 관찰 기록(결정에 쓰지 않음): 방을 다시 열었을 때만 붙여넣기 직전(S2)·Ctrl+V 직후(S3)·Enter 뒤(S4)를 한 줄로 남긴다. 읽기 실패는 unknown.
+            $inputSeq = ''
+            if ($recycled) {
+                $s4 = 'unknown'
+                try { $s4 = Get-SendObserveWord -Kind (Get-SendBoxStateKind -States @(& $Provider.ReadInputState ([long]$opened.Hwnd) $title)) } catch { $s4 = 'unknown' }
+                $s3 = if ($progress.ContainsKey('MidInput')) { [string]$progress['MidInput'] } else { '-' }
+                $inputSeq = ('{0}/{1}/{2}' -f (Get-SendObserveWord -Kind $recheckKind), $s3, $s4)
+            }
+            if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -InputSeq $inputSeq) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
             $verified = @()
@@ -822,7 +845,7 @@ function Send-KakaoMessage {
             }
             # 재순환 때문에 확인됨으로 올리지 않은 경우(비교는 참)를 일반 불명과 기록에서 구별한다. 판정은 위 조건 그대로다.
             $unknownReason = if ($recycled -and $verifyState -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' }
-            return (New-SendResult -Status 'unknown' -Reason $unknownReason -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -VerifyState $verifyState)
+            return (New-SendResult -Status 'unknown' -Reason $unknownReason -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -VerifyState $verifyState -InputSeq $inputSeq)
         }
         finally {
             $toClose = $ctx.Close
@@ -851,7 +874,7 @@ function Send-KakaoMessage {
 
 # 키가 나간 뒤의 결과 객체를 만들고 기록한다(본문 없음).
 function New-SendResult {
-    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark, [bool]$Reopened = $false, [int]$ReopenMs = -1, [string]$VerifyState = '')
+    param([string]$Status, [string]$Reason, [string]$AttemptId, [string]$Room, [string]$Mark, [bool]$Reopened = $false, [int]$ReopenMs = -1, [string]$VerifyState = '', [string]$InputSeq = '')
     $message = $null
     if ($Status -ceq 'unknown') { $message = Get-Msg -Key 'send.unknownResult' }
     # 방을 한 번 닫았다 다시 열었으면 자동 확인을 하지 않았다는 것을 안내문에 덧붙인다(보내졌다고 단정하지 않는다).
@@ -862,6 +885,8 @@ function New-SendResult {
         $detail = ' reason=' + ($Reason -replace '[^A-Za-z0-9_.-]', '?')
         if ($Reopened) { $detail += ' reopened=1'; if ($ReopenMs -ge 0) { $detail += (' reopenMs=' + $ReopenMs + ' end=ok') } }
         if ($VerifyState -cin 'true', 'false', 'threw') { $detail += ' verify=' + $VerifyState }
+        # 입력란 관찰: 고정 낱말 세 칸(empty|draft|unknown|-)만 통과시킨다. 읽은 글은 어디에도 없다.
+        if ($InputSeq -cmatch '^(empty|draft|unknown|-)/(empty|draft|unknown|-)/(empty|draft|unknown|-)$') { $detail += ' input=' + $InputSeq }
     }
     Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}{2}' -f $Status, $AttemptId, $detail)
     # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).
