@@ -134,6 +134,41 @@ Describe 'Consent: kakao consent (동의 확인과 받기)' {
         }
     }
 
+    It 'consent declined text carries its own next command, never the PATH commands or a whole-state claim; the prompt shows input help, the reason and the Terminate note' {
+        Use-TempHome {
+            . (Join-Path $kitLibDir 'ErrorCodes.ps1')
+            $m = Get-Msg -Key 'consent.declined'
+            $m | Should Not Match '아무것도 바뀌지 않'
+            $m | Should Not Match '아무것도 기록하지 않'
+            $a = New-AnswerProvider ''
+            $r = Invoke-Consent @('--human') $a.Provider
+            $r.Exit | Should Be 1
+            $r.Out | Should Match ([regex]::Escape('kakao consent --human'))
+            $r.Out | Should Not Match 'path add'
+            $r.Out | Should Not Match 'path remove'
+            $r.Out | Should Not Match '설치.bat'
+            $r.Out | Should Not Match '되돌리기.bat'
+            $r.Out | Should Match '한/영 키'
+            $r.Out | Should Match '붙여넣기'
+            $r.Out | Should Match '개인 정보 흐름'
+            $r.Out | Should Match 'Terminate batch job'
+            Test-KitConsent | Should Be $false
+        }
+    }
+
+    It 'only the exact consent word changes the consent state: other tasks words (등록, 해제) and variants leave it unchanged' {
+        Use-TempHome {
+            foreach ($answer in @('등록', '해제', '제거', '변경', '동의합니', '동의 합니다', '동의합니다!', "동의합니다`n동의합니다")) {
+                $a = New-AnswerProvider $answer
+                (Invoke-Consent @('--human') $a.Provider).Exit | Should Be 1
+                Test-KitConsent | Should Be $false
+            }
+            $a = New-AnswerProvider '동의합니다'
+            (Invoke-Consent @('--human') $a.Provider).Exit | Should Be 0
+            Test-KitConsent | Should Be $true
+        }
+    }
+
     It 'an answer with an invisible character is not consent, while surrounding spaces are still allowed' {
         Use-TempHome {
             foreach ($answer in (Get-HiddenCharAnswers '동의합니다')) {

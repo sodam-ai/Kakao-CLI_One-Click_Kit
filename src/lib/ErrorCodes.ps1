@@ -31,9 +31,10 @@ $script:KitErrorRows = @(
     'search.limitInvalid|usage.invalid|1|never|-|kakao help'
     'export.declined|export.declined|1|never|-|-'
     'consent.argInvalid|usage.invalid|1|never|-|kakao help'
-    'consent.declined|consent.declined|1|never|-|-'
+    'consent.declined|consent.declined|1|never|-|kakao consent --human'
     'menu.cancelled|menu.cancelled|1|never|-|-'
-    'path.cancelled|path.cancelled|1|never|-|-'
+    'path.add.cancelled|path.cancelled|1|never|-|kakao path add --human'
+    'path.remove.cancelled|path.cancelled|1|never|-|kakao path remove --human'
     'path.state.stale|path.stale|1|never|-|kakao path status'
     'uninstall.cancelled|uninstall.cancelled|1|never|-|-'
     'error.roomNameInvalid|room.nameInvalid|1|never|-|kakao rooms list'
@@ -144,7 +145,7 @@ $script:KitErrorRows = @(
 
 # next 면제 목록(키 = 이유). 여기 있는 키는 "다음에 칠 명령"이 없다: 해야 할 일이 명령이 아니라 사람의 행동이거나, 같은 명령을 바로 다시 치라고 말하면 안 되는 멈춤이다.
 $script:KitNoNextReasons = @{}
-foreach ($k in 'export.declined', 'consent.declined', 'menu.cancelled', 'path.cancelled', 'uninstall.cancelled', 'send.resolve.canceled') {
+foreach ($k in 'export.declined', 'menu.cancelled', 'uninstall.cancelled', 'send.resolve.canceled') {
     $script:KitNoNextReasons[$k] = '사람이 스스로 그만둔 것이라 다음에 할 일이 없다.'
 }
 foreach ($k in 'export.alreadyOpen', 'send.alreadyOpen', 'room.ambiguousWindows', 'room.originUnclear', 'room.searchNotClosed') {
