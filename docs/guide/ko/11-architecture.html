@@ -61,7 +61,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr><td><code>Messages.ko.ps1</code></td><td>사용자에게 보이는 모든 한글 문구를 한 곳에서 만듭니다.</td><td>✅</td></tr>
 <tr><td><code>Help.ps1</code></td><td>명령 15개·하위 명령·옵션마다 한 줄 설명·사용법·예시를 <strong>한 표</strong>로 정하고, <code>kakao help</code>·<code>&lt;명령&gt; --help</code>·<code>-h</code>·<code>kakao</code> 단독의 입문 안내·<code>help --json</code>·모르는 명령의 "비슷한 명령" 제안을 모두 이 표에서 만듭니다. 라우터가 명령 이름을 아는 것도 이 표입니다. 순수 함수라 아무것도 만들거나 바꾸지 않고, 카카오톡을 조작하지 않습니다.</td><td>✅ 부품 (연결됨)</td></tr>
-<tr><td><code>IntroStatus.ps1</code></td><td><code>kakao</code> 만 쳤을 때 입문 안내 위에 나오는 "지금 상태와 다음 할 일"(6줄)을 만듭니다. 전역 등록 상태와 사용 동의 날짜를 읽기만 하고, 읽기는 별도 작업 하나가 2초 안에 끝내야 합니다. 못 읽거나 시간이 넘으면 이 줄들을 빼고 기존 입문 안내만 냅니다. 아무것도 쓰거나 만들지 않습니다.</td><td>✅ 부품 (연결됨)</td></tr>
+<tr><td><code>IntroStatus.ps1</code></td><td><code>kakao</code> 만 쳤을 때 입문 안내 위에 나오는 "지금 상태와 다음 할 일"(6줄)을 만듭니다. 전역 등록 상태와 사용 동의 날짜를 읽기만 하고, 읽기는 별도 작업 하나가 시작부터 결과를 받을 때까지 2초 안에 끝내야 합니다. 못 읽거나 시간이 넘으면 이 줄들을 빼고 기존 입문 안내만 냅니다. 아무것도 쓰거나 만들지 않습니다.</td><td>✅ 부품 (연결됨)</td></tr>
 <tr><td><code>Paths.ps1</code></td><td>키트 버전, 관리자 권한 여부, 데이터 폴더 위치(<code>%LOCALAPPDATA%\KakaoKit</code>)를 계산합니다. 폴더를 만들지는 않습니다.</td><td>✅</td></tr>
 <tr><td><code>Manifest.ps1</code></td><td>키트가 새로 만든 것의 분류 이름을 <code>manifest.json</code> 에 적습니다(경로·방 이름 없음). 전부터 있던 것은 적지 않고, 적지 못해도 작업은 계속합니다. <code>uninstall</code> 미리보기와 지우기가 이 목록을 읽습니다.</td><td>✅ 부품 (연결됨)</td></tr>
 <tr><td><code>Uninstall.ps1</code></td><td><code>kakao uninstall</code> 미리보기입니다. 다뤄도 되는 데이터 폴더인지 확인한 뒤, 목록에 적힌 분류와 키트 파일 이름이 모두 맞는 파일만 지울 대상으로 셉니다. 링크는 따라가지 않습니다. 이 부품은 아무것도 지우거나 쓰지 않습니다.</td><td>✅ 부품 (연결됨)</td></tr>
