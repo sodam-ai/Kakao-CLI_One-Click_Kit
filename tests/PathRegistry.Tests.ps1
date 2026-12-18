@@ -193,9 +193,9 @@ Describe '전역 등록(PATH): 실제 위치와 안전 규칙' {
         $hits.Count | Should Be 0
     }
 
-    It '설치.bat 과 되돌리기.bat 은 레지스트리·setx 를 직접 건드리지 않고 kakao path 만 부른다' {
-        $install = [System.IO.File]::ReadAllText((Join-Path $kitRoot '설치.bat'))
-        $revert = [System.IO.File]::ReadAllText((Join-Path $kitRoot '되돌리기.bat'))
+    It '1_처음한번_등록.bat 과 3_등록취소.bat 은 레지스트리·setx 를 직접 건드리지 않고 kakao path 만 부른다' {
+        $install = [System.IO.File]::ReadAllText((Join-Path $kitRoot '1_처음한번_등록.bat'))
+        $revert = [System.IO.File]::ReadAllText((Join-Path $kitRoot '3_등록취소.bat'))
         foreach ($text in $install, $revert) {
             ($text -match '(?i)\breg(\.exe)?\s|\bsetx\b|HKCU|HKLM|Environment') | Should Be $false
             ($text -match '(?im)^\s*call \.\\kakao\.cmd path (add|remove) --human\s*$') | Should Be $true
@@ -1243,7 +1243,7 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             $add = (Invoke-TestPathCommand @('add', '--human') $s -Answers @('해제')).Text
             $add | Should Match '등록하지 않았습니다'
             $add | Should Match ([regex]::Escape('kakao path add --human'))
-            $add | Should Match ([regex]::Escape('설치.bat'))
+            $add | Should Match ([regex]::Escape('1_처음한번_등록.bat'))
             $add | Should Not Match 'path remove'
             $add | Should Not Match '되돌리기'
             $add | Should Not Match 'consent'
@@ -1251,7 +1251,7 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             $rem = (Invoke-TestPathCommand @('remove', '--human') $s -Answers @('등록')).Text
             $rem | Should Match '해제하지 않았습니다'
             $rem | Should Match ([regex]::Escape('kakao path remove --human'))
-            $rem | Should Match ([regex]::Escape('되돌리기.bat'))
+            $rem | Should Match ([regex]::Escape('3_등록취소.bat'))
             $rem | Should Not Match 'path add'
             $rem | Should Not Match '설치'
             $rem | Should Not Match 'consent'

@@ -539,12 +539,12 @@ Describe 'Config: 초안 없음 표시(noDraft)' {
     }
 }
 
-# 사람만 할 수 있는 일을 입력이 막힌 곳에서 하려 하면 나오는 안내가, 지금은 임시 화면뿐인 시작.bat 을 가리키던 것을 막는다(2026-12-12 T3).
+# 사람만 할 수 있는 일을 입력이 막힌 곳에서 하려 하면 나오는 안내가, 지금은 임시 화면뿐인 2_메뉴열기.bat 을 가리키던 것을 막는다(2026-12-12 T3).
 Describe 'Config: 사람 작업 거부 안내는 지금 되는 길만 가리킨다' {
-    It 'tells the person to type in a command window by hand and does not point to 시작.bat (a temporary screen that cannot take the command)' {
+    It 'tells the person to type in a command window by hand and does not point to 2_메뉴열기.bat (a temporary screen that cannot take the command)' {
         $m = Get-Msg -Key 'error.humanNeedsConsole'
         $m | Should Match '키보드'
         $m | Should Match '명령 창'
-        $m | Should Not Match '시작\.bat'
+        $m | Should Not Match '2_메뉴열기\.bat'
     }
 }
