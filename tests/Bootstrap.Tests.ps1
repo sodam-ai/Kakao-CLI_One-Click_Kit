@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.10.14 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.10.14'
-        (Get-KitVersionPattern) | Should BeExactly '1\.10\.14'
+    It 'Get-KitVersion is pinned to 1.10.15 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.10.15'
+        (Get-KitVersionPattern) | Should BeExactly '1\.10\.15'
     }
 
     It 'Get-Msg throws for an unknown key' {
