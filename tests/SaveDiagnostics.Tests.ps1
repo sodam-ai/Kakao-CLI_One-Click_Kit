@@ -14,14 +14,28 @@ function Get-ReplaceFakeCode {
 $script:RealStep = ${function:Invoke-KitReplaceStep}
 $script:FakeCalls = New-Object System.Collections.ArrayList
 $script:FakeSleeps = New-Object System.Collections.ArrayList
+$script:Probes = New-Object System.Collections.ArrayList
 function Invoke-KitReplaceStep {
     param([string]$Temp, [string]$Target)
     [void]$script:FakeCalls.Add($Temp + '|' + $Target)
+    if ($script:FakeProbe) { [void]$script:Probes.Add((& $script:FakeProbe)) }
     if ($script:FakeCalls.Count -le $script:FakeFail) { throw (New-Object System.IO.IOException('fake', $script:FakeHr)) }
     & $script:RealStep -Temp $Temp -Target $Target
 }
 function Start-Sleep { param([int]$Milliseconds) [void]$script:FakeSleeps.Add($Milliseconds) }
 '@
+}
+# 다른 스레드(다른 키트 실행의 대역)가 설정 잠금을 150ms 안에 잡을 수 있는지 본다. 잡았다면 곧바로 놓는다.
+function Test-ConfigLockFreeFromOtherThread {
+    $ps = [powershell]::Create()
+    try {
+        [void]$ps.AddScript({
+                $m = New-Object System.Threading.Mutex($false, 'Local\KakaoKit.ConfigFileLock')
+                try { $ok = $m.WaitOne(150); if ($ok) { $m.ReleaseMutex() }; return $ok } finally { $m.Dispose() }
+            })
+        return [bool]($ps.Invoke() | Select-Object -First 1)
+    }
+    finally { $ps.Dispose() }
 }
 function Get-FileBytesHex([string]$Path) { return [System.BitConverter]::ToString([System.IO.File]::ReadAllBytes($Path)) }
 
@@ -187,6 +201,76 @@ Describe 'SaveDiagnostics: 저장 실패의 원인 기록' {
             finally { $hold.Dispose() }
             $e.ExitCode | Should Be 3
             $e.Message | Should Not Match 'log broke'
+        }
+    }
+
+    It 'config save overlap: while a save is retrying, no other run can get the config lock, and it is free again after the save' {
+        Use-TempHome {
+            $cfg = [pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = @() }
+            Save-KitConfig -Config $cfg
+            $script:FakeFail = 2; $script:FakeHr = -2147023721
+            $script:FakeProbe = { Test-ConfigLockFreeFromOtherThread }
+            . ([scriptblock]::Create((Get-ReplaceFakeCode)))
+            try { Save-KitConfig -Config $cfg }
+            finally { $script:FakeProbe = $null }
+            $script:FakeCalls.Count | Should Be 3
+            ($script:Probes | ForEach-Object { [string]$_ }) -join ',' | Should Be 'False,False,False'
+            (Test-ConfigLockFreeFromOtherThread) | Should Be $true
+        }
+    }
+
+    It 'config save overlap: a run that does not get the lock neither writes the shared temp file nor changes the config (exit 3)' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            $cfg = [pscustomobject]@{ version = 1; consentAcceptedAt = $null; lastRoom = $null; rooms = @() }
+            Save-KitConfig -Config $cfg
+            $paths = Get-KitPaths
+            $before = Get-FileBytesHex $paths.ConfigFile
+            # 잠금 없이 임시 파일을 썼다면 실패 정리에서 지우려는 임시 파일이 보인다. 지우기 호출을 지켜보기만 하고 그대로 넘긴다.
+            $script:TmpSeenAtRemove = $false
+            function Remove-Item {
+                [CmdletBinding()] param([string]$LiteralPath, [switch]$Force, [switch]$Recurse)
+                if ($LiteralPath -and $LiteralPath.EndsWith('config.json.tmp') -and [System.IO.File]::Exists($LiteralPath)) { $script:TmpSeenAtRemove = $true }
+                Microsoft.PowerShell.Management\Remove-Item @PSBoundParameters
+            }
+            $held = New-Object System.Threading.ManualResetEvent($false)
+            $release = New-Object System.Threading.ManualResetEvent($false)
+            $holder = [powershell]::Create()
+            [void]$holder.AddScript({
+                    param($held, $release)
+                    $m = New-Object System.Threading.Mutex($false, 'Local\KakaoKit.ConfigFileLock')
+                    try { [void]$m.WaitOne(); [void]$held.Set(); [void]$release.WaitOne(30000); $m.ReleaseMutex() } finally { $m.Dispose() }
+                }).AddArgument($held).AddArgument($release)
+            $oldWait = $script:ConfigLockWaitMs
+            try {
+                $handle = $holder.BeginInvoke()
+                $held.WaitOne(30000) | Should Be $true
+                $script:ConfigLockWaitMs = 200
+                $changed = [pscustomobject]@{ version = 1; consentAcceptedAt = '2026-01-01T00:00:00'; lastRoom = $null; rooms = @() }
+                (Get-ThrownError { Save-KitConfig -Config $changed }).ExitCode | Should Be 3
+                [System.IO.File]::Exists($paths.ConfigFile + '.tmp') | Should Be $false
+                $script:TmpSeenAtRemove | Should Be $false
+                (Get-ThrownError { Set-KitConsent -Human }).ExitCode | Should Be 3
+            }
+            finally {
+                $script:ConfigLockWaitMs = $oldWait
+                [void]$release.Set()
+                [void]$holder.EndInvoke($handle)
+                $holder.Dispose(); $held.Close(); $release.Close()
+            }
+            Get-FileBytesHex $paths.ConfigFile | Should Be $before
+        }
+    }
+
+    It 'read-change-save is one locked step: the nested lock inside it does not deadlock, and the change is saved' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Add-AllowedRoom -Name 'testroom' -Type 'open' -SelfOnly $true -Human
+            Set-RoomPermission -Name 'testroom' -Permission 'aiRead' -Value $true -Human
+            (Get-KitConfig).rooms[0].aiRead | Should Be $true
+            # 같은 스레드가 이미 잠금을 쥔 채로 불러도(바깥 잠금) 안쪽 읽기·저장이 막히지 않는다.
+            Invoke-WithConfigLock { Set-RoomPermission -Name 'testroom' -Permission 'aiRead' -Value $false -Human }
+            (Get-KitConfig).rooms[0].aiRead | Should Be $false
         }
     }
 }
