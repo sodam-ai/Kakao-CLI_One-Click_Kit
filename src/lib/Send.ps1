@@ -75,37 +75,55 @@ function Get-SendObserveWord {
     return 'unknown'
 }
 
-# 시간 상한이 있는 읽기. 글(ScriptText)을 따로 만든 실행 공간에서 돌리고, TimeoutMs 안에 끝나지 않으면 기다리지 않고 timeout 을 돌려준다(멈춘 읽기는 버리고 기다리지 않는다).
-# 호출한 쪽의 기한 검사·클립보드 복원·잠금 해제는 이 상한 뒤에 바로 이어진다. 키·클릭·창 조작은 하지 않는다(부르는 글이 읽기만 한다).
-# State: ok(Value 에 결과) / timeout / error.
-function Invoke-SendBoundedRead {
-    param([string]$ScriptText, [object[]]$ArgumentList = @(), [int]$TimeoutMs = 1000)
+# 시간 상한이 있는 읽기(자식 PowerShell). 키트가 직접 띄운 자식 프로세스 하나에서 글(ScriptText)을 돌리고, TimeoutMs 안에 끝나지 않으면
+# 그 자식(내가 띄운 프로세스 객체, PID 확인)만 Kill 하고 timeout 을 돌려준다. 같은 프로세스 안 실행 공간과 달리 멈춘 호출이 남지 않는다.
+# 자식은 부르는 글이 시키는 읽기만 하고(키·클릭·포커스 없음), 표준 출력의 첫 줄만 돌려준다. State: ok(Value 에 첫 줄) / timeout / error.
+function Invoke-SendObserveChild {
+    param([string]$ScriptText, [int]$TimeoutMs = 1000)
     $ErrorActionPreference = 'Stop'
-    $ps = $null
+    $proc = $null
     try {
-        $ps = [powershell]::Create()
-        [void]$ps.AddScript($ScriptText)
-        foreach ($a in $ArgumentList) { [void]$ps.AddArgument($a) }
-        $async = $ps.BeginInvoke()
-        if (-not $async.AsyncWaitHandle.WaitOne([Math]::Max(1, $TimeoutMs))) {
-            # 멈춘 읽기는 기다리지 않는다(정리도 기다리지 않는 BeginStop). 실행 공간은 버린다.
-            try { [void]$ps.BeginStop($null, $null) } catch { }
-            return [pscustomobject]@{ State = 'timeout'; Value = $null }
+        $exe = [System.IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+        $enc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($ScriptText))
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $exe
+        $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $enc
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardInput = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+        $startedId = $proc.Id
+        try { $proc.StandardInput.Close() } catch { }
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        if (-not $proc.WaitForExit([Math]::Max(1, $TimeoutMs))) {
+            # 늦었다: 내가 띄운 그 프로세스(같은 PID)만 끝낸다. 끝낼 수 없어도 기다리지 않고 timeout 으로 돌아간다.
+            try { if ($proc.Id -eq $startedId -and -not $proc.HasExited) { $proc.Kill() } } catch { }
+            try { [void]$proc.WaitForExit(500) } catch { }
+            return [pscustomobject]@{ State = 'timeout'; Value = $null; ChildId = $startedId }
         }
-        $out = @($ps.EndInvoke($async))
-        $failed = $ps.HadErrors
-        $ps.Dispose()
-        if ($failed) { return [pscustomobject]@{ State = 'error'; Value = $null } }
-        return [pscustomobject]@{ State = 'ok'; Value = $out }
+        [void]$outTask.Wait(500)
+        $out = if ($outTask.IsCompleted) { [string]$outTask.Result } else { '' }
+        $code = $proc.ExitCode
+        if ($code -ne 0) { return [pscustomobject]@{ State = 'error'; Value = $null; ChildId = $startedId } }
+        $first = (@($out -split "`r?`n") | Where-Object { $_ -ne '' } | Select-Object -First 1)
+        return [pscustomobject]@{ State = 'ok'; Value = [string]$first; ChildId = $startedId }
     }
-    catch { return [pscustomobject]@{ State = 'error'; Value = $null } }
+    catch { return [pscustomobject]@{ State = 'error'; Value = $null; ChildId = 0 } }
+    finally { if ($null -ne $proc) { try { $proc.Dispose() } catch { } } }
 }
 
 # 입력란을 읽기만 해서 empty / draft / unknown / timeout 한 낱말로 돌려준다. 시간 상한(TimeoutMs) 안에 못 읽으면 timeout. 읽은 글은 돌려주지 않는다.
+# 자식은 입력 상태 읽기(UIA 속성 조회)만 하고 고정 낱말 하나만 표준 출력에 쓴다(방 이름·글 없음).
 function Read-InputBoxObserved {
     param([long]$Hwnd, [int]$TimeoutMs = 1000)
-    $probe = Join-Path $PSScriptRoot 'InputProbe.ps1'
-    $r = Invoke-SendBoundedRead -ScriptText 'param($probe, $h) . $probe; Get-KakaoInputState -Hwnd ([long]$h)' -ArgumentList @($probe, $Hwnd) -TimeoutMs $TimeoutMs
+    $probe = (Join-Path $PSScriptRoot 'InputProbe.ps1') -replace "'", "''"
+    $script = ". '$probe'; try { `$r = @(Get-KakaoInputState -Hwnd ([long]HWND)); if (`$r.Count -eq 1 -and `$r[0] -is [string] -and `$r[0] -ceq 'empty') { 'empty' } elseif (@(`$r | Where-Object { `$_ -is [string] -and `$_ -ceq 'draft' }).Count -gt 0) { 'draft' } else { 'unknown' } } catch { 'unknown' }".Replace('HWND', ([long]$Hwnd).ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    $r = Invoke-SendObserveChild -ScriptText $script -TimeoutMs $TimeoutMs
     if ($r.State -ceq 'timeout') { return 'timeout' }
     if ($r.State -ceq 'ok') { return (Get-SendObserveWord -Kind @($r.Value)) }
     return 'unknown'
@@ -388,11 +406,6 @@ function Get-DefaultSendProvider {
                     if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) { $progress.ActionStarted = $false; throw (New-KitError -Key 'send.keyTooLate' -ExitCode 2) } }
                 $progress.KeysSent = $true
                 try {
-                    # 관찰 전용(결정에 쓰지 않음): 부르는 쪽이 읽기 함수를 주었을 때만, Ctrl+V 직후·Enter 직전에 입력란을 읽기만 한다(키·포커스·클릭 없음).
-                    # 읽기가 던지면 unknown 으로만 남기고 키 흐름은 그대로 간다. 읽는 시간은 아래 Enter 기한 확인이 그대로 잰다(늦으면 지금처럼 멈춘다).
-                    if ($progress.ContainsKey('ReadInput') -and $progress['ReadInput'] -is [scriptblock]) {
-                        try { $progress['MidInput'] = Get-SendObserveWord -Kind @(& $progress['ReadInput'] $hwnd $script:SendObserveMs) } catch { $progress['MidInput'] = 'unknown' }
-                    }
                     # 붙여넣기 뒤에 늦었으면 Enter 를 누르지 않는다. 글이 입력란에 남을 수 있어 경고한다.
                     $enterCheck = {
                         if (-not (Test-SendKeyWithinDeadline -Timer $progress['KeyTimer'])) {
@@ -841,8 +854,6 @@ function Send-KakaoMessage {
             # 같은 글 지문과 시각을 여기서 기록한다(키가 나가기 전). 기록하지 못하면 키를 하나도 보내지 않고 멈춘다.
             Save-SendState -LastAttemptUtc $now -Entries (@($state.Entries) + [pscustomobject]@{ Id = $id; Key = $repeatKey; At = $recordTime })
             $progress = @{ KeysSent = $false; KeyTimer = $keyTimer }
-            # 방을 다시 열었을 때만 입력란 관찰(Ctrl+V 직후 읽기)을 켠다. 읽기 함수만 건네고, 방 창 번호·이름은 붙여넣기 제공자가 받은 값을 쓴다(블록을 닫지 않는다).
-            if ($recycled -and $Provider.ContainsKey('ReadInputObserve')) { $progress['ReadInput'] = $Provider.ReadInputObserve }
             $interrupted = $false
             try { [void](& $Provider.PasteEnter ([long]$opened.Hwnd) $Text $title $progress) }
             catch {
@@ -865,17 +876,10 @@ function Send-KakaoMessage {
             }
             catch { Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('repeatTimeNotUpdated id={0}' -f $id) }
             $recycleMs = if ($recycled -and $ctx.ContainsKey('RecycleMs')) { [int]$ctx.RecycleMs } else { -1 }
-            # 입력란 관찰 기록(결정에 쓰지 않음): 방을 다시 열었을 때만 붙여넣기 직전(S2)·Ctrl+V 직후(S3)·Enter 뒤(S4)를 한 줄로 남긴다. 읽기 실패는 unknown.
+            # 입력란 관찰 기록(결정에 쓰지 않음): 방을 다시 열었을 때만 붙여넣기 직전(S2)과 Enter 뒤(S4)를 한 줄로 남긴다. Ctrl+V 와 Enter 사이는 읽지 않는다.
+            # Enter 뒤 읽기(S4)는 보내기가 모두 끝나고(Enter 확인, 클립보드 복원) 판정이 정해진 뒤에만 한다(아래). 중단됐으면 읽지 않고 '-' 로 둔다.
             $inputSeq = ''
-            if ($recycled) {
-                # Enter 가 나간 것이 확인된 경우(중단 없음)에만 Enter 뒤를 읽는다. Enter 가 기한·가드로 막혔거나 중단됐으면 읽지 않고 '-' 로 둔다. 읽기는 시간 상한(SendObserveMs)이 있다.
-                $s4 = '-'
-                if (-not $interrupted -and $Provider.ContainsKey('ReadInputObserve')) {
-                    try { $s4 = Get-SendObserveWord -Kind @(& $Provider.ReadInputObserve ([long]$opened.Hwnd) $script:SendObserveMs) } catch { $s4 = 'unknown' }
-                }
-                $s3 = if ($progress.ContainsKey('MidInput')) { [string]$progress['MidInput'] } else { '-' }
-                $inputSeq = ('{0}/{1}/{2}' -f (Get-SendObserveWord -Kind $recheckKind), $s3, $s4)
-            }
+            if ($recycled -and $interrupted) { $inputSeq = ('{0}/-' -f (Get-SendObserveWord -Kind $recheckKind)) }
             if ($interrupted) { return (New-SendResult -Status 'unknown' -Reason 'inputInterrupted' -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -InputSeq $inputSeq) }
 
             # 확인은 "진짜 true 하나"일 때만 확인됨이다. 아무것도 못 돌려주거나 예외가 나거나 true 가 아닌 값(1, 글자 "true", 둘 이상)이면 불명이다.
@@ -889,6 +893,12 @@ function Send-KakaoMessage {
             }
             # 재순환 때문에 확인됨으로 올리지 않은 경우(비교는 참)를 일반 불명과 기록에서 구별한다. 판정은 위 조건 그대로다.
             $unknownReason = if ($recycled -and $verifyState -ceq 'true') { 'reopenedUnverifiable' } else { 'notVerified' }
+            # 판정은 위에서 이미 정해졌다(읽기는 판정·종료 코드·키·가드에 쓰지 않는다). 방이 아직 열려 있는 지금, 시간 상한이 있는 자식 읽기를 한 번만 한다.
+            $s4 = '-'
+            if ($recycled -and $Provider.ContainsKey('ReadInputObserve')) {
+                try { $s4 = Get-SendObserveWord -Kind @(& $Provider.ReadInputObserve ([long]$opened.Hwnd) $script:SendObserveMs) } catch { $s4 = 'unknown' }
+            }
+            if ($recycled) { $inputSeq = ('{0}/{1}' -f (Get-SendObserveWord -Kind $recheckKind), $s4) }
             return (New-SendResult -Status 'unknown' -Reason $unknownReason -AttemptId $id -Room $logRoom -Mark $mark -Reopened $recycled -ReopenMs $recycleMs -VerifyState $verifyState -InputSeq $inputSeq)
         }
         finally {
@@ -929,8 +939,8 @@ function New-SendResult {
         $detail = ' reason=' + ($Reason -replace '[^A-Za-z0-9_.-]', '?')
         if ($Reopened) { $detail += ' reopened=1'; if ($ReopenMs -ge 0) { $detail += (' reopenMs=' + $ReopenMs + ' end=ok') } }
         if ($VerifyState -cin 'true', 'false', 'threw') { $detail += ' verify=' + $VerifyState }
-        # 입력란 관찰: 고정 낱말 세 칸(empty|draft|unknown|timeout|-)만 통과시킨다. 읽은 글은 어디에도 없다.
-        if ($InputSeq -cmatch '^(empty|draft|unknown|timeout|-)/(empty|draft|unknown|timeout|-)/(empty|draft|unknown|timeout|-)$') { $detail += ' input=' + $InputSeq }
+        # 입력란 관찰: 고정 낱말 두 칸(empty|draft|unknown|timeout|-)만 통과시킨다. 읽은 글은 어디에도 없다.
+        if ($InputSeq -cmatch '^(empty|draft|unknown|timeout|-)/(empty|draft|unknown|timeout|-)$') { $detail += ' input=' + $InputSeq }
     }
     Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}{2}' -f $Status, $AttemptId, $detail)
     # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).
