@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19. 용어 풀이</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="glossary"></a>
+<h2>19. 용어 풀이</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>용어</th><th>쉬운 설명</th></tr></thead>
+<tbody>
+<tr><td>터미널 / 명령 프롬프트(cmd)</td><td>글자로 컴퓨터에게 일을 시키는 검은 창입니다.</td></tr>
+<tr><td>PowerShell</td><td>윈도우에 들어 있는, 글자로 일을 시키는 또 다른 도구입니다. 이 키트가 안에서 사용합니다.</td></tr>
+<tr><td>명령줄(CLI)</td><td>마우스 대신 글자(명령)를 입력해서 프로그램을 쓰는 방식입니다.</td></tr>
+<tr><td><code>.bat</code> / <code>.cmd</code> 파일</td><td>더블클릭하면 정해진 명령을 차례로 실행해 주는 파일입니다.</td></tr>
+<tr><td>종료 코드</td><td>프로그램이 끝날 때 남기는 결과 번호입니다. 0은 성공입니다.</td></tr>
+<tr><td>UAC</td><td>프로그램이 관리자 권한을 요청할 때 뜨는 허락 창입니다. 이 키트는 띄우지 않습니다.</td></tr>
+<tr><td>클립보드</td><td>복사(<code>Ctrl+C</code>)한 내용이 잠깐 머무는 곳입니다.</td></tr>
+<tr><td>허용 목록</td><td>키트가 다룰 수 있도록 사람이 미리 허락한 방의 명단입니다.</td></tr>
+<tr><td>문지기(가드)</td><td>키 입력을 보내기 직전에 "맞는 창인지" 등을 확인하고 틀리면 멈추는 안전장치입니다.</td></tr>
+<tr><td>내보내기</td><td>카카오톡의 공식 기능으로 대화를 글자 파일로 저장하는 것입니다.</td></tr>
+<tr><td>파서</td><td>글자 파일을 읽어서 "누가, 언제, 무슨 말을 했는지"로 나눠 주는 부분입니다.</td></tr>
+<tr><td>로그(기록)</td><td>언제 무엇을 했는지 한 줄씩 남기는 기록입니다. 이 키트는 대화 본문을 남기지 않습니다.</td></tr>
+<tr><td>JSON</td><td>컴퓨터끼리 주고받기 쉬운 정리된 글자 형식입니다. AI가 결과를 읽을 때 씁니다.</td></tr>
+<tr><td>환경 변수</td><td>윈도우에 저장된 이름표 붙은 설정값입니다.</td></tr>
+<tr><td>BOM</td><td>글자 파일 맨 앞에 붙는 보이지 않는 표시입니다. 윈도우 PowerShell이 한글 파일을 바르게 읽는 데 필요합니다.</td></tr>
+<tr><td>스냅샷</td><td>어느 순간의 내용을 그대로 저장해 둔 사본입니다.</td></tr>
+<tr><td>오탐</td><td>문제가 아닌데 문제라고 잘못 판단하는 것입니다.</td></tr>
+<tr><td>글자 읽기(OCR)</td><td>화면에 보이는 그림 속 글자를 컴퓨터가 읽어 글자로 바꾸는 기능입니다. 이 키트는 예전에 방 열기에서 검색 결과를 확인하는 데 썼고, 지금은 쓰지 않습니다(부품만 남아 있습니다).</td></tr>
+<tr><td>화면 배율</td><td>모니터 화면의 글자와 창을 몇 퍼센트 크게 보여 줄지 정하는 윈도우 설정입니다. 같은 창도 배율에 따라 픽셀 크기가 달라집니다.</td></tr>
+<tr><td>풀 리퀘스트(PR)</td><td>고친 내용을 본 줄기에 합치기 전에 올려서 확인받는 요청입니다. 이 프로젝트는 <code>main</code> 에 직접 올리지 않고 PR 을 거칩니다.</td></tr>
+<tr><td>압축 파일(.zip) / 압축 풀기</td><td>여러 파일을 한 덩어리로 묶은 파일과, 그것을 다시 폴더로 꺼내는 일입니다.</td></tr>
+<tr><td>경로</td><td>파일이나 폴더가 있는 위치를 글자로 적은 것입니다. 예: <code>D:\KakaoKit</code></td></tr>
+<tr><td>PATH</td><td>윈도우가 명령 이름을 찾을 때 훑어보는 폴더 목록입니다. 키트 폴더가 여기에 없어도 키트 폴더 안에서 <code>.\kakao.cmd</code> 로 실행할 수 있습니다.</td></tr>
+<tr><td>시험판(Pre-release)</td><td>아직 완성품이 아니라고 밝히고 GitHub 에 올리는 중간 버전입니다. 이 키트의 모든 버전이 시험판입니다.</td></tr>
+<tr><td>GitHub / 저장소</td><td>코드와 문서를 보관하고 변경 이력을 관리하는 인터넷 서비스와 그 안의 보관함입니다.</td></tr>
+<tr><td>API</td><td>프로그램이 다른 프로그램의 기능을 쓰도록 공식으로 열어 둔 창구입니다.</td></tr>
+<tr><td>옵션</td><td>명령 뒤에 <code>--human</code> 처럼 붙여 동작을 정하는 글자입니다.</td></tr>
+<tr><td>AI 도우미</td><td>사람 대신 명령을 만들고 실행할 수 있는 AI 프로그램입니다.</td></tr>
+<tr><td>지문(해시)</td><td>글을 되돌릴 수 없는 짧은 값으로 바꾼 것입니다. 같은 글인지 비교할 때 씁니다. 짧은 글은 추측해 맞춰 볼 수 있어 비밀 보장 수단은 아닙니다.</td></tr>
+</tbody></table></div>
+<p><a href="../../../README.html#top">맨 위로</a></p>
+</main>
+</body>
+</html>

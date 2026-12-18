@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19. Glossary</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="glossary"></a>
+<h2>19. Glossary</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Term</th><th>Plain explanation</th></tr></thead>
+<tbody>
+<tr><td>Terminal / Command Prompt (cmd)</td><td>The black window where you tell the computer what to do with text.</td></tr>
+<tr><td>PowerShell</td><td>Another tool built into Windows for telling the computer what to do with text. This kit uses it inside.</td></tr>
+<tr><td>Command line (CLI)</td><td>A way of using a program by typing text (commands) instead of using the mouse.</td></tr>
+<tr><td><code>.bat</code> / <code>.cmd</code> file</td><td>A file that, when double-clicked, runs set commands in order.</td></tr>
+<tr><td>Exit code</td><td>The result number a program leaves when it ends. 0 means success.</td></tr>
+<tr><td>UAC</td><td>The permission window that appears when a program asks for administrator rights. This kit does not bring it up.</td></tr>
+<tr><td>Clipboard</td><td>The place where what you copied (<code>Ctrl+C</code>) stays for a moment.</td></tr>
+<tr><td>Allowed list</td><td>The list of rooms that a person has allowed in advance for the kit to handle.</td></tr>
+<tr><td>Gatekeeper (guard)</td><td>A safety device that, right before key input is sent, checks things like "is this the right window" and stops if something is wrong.</td></tr>
+<tr><td>Export</td><td>Saving a chat as a text file with KakaoTalk's official feature.</td></tr>
+<tr><td>Parser</td><td>The part that reads a text file and splits it into "who said what, and when".</td></tr>
+<tr><td>Log (record)</td><td>A record that notes one line each for when something was done. This kit does not keep the chat text.</td></tr>
+<tr><td>JSON</td><td>A tidy text format that computers pass to each other easily. AI uses it to read results.</td></tr>
+<tr><td>Environment variable</td><td>A named setting stored in Windows.</td></tr>
+<tr><td>BOM</td><td>An invisible mark at the very start of a text file. Windows PowerShell needs it to read Korean files correctly.</td></tr>
+<tr><td>Snapshot</td><td>A copy that keeps the content exactly as it was at a moment.</td></tr>
+<tr><td>False alarm</td><td>Wrongly judging that there is a problem when there is none.</td></tr>
+<tr><td>Text reading (OCR)</td><td>A feature that lets the computer read the text in a picture shown on the screen and turn it into text. This kit used it to check the search result when opening a room, and no longer does (only the part remains).</td></tr>
+<tr><td>Display scaling</td><td>A Windows setting that decides by what percentage the text and windows on a monitor are shown larger. The same window has a different pixel size depending on the scaling.</td></tr>
+<tr><td>Pull request (PR)</td><td>A request to upload changes and have them checked before they are merged into the main line. This project does not push to <code>main</code> directly and goes through a PR.</td></tr>
+<tr><td>Compressed file (.zip) / extracting</td><td>A file that bundles several files into one, and taking them out into a folder again.</td></tr>
+<tr><td>Path</td><td>The location of a file or folder written as text. Example: <code>D:\KakaoKit</code></td></tr>
+<tr><td>PATH</td><td>The list of folders Windows looks through to find a command name. Even if the kit folder is not in it, you can run <code>.\kakao.cmd</code> from inside the kit folder.</td></tr>
+<tr><td>Pre-release</td><td>A middle version put on GitHub with a notice that it is not a finished product. Every version of this kit is a pre-release.</td></tr>
+<tr><td>GitHub / repository</td><td>An internet service that keeps code and documents and their change history, and a storage box inside it.</td></tr>
+<tr><td>API</td><td>A counter that a program officially opens so other programs can use its features.</td></tr>
+<tr><td>Option</td><td>Text added after a command, such as <code>--human</code>, that decides how it behaves.</td></tr>
+<tr><td>AI assistant</td><td>An AI program that can write and run commands on a person's behalf.</td></tr>
+<tr><td>Fingerprint (hash)</td><td>A short value made from a text that cannot be turned back into it. It is used to compare whether texts are the same. A short text can be guessed and compared, so it is not a way to guarantee secrecy.</td></tr>
+</tbody></table></div>
+<p><a href="../../../README.en.html#top">Back to top</a></p>
+</main>
+</body>
+</html>

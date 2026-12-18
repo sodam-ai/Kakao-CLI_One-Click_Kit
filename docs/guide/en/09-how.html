@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. How it works (principles)</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="how"></a>
+<h2>9. How it works (principles)</h2>
+<h3>The big picture (an analogy)</h3>
+<p>KakaoTalk is a house without an official front door (API). So this kit places a <strong>robot hand that presses keyboard shortcuts</strong> in place of the user. The robot hand moves only when a strict <strong>gatekeeper (guard)</strong> allows it, and if the gatekeeper is even slightly doubtful, it presses nothing and stops.</p>
+<h3>Three approaches and the choice</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Approach</th><th>Description</th><th>Used?</th></tr></thead>
+<tbody>
+<tr><td>A. Screen automation</td><td>Sends keyboard and mouse input on your behalf.</td><td>✅ Used for sending and opening rooms</td></tr>
+<tr><td>B. Official chat export</td><td>Saves the chat as a text file with KakaoTalk's own feature (<code>Ctrl+S</code>), then reads that file.</td><td>✅ The main way of reading</td></tr>
+<tr><td>C. Decrypting storage / analysing the app</td><td>Unpacks and reads KakaoTalk's internal data.</td><td>❌ Not used (conflicts with the terms)</td></tr>
+</tbody></table></div>
+<h3>How sending a message works (opened by the user's approval on 2026-12-15, not checked on the real app yet)</h3>
+<ol>
+<li>Check the allowed list: only a room whose name matches character for character passes.
+</li>
+<li>Open the room: not by clicking on the list by eye, but only through search. It stops if the main window is not on the chat list screen, if the search is not confirmed to be open, or if the title of the opened window differs from the room name.
+</li>
+<li>Gatekeeper check: whether the window belongs to KakaoTalk, whether the window title is exactly the room name, whether it is in front, whether a person touched the keyboard or mouse, and whether any key is held down (the Hangul/English key and the Hanja key are not counted).
+</li>
+<li>Save the clipboard: safely keeps the text you currently have copied (only when it is text).
+</li>
+<li>Put the text to send on the clipboard and confirm it really went in.
+</li>
+<li>Paste with <code>Ctrl+V</code> and send with <code>Enter</code>.
+</li>
+<li>Put the clipboard back as it was and confirm it was restored.
+</li>
+<li>Leave only time, command, room name and result in the record (log). The message text is not kept.
+</li></ol>
+<p>Why paste instead of typing: Korean text, emoji and long text then do not lose or change characters.</p>
+<h3>How reading chats works (keep with <code>export</code>, read with <code>read</code> and <code>search</code>; <code>export</code> succeeded three times on real KakaoTalk, repeat stability not checked)</h3>
+<ol>
+<li>Open the room and press <code>Ctrl+S</code>. KakaoTalk's "Save as" window appears.
+</li>
+<li>Always paste a new file name and press <code>Enter</code> to save (this prevents the overwrite question that appears when the same name exists).
+</li>
+<li>Read the saved file. The file looks like this: line 1 <code>&lt;room name&gt; 님과 카카오톡 대화</code>, line 2 <code>저장한 날짜 : YYYY-MM-DD HH:MM:SS</code>, the date divider <code>--------------- 2026년 10월 21일 수요일 ---------------</code>, and messages <code>[nickname] [오전 2:59] text</code>.
+</li>
+<li>Keeping: for each room only one latest copy (<code>latest.txt</code>) and the 3 newest snapshots remain, and snapshots older than 30 days are deleted (✅ part, tested with fake files). If the room name on the first line of the file differs from the registered room, nothing is stored and it stops. Reading and searching look only at the latest copy, and AI can read only rooms where AI reading is on. The export part does steps 1-3, and <code>kakao export</code> puts the temporary file, once its room name is confirmed, into the store before it is deleted (the sent-message check uses the same part, and it runs every time something is sent).
+</li></ol>
+<h3>How opening a room works (connected to <code>kakao open</code>)</h3>
+<ol>
+<li>It first checks that the room is on the allowed list. If it is not, it stops without even reading the window list.
+</li>
+<li>If exactly one room window with the same title is already open, it uses that window (it does not close it, because the kit did not open it); if there are two or more, it cannot tell which is which and stops.
+</li>
+<li>It checks that there is exactly one KakaoTalk main window and, by the screen names inside the window (structure), that the screen is now the chat list (or a search screen left by an earlier job). This is a read only and does not depend on display scaling or window size. If not, it stops without typing anything. On a screen it could not confirm, such as the friends tab, it does not open.
+</li>
+<li>It waits until your hands are off the keyboard and mouse. If an earlier job left a search screen open, it first closes it with a single <code>Esc</code> (it stops if that does not close it). Then it searches in this order: open the search (<code>Ctrl+F</code>) -&gt; paste the room name (<code>Ctrl+V</code>). It never clicks a list by eye.
+</li>
+<li>It checks that the search being open can be read from the structure. If it cannot, it does not press <code>Enter</code>.
+</li>
+<li>It presses Enter once to open the first result (no mouse click; confirmed in real KakaoTalk on 2026-11-15) and waits up to 8 seconds for a new window. It counts as success only when the new window's title is word for word the room name.
+</li>
+<li>If any new window with a different title appears, it closes nothing and stops (untitled windows are left out of this count; a window with a different title cannot be confirmed as opened by the kit and may be another chat that a person opened, so close it yourself). It compares the window list again before any key and right before Enter; if a new window with a title appeared in between, or a person touched the computer after Enter, or more than one new window with the same title appeared, it also closes nothing and stops. It closes only a window that it confirmed the kit opened (its title equals the room name), and sends a single close request only to a window that belongs to KakaoTalk and whose title matches exactly. Whether it succeeds or stops, at the end it closes the search in the main window with a single <code>Esc</code> so that the next use is not blocked (it sends it only when the search reads as open, and if it cannot close it, it only leaves a warning).
+</li></ol>
+<p>Opening a room can show a "read" mark to the other person and cannot be undone, so not opening unless it is sure is this part's basic rule. Since 2026-11-15 it uses neither on-screen text reading (OCR) nor fixed pixel positions. Before that, the position of the text depended on the display scaling and the window size (the same window is 588x753 at 150% and 392x502 at 100%), so it stopped without opening whenever they differed from the reference. Now it reads the screen names inside the KakaoTalk window (the chat tab is <code>ChatRoomListView</code>, the list name changes to <code>SearchListCtrl</code> when a search is open, the friends tab is <code>ContactListView</code>), so scaling and window size do not matter. In return, the check "the search result is exactly 1 row" is gone. If another room with a similar name is the first result, that room can be opened and show a "read" mark; in that case it stops because the title differs and sends no message, and it does not close that window because it cannot confirm that the kit opened it (close it yourself). It was checked only on the chat tab at 100% scaling on this PC (once); other scalings, tabs and ordinary rooms were not checked.</p>
+<h3>What the gatekeeper blocks</h3>
+<ul>
+<li>No key other than the 6 allowed keys (<code>Ctrl+S</code>, <code>Ctrl+V</code>, <code>Ctrl+C</code>, <code>Ctrl+F</code>, <code>Enter</code>, <code>Esc</code>) is ever sent.
+</li>
+<li><code>Esc</code> is sent only to the main window (title exactly <code>카카오톡</code>), and only when the search reads as open (user approval, 2026-11-15). In KakaoTalk <code>Esc</code> closes a chat window (a mistake that really happened), so the title is checked on both sides of the code (PowerShell and C#) to keep it from ever reaching a room window, and a test enforces this.
+</li>
+<li>The ≡ menu at the top right of the window is never clicked. Inside it, "Delete all chat content" and "Leave chat room" sit right next to each other.
+</li>
+<li>Before sending, if another app's "open" or choose window (for example the Windows "open with" picker) is in front, a person closes it first. The kit does not close it. When non-interactive (<code>--non-interactive</code>) <code>open</code> or <code>export</code> stops with <code>focus.required</code> (exit code 8) and the front process is <code>OpenWith</code>, one more line of guidance is added to the on-screen text (not in <code>--json</code>). In interactive mode the kit waits for a person to click and, after the time runs out, stops with exit code 2 without this line. <code>send</code> saves the attempt number before the foreground check, so when it stops, the existing <code>send.focusRequired</code> text (check the room yourself) is shown without this line.
+</li>
+<li>"Check" and "input" are bundled into one action, so there is no gap between checking and typing in which the window could change.
+</li>
+<li>If any key is held down right before input, nothing is sent: a Ctrl combination sent while a person holds a key would turn into a wrong shortcut. <strong>Only the Hangul/English key and the Hanja key are exempt.</strong> On some keyboards and input methods those keys are read as held down even with hands off (confirmed on this PC), and blocking them would mean nothing could ever be sent. No other key in the checked range (0x08..0xDF) has an exception.
+</li></ul>
+</main>
+</body>
+</html>

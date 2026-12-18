@@ -1,6 +1,7 @@
 ﻿# README 마크다운(원본)에서 같은 내용의 HTML 을 만든다. md 가 원본이고 html 은 이 도구가 만들기 때문에 두 문서의 내용이 어긋나지 않는다.
+#   대상: 루트의 README.md·README.en.md 와 docs\guide\ko|en\ 아래의 모든 .md(폴더를 훑어 찾음). html 은 같은 폴더의 같은 이름.
 #   만들기:           powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1
-#   최신인지 확인만:   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check   (다르면 종료 코드 1)
+#   최신인지 확인만:   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check   (다르면 종료 코드 1: 최신이 아닌 html, 원본 없는 낡은 html, 한쪽 언어에만 있는 장, 깨진 링크)
 # 지원하는 마크다운(README 가 쓰는 것만): 제목 # ~ ####, 문단, 글머리(-)·번호(1.) 목록과 중첩, 표, ``` 코드 블록, 인용(>), 구분선(---),
 #   **굵게**, `코드`, [글자](주소), 그리고 <details>·<summary>·<a id> 줄(그대로 통과).
 # 지원하지 않는 문법(그림, 이어 쓴 목록 줄, 5단계 제목 등)을 만나면 조용히 틀리게 만들지 않고 오류로 멈춘다.
@@ -34,10 +35,11 @@ function ConvertFrom-InlineMarkdown {
             return ($open + [string]($codes.Count - 1) + $close)
         })
     $work = ConvertTo-HtmlText $work
-    # 같은 폴더의 README 끼리 링크한 것은 html 쪽에서는 .html 로 이어지게 한다.
+    # 이 도구가 html 로 만드는 문서(README 두 개와 docs/guide 의 장 파일 NN-이름.md)로 가는 링크는 html 쪽에서 .html 로 이어지게 한다.
+    # 그 밖의 문서(docs/spike-notes.md, CHANGELOG.md 등)는 html 이 없으므로 그대로 둔다.
     $work = [regex]::Replace($work, '\[([^\]]+)\]\(([^)\s]+)\)', [System.Text.RegularExpressions.MatchEvaluator] {
             param($m)
-            $href = [regex]::Replace($m.Groups[2].Value, '^(README(?:\.en)?)\.md(#.*)?$', '$1.html$2')
+            $href = [regex]::Replace($m.Groups[2].Value, '^((?:\.{1,2}/)*)(README(?:\.en)?|(?:docs/guide/(?:ko|en)/)?\d{2}-[A-Za-z0-9-]+)\.md(#.*)?$', '$1$2.html$3')
             return ('<a href="' + $href + '">' + $m.Groups[1].Value + '</a>')
         })
     $work = [regex]::Replace($work, '\*\*(.+?)\*\*', '<strong>$1</strong>')
@@ -241,7 +243,9 @@ function New-ReadmePage {
     $ErrorActionPreference = 'Stop'
     $body = ConvertFrom-KitMarkdown -Markdown $Markdown
     $h1 = [regex]::Match($Markdown, '(?m)^# (.+?)\s*$')
-    if (-not $h1.Success) { throw '맨 위에 제목 줄(# ...)이 없습니다.' }
+    # 장 파일(docs\guide)은 `## N. 제목` 으로 시작하므로 `# ` 가 없으면 첫 `## ` 줄을 쪽 제목으로 쓴다(둘 다 없으면 오류).
+    if (-not $h1.Success) { $h1 = [regex]::Match($Markdown, '(?m)^## (.+?)\s*$') }
+    if (-not $h1.Success) { throw '맨 위에 제목 줄(# ... 또는 ## ...)이 없습니다.' }
     $title = ConvertTo-HtmlText ($h1.Groups[1].Value -replace '[*`]', '')
     $lines = @(
         '<!doctype html>',
@@ -264,15 +268,150 @@ function New-ReadmePage {
     return (($lines -join "`n") + "`n")
 }
 
+# 도구가 html 로 만드는 문서 목록. 루트의 README 두 개 + docs\guide 아래의 모든 .md(폴더를 훑어 찾는다: 손으로 세지 않는다).
+# docs\guide 의 .md 는 ko 또는 en 폴더 안에만 둘 수 있다(그 밖에 있으면 오류). html 은 같은 폴더의 같은 이름이다.
 function Get-ReadmeTargets {
     param([Parameter(Mandatory)][string]$Root)
-    return @(
-        [pscustomobject]@{ Md = (Join-Path $Root 'README.md'); Html = (Join-Path $Root 'README.html'); Lang = 'ko' },
-        [pscustomobject]@{ Md = (Join-Path $Root 'README.en.md'); Html = (Join-Path $Root 'README.en.html'); Lang = 'en' }
-    )
+    $targets = New-Object 'System.Collections.Generic.List[object]'
+    $targets.Add([pscustomobject]@{ Md = (Join-Path $Root 'README.md'); Html = (Join-Path $Root 'README.html'); Lang = 'ko' })
+    $targets.Add([pscustomobject]@{ Md = (Join-Path $Root 'README.en.md'); Html = (Join-Path $Root 'README.en.html'); Lang = 'en' })
+    $guide = Join-Path $Root 'docs\guide'
+    if (Test-Path -LiteralPath $guide -PathType Container) {
+        $guideFull = [System.IO.Path]::GetFullPath($guide).TrimEnd('\')
+        foreach ($f in @(Get-ChildItem -LiteralPath $guide -Filter '*.md' -File -Recurse | Sort-Object FullName)) {
+            $rel = $f.FullName.Substring($guideFull.Length + 1)
+            $parts = @($rel -split '[\\/]')
+            if (($parts[0] -ne 'ko' -and $parts[0] -ne 'en') -or $parts.Count -ne 2) { throw ('docs\guide 의 문서는 ko\ 또는 en\ 폴더 바로 아래에만 둘 수 있습니다: ' + $f.FullName) }
+            $targets.Add([pscustomobject]@{ Md = $f.FullName; Html = ([System.IO.Path]::ChangeExtension($f.FullName, '.html')); Lang = $parts[0] })
+        }
+    }
+    return @($targets.ToArray())
 }
 
-# 만들기(기본) 또는 확인만(-Check). 최신이 아닌 html 의 개수를 돌려준다(만들기에서는 0).
+# 원본(.md)이 없는 낡은 html(docs\guide 아래)과, 한쪽 언어에만 있는 장 파일을 찾는다. 문제 설명 줄들을 돌려준다(없으면 빈 목록).
+function Get-ReadmeGuideProblems {
+    param([Parameter(Mandatory)][string]$Root)
+    $problems = New-Object 'System.Collections.Generic.List[string]'
+    $guide = Join-Path $Root 'docs\guide'
+    if (-not (Test-Path -LiteralPath $guide -PathType Container)) { return @() }
+    foreach ($h in @(Get-ChildItem -LiteralPath $guide -Filter '*.html' -File -Recurse | Sort-Object FullName)) {
+        if (-not (Test-Path -LiteralPath ([System.IO.Path]::ChangeExtension($h.FullName, '.md')) -PathType Leaf)) { $problems.Add('원본(.md)이 없는 낡은 html: ' + $h.FullName) }
+    }
+    $names = @{ ko = @(); en = @() }
+    foreach ($t in @(Get-ReadmeTargets -Root $Root | Where-Object { $_.Md -like '*\docs\guide\*' })) { $names[$t.Lang] += [System.IO.Path]::GetFileName($t.Md) }
+    foreach ($n in $names.ko) { if ($names.en -cnotcontains $n) { $problems.Add('영문 짝이 없는 장 파일: ko\' + $n) } }
+    foreach ($n in $names.en) { if ($names.ko -cnotcontains $n) { $problems.Add('한글 짝이 없는 장 파일: en\' + $n) } }
+    return @($problems.ToArray())
+}
+
+# GitHub 이 제목에서 만드는 앵커(소문자, 공백은 -, 글자·숫자·-·_ 만 남김). 같은 제목이 또 나오면 -1, -2 가 붙는다(Get-ReadmeAnchors 가 처리).
+function ConvertTo-HeadingSlug {
+    param([AllowEmptyString()][string]$Heading)
+    $t = [regex]::Replace($Heading, '\[([^\]]*)\]\([^)]*\)', '$1')
+    $t = $t.Replace('`', '').Replace('**', '').ToLowerInvariant()
+    $t = [regex]::Replace($t, '[^\p{L}\p{N}\p{M}\s_-]', '')
+    return $t.Replace(' ', '-')
+}
+
+# 문서 글 하나의 앵커 목록(순서대로, 같은 것이 두 번 있으면 두 번). html: <a id="..."></a>.
+# md: 한 줄이 <a id="..."></a> 만으로 이루어진 줄(한 줄에 여러 개 가능) + 제목 앵커(코드 블록 안은 뺌). 제목 앵커는 GitHub 방식(같은 제목이 또 나오면 -1, -2).
+function Get-ReadmeAnchorsFromText {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text, [switch]$Html)
+    $found = New-Object 'System.Collections.Generic.List[string]'
+    if ($Html) {
+        foreach ($m in [regex]::Matches($Text, '<a id="([^"]+)"></a>')) { $found.Add($m.Groups[1].Value) }
+        return @($found.ToArray())
+    }
+    $plain = [regex]::Replace($Text, '(?ms)^```.*?^```[ \t]*$', '')
+    foreach ($line in ($plain -split "`n")) {
+        if ($line -match '^(?:<a id="[^"]+"></a>)+[ \t\r]*$') {
+            foreach ($m in [regex]::Matches($line, '<a id="([^"]+)"></a>')) { $found.Add($m.Groups[1].Value) }
+        }
+    }
+    $seen = @{}
+    foreach ($m in [regex]::Matches($plain, '(?m)^#{1,6} (.+?)\s*$')) {
+        $slug = ConvertTo-HeadingSlug $m.Groups[1].Value
+        if ($seen.ContainsKey($slug)) { $seen[$slug]++; $found.Add($slug + '-' + $seen[$slug]) }
+        else { $seen[$slug] = 0; $found.Add($slug) }
+    }
+    return @($found.ToArray())
+}
+
+# 문서 파일 하나의 앵커 목록(위 함수의 파일판).
+function Get-ReadmeAnchors {
+    param([Parameter(Mandatory)][string]$Path)
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $text = [System.IO.File]::ReadAllText($Path, $utf8)
+    return @(Get-ReadmeAnchorsFromText -Text $text -Html:$Path.EndsWith('.html'))
+}
+
+# 한 파일 안에서 같은 앵커가 두 번 이상 나오는 것(명시 id 끼리, 명시 id 와 제목 앵커, html 의 id 끼리 모두). 앵커가 둘이면 어느 쪽으로 갈지 정해지지 않는다.
+function Get-ReadmeDuplicateAnchors {
+    param([Parameter(Mandatory)][string]$Path)
+    return @(Get-ReadmeAnchors -Path $Path | Group-Object -CaseSensitive | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+}
+
+# 링크 하나를 "실제 파일 위치"로 푼다. 웹 주소(https: 등)는 External. 저장소 밖으로 나가면 Inside=$false.
+function Resolve-ReadmeLink {
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Dest)
+    $r = [pscustomobject]@{ External = $false; Inside = $true; Rel = ''; Full = ''; Fragment = ''; Exists = $false }
+    if ($Dest -match '^[A-Za-z][A-Za-z0-9+.-]*:') { $r.External = $true; return $r }
+    $path = $Dest
+    $i = $Dest.IndexOf('#')
+    if ($i -ge 0) { $path = $Dest.Substring(0, $i); $r.Fragment = $Dest.Substring($i + 1) }
+    if ($path -eq '') { $full = $Source }
+    else { $full = [System.IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $Source) $path.Replace('/', '\'))) }
+    $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $r.Full = $full
+    if ($full.StartsWith($rootFull + '\', [System.StringComparison]::OrdinalIgnoreCase)) { $r.Rel = $full.Substring($rootFull.Length + 1).Replace('\', '/') }
+    else { $r.Inside = $false }
+    $r.Exists = (Test-Path -LiteralPath $full -PathType Leaf)
+    return $r
+}
+
+# 문서 파일 하나가 가진 링크 주소들(md: 코드 블록·코드 조각 밖의 ](주소), html: href).
+function Get-ReadmeLinkTargets {
+    param([Parameter(Mandatory)][string]$Path)
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $text = [System.IO.File]::ReadAllText($Path, $utf8)
+    if ($Path.EndsWith('.html')) { return @([regex]::Matches($text, 'href="([^"]*)"') | ForEach-Object { $_.Groups[1].Value }) }
+    $plain = [regex]::Replace($text, '(?ms)^```.*?^```[ \t]*$', '')
+    $plain = [regex]::Replace($plain, '`[^`]*`', '')
+    return @([regex]::Matches($plain, '\]\(([^)\s]+)\)') | ForEach-Object { $_.Groups[1].Value })
+}
+
+# 깨진 링크 점검(md 와 html 모두). 파일이 있는지, #앵커가 대상 파일에 실제로 있는지, html 은 .html 로 이어지는지를 본다.
+# 글자가 아니라 "파일 위치를 풀어서" 비교한다. 문제 설명 줄들을 돌려준다(없으면 빈 목록).
+function Get-ReadmeLinkProblems {
+    param([Parameter(Mandatory)][string]$Root)
+    $problems = New-Object 'System.Collections.Generic.List[string]'
+    $cache = @{}
+    $built = @{}
+    $rootLen = [System.IO.Path]::GetFullPath($Root).TrimEnd('\').Length + 1
+    foreach ($t in (Get-ReadmeTargets -Root $Root)) { $built[[System.IO.Path]::GetFullPath($t.Md).ToLowerInvariant()] = $true }
+    foreach ($t in (Get-ReadmeTargets -Root $Root)) {
+        foreach ($file in @($t.Md, $t.Html)) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            $isHtml = $file.EndsWith('.html')
+            $label = [System.IO.Path]::GetFullPath($file).Substring($rootLen)
+            foreach ($dest in @(Get-ReadmeLinkTargets -Path $file)) {
+                $r = Resolve-ReadmeLink -Root $Root -Source $file -Dest $dest
+                if ($r.External) { continue }
+                if (-not $r.Inside) { $problems.Add($label + ' -> ' + $dest + ' (저장소 밖으로 나감)'); continue }
+                if (-not $r.Exists) { $problems.Add($label + ' -> ' + $dest + ' (대상 파일 없음)'); continue }
+                if ($isHtml -and $built.ContainsKey($r.Full.ToLowerInvariant())) { $problems.Add($label + ' -> ' + $dest + ' (html 이 .md 로 이어짐)'); continue }
+                if ($r.Fragment -ne '') {
+                    if (-not ($r.Full.EndsWith('.md') -or $r.Full.EndsWith('.html'))) { $problems.Add($label + ' -> ' + $dest + ' (앵커를 가질 수 없는 파일)'); continue }
+                    if (-not $cache.ContainsKey($r.Full)) { $cache[$r.Full] = @(Get-ReadmeAnchors -Path $r.Full) }
+                    if ($cache[$r.Full] -cnotcontains $r.Fragment) { $problems.Add($label + ' -> ' + $dest + ' (대상 파일에 그 앵커 없음)') }
+                }
+            }
+        }
+    }
+    return @($problems.ToArray())
+}
+
+# 만들기(기본) 또는 확인만(-Check). 최신이 아닌 html·낡은 html·짝 없는 장·깨진 링크의 개수를 돌려준다(만들기에서도 문제가 있으면 센다).
 function Invoke-ReadmeBuild {
     param([Parameter(Mandatory)][string]$Root, [switch]$Check)
     $ErrorActionPreference = 'Stop'
@@ -290,6 +429,14 @@ function Invoke-ReadmeBuild {
         else {
             [System.IO.File]::WriteAllText($t.Html, $html, $utf8)
             Write-Host ('만들었습니다: ' + $t.Html)
+        }
+    }
+    foreach ($p in @(Get-ReadmeGuideProblems -Root $Root)) { Write-Host ('문제: ' + $p); $stale++ }
+    foreach ($p in @(Get-ReadmeLinkProblems -Root $Root)) { Write-Host ('깨진 링크: ' + $p); $stale++ }
+    foreach ($t in (Get-ReadmeTargets -Root $Root)) {
+        foreach ($file in @($t.Md, $t.Html)) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            foreach ($a in @(Get-ReadmeDuplicateAnchors -Path $file)) { Write-Host ('중복 앵커: ' + $file + ' #' + $a); $stale++ }
         }
     }
     return $stale

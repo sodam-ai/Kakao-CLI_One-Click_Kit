@@ -1,0 +1,438 @@
+{
+    "baseCommit":  "d4affdf",
+    "note":  "기준 커밋(d4affdf)의 README.md·README.en.md 를 장별로 자른 기준표. 장 본문 = 그 장의 \u003ca id\u003e 줄부터 다음 장의 \u003ca id\u003e 줄 앞까지(코드 블록 안은 경계로 보지 않음). sha256 은 줄을 LF 로 이어 붙인 UTF-8 글자(끝 줄바꿈 없음)의 값. location=root 인 장(5장 빠른 시작)은 루트 README 에 그대로 남는다. 나머지는 docs/guide/\u003cko|en\u003e/\u003cfileName\u003e 으로 옮기고 루트에는 같은 id 의 안내 앵커와 링크 한 줄을 둔다. 17장은 verbatim: 정규화 없이 원문과 sha256 이 같아야 한다.",
+    "rootHead":  {
+                     "en":  {
+                                "startLine":  1,
+                                "endLine":  61,
+                                "lineCount":  61,
+                                "sha256":  "82008e12feabd7a3971cb4f6e2e2ff3f5128e073291ec710e9864fae93de5be5"
+                            },
+                     "ko":  {
+                                "startLine":  1,
+                                "endLine":  61,
+                                "lineCount":  61,
+                                "sha256":  "1345a31b478eb570d177a7f0bd4307becdddb3ae5ff47d0e0b1ef7d9ca9d6701"
+                            }
+                 },
+    "chapters":  [
+                     {
+                         "n":  1,
+                         "slug":  "about",
+                         "anchor":  "about",
+                         "location":  "docs/guide",
+                         "fileName":  "01-about.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "1. 이 프로젝트는 무엇인가요?",
+                                    "startLine":  62,
+                                    "endLine":  102,
+                                    "lineCount":  41,
+                                    "sha256":  "1582b64dedc86612b6c4a99b997d77137b13b1a4cedf2daaeb9a7b3e1e705c56"
+                                },
+                         "en":  {
+                                    "title":  "1. What is this project?",
+                                    "startLine":  62,
+                                    "endLine":  102,
+                                    "lineCount":  41,
+                                    "sha256":  "15e909f8924463b81d52175064132f5fb99c9c0615c61ebbb080fa549127f849"
+                                }
+                     },
+                     {
+                         "n":  2,
+                         "slug":  "status",
+                         "anchor":  "status",
+                         "location":  "docs/guide",
+                         "fileName":  "02-status.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "2. 현재 상태: 되는 것과 아직 안 되는 것",
+                                    "startLine":  103,
+                                    "endLine":  154,
+                                    "lineCount":  52,
+                                    "sha256":  "c0070ae446232a3740730a8b3f4172366e34a306c658e80e7cc2fc6edde77f11"
+                                },
+                         "en":  {
+                                    "title":  "2. Current status: what works and what does not yet",
+                                    "startLine":  103,
+                                    "endLine":  154,
+                                    "lineCount":  52,
+                                    "sha256":  "5c5c80507cbb60f3d1415d6ad4ae7d39e09c4c064776b3cb4bed7a8daa15177b"
+                                }
+                     },
+                     {
+                         "n":  3,
+                         "slug":  "prereq",
+                         "anchor":  "prereq",
+                         "location":  "docs/guide",
+                         "fileName":  "03-prereq.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "3. 사전 준비물과 필요한 프로그램",
+                                    "startLine":  155,
+                                    "endLine":  183,
+                                    "lineCount":  29,
+                                    "sha256":  "b753d18e09a17017987ef7fa7aeb1848e675de5f93c1d26db17cdf70a5723952"
+                                },
+                         "en":  {
+                                    "title":  "3. Prerequisites and required programs",
+                                    "startLine":  155,
+                                    "endLine":  183,
+                                    "lineCount":  29,
+                                    "sha256":  "20c87b3d56c867f32437fb40681f04e524ba1e9f7d7f42ca5bffef0d9ccbd135"
+                                }
+                     },
+                     {
+                         "n":  4,
+                         "slug":  "download",
+                         "anchor":  "download",
+                         "location":  "docs/guide",
+                         "fileName":  "04-download.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "4. 다운로드와 설치 방법",
+                                    "startLine":  184,
+                                    "endLine":  212,
+                                    "lineCount":  29,
+                                    "sha256":  "9c87e1b85c501b70a9de22312714ebe62bbb811e978727814ec73b58d8aa64bd"
+                                },
+                         "en":  {
+                                    "title":  "4. Download and installation",
+                                    "startLine":  184,
+                                    "endLine":  212,
+                                    "lineCount":  29,
+                                    "sha256":  "f948b4d97bada35fab5e0d0a584b7c0e9ed3d0971cf1f908d33c5724533d6c55"
+                                }
+                     },
+                     {
+                         "n":  5,
+                         "slug":  "quickstart",
+                         "anchor":  "quickstart",
+                         "location":  "root",
+                         "fileName":  null,
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "5. 빠른 시작 (5분)",
+                                    "startLine":  213,
+                                    "endLine":  324,
+                                    "lineCount":  112,
+                                    "sha256":  "8cc4528fd5461ed7708f2f08800ebde14cae0f03ae70a1b3ea224ee46a2b5881"
+                                },
+                         "en":  {
+                                    "title":  "5. Quick start (5 minutes)",
+                                    "startLine":  213,
+                                    "endLine":  324,
+                                    "lineCount":  112,
+                                    "sha256":  "0b8b5bf6a0f5b7c2e9006ec4659f9a81a636173316de57436113c584e41a5899"
+                                }
+                     },
+                     {
+                         "n":  6,
+                         "slug":  "run",
+                         "anchor":  "run",
+                         "location":  "docs/guide",
+                         "fileName":  "06-run.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "6. 실행 방법",
+                                    "startLine":  325,
+                                    "endLine":  397,
+                                    "lineCount":  73,
+                                    "sha256":  "b8ea2bb9cafa442a8ca60eb311c322ec252f5af6cc6bf48fc9f1b07c409542b8"
+                                },
+                         "en":  {
+                                    "title":  "6. How to run",
+                                    "startLine":  325,
+                                    "endLine":  397,
+                                    "lineCount":  73,
+                                    "sha256":  "fcac592b0a773204c76a410e82ec2704552dbec52a79b8b4a3986f8c65e3722a"
+                                }
+                     },
+                     {
+                         "n":  7,
+                         "slug":  "usage",
+                         "anchor":  "usage",
+                         "location":  "docs/guide",
+                         "fileName":  "07-usage.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "7. 사용 방법",
+                                    "startLine":  398,
+                                    "endLine":  840,
+                                    "lineCount":  443,
+                                    "sha256":  "0a8ef3d6308b3f4188da1d99a7bdd92d580ac5c4636fc7b76dbfdec939ecf698"
+                                },
+                         "en":  {
+                                    "title":  "7. How to use",
+                                    "startLine":  398,
+                                    "endLine":  840,
+                                    "lineCount":  443,
+                                    "sha256":  "3c2a43b4f0ff4af4443560eddf36e226891ea774c11cf33776b4bbdf0d59b59b"
+                                }
+                     },
+                     {
+                         "n":  8,
+                         "slug":  "commands",
+                         "anchor":  "commands",
+                         "location":  "docs/guide",
+                         "fileName":  "08-commands.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "8. 명령어 모음",
+                                    "startLine":  841,
+                                    "endLine":  919,
+                                    "lineCount":  79,
+                                    "sha256":  "e90d426aea4ad84e3c8603d44118904fc877f2752b240ee25bb2107b3986135d"
+                                },
+                         "en":  {
+                                    "title":  "8. Command reference",
+                                    "startLine":  841,
+                                    "endLine":  919,
+                                    "lineCount":  79,
+                                    "sha256":  "f21dbb33279f40f13a9ca34dd02aaa56f229cc2f76d7c08bc3ab8577d53edc8d"
+                                }
+                     },
+                     {
+                         "n":  9,
+                         "slug":  "how",
+                         "anchor":  "how",
+                         "location":  "docs/guide",
+                         "fileName":  "09-how.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "9. 작동 방법 (원리)",
+                                    "startLine":  920,
+                                    "endLine":  975,
+                                    "lineCount":  56,
+                                    "sha256":  "1a0eeaf9fa18d121c82b8e8c01a114767c54ddb003d66874f41b2ccd23f0852d"
+                                },
+                         "en":  {
+                                    "title":  "9. How it works (principles)",
+                                    "startLine":  920,
+                                    "endLine":  975,
+                                    "lineCount":  56,
+                                    "sha256":  "6a6c6d141ea1b463f3594fea1492c194efbfc1ff652195de381dd64f1317845b"
+                                }
+                     },
+                     {
+                         "n":  10,
+                         "slug":  "workflow",
+                         "anchor":  "workflow",
+                         "location":  "docs/guide",
+                         "fileName":  "10-workflow.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "10. 워크플로우 (작업 흐름)",
+                                    "startLine":  976,
+                                    "endLine":  1062,
+                                    "lineCount":  87,
+                                    "sha256":  "64c55441b3725d10079ccc733fc9eb0935c88cc22024592b450a186ca007405d"
+                                },
+                         "en":  {
+                                    "title":  "10. Workflows",
+                                    "startLine":  976,
+                                    "endLine":  1062,
+                                    "lineCount":  87,
+                                    "sha256":  "8792ccd1abb0d117aa615ca71bbe23e0c85c45c58fe98f6cd043e40ddf07cc71"
+                                }
+                     },
+                     {
+                         "n":  11,
+                         "slug":  "architecture",
+                         "anchor":  "architecture",
+                         "location":  "docs/guide",
+                         "fileName":  "11-architecture.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "11. 아키텍처 (구조)",
+                                    "startLine":  1063,
+                                    "endLine":  1130,
+                                    "lineCount":  68,
+                                    "sha256":  "860585c41c7722f8b96b85fdd999b0e3c870d6c5da601777f521ee86f2be8c6f"
+                                },
+                         "en":  {
+                                    "title":  "11. Architecture",
+                                    "startLine":  1063,
+                                    "endLine":  1130,
+                                    "lineCount":  68,
+                                    "sha256":  "8fe9cdd75675f7f68384cac269d7fe47872cfa19b90bef724d50fe2d6d54dd59"
+                                }
+                     },
+                     {
+                         "n":  12,
+                         "slug":  "security",
+                         "anchor":  "security",
+                         "location":  "docs/guide",
+                         "fileName":  "12-security.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "12. 보안과 데이터 흐름",
+                                    "startLine":  1131,
+                                    "endLine":  1202,
+                                    "lineCount":  72,
+                                    "sha256":  "a9b30c52262433d5b25c2e5c808a4e905c4ce237c4bd7776489933ce141c898f"
+                                },
+                         "en":  {
+                                    "title":  "12. Security and data flow",
+                                    "startLine":  1131,
+                                    "endLine":  1202,
+                                    "lineCount":  72,
+                                    "sha256":  "0db0744240cdf2fd63cbe5f329e2ac72b57981f328db73df1aeb838e68dcd916"
+                                }
+                     },
+                     {
+                         "n":  13,
+                         "slug":  "files",
+                         "anchor":  "files",
+                         "location":  "docs/guide",
+                         "fileName":  "13-files.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "13. 파일과 문서 위치",
+                                    "startLine":  1203,
+                                    "endLine":  1273,
+                                    "lineCount":  71,
+                                    "sha256":  "d41ea0f51d9c154b744256fa639294091085ea80101c403ceeff5572311f9948"
+                                },
+                         "en":  {
+                                    "title":  "13. Where files and documents are",
+                                    "startLine":  1203,
+                                    "endLine":  1273,
+                                    "lineCount":  71,
+                                    "sha256":  "7f180cca10da4581c7ad47f83e8af6ad7abe388ae44335ef8f57d330f8e85c76"
+                                }
+                     },
+                     {
+                         "n":  14,
+                         "slug":  "changelog",
+                         "anchor":  "changelog",
+                         "location":  "docs/guide",
+                         "fileName":  "14-changelog.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "14. 업데이트 내용 요약 (펼쳐 보기)",
+                                    "startLine":  1274,
+                                    "endLine":  1776,
+                                    "lineCount":  503,
+                                    "sha256":  "5b7da4dd142e88bfe03ff42ccf5b0188d06babd6690be47c690d55dbb32dcb18"
+                                },
+                         "en":  {
+                                    "title":  "14. Update summary (click to expand)",
+                                    "startLine":  1274,
+                                    "endLine":  1776,
+                                    "lineCount":  503,
+                                    "sha256":  "8fcbe4e7a54b40e250989ff41392b418b86bcbdbc0485472b394af68ea67eafc"
+                                }
+                     },
+                     {
+                         "n":  15,
+                         "slug":  "troubleshooting",
+                         "anchor":  "troubleshooting",
+                         "location":  "docs/guide",
+                         "fileName":  "15-troubleshooting.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "15. 문제·오류 대처 방법",
+                                    "startLine":  1777,
+                                    "endLine":  1988,
+                                    "lineCount":  212,
+                                    "sha256":  "08db9cd4a63e1d936d7f31bdf2931f98c53a5b6660da9c0f42960547c2592aca"
+                                },
+                         "en":  {
+                                    "title":  "15. Troubleshooting",
+                                    "startLine":  1777,
+                                    "endLine":  1988,
+                                    "lineCount":  212,
+                                    "sha256":  "6409954891158fd4446538d9b519224bab8156d537d5f9e3abd09b755b077ba4"
+                                }
+                     },
+                     {
+                         "n":  16,
+                         "slug":  "faq",
+                         "anchor":  "faq",
+                         "location":  "docs/guide",
+                         "fileName":  "16-faq.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "16. 자주 묻는 질문 (FAQ)",
+                                    "startLine":  1989,
+                                    "endLine":  2099,
+                                    "lineCount":  111,
+                                    "sha256":  "384053a67f2223fe0de9f926bd0739a0f5cc564019effa0cd59bec75ce7b0462"
+                                },
+                         "en":  {
+                                    "title":  "16. Frequently asked questions (FAQ)",
+                                    "startLine":  1989,
+                                    "endLine":  2099,
+                                    "lineCount":  111,
+                                    "sha256":  "291725330767cb2f9f6c8b70e2465cf08d338314aa9b7268d3d0d72f6e6caee9"
+                                }
+                     },
+                     {
+                         "n":  17,
+                         "slug":  "legal",
+                         "anchor":  "legal",
+                         "location":  "docs/guide",
+                         "fileName":  "17-legal.md",
+                         "verbatim":  true,
+                         "ko":  {
+                                    "title":  "17. 법률·저작권·라이선스·상업적 이용",
+                                    "startLine":  2100,
+                                    "endLine":  2199,
+                                    "lineCount":  100,
+                                    "sha256":  "a486377e87ea316e1c5405dd3b2799945745b747358a1a2b36577aa99b6cc2ca"
+                                },
+                         "en":  {
+                                    "title":  "17. Legal, copyright, license and commercial use",
+                                    "startLine":  2100,
+                                    "endLine":  2199,
+                                    "lineCount":  100,
+                                    "sha256":  "6fcadbc71e7687429535319b433d6889f6a9fa980fc19c3e62605f04f5f11a78"
+                                }
+                     },
+                     {
+                         "n":  18,
+                         "slug":  "dev",
+                         "anchor":  "dev",
+                         "location":  "docs/guide",
+                         "fileName":  "18-dev.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "18. 개발자용: 시험과 문서 만들기",
+                                    "startLine":  2200,
+                                    "endLine":  2316,
+                                    "lineCount":  117,
+                                    "sha256":  "25c08e439ab221c837560b11c25ea75f10998eb219d715a19920e153ea1565e9"
+                                },
+                         "en":  {
+                                    "title":  "18. For developers: tests and building this document",
+                                    "startLine":  2200,
+                                    "endLine":  2316,
+                                    "lineCount":  117,
+                                    "sha256":  "4a5ca1a942234ff47428957736a9921898d960a49b22bb17e295aaf8f024db5c"
+                                }
+                     },
+                     {
+                         "n":  19,
+                         "slug":  "glossary",
+                         "anchor":  "glossary",
+                         "location":  "docs/guide",
+                         "fileName":  "19-glossary.md",
+                         "verbatim":  false,
+                         "ko":  {
+                                    "title":  "19. 용어 풀이",
+                                    "startLine":  2317,
+                                    "endLine":  2352,
+                                    "lineCount":  36,
+                                    "sha256":  "55ebd5fc37d8db205d406db415f5d3faaa29601aa2a19247d8cbdeebe2520858"
+                                },
+                         "en":  {
+                                    "title":  "19. Glossary",
+                                    "startLine":  2317,
+                                    "endLine":  2352,
+                                    "lineCount":  36,
+                                    "sha256":  "5e42253b2c9a57eca44ede49f88ab68a43cf026c85bc99750ebe6afc1092bd6a"
+                                }
+                     }
+                 ]
+}

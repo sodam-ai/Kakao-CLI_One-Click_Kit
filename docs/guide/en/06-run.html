@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. How to run</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="run"></a>
+<h2>6. How to run</h2>
+<h3>Method 1. Command Prompt (cmd)</h3>
+<ol>
+<li>Open the kit folder in File Explorer.
+</li>
+<li>Click the address bar at the top, type <code>cmd</code> and press Enter.
+</li>
+<li>In the black window type <code>.\kakao.cmd version</code> and press Enter.
+</li></ol>
+<h3>Method 2. PowerShell or Windows Terminal</h3>
+<p>In the same folder type <code>.\kakao.cmd version</code>. In PowerShell the leading <code>.\</code> is required.</p>
+<h3>Double-click <code>시작.bat</code> to check the version and open the menu</h3>
+<p><code>시작.bat</code> runs <code>kakao.cmd menu</code> if <code>kakao.cmd version</code> succeeds. On first use, close the <code>시작.bat</code> window and run <code>.\kakao.cmd consent --human</code> yourself in a newly opened PowerShell, then read the notice before deciding whether to agree. After consenting, reopen <code>시작.bat</code> to see the menu.</p>
+<p>After the final keypress, <code>시작.bat</code> returns the version check’s exit code if that check failed, including negative values. Otherwise it returns the menu’s exit code. Missing consent returns 5. Damaged settings or a missing <code>kakao.cmd</code> return 3.</p>
+<h3>Why <code>.\kakao.cmd</code> and not <code>kakao</code>?</h3>
+<p>Windows has a security setting (the environment variable <code>NoDefaultCurrentDirectoryInExePath</code>) that stops it from finding programs in the current folder by name alone. On this PC its value is 1, so typing only <code>kakao version</code> gave a "not recognized" error. PowerShell always requires <code>.\</code> regardless of the setting. So it is safe to use <strong><code>.\kakao.cmd</code>, which works in every environment.</strong></p>
+<h3>Running from another folder</h3>
+<p>Using the full path works from any folder. Example: <code>D:\KakaoKit\kakao.cmd version</code>. If the path contains spaces, wrap it in quotation marks.</p>
+<p>With global registration (the "Global registration" paragraph in Chapter 7), you can type just <code>kakao version</code> in any newly opened command window, from any folder. A person registers it by double-clicking <code>설치.bat</code> (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with <code>되돌리기.bat</code>.</p>
+<h3>Environment variables (settings)</h3>
+<p>An environment variable is a named setting stored in Windows. <strong>The kit itself reads only two, <code>KAKAO_KIT_HOME</code> and <code>KAKAO_NON_INTERACTIVE</code></strong>, and all of them are optional. There is no feature that takes secret values such as passwords or tokens from environment variables or files.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Name</th><th>Who sets it</th><th>Meaning</th><th>Default</th></tr></thead>
+<tbody>
+<tr><td><code>KAKAO_KIT_HOME</code></td><td>User (optional)</td><td>Moves the kit's data folder (settings, records, exports) to this folder. Originally meant for automated tests; also used on a newly installed PC whose default path cannot export chats (see right below).</td><td>None → <code>%LOCALAPPDATA%\KakaoKit</code></td></tr>
+<tr><td><code>KAKAO_NON_INTERACTIVE</code></td><td>User or AI tool (optional)</td><td>When the text is exactly <code>1</code>, <code>open</code>, <code>export</code> and <code>send</code> behave as if <code>--non-interactive</code> was added. Other values are ignored.</td><td>None → interactive (waits up to 120 seconds for a click)</td></tr>
+<tr><td><code>KAKAO_E2E</code></td><td>Developer (optional)</td><td>A name reserved for running tests that operate the real KakaoTalk when set to <code>1</code>. The test helper <code>Test-E2EEnabled</code> (<code>tests\_Load.ps1</code>) reads this variable and turns on only when the text is exactly <code>1</code>. No test uses that helper yet; it is planned to be used from step 7 (⏳).</td><td>None → not run</td></tr>
+<tr><td><code>NoDefaultCurrentDirectoryInExePath</code></td><td>Windows security setting</td><td>When <code>1</code>, programs in the current folder are not found by name alone. The kit does not change it and you do not need to.</td><td>Differs per PC (1 on this PC)</td></tr>
+<tr><td><code>LOCALAPPDATA</code></td><td>Windows</td><td>The base location of the user data folder.</td><td>Decided by Windows</td></tr>
+</tbody></table></div>
+<p>To change <code>KAKAO_KIT_HOME</code>, type <code>set KAKAO_KIT_HOME=D:\KitData</code> in cmd or <code>$env:KAKAO_KIT_HOME = 'D:\KitData'</code> in PowerShell, then run the kit in the same window. It applies only to that window and disappears when you close it.</p>
+<p><strong>A newly installed PC whose Windows user folder name is Korean.</strong> Chat export (<code>export</code>) types a path into the save dialog, so the data folder path must use only English letters, digits and symbols. The default location is inside your user folder, so a Korean user name blocks it. Check first with <code>.\kakao.cmd home check</code> (it only reads and needs no consent).</p>
+<ul>
+<li><strong>Only while there is no kit data at all:</strong> <strong>before</strong> opening <code>설치.bat</code> or using any other command, a person creates the Windows user environment variable (a named setting Windows remembers for your account) <code>KAKAO_KIT_HOME</code> pointing to an English local folder (for example <code>C:\KakaoKitData</code>). Search the Start menu for "Edit environment variables for your account" and choose "New". Then open a <strong>new command window</strong> and run <code>home check</code> again. The kit never creates this value for you.
+</li>
+<li><strong>If data already exists, do not set it.</strong> The data folder would become a new empty one, so consent, allowed rooms and the duplicate-send record would no longer be seen and the same message could go out again. There is no feature to move the data yet. In that case chat export stays blocked.
+</li>
+<li><code>설치.bat</code> first asks for consent and creates the settings file, so if you do it in the other order, <code>home check</code> reports that data exists.
+</li></ul>
+<h3>What happens inside when you run it</h3>
+<ol>
+<li><code>kakao.cmd</code> switches that window's character table to UTF-8 (65001). This is so Korean text does not get corrupted, and it applies only to that window.
+</li>
+<li>It runs <code>powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 &lt;what you typed&gt;</code>. <code>-NoProfile</code> means personal settings files are not read, and <code>-ExecutionPolicy Bypass</code> means scripts are allowed <strong>for this run only.</strong> The computer's security settings are not changed.
+</li>
+<li>The router (<code>src\kakao.ps1</code>) looks at the first word, runs the command, prints Korean messages and returns an exit code.
+</li></ol>
+<h3>Exit codes (result numbers)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Number</th><th>Meaning</th><th>When does it appear?</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Success</td><td>Most normal runs, including <code>kakao</code> alone, <code>help</code>, <code>--help</code>, <code>-h</code> and <code>--version</code>. After sending is opened, "confirmed" and a preview are also 0.</td></tr>
+<tr><td>1</td><td>Wrong usage</td><td>An unknown command (similar commands are suggested), a command or sub-command that help does not know, an unknown sub-command or option next to <code>--help</code> or <code>-h</code>, a wrong or missing option or value (judged before the consent check, so <code>menu --bogus</code> before consent is 1, not 5), or a person cancelled by typing the confirmation word wrongly. Up to 1.3.0 this code also covered "before consent", "a room that is not allowed" and "work only a person may do"; since 1.4.0 those are split into 5, 6 and 7 below.</td></tr>
+<tr><td>2</td><td>Stopped by a safety device</td><td>For example, in <code>open</code>, when the screen or window title differs or a person touched the keyboard or mouse. After sending is opened, the result "unknown" is also 2. It is also 2 when an AI <code>send</code> stops because the same room still has a send whose outcome is not confirmed, or when the state changes while <code>send resolve</code> is running.</td></tr>
+<tr><td>3</td><td>Environment problem</td><td>No kept export, the KakaoTalk main window not found, a damaged or busy settings file. In code where the send approval value is switched off, <code>send</code> would also stop with 3, but the product is approved now, so this case does not appear.</td></tr>
+<tr><td>4</td><td>Sending locked because the KakaoTalk version is not verified</td><td>The <code>send</code> command stops with it on a KakaoTalk version that has not been tried (since the approval lock was released on 2026-12-15, the command now reaches this check). KakaoTalk 26.11.0.5380 on this PC has been on the list since 2026-12-17, so it is not affected (26.9.0.5337 and 26.10.0.5364 are also on the list; another version such as 26.9.1.5339 is affected).</td></tr>
+<tr><td>5</td><td>Consent needed</td><td><code>open</code>, <code>export</code>, <code>send</code>, <code>read</code>, <code>search</code>, <code>menu</code> or <code>rooms add/remove/set</code> was called before a person consented with <code>kakao consent --human</code>. Nothing is written for it: not one log line, no <code>logs</code> folder and no list of created things (<code>manifest.json</code>).</td></tr>
+<tr><td>6</td><td>No permission</td><td>Consent exists, but the room is not on the allowed list, or the room's read, send or export permission or the send mode does not allow it (permission per room).</td></tr>
+<tr><td>7</td><td>Only a person may do this</td><td>Work that needs <code>--human</code> (a person at the keyboard) — <code>consent</code>, <code>rooms add/remove/set</code>, <code>path add/remove</code>, <code>uninstall --human</code>, <code>send resolve</code> — was called without <code>--human</code>, with input or output redirected, or with <code>--json</code> appended. Opening the number menu without a person at the keyboard is also 7.</td></tr>
+<tr><td>8</td><td>KakaoTalk is not the front window in non-interactive mode</td><td><code>open</code>, <code>export</code> or <code>send</code> was called with <code>--non-interactive</code> (or the environment variable <code>KAKAO_NON_INTERACTIVE=1</code>), the kit tried to raise the window (up to 3 times; in non-interactive mode, after a 0.45 s pause, up to 2 more times) without success, and KakaoTalk was still not in front in the waiting step. It stops at once without waiting for a click (a failed check after <code>Enter</code> in <code>send</code> gives 2, not 8). For <code>open</code> and <code>export</code>, click the window once and run the same command again (<code>retry</code> is <code>same</code>). <code>send</code> had already saved the attempt number, so it is not retried (<code>never</code>) and a person checks in KakaoTalk.</td></tr>
+</tbody></table></div>
+<p><strong>Which number wins?</strong> When an input matches several rows, the first of this order wins: (1) the command is shaped wrongly (1) → (2) a person-only task with <code>--json</code> (7, before the consent check; no logs, no folders; but for <code>path</code>, <code>uninstall</code> and <code>consent</code> a wrong option or an extra value comes first and gives 1) → (3) no consent (5; zero log lines, no <code>logs</code> folder, no <code>manifest.json</code>) → (4) the room or mode does not allow it (6) → (5) the other safety devices (2, 3, 4, 8). The numbers let an AI choose its next step from <code>$LASTEXITCODE</code> alone: 5 needs a person's consent and 7 needs a person at the keyboard; an AI does not retry either on its own. Step (1) includes unknown options, unknown sub-commands (<code>rooms foo</code>, <code>path foo</code>) and missing values: a call with wrong options stops with 1 before the consent check (which reads the settings) is reached. In the consent check only looking is on the exempt list (<code>version</code>, <code>--version</code>, <code>help</code>, <code>--help</code>, <code>-h</code>, <code>status</code>, <code>consent</code>, <code>login</code>, <code>update</code>, <code>uninstall</code> (preview), <code>rooms list</code>, <code>path status</code>, <code>home check</code>) and passes without consent; anything that changes something (<code>rooms add|remove|set</code>, <code>path add|remove</code>, <code>uninstall --human</code>) and any command not on the list needs consent (the default is "consent needed"). The <code>retry</code> field of an error JSON depends on the stage: <code>same</code> (removing the cause makes the same command safe to run again) is used only for rejections <strong>before</strong> the attempt number of a send is saved, and a stop <strong>after</strong> the number is saved is always <code>never</code> even for the same key (for example <code>room.notAllowed</code> when the room permission changed in between). On a person's screen the error text gets the fixed table line <code>다음: …</code> below it; when the result of a send is unknown (unknown result, a repeated attempt number, the same text within 90 seconds, a late <code>Enter</code>, a send that stopped) the line is <code>다음: 카카오톡에서 직접 확인</code> (Next: check in KakaoTalk yourself) so that the same text is not sent twice. Commands are shown with the name you can actually type now (<code>kakao</code> when the kit folder is on PATH, otherwise <code>.\kakao.cmd</code>). A stop without a next command is one where something other than a command comes first, such as a person tidying the windows; the reasons are in the exempt list in the code and a test checks that nothing is missing. Where needed, one more line each explains the permission words, warns about sending (<code>--dry-run</code> first, test room only) and says how to try again (none of these are added to <code>--json</code>). After the attempt number of a send has been saved, however, a stop drops the "try again" sentences and these extra lines, keeps the reason it stopped and tells you to check that room in KakaoTalk yourself (<code>kakao send resolve</code> is for the person who checked).</p>
+<p>How to check: in cmd type <code>echo %errorlevel%</code>, in PowerShell type <code>$LASTEXITCODE</code>.</p>
+</main>
+</body>
+</html>

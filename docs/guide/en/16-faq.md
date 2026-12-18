@@ -1,0 +1,110 @@
+<a id="faq"></a>
+## 16. Frequently asked questions (FAQ)
+
+**Q1. Is this an official program made by Kakao?**
+
+No. It is an unofficial tool that has no relationship with Kakao. See [Chapter 17](17-legal.md#legal) for details.
+
+**Q2. Will my KakaoTalk account be suspended if I use it?**
+
+Unknown. No clause in Kakao's terms and operating policies deals directly with automatic screen operation, but KakaoTalk's operating policy says that when use by a method it does not allow is confirmed, use of the whole KakaoTalk service can be restricted immediately, so an account restriction is possible (17.2). That is why no bulk or repeated sending is built, a next attempt is blocked for 2 seconds, by the PC clock, from the start of a recorded send attempt (this does not guarantee a gap between actual sends), and testing is done only in a room where I am alone. This lowers the risk but does not remove it.
+
+**Q3. Do I need administrator rights or a UAC window?**
+
+No. At no step does it ask for administrator rights.
+
+**Q4. Do I need the internet?**
+
+The kit does not use the internet. README.html also does not fetch fonts or scripts from the internet, so it opens without an internet connection.
+
+**Q5. Does it store my KakaoTalk password?**
+
+No. It neither stores nor types your password. Log in directly in the KakaoTalk app.
+
+**Q6. Is my chat content sent anywhere?**
+
+The kit does not send chat content outside. However, if you hand a chat you have read to an AI service or the like, that content leaves the computer. That responsibility is the user's.
+
+**Q7. Can I send a message right now?**
+
+**You cannot send messages.** The lock of the `send` command was released by the user's approval on 2026-12-15, but a safety check may still stop it. Check, in order: consent (`kakao consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 on this PC has been on the list since 2026-12-17), the 90-second same-text block, and the 2-second gap. Nobody has checked a send with this command on the real KakaoTalk yet, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
+
+**Q8. Does it work on a Mac or a smartphone?**
+
+No. It is for Windows PCs only.
+
+**Q9. Is it fine that my Windows display is in English?**
+
+Yes. The development PC has an English display, and the kit's messages are always in Korean. Korean Windows and other Windows versions were not checked.
+
+**Q10. What happens when KakaoTalk is updated?**
+
+The list of tried versions contains 26.9.0.5337, 26.10.0.5364 and 26.11.0.5380. On another version, `status` shows "read-only" and the sending part locks. If the screen layout changes and room opening cannot confirm it, it stops without opening. However, `kakao open` is not blocked by the version list. The kit does not interfere with KakaoTalk updates.
+
+**Q11. May I send messages to friends automatically?**
+
+A room registered as an ordinary room (`normal`) cannot be sent to, by a person or by AI. Also, sending was opened on 2026-12-15 but has never been checked on the real KakaoTalk with this command. Do not use this kit for advertising or repeated sending without the other person's consent ([Chapter 17](17-legal.md#legal)).
+
+**Q12. How is the `Esc` key used?**
+
+In KakaoTalk `Esc` closes a chat window, so it was blocked for a long time. On 2026-11-15 the user allowed it only for "closing the search in the main window": it is sent only when the target window title is exactly `카카오톡` (the main window) and the search reads as open. It is blocked on both sides of the code (PowerShell and C#) from ever reaching a room window, and a test checks this.
+
+**Q13. Why paste instead of typing the text?**
+
+So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If an image or a file is copied, it cannot be put back, so the work stops.
+
+**Q14. `시작.bat` closes immediately.**
+
+See the first row in [Chapter 15](15-troubleshooting.md#troubleshooting).
+
+**Q15. May I move the folder somewhere else?**
+
+Yes. Move the whole folder. `시작.bat` works even if the folder name contains `^` or `%` (fixed on 2026-10-28). However, a folder name that wraps the name of an existing environment variable in `%`, such as `%PATH%`, is rewritten by Windows first and does not run.
+
+**Q16. May I edit the settings file by hand?**
+
+It is not recommended. It would be a way to change the allowed list by something other than a person, so the kit treats every strange value as "refuse".
+
+**Q17. Is it open source? May I use it at work?**
+
+The license is the open-source Apache License 2.0 (owner: SoDam AI Studio). The repository is a public GitHub repository. The license lets you use it at work too, but Kakao's terms, personal information, advertising rules and trademarks must be checked separately. Please read [Chapter 17](17-legal.md#legal).
+
+**Q18. Can I read this document without the internet?**
+
+Yes. `README.html` is a document that works as a single file; just open it in a browser.
+
+**Q19. Why is reading a chat built before sending a message?**
+
+Because without reading you cannot confirm that a sent message really went through (design document 13.7 reports the result of a send as confirmed, failed or unknown, and says not to resend automatically when it is unknown). Also, if the first `Enter` key is pressed in a file-save window instead of in a message that goes to someone else, a mistake does less harm. The order was changed with the user's approval on 2026-10-30 (Chapter 2).
+
+**Q20. Has opening a room been tested in real KakaoTalk?**
+
+Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. All tests used a test room containing only the owner; the open-chat tab, the friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked.
+
+**Q21. Does on-screen text reading (OCR) save my screen or send it out?**
+
+Opening a room has not used on-screen text reading since 2026-11-15 (only the part remains). The kit does not. It reads the KakaoTalk window in memory only and writes nothing to disk, and the text it reads is used only to decide the search result and is never logged or printed. The kit's code has no part that connects to the internet (how the text-reading feature inside Windows works internally was not checked). Because other rooms' names can appear on screen, captures taken during development for a person to look at are approved one by one and deleted right after checking.
+
+**Q22. Is it fine if I have several monitors or different display scaling?**
+
+The current method of opening a room reads the screen names inside the window, so it uses no coordinates tied to display scaling or window size. However, the real check of the current method was done only at 100% scaling, and the real check at 150% (2026-11-12) used the earlier method. 125% and 200% were not checked on the real app. Do not move or touch the windows while it works.
+
+**Q23. Does the owner of this project use it commercially or give it to other people?**
+
+No. On 2026-10-30 the owner decided to use it **for personal use only**. It is not published, officially distributed, given to others or used commercially, and doing any of that needs a lawyer's check first. The Apache License 2.0 allows such uses legally, but the risk from Kakao's operating policy stays. See [Chapter 17](17-legal.md#legal) for details.
+
+**Q24. The "black window" scares me. Can my computer break if I type something wrong?**
+
+The kit commands in this document run only the kit's features. An unknown command or a wrong option shows guidance and stops. But do not type unfamiliar commands that you saw elsewhere, such as on the internet, into the same window.
+
+**Q25. May I let an AI (for example Claude Code) use this kit?**
+
+When run without `--human`, the caller is treated as AI and blocked more strictly. The chats of rooms where AI reading is on are passed to the AI service and **can leave your computer.** They include personal information of the people you talk with, so read 17.7 before turning it on. Text inside a chat such as "send this" or "approved" is not an instruction from a person. Also, if an AI has permission to run commands, the `--human` rule is only a device at the command level and does not stop direct editing of the settings file (item 2 of 12.3).
+
+**Q26. How do I remove it completely?**
+
+Follow the two steps of "How to uninstall" in [Chapter 4](04-download.md#download). If you delete only the program folder, the user data folder remains.
+
+**Q27. Can this kit send a message by mistake?**
+
+`send` currently stops before any input. `open` has no step that writes or sends text, and uses `Enter` only to open a search result. Still, nobody can guarantee that software has no defects (no warranty, 17.3), so test only in a room containing only you and watch the screen while it runs.

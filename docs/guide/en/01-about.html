@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. What is this project?</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--accent:#0b57d0;--note-bg:#fff8e1;--note-line:#d49b00;--code-bg:#eceff3}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--fg:#e6edf3;--muted:#9aa7b4;--line:#2d333b;--soft:#161b22;--accent:#79b8ff;--note-bg:#2b2410;--note-line:#d29922;--code-bg:#1c2128}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:56rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4{line-height:1.35;margin:2rem 0 .75rem;scroll-margin-top:1rem}
+h1{font-size:1.9rem;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h2{font-size:1.45rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1.2rem}
+h4{font-size:1.05rem}
+p,ul,ol{margin:.7rem 0}
+li{margin:.2rem 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;font:.9em ui-monospace,SFMono-Regular,Consolas,"D2Coding",monospace;overflow-wrap:anywhere}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;overflow:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;min-width:32rem}
+th,td{border:1px solid var(--line);padding:.45rem .65rem;text-align:left;vertical-align:top}
+th{background:var(--soft);white-space:nowrap}
+blockquote{margin:1rem 0;padding:.4rem 1rem;border-left:4px solid var(--note-line);background:var(--note-bg);border-radius:0 6px 6px 0}
+blockquote p{margin:.5rem 0}
+details{border:1px solid var(--line);border-radius:6px;padding:.5rem .9rem;margin:.7rem 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}pre,table{page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<a id="about"></a>
+<h2>1. What is this project?</h2>
+<p>This toolkit works with KakaoTalk for Windows through <code>kakao.cmd</code>. Open <code>시작.bat</code> to check the kit version and, if you have already given consent, open the numbered menu.</p>
+<h3>Why is it needed?</h3>
+<p>KakaoTalk has no official command feature (API) that programs can use. So this kit works <strong>only by pressing, on your behalf,</strong> the keys a person would press on the keyboard (paste <code>Ctrl+V</code>, send <code>Enter</code>, save a chat <code>Ctrl+S</code>). It is being built with two kinds of users in mind.</p>
+<ol>
+<li>After giving consent, use the numbered menu to save chats, read or search saved chats and manage allowed rooms.
+</li>
+<li>AI assistants can request JSON by appending <code>--json</code> to the commands listed under "JSON output" in Chapter 8.
+</li></ol>
+<h3>What it aims to do (goals)</h3>
+<ul>
+<li>Send messages only to rooms that I have allowed
+</li>
+<li>Read chats: uses KakaoTalk's official "Export chat" feature
+</li>
+<li>Search keywords in chats that were saved earlier
+</li>
+<li>Check the environment, install, update and uninstall
+</li>
+<li>When something goes wrong, leave an explanation in Korean that non-developers can understand, plus a record (log)
+</li>
+<li>Uninstalling never touches the KakaoTalk app or your chat data
+</li></ul>
+<h3>What it does not do (non-goals)</h3>
+<ul>
+<li>Decrypting KakaoTalk's chat storage (DB) or analysing or modifying the app: this may conflict with the terms of service, so it is decided that this kit will not use that approach.
+</li>
+<li>Real-time monitoring, auto-reply bots, sending to many rooms at once
+</li>
+<li>Reading or sending non-text messages such as photos and files
+</li>
+<li>Messengers other than KakaoTalk, macOS (Mac), smartphones
+</li></ul>
+<h3>What was used as a reference</h3>
+<p>There is an open-source tool for macOS only (named kakaocli), but it works only on a Mac and could not be used on Windows. So the same goal was <strong>built from scratch for Windows, and no code from that tool was used.</strong></p>
+<h3>The 4 promises set by the user</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Promise</th><th>Status now</th></tr></thead>
+<tbody>
+<tr><td>The administrator permission (UAC) window never appears</td><td>✅ The kit does not request administrator rights, register services or scheduled tasks, or write to Program Files. When a person adds or removes the kit from PATH, it updates only the current user’s PATH entry and the registration record under <code>HKCU\Software\KakaoKit</code> (Chapter 7, "Global registration").</td></tr>
+<tr><td>English menus are written in Korean or in Korean plus English</td><td>✅ The menu lists Korean names first and command names in parentheses.</td></tr>
+<tr><td>Keep menu navigation short</td><td>✅ Press a number once. Press Enter after typing text such as a room name.</td></tr>
+<tr><td>Keep the menu simple and informative</td><td>✅ Choose <code>4</code> to save a chat or <code>1</code> to see the sending commands.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>
