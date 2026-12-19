@@ -3739,12 +3739,52 @@ Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화
                     $text | Should Match '계속 초안을 남기지 않기로 한 사람만'
                     $text | Should Match '\.\\kakao\.cmd rooms set <방 이름> noDraft on --human'
                     $text | Should Not Match '초안이 없|비어 있'
-                    $text | Should Match '다음: .*rooms list'
+                    @($cap.Lines | Where-Object { $_ -ceq '다음: .\kakao.cmd rooms list' }).Count | Should Be 1
                     $text | Should Match '--dry-run'
                     $text | Should Not Match 'aiRead|canSend'
                 }
                 @(Get-SendInputCalls $f).Count | Should Be 0
             }
+        }
+    }
+
+    It 'send.draftUnknown 사람 화면의 다음 줄은 PATH 에 키트가 있든 없든 .\kakao.cmd rooms list 이고, --json 의 next 는 그대로다(보내기 입력 0, 3줄 이하, 미전송·테스트방 주의 유지)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true $true $true $false))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b7-draft.txt'
+            [System.IO.File]::WriteAllText($msgFile, '초안모름시험', (New-Object System.Text.UTF8Encoding($false)))
+            $oldPath = $env:PATH
+            $n = 0
+            try {
+                foreach ($onPath in @($true, $false)) {
+                    $parts = @($env:PATH -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $kitRoot.TrimEnd('\')) })
+                    $env:PATH = if ($onPath) { $kitRoot + ';' + ($parts -join ';') } else { $parts -join ';' }
+                    foreach ($jsonMode in @($false, $true)) {
+                        $n++
+                        $f = New-FakeSendProvider
+                        $f.Now = $f.Now.AddSeconds($n * 20)
+                        $cap = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "b7-draft-$n") -Provider $f.Provider -JsonMode $jsonMode
+                        $cap.Code | Should Be 6
+                        @(Get-SendInputCalls $f).Count | Should Be 0
+                        if ($jsonMode) {
+                            $cap.Json.code | Should BeExactly 'permission.denied'
+                            $cap.Json.retry | Should BeExactly 'same'
+                            $cap.Json.needsHuman | Should BeExactly 'human'
+                            $want = if ($onPath) { 'kakao rooms list' } else { '.\kakao.cmd rooms list' }
+                            $cap.Json.next | Should BeExactly $want
+                        }
+                        else {
+                            @($cap.Lines | Where-Object { $_ -ne '' }).Count | Should BeLessThan 4
+                            @($cap.Lines | Where-Object { $_ -ceq '다음: .\kakao.cmd rooms list' }).Count | Should Be 1
+                            @($cap.Lines | Where-Object { $_ -match '다음: kakao ' }).Count | Should Be 0
+                            ($cap.Lines -join "`n") | Should Match '--dry-run'
+                            ($cap.Lines -join "`n") | Should Match '테스트방'
+                            ($cap.Lines -join "`n") | Should Match '아무것도 보내지 않았습니다'
+                        }
+                    }
+                }
+            }
+            finally { $env:PATH = $oldPath }
         }
     }
 

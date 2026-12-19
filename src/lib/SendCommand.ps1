@@ -424,7 +424,7 @@ function Invoke-SendCommand {
             else { Write-Host (Get-Msg -Key 'error.unexpected'); Write-KitNextHint -Key 'error.unexpected' }
         }
         else { Write-Host $_.Exception.Message }
-        $hintKey = [string]$_.Exception.Data['kitReason']; $hintMsg = if ($o.Stdin) { '' } else { $_.Exception.Message }; if ($hintKey -ceq 'room.notAllowed') { Write-KitNextHint -Key $hintKey -Message $hintMsg -Next '방 추가와 권한 변경은 사람만 직접 입력합니다: kakao rooms add <방> --type <open|self|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on|off> --human' } else { Write-KitNextHint -Key $hintKey -Message $hintMsg }
+        $hintKey = [string]$_.Exception.Data['kitReason']; $hintMsg = if ($o.Stdin) { '' } else { $_.Exception.Message }; if ($hintKey -ceq 'send.draftUnknown') { Write-KitNextHint -Key $hintKey -Message $hintMsg -Next '.\kakao.cmd rooms list' } elseif ($hintKey -ceq 'room.notAllowed') { Write-KitNextHint -Key $hintKey -Message $hintMsg -Next '방 추가와 권한 변경은 사람만 직접 입력합니다: kakao rooms add <방> --type <open|self|normal> --human, 그 뒤 kakao rooms set <방> <권한> <on|off> --human' } else { Write-KitNextHint -Key $hintKey -Message $hintMsg }
         return [int]$_.Exception.ExitCode
     }
     catch {
