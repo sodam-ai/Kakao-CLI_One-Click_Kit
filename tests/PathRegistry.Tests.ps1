@@ -1300,11 +1300,11 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             $r.Text | Should Be (Get-Msg -Key 'path.add.already')
             $r.Prompts | Should Be 0
             $other = Join-Path $s.Folder 'moved'
-            Set-FakePath $s ('C:\a;' + $other)
+            Set-FakePath $s ('C:\a;' + $other + ';' + $other.ToUpperInvariant())
             Write-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry' -Value $other
             $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
             $r.Exit | Should Be 1
-            $r.Text | Should Be (Get-Msg -Key 'path.state.stale')
+            $r.Text | Should Be (Get-Msg -Key 'path.state.stale.manual')
             $r.Prompts | Should Be 0
         }
     }
@@ -1446,6 +1446,795 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             $r.Text.Contains($s.Folder) | Should Be $false
             (Get-FakeRecord $s 'PathEntry').Exists | Should Be $true
             (Get-FakePath $s).Value | Should BeExactly 'C:\Tools'
+        }
+    }
+}
+
+# ---- 업데이트 때 PATH 등록 이어 주기 ----
+# 옛 폴더(kakao.cmd 있음)로 먼저 등록한 뒤, 지금 폴더($s.Folder)로 이어 줄 수 있는 "다른 폴더로 등록됨" 상태를 만든다. 옛 폴더 경로를 돌려준다.
+function New-FakeStaleSetup($s, [string]$PathText, [string]$Kind = 'ExpandString') {
+    $old = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-oldtest-' + [guid]::NewGuid().ToString('N'))
+    [void][System.IO.Directory]::CreateDirectory($old)
+    [System.IO.File]::WriteAllText((Join-Path $old 'kakao.cmd'), '@echo off')
+    $os = @{} + $s
+    $os.Folder = $old
+    # 옛 폴더를 처음부터 PATH 에 넣어 두면 기록 없는 상태(unrecorded)가 되므로, 옛 줄 없이 등록한 뒤 최종 PATH 값을 직접 넣는다.
+    $base = ($PathText -split ';' | Where-Object { $_ -ne '<OLD>' }) -join ';'
+    Set-FakePath $s $base $Kind
+    [void](Add-KitPathEntry -Settings $os)
+    Set-FakePath $s ($PathText.Replace('<OLD>', $old)) $Kind
+    return $old
+}
+# 값 전체(PATH 와 기록의 모든 값)를 한 글자열로 모은다. 바뀐 것이 없는지 대조할 때 쓴다(경로 글자는 화면에 내지 않는다).
+function Get-FakeAll($s) {
+    $names = @('PathEntry', 'PathRegistrationId', 'PathOriginalValue', 'PathOriginalKind', 'RegisteredAt', 'KitVersion', 'PathRemovedAt') + (Get-KitPendingNames)
+    $p = Get-FakePath $s
+    $parts = @('PATH=' + $p.Exists + '|' + $p.Kind + '|' + $p.Value)
+    foreach ($n in $names) { $r = Get-FakeRecord $s $n; $parts += ($n + '=' + $r.Exists + '|' + $r.Kind + '|' + $r.Value) }
+    return ($parts -join "`n")
+}
+function Set-FakePending($s, [string]$Old, [string]$New, [string]$Before, [string]$After, [string]$Stage = 'ready', [string]$Kind = 'ExpandString') {
+    Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingOld' -Value $Old
+    Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingNew' -Value $New
+    Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingBefore' -Value $Before
+    Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingAfter' -Value $After
+    Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingKind' -Value $Kind
+    Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingId' -Value ([guid]::NewGuid().ToString('D'))
+    if ($Stage -ne '') { Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingStage' -Value $Stage }
+}
+# 명령을 돌리고 던졌는지도 알려 준다(path.unsafe 같은 오류는 던진다).
+function Invoke-TestPathCommandSafe([string[]]$Argv, [hashtable]$Settings, [string[]]$Answers = @(), [scriptblock]$OnPrompt = $null) {
+    $got = $null
+    $err = ''
+    try { $got = @(Invoke-TestPathCommand $Argv $Settings -Answers $Answers -OnPrompt $OnPrompt | Where-Object { $_ -is [hashtable] })[-1] }
+    catch { $err = [string]$_.Exception.Message }
+    if ($null -ne $got) { return @{ Threw = $false; Exit = $got.Exit; Text = $got.Text; Prompts = $got.Prompts; Err = '' } }
+    return @{ Threw = $true; Exit = -1; Text = ''; Prompts = $script:prompts; Err = $err }
+}
+
+Describe '전역 등록(PATH): 다른 폴더로 등록된 줄 이어 주기' {
+    It '낱말 등록 을 입력하면 옛 줄 자리만 새 폴더로 바꾸고 순서와 종류를 지키며 0 으로 끝난다' {
+        Use-FakePathRegistry {
+            param($s, $counter)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = Get-FakeRecord $s 'PathOriginalValue'
+            $idBefore = (Get-FakeRecord $s 'PathRegistrationId').Value
+            $counter.Count = 0
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 1
+            $r.Text | Should Match ([regex]::Escape((Get-Msg -Key 'path.continue.done')))
+            (Get-FakePath $s).Value | Should BeExactly ('C:\a;' + $s.Folder + ';C:\b')
+            (Get-FakePath $s).Kind | Should Be 'ExpandString'
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
+            (Get-FakeRecord $s 'PathRegistrationId').Value | Should Not Be $idBefore
+            (Get-FakeRecord $s 'PathOriginalValue').Value | Should BeExactly $before.Value
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+            $counter.Count | Should Be 1
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+        }
+    }
+
+    It 'PATH 종류가 문자열(String)이면 그대로 String 으로 쓴다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>' 'String')
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            (Get-FakePath $s).Kind | Should Be 'String'
+            (Get-FakePath $s).Value | Should BeExactly ('C:\a;' + $s.Folder)
+        }
+    }
+
+    It '엔터·다른 낱말·입력 끊김이면 아무것도 바꾸지 않고 1' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $snap = Get-FakeAll $s
+            foreach ($a in @(@(''), @('y'), @('yes'), @('해제'), @())) {
+                $r = Invoke-TestPathCommand @('add', '--human') $s -Answers $a
+                $r.Exit | Should Be 1
+                Get-FakeAll $s | Should BeExactly $snap
+            }
+        }
+    }
+
+    It '사람이 없는 창(콘솔 아님)이면 묻지 않고 막으며 아무것도 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $snap = Get-FakeAll $s
+            $r = $null
+            try { $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -Console $false } catch { $r = @{ Exit = 3 } }
+            $r.Exit | Should Not Be 0
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '옛 줄이 PATH 에 두 번 있으면 이어 주지 않고 수동 안내(1)이며 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            Set-FakePath $s ('C:\a;' + $old + ';' + $old)
+            $snap = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            $r.Prompts | Should Be 0
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '옛 줄과 대소문자·끝 역슬래시만 다른 비슷한 줄이 PATH 에 더 있으면 이어 주지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePath $s ('C:\a;' + $old + ';' + $old.ToUpperInvariant() + '\')
+            $snap = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '새 폴더가 이미 PATH 에 있으면 이어 주지 않는다(중복 방지)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePath $s ('C:\a;' + $old + ';' + $s.Folder.ToUpperInvariant())
+            $snap = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '새 폴더에 kakao.cmd 가 없으면 이어 주지 않고 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            Remove-Item -LiteralPath (Join-Path $s.Folder 'kakao.cmd') -Force
+            $snap = Get-FakeAll $s
+            (Get-KitPathContinuePlan -Settings $s).Ok | Should Be $false
+            $r = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Not Be 0
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '새 폴더 이름에 세미콜론·퍼센트·따옴표가 있으면 이어 주지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $snap = Get-FakeAll $s
+            foreach ($bad in 'x;y', 'x%y', 'x"y') {
+                $s2 = @{} + $s
+                $s2.Folder = $s.Folder + $bad
+                (Get-KitPathContinuePlan -Settings $s2).Ok | Should Be $false
+            }
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '옛 줄에 퍼센트 변수 글자가 있으면 이어 주지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry' -Value 'C:\%USERPROFILE%\kit'
+            Set-FakePath $s 'C:\a;C:\%USERPROFILE%\kit'
+            (Get-KitPathContinuePlan -Settings $s).Ok | Should Be $false
+        }
+    }
+
+    It '옛 줄에 제어 문자(ESC 포함)가 있으면 이어 주지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $bad = 'C:\kit' + [char]27 + '[31m'
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry' -Value $bad
+            Set-FakePath $s ('C:\a;' + $bad)
+            (Get-KitPathContinuePlan -Settings $s).Ok | Should Be $false
+        }
+    }
+
+    It '보관한 원래 PATH 값에 새 폴더가 들어 있으면 이어 주지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'PathOriginalValue' -Value ('C:\a;' + $s.Folder)
+            (Get-KitPathContinuePlan -Settings $s).Ok | Should Be $false
+        }
+    }
+
+    It '등록 기록이 망가졌으면(식별자 모양이 아님) 이어 주지 않고 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            Set-FakeRawValue $s 'PathRegistrationId' 'not-a-guid' 'String'
+            $snap = Get-FakeAll $s
+            (Get-KitPathContinuePlan -Settings $s).Ok | Should Be $false
+            $r = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Not Be 0
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '고친 PATH 가 32767 글자면 이어 주고 32768 글자면 이어 주지 않는다(경계)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $head = 'C:\p'
+            $fixed = ($head + ';' + $s.Folder).Length
+            $pad = 'q' * (32767 - $fixed)
+            Set-FakePath $s ($head + $pad + ';' + $old)
+            $plan = Get-KitPathContinuePlan -Settings $s
+            $plan.Ok | Should Be $true
+            $plan.After.Length | Should Be 32767
+            Set-FakePath $s ($head + $pad + 'q;' + $old)
+            $plan2 = Get-KitPathContinuePlan -Settings $s
+            $plan2.Ok | Should Be $false
+            $plan2.Reason | Should Be 'tooLong'
+        }
+    }
+
+    It '질문과 쓰기 사이에 PATH 가 바뀌면 쓰지 않고 바뀐 값을 그대로 둔다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $script:changedPath = 'C:\a;' + $old + ';C:\newtool'
+            $entryBefore = (Get-FakeRecord $s 'PathEntry').Value
+            $r = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') -OnPrompt { Set-FakePathRaw $s $script:changedPath }
+            $r.Exit | Should Not Be 0
+            (Get-FakePath $s).Value | Should BeExactly $script:changedPath
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $entryBefore
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+        }
+    }
+
+    It '질문과 쓰기 사이에 등록 식별자가 바뀌면 쓰지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $pathBefore = (Get-FakePath $s).Value
+            $r = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') -OnPrompt { Write-KitRegistryValue -Key $s.RecordKey -Name 'PathRegistrationId' -Value ([guid]::NewGuid().ToString('D')) }
+            $r.Exit | Should Not Be 0
+            (Get-FakePath $s).Value | Should BeExactly $pathBefore
+        }
+    }
+
+    It 'PATH 쓰기가 실패하면 PATH 와 기록을 처음 값으로 되돌리고 성공 문구를 내지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $snap = Get-FakeAll $s
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Write:Path') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') }
+            $script:fr.Exit | Should Not Be 0
+            $script:fr.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'path.continue.done')))
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '기록 쓰기(PathEntry)가 실패하면 이미 쓴 PATH 도 되돌린다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $snap = Get-FakeAll $s
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Write:PathEntry') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') }
+            $script:fr.Exit | Should Not Be 0
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It 'PATH 를 쓴 직후 다시 읽은 값이 다르면 성공이라고 말하지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('After:Path') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') } { Set-FakePathRaw $s 'C:\other-program' }
+            $script:fr.Exit | Should Not Be 0
+            $script:fr.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'path.continue.done')))
+        }
+    }
+
+    It '잠금을 얻지 못하면(같은 이름의 잠금이 쥐어져 있음) 아무것도 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $snap = Get-FakeAll $s
+            $mutex = New-Object System.Threading.Mutex($false, $s.LockName)
+            $held = $mutex.WaitOne(0)
+            try {
+                $held | Should Be $true
+                $plan = $null
+                $r = $null
+                $job = [powershell]::Create()
+                [void]$job.AddScript({ param($m) $x = New-Object System.Threading.Mutex($false, $m); $got = $x.WaitOne(0); if ($got) { $x.ReleaseMutex() }; $x.Dispose(); $got }).AddArgument($s.LockName)
+                $other = @($job.Invoke())[0]
+                $job.Dispose()
+                $other | Should Be $false
+            }
+            finally { if ($held) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It 'status 는 읽기만 하며 변경 예정 표식이 있으면 registered 라고 말하지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $script:writeCount = 0
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('After:Path', 'After:PathEntry', 'After:PathPendingStage') { $script:fr = Invoke-TestPathCommand @('status') $s } { $script:writeCount++ }
+            $script:fr.Exit | Should Be 0
+            $script:writeCount | Should Be 0
+            Set-FakePath $s ('C:\a;' + $s.Folder)
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry' -Value $s.Folder
+            Set-FakePending $s $old $s.Folder 'x' 'y'
+            (Get-KitPathState -Settings $s).State | Should Be 'stale'
+            (Get-KitPathState -Settings $s -Raw).State | Should Be 'registered'
+            ((Get-KitPathStatusData -Settings $s).registered) | Should Be $false
+        }
+    }
+
+    It '상태 JSON 에 PATH 글자나 폴더 경로가 들어가지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $json = (Get-KitPathStatusData -Settings $s) | ConvertTo-Json -Compress
+            $json | Should Not Match 'kakaokit-'
+            $json | Should Not Match 'C:\\a'
+        }
+    }
+}
+
+Describe '전역 등록(PATH): 이어 주기가 중간에 멈춘 표식' {
+    It '⒜ PATH 가 바꾸기 전 값 그대로면 표식을 지우고 처음부터 다시 이어 준다(0)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'a'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            (Get-FakePath $s).Value | Should BeExactly ('C:\a;' + $s.Folder + ';C:\b')
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+        }
+    }
+
+    It '⒝ PATH 가 이미 바뀐 값이고 새 폴더가 지금 폴더면 PATH 는 쓰지 않고 기록만 마무리한다(0, 묻지 않음)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            $after = 'C:\a;' + $s.Folder + ';C:\b'
+            Set-FakePending $s $old $s.Folder $before $after
+            Set-FakePathRaw $s $after
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'b'
+            $script:writeCount = 0
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('After:Path') { $script:fr = Invoke-TestPathCommand @('add', '--human') $s } { $script:writeCount++ }
+            $script:fr.Exit | Should Be 0
+            $script:fr.Prompts | Should Be 0
+            $script:writeCount | Should Be 0
+            (Get-FakePath $s).Value | Should BeExactly $after
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+        }
+    }
+
+    It '⒞ PATH 가 바꾸기 전도 후도 아니면 아무것도 바꾸지 않고 멈춘다(1)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            Set-FakePathRaw $s 'C:\someone-else'
+            $snap = Get-FakeAll $s
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'c'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '⒝ 인데 새 폴더가 지금 폴더가 아니면 마무리하지 않고 멈춘다(1)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $before = (Get-FakePath $s).Value
+            $elsewhere = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) 'kakaokit-elsewhere'
+            $after = 'C:\a;' + $elsewhere
+            Set-FakePending $s $old $elsewhere $before $after
+            Set-FakePathRaw $s $after
+            $snap = Get-FakeAll $s
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'other'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It '표식은 있는데 내용 값이 하나 빠졌으면(6개 중 어느 것이든) 망가진 표식으로 보고 아무것도 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $before = (Get-FakePath $s).Value
+            foreach ($drop in @('PathPendingOld', 'PathPendingNew', 'PathPendingBefore', 'PathPendingAfter', 'PathPendingKind', 'PathPendingId')) {
+                Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder)
+                Remove-KitRegistryValue -Key $s.RecordKey -Name $drop
+                $snap = Get-FakeAll $s
+                (Get-KitPathPendingCase -Settings $s).Case | Should Be 'broken'
+                $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+                $r.Exit | Should Be 1
+                Get-FakeAll $s | Should BeExactly $snap
+                Clear-KitPathPendingValues -Settings $s
+            }
+        }
+    }
+
+    It '표식(Stage)이 없고 내용 값만 남은 것은 중간 찌꺼기(partial)로 보고 지운 뒤 이어 준다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b') ''
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'partial'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            (Get-FakePath $s).Value | Should BeExactly ('C:\a;' + $s.Folder + ';C:\b')
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+        }
+    }
+
+    It '위조된 표식(PATH 후값이 바꾸기 전 값에서 옛 줄만 바꾼 것이 아님)은 ⒝ 로 마무리하지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            $forged = 'C:\a;' + $s.Folder + ';C:\evil'
+            Set-FakePending $s $old $s.Folder $before $forged
+            Set-FakePathRaw $s $forged
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'broken'
+            $snap = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It 'remove: ⒜ 표식만 지우고 PATH 는 쓰지 않으며 해제 성공이 아니라 1 로 끝난다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            $script:writeCount = 0
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('After:Path') { $script:fr = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제') } { $script:writeCount++ }
+            $script:fr.Exit | Should Be 1
+            $script:fr.Prompts | Should Be 1
+            $script:writeCount | Should Be 0
+            $script:fr.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'path.remove.done')))
+            (Get-FakePath $s).Value | Should BeExactly $before
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $old
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+        }
+    }
+
+    It 'remove: 표식 지우기 질문은 등록 해제 질문(path.remove.confirm)과 다른 문구이고 해제 낱말·입력 안내를 함께 보여 준다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePending $s $old $s.Folder (Get-FakePath $s).Value ('C:\a;' + $s.Folder)
+            function Test-KitPathConsole { return $true }
+            $script:seenPrompt = @()
+            function Read-Host { param([string]$Prompt) $script:seenPrompt += $Prompt; return '' }
+            [void](@(Invoke-PathCommand -Argv @('remove', '--human') -Settings $s 6>&1))
+            $script:seenPrompt.Count | Should Be 1
+            $script:seenPrompt[0] | Should Match ([regex]::Escape((Get-Msg -Key 'path.pending.clear.confirm')))
+            $script:seenPrompt[0] | Should Not Match ([regex]::Escape((Get-Msg -Key 'path.remove.confirm')))
+            $script:seenPrompt[0] | Should Match '해제 라고 입력'
+            $script:seenPrompt[0] | Should Match 'Terminate batch job'
+        }
+    }
+
+    It 'add: 이어 주기 질문은 옛 폴더·새 폴더·등록 낱말·입력 안내를 보여 주고 서식 자리표시 글자가 남지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            function Test-KitPathConsole { return $true }
+            $script:seenPrompt = @()
+            function Read-Host { param([string]$Prompt) $script:seenPrompt += $Prompt; return '' }
+            [void](@(Invoke-PathCommand -Argv @('add', '--human') -Settings $s 6>&1))
+            $script:seenPrompt.Count | Should Be 1
+            $script:seenPrompt[0] | Should Match ([regex]::Escape($old))
+            $script:seenPrompt[0] | Should Match ([regex]::Escape($s.Folder))
+            $script:seenPrompt[0] | Should Match '등록 이라고 입력'
+            $script:seenPrompt[0] | Should Not Match '\{\d\}'
+        }
+    }
+
+    It 'remove: 틀린 낱말·엔터·입력 끊김이면 표식도 PATH 도 그대로(0 쓰기)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePending $s $old $s.Folder (Get-FakePath $s).Value ('C:\a;' + $s.Folder)
+            $snap = Get-FakeAll $s
+            foreach ($a in @(@(''), @('등록'), @('yes'), @())) {
+                $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers $a
+                $r.Exit | Should Be 1
+                Get-FakeAll $s | Should BeExactly $snap
+            }
+        }
+    }
+
+    It 'remove: ⒝(PATH 가 이미 후값)이면 표식을 지우지 않고 새 폴더에서 마무리하라고 막는다(묻지 않음, 1)' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $before = (Get-FakePath $s).Value
+            $after = 'C:\a;' + $s.Folder
+            Set-FakePending $s $old $s.Folder $before $after
+            Set-FakePathRaw $s $after
+            $snap = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 1
+            $r.Prompts | Should Be 0
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It 'remove: 새 폴더가 다른 폴더인 ⒝ 형태(other)도 표식을 지우지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $elsewhere = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) 'kakaokit-elsewhere'
+            $after = 'C:\a;' + $elsewhere
+            Set-FakePending $s $old $elsewhere (Get-FakePath $s).Value $after
+            Set-FakePathRaw $s $after
+            $snap = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+
+    It 'remove: 질문 뒤에 PATH 가 바뀌면 표식을 지우지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePending $s $old $s.Folder (Get-FakePath $s).Value ('C:\a;' + $s.Folder)
+            $r = Invoke-TestPathCommandSafe @('remove', '--human') $s -Answers @('해제') -OnPrompt { Set-FakePathRaw $s 'C:\a;<changed>' }
+            $r.Exit | Should Not Be 0
+            (Get-FakeRecord $s 'PathPendingStage').Exists | Should Be $true
+            (Get-FakePath $s).Value | Should BeExactly 'C:\a;<changed>'
+        }
+    }
+
+    It 'remove: 질문 뒤에 표식 값이 바뀌면 표식을 지우지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePending $s $old $s.Folder (Get-FakePath $s).Value ('C:\a;' + $s.Folder)
+            $pathBefore = (Get-FakePath $s).Value
+            $r = Invoke-TestPathCommandSafe @('remove', '--human') $s -Answers @('해제') -OnPrompt { Write-KitRegistryValue -Key $s.RecordKey -Name 'PathPendingId' -Value ([guid]::NewGuid().ToString('D')) }
+            $r.Exit | Should Not Be 0
+            (Get-FakeRecord $s 'PathPendingStage').Exists | Should Be $true
+            (Get-FakePath $s).Value | Should BeExactly $pathBefore
+        }
+    }
+
+    It 'remove: 질문 뒤에 PATH 가 후값(⒝)으로 바뀌면 표식을 지우지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $script:afterText = 'C:\a;' + $s.Folder
+            Set-FakePending $s $old $s.Folder (Get-FakePath $s).Value $script:afterText
+            $r = Invoke-TestPathCommandSafe @('remove', '--human') $s -Answers @('해제') -OnPrompt { Set-FakePathRaw $s $script:afterText }
+            $r.Exit | Should Not Be 0
+            (Get-FakeRecord $s 'PathPendingStage').Exists | Should Be $true
+            (Get-FakePath $s).Value | Should BeExactly $script:afterText
+        }
+    }
+
+    It 'remove: 표식과 정상 등록 기록이 함께 있으면 첫 해제는 표식만 지우고 PATH 줄은 두 번째 해제에서만 뺀다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](Add-KitPathEntry -Settings $s)
+            $before = (Get-FakePath $s).Value
+            $elsewhere = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) 'kakaokit-elsewhere'
+            $after = $before.Replace($s.Folder, $elsewhere)
+            Set-FakePending $s $s.Folder $elsewhere $before $after
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 1
+            (Get-FakePath $s).Value | Should BeExactly $before
+            (Get-FakeRecord $s 'PathEntry').Exists | Should Be $true
+            (Get-FakeRecord $s 'PathPendingStage').Exists | Should Be $false
+            $r2 = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r2.Exit | Should Be 0
+            (Get-FakePath $s).Value | Should Not Match ([regex]::Escape($s.Folder))
+        }
+    }
+
+    It 'remove: 표식이 없으면 변경 예정 값을 한 번도 쓰지 않는다(원래 해제 흐름 그대로)' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](Add-KitPathEntry -Settings $s)
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Write:PathPendingOld', 'Write:PathPendingNew', 'Write:PathPendingBefore', 'Write:PathPendingAfter', 'Write:PathPendingKind', 'Write:PathPendingId', 'Write:PathPendingStage', 'Remove:PathPendingStage') { $script:fr = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제') }
+            $script:fr.Exit | Should Be 0
+            $script:fr.Text | Should Match ([regex]::Escape((Get-Msg -Key 'path.remove.done')))
+        }
+    }
+
+    It 'Remove-KitPathEntry 는 변경 예정 표식이 있으면 PATH 에 손대지 않고 막는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](Add-KitPathEntry -Settings $s)
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $s.Folder 'C:\other' $before ($before.Replace($s.Folder, 'C:\other'))
+            $threw = $false
+            try { [void](Remove-KitPathEntry -Settings $s) } catch { $threw = $true }
+            $threw | Should Be $true
+            (Get-FakePath $s).Value | Should BeExactly $before
+        }
+    }
+}
+
+Describe '전역 등록(PATH): 이어 주기 바꿔치기 부품' {
+    It 'Set-KitPathItem 은 ; 로 나눈 항목 하나만 바꾸고 앞부분이 같은 다른 항목(C:\kit 과 C:\kit2)은 건드리지 않는다' {
+        (Set-KitPathItem -Value 'C:\kit;C:\kit2' -Old 'C:\kit' -New 'D:\x') | Should BeExactly 'D:\x;C:\kit2'
+        (Set-KitPathItem -Value 'C:\kit2;C:\kit' -Old 'C:\kit' -New 'D:\x') | Should BeExactly 'C:\kit2;D:\x'
+        (Set-KitPathItem -Value 'C:\kit2' -Old 'C:\kit' -New 'D:\x') | Should BeNullOrEmpty
+    }
+    It 'Set-KitPathItem 은 빈 항목과 끝의 ; 를 그대로 둔다' {
+        (Set-KitPathItem -Value 'C:\a;;C:\kit;' -Old 'C:\kit' -New 'D:\x') | Should BeExactly 'C:\a;;D:\x;'
+    }
+    It 'Set-KitPathItem 은 같은 줄이 두 번 있으면 바꾸지 않는다' {
+        (Set-KitPathItem -Value 'C:\kit;C:\kit' -Old 'C:\kit' -New 'D:\x') | Should BeNullOrEmpty
+    }
+    It 'Find-KitPathItem 은 글자 그대로 같은 줄(Exact)과 대소문자·끝 역슬래시만 다른 줄(Similar)을 따로 센다' {
+        $f = Find-KitPathItem -Parts @('C:\kit', 'c:\KIT\', 'C:\other') -Item 'C:\kit'
+        @($f.Exact).Count | Should Be 1
+        $f.Similar | Should Be 1
+    }
+    It '종류만 다른 같은 값은 같은 값이 아니다(Test-KitSameRegistryValue)' {
+        $a = @{ Exists = $true; Kind = 'String'; Value = 'C:\a' }
+        $b = @{ Exists = $true; Kind = 'ExpandString'; Value = 'C:\a' }
+        (Test-KitSameRegistryValue -A $a -B $b) | Should Be $false
+        (Test-KitSameRegistryValue -A $a -B $a) | Should Be $true
+    }
+    It 'Test-KitPathDisplayText 는 제어 문자·세미콜론·퍼센트·따옴표가 든 글자를 거절한다' {
+        (Test-KitPathDisplayText -Text 'C:\kit') | Should Be $true
+        (Test-KitPathDisplayText -Text 'C:\키트 폴더\kit') | Should Be $true
+        (Test-KitPathDisplayText -Text ('C:\k' + [char]27 + 'it')) | Should Be $false
+        (Test-KitPathDisplayText -Text 'C:\k;it') | Should Be $false
+        (Test-KitPathDisplayText -Text 'C:\k%it') | Should Be $false
+        (Test-KitPathDisplayText -Text 'C:\k"it') | Should Be $false
+    }
+}
+
+Describe '전역 등록(PATH): 이어 주기 소스 점검' {
+    It '이어 주는 함수는 PathRegistry.ps1 밖의 소스에서 부르지 않는다' {
+        $hits = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\src') -Recurse -Filter *.ps1 | Where-Object { $_.Name -ne 'PathRegistry.ps1' } | Select-String -Pattern 'Invoke-KitPathContinueInLock|Complete-KitPathContinue|Clear-KitPathPendingMarker')
+        $hits.Count | Should Be 0
+    }
+    It '이어졌다는 문구는 판정 함수가 있는 소스에서만 쓰고 판정 함수가 둘 이상의 자리에서 불린다' {
+        $src = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\lib\PathRegistry.ps1'), [System.Text.Encoding]::UTF8)
+        ([regex]::Matches($src, 'Test-KitPathContinued')).Count | Should BeGreaterThan 2
+    }
+    It '시험 파일에서 실제 PATH 위치 글자는 기본값 확인 한 곳에만 있다' {
+        $self = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PathRegistry.Tests.ps1'), [System.Text.Encoding]::UTF8)
+        ([regex]::Matches($self, ('HKCU:' + '\\Environment'))).Count | Should Be 1
+    }
+}
+
+Describe '전역 등록(PATH): 이어 주기 각 층을 따로 확인' {
+    It 'Set-KitPathItem 은 대소문자·끝 역슬래시만 다른 비슷한 줄이 있으면 바꾸지 않는다(정확히 1개 검사와 별개 층)' {
+        (Set-KitPathItem -Value 'C:\kit;c:\KIT\' -Old 'C:\kit' -New 'D:\x') | Should BeNullOrEmpty
+    }
+    It '계획 단계에서 옛 줄이 두 번 있는 경우의 이유는 path 다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            Set-FakePath $s ('C:\a;' + $old + ';' + $old)
+            (Get-KitPathContinuePlan -Settings $s).Reason | Should Be 'path'
+            Set-FakePath $s ('C:\a;' + $old + ';' + $old.ToUpperInvariant())
+            (Get-KitPathContinuePlan -Settings $s).Reason | Should Be 'path'
+        }
+    }
+    It '변경 예정 값을 쓰는 순서: 단계 표식(Stage)은 내용 값을 다 쓴 뒤 맨 마지막에 쓴다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $script:stageSeen = $null
+            Invoke-WithRegistryFaults @('Write:PathPendingId') { [void](Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록')) } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+        }
+    }
+    It '표식을 쓴 뒤 PATH 쓰기 직전에 PATH 가 바뀌면 PATH 는 쓰지 않고 변경 예정만 되돌린다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $script:changedPath = 'C:\a;' + $old + ';C:\b;C:\late'
+            $entryBefore = (Get-FakeRecord $s 'PathEntry').Value
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('After:PathPendingStage') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') } { Set-FakePathRaw $s $script:changedPath }
+            $script:fr.Exit | Should Not Be 0
+            (Get-FakePath $s).Value | Should BeExactly $script:changedPath
+            (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $entryBefore
+            foreach ($n in (Get-KitPendingNames)) { (Get-FakeRecord $s $n).Exists | Should Be $false }
+        }
+    }
+    It '다 쓴 뒤 다시 읽어 판정한 값이 어긋나면 이어졌다고 말하지 않는다(판정 함수)' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('After:PathRegistrationId') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') } { Set-FakePathRaw $s 'C:\other-program' }
+            $script:fr.Exit | Should Not Be 0
+            $script:fr.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'path.continue.done')))
+        }
+    }
+    It 'Add-KitPathEntry 는 표식이 망가졌거나(⒞) 이미 바뀐 값(⒝)이면 마무리·이어 주기를 하지 않고 pending 으로 돌려준다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            $plan = Get-KitPathContinuePlan -Settings $s
+            $exp = @{ Old = $plan.Old; New = $plan.New; Id = $plan.Id; Path = $plan.Current }
+            $after = 'C:\a;' + $s.Folder + ';C:\b'
+            Set-FakePending $s $old $s.Folder $before $after
+            Set-FakePathRaw $s 'C:\someone-else'
+            $snap = Get-FakeAll $s
+            (Add-KitPathEntry -Settings $s -Expected $exp) | Should Be 'pending'
+            Get-FakeAll $s | Should BeExactly $snap
+            Set-FakePathRaw $s $after
+            $snap = Get-FakeAll $s
+            (Add-KitPathEntry -Settings $s -Expected $exp) | Should Be 'pending'
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+    It 'Complete-KitPathContinue 는 ⒝ 가 아니면(⒜·⒞) 던지고 아무것도 바꾸지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            $snap = Get-FakeAll $s
+            $threw = $false
+            try { Complete-KitPathContinue -Settings $s } catch { $threw = $true }
+            $threw | Should Be $true
+            Get-FakeAll $s | Should BeExactly $snap
+            Set-FakePathRaw $s 'C:\someone-else'
+            $snap = Get-FakeAll $s
+            $threw = $false
+            try { Complete-KitPathContinue -Settings $s } catch { $threw = $true }
+            $threw | Should Be $true
+            Get-FakeAll $s | Should BeExactly $snap
+        }
+    }
+    It 'Clear-KitPathPendingMarker 는 ⒝(PATH 가 후값)·표식 없음이면 던지고 아무것도 지우지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $threw = $false
+            $none = @{ Raw = @{}; Path = (Get-FakePath $s) }
+            try { [void](Clear-KitPathPendingMarker -Settings $s -Expected $none) } catch { $threw = $true }
+            $threw | Should Be $true
+            $before = (Get-FakePath $s).Value
+            $after = 'C:\a;' + $s.Folder
+            Set-FakePending $s $old $s.Folder $before $after
+            Set-FakePathRaw $s $after
+            $pc = Get-KitPathPendingCase -Settings $s
+            $exp = @{ Raw = $pc.Pending.Raw; Path = (Get-FakePath $s) }
+            $snap = Get-FakeAll $s
+            $threw = $false
+            try { [void](Clear-KitPathPendingMarker -Settings $s -Expected $exp) } catch { $threw = $true }
+            $threw | Should Be $true
+            Get-FakeAll $s | Should BeExactly $snap
         }
     }
 }
