@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.10.21' }
+function Get-KitVersion { '1.10.22' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {
@@ -19,6 +19,12 @@ function Get-CallName {
     $onPath = if ($PSBoundParameters.ContainsKey('KitRoot')) { Test-KitFolderOnPath -PathValue $PathValue -KitRoot $KitRoot } else { Test-KitFolderOnPath -PathValue $PathValue }
     if ($onPath) { return 'kakao' }
     return '.\kakao.cmd'
+}
+
+# PATH 와 상관없이 키트 폴더에서 치는 모양(.\kakao.cmd <명령>)으로 고정한 호출 글. 본문이 이미 .\kakao.cmd 로 안내하는 사람 화면에서 다음 줄도 같은 모양으로 맞출 때 쓴다(JSON 의 next 에는 쓰지 않는다).
+function Get-KitLocalCall {
+    param([Parameter(Mandatory)][string]$Words)
+    return ('.\kakao.cmd ' + $Words)
 }
 
 # 화면·JSON 에 보이는 글 속의 "kakao <명령>" 을 지금 부르는 이름으로 바꾼다. 명령 이름(또는 <명령>·{0} 자리)이 뒤따르는 것만 바꾸므로 "kakao 만"·"kakao.cmd" 같은 글은 그대로다.

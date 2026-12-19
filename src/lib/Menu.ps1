@@ -57,7 +57,7 @@ function Invoke-MenuAction([string]$Action) {
         Assert-HumanPath -Human
         if (Test-MenuOutputRedirected) {
             Write-Host (Get-Msg -Key 'menu.console')
-            Write-KitNextHint -Key 'menu.console'
+            Write-KitNextHint -Key 'menu.console' -Next (Get-KitLocalCall -Words 'help')
             return 7
         }
         Assert-KitReady
@@ -147,7 +147,7 @@ function Invoke-MenuCommand {
     # 화면이 보이지 않으면 choice가 키를 기다리기 전에 멈춘다. 작업 직전에도 다시 확인한다.
     if (Test-MenuOutputRedirected) {
         Write-Host (Get-Msg -Key 'menu.console')
-        Write-KitNextHint -Key 'menu.console'
+        Write-KitNextHint -Key 'menu.console' -Next (Get-KitLocalCall -Words 'help')
         return 7
     }
     $page = 'main'

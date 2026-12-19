@@ -217,15 +217,26 @@ Describe 'ErrorUx: 실제 kakao.cmd 새 프로세스 (PATH 에 키트가 있을 
         }
     }
 
-    It 'menu.console: 출력이 실제로 다른 곳으로 연결된 새 프로세스에서 실제 Invoke-MenuAction 이 종료 7 과 새 문구·다음 줄을 낸다(사람 확인 창 검사만 건너뜀)' {
+    It 'menu.console: 출력이 실제로 다른 곳으로 연결된 새 프로세스에서 실제 Invoke-MenuAction 이 종료 7 과 새 문구와 `.\kakao.cmd help` 다음 줄을 PATH 에 키트가 있든 없든 똑같이 낸다(사람 확인 창 검사만 건너뜀)' {
         # kakao.cmd 를 창 없는 프로세스로 돌리면 "키보드로 직접 입력" 검사가 먼저 막아 이 분기에 닿지 못한다. 그래서 같은 코드를
         # 새 프로세스에서 부르되, 창 유무를 보는 Assert-HumanPath 하나만 통과시키고 출력 연결 판정(Test-MenuOutputRedirected)은 진짜를 쓴다.
+        # PATH 값 세 가지: 평범한 키트 항목 / 공백·따옴표·대문자·끝 \ 가 붙은 키트 항목 / 키트 항목 없음. 키트 항목 제거는 제품 Test-KitFolderOnPath 와 같은 정규화로 한다.
+        $others = @($env:PATH -split ';' | Where-Object { $e = ([string]$_).Trim().Trim('"').TrimEnd('\'); $e.Length -gt 0 -and -not [string]::Equals($e, $kitRoot.TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase) })
+        $variants = @(
+            @{ Name = 'plain';  Path = (($others + $kitRoot) -join ';') },
+            @{ Name = 'quoted'; Path = (('  "' + $kitRoot.ToUpperInvariant() + '\"  ') + ';' + ($others -join ';')) },
+            @{ Name = 'off';    Path = ($others -join ';') }
+        )
+        foreach ($variant in $variants) {
+        # 사례마다 제품 판정을 먼저 확인한다(시험이 만든 PATH 가 의도한 모양인지).
+        (Test-KitFolderOnPath -PathValue $variant.Path -KitRoot $kitRoot) | Should Be ($variant.Name -ne 'off')
         $script = Join-Path $env:TEMP ('kk-menu-' + [guid]::NewGuid().ToString('N') + '.ps1')
         $body = @"
 `$ErrorActionPreference = 'Stop'
 `$libs = @('Config','Log','Parse','Export','Search','InfoCommands','Menu','Guard','Status','Send','SendCommand','ExportCommand')
 . '$($kitRoot)\tests\_Load.ps1'
 . '$($kitRoot)\src\kakao.ps1'
+`$env:PATH = `$env:KK_TEST_PATH_CASE
 function Assert-HumanPath { param([switch]`$Human) }
 # 출력 연결 차단이 깨지면 설정·대화를 읽는 쪽으로 넘어가기 전에 여기서 시험이 실패한다(어떤 파일도 읽지 않는다).
 function Assert-KitReady { Write-Host 'BLOCK-BROKEN'; exit 99 }
@@ -244,6 +255,7 @@ Write-Host ('종료=' + `$code)
             $psi.CreateNoWindow = $true
             # 실제 사용자 폴더·설정을 읽지 않도록 비어 있는 임시 데이터 폴더를 지정한다(만들지 않으므로 아무것도 없다).
             $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = $tmpHome
+            $psi.EnvironmentVariables['KK_TEST_PATH_CASE'] = $variant.Path
             $psi.RedirectStandardInput = $true
             $psi.RedirectStandardOutput = $true
             $psi.RedirectStandardError = $true
@@ -259,9 +271,17 @@ Write-Host ('종료=' + `$code)
             $text.Contains((Get-Msg -Key 'menu.console')) | Should Be $true
             $text | Should Match '종료=7'
             (Test-Path -LiteralPath $tmpHome) | Should Be $false
-            $text | Should Match '다음: '
+            # 줄 전체 비교: 본문 한 줄 + 다음 줄 + 종료 줄뿐이고, 어디에도 PATH 를 따르는 `kakao help` 모양이 섞이지 않는다.
+            $lines = @($text -split "`r?`n" | Where-Object { $_ -ne '' })
+            $lines.Count | Should Be 3
+            $lines[0] | Should BeExactly (Get-Msg -Key 'menu.console')
+            $lines[1] | Should BeExactly '다음: .\kakao.cmd help'
+            $lines[2] | Should BeExactly '종료=7'
+            $lines[0].Contains('.\kakao.cmd menu') | Should Be $true
+            $text.Contains('다음: kakao ') | Should Be $false
         }
         finally { Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue }
+        }
     }
 
     It '모르는 명령은 공통 help 안내를 그대로 둔다(읽기·검색의 전용 안내로 바뀌지 않는다)' {
