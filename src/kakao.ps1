@@ -291,6 +291,9 @@ function Invoke-KakaoCommand {
         # consent 는 `consent --json` 과 `consent status --json` 만 조회다.
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3) -or ($homeJson -and $Argv.Count -ne 3)) {
             $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($homeJson) { 'kakao home check [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+            # read·search·rooms 는 순서가 틀린 --json(앞에 놓기)·중복도 명령별 고정 도움말로 안내한다(동의 전 모양 검사와 같은 문구).
+            $helpCall = if ($Argv[0] -cin 'read', 'search', 'rooms') { Get-KitUsageHelpCall -Name ([string]$Argv[0]) } else { $null }
+            if ($null -ne $helpCall) { return (Write-KitFailure -Key 'cmd.argInvalid' -Json -Message (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($helpCall + ' (키트 폴더에서 실행)')) -Next $helpCall) }
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
         }
         $Argv = $Argv[0..($Argv.Count - 2)]

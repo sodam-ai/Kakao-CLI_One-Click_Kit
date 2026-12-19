@@ -35,11 +35,18 @@ function Show-MoreMenu { return (Format-MenuScreen 'more') }
 
 function Test-MenuOutputRedirected { return [Console]::IsOutputRedirected }
 
+# 메뉴 입력 단계별 거절: 어느 단계(room·word·type·permission·state)인지만 예외에 담는다. 입력한 값은 담지 않는다.
+function New-MenuInvalidError([string]$Step) {
+    $e = New-KitError -Key 'menu.invalid'
+    $e.Data['kitMenuStep'] = $Step
+    return $e
+}
+
 function Read-MenuValue([string]$Field) {
     $ErrorActionPreference = 'Stop'
     $value = Read-Host (Get-Msg -Key "menu.$Field")
     if ([string]::IsNullOrWhiteSpace($value) -or $value.StartsWith('--') -or $value -match '[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]') {
-        throw (New-KitError -Key 'menu.invalid')
+        throw (New-MenuInvalidError -Step $Field)
     }
     return $value
 }
@@ -84,21 +91,20 @@ function Invoke-MenuAction([string]$Action) {
                 return (Invoke-SearchCommand -Argv @($word,'--room',$room,'--human') -ForMenu)
             }
             'main.4' {
-                if ($room -ceq '-h') { throw (New-KitError -Key 'menu.invalid') }
+                if ($room -ceq '-h') { throw (New-MenuInvalidError -Step 'room') }
                 return (Invoke-KakaoCommand -Argv @('export','--room',$room,'--human'))
             }
             'rooms.2' {
                 $type = Read-MenuValue 'type'
-                if ($type -cnotin 'open','self','normal') { throw (New-KitError -Key 'menu.invalid') }
+                if ($type -cnotin 'open','self','normal') { throw (New-MenuInvalidError -Step 'type') }
                 $changes = @('add',$room,'--type',$type,'--human')
             }
             'rooms.3' { $changes = @('remove',$room,'--human') }
             'rooms.4' {
                 $permission = Read-MenuValue 'permission'
                 $state = Read-MenuValue 'state'
-                if ($permission -cnotin 'aiRead','aiSend','canSend','noDraft' -or $state -cnotin 'on','off') {
-                    throw (New-KitError -Key 'menu.invalid')
-                }
+                if ($permission -cnotin 'aiRead','aiSend','canSend','noDraft') { throw (New-MenuInvalidError -Step 'permission') }
+                if ($state -cnotin 'on','off') { throw (New-MenuInvalidError -Step 'state') }
                 $changes = @('set',$room,$permission,$state,'--human')
             }
             default { throw (New-KitError -Key 'menu.invalid') }
@@ -117,7 +123,10 @@ function Invoke-MenuAction([string]$Action) {
             'export.noExport' { 'menu.noExport' }
             default { if ($code -eq 1) { 'menu.invalid' } else { 'menu.error' } }
         }
-        Write-Host (Get-Msg -Key $key)
+        $shown = $key
+        $step = [string]$_.Exception.Data['kitMenuStep']
+        if ($key -ceq 'menu.invalid' -and $step -cin 'room', 'word', 'type', 'permission', 'state') { $shown = 'menu.invalid.' + $step }
+        Write-Host (Get-Msg -Key $shown)
         Write-KitNextHint -Key $key
         return $code
     }

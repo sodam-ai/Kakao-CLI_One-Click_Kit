@@ -764,6 +764,11 @@ Describe 'ExportCommand: --json 결과' {
             $r = Invoke-XJson @('테스트방') $f.Provider
             $r.Exit | Should Be 4
             $r.Json.code | Should BeExactly 'export.unverifiedAi'
+            # 사람이 직접 해야 하는 멈춤: 실제 내보내기 명령의 JSON 이 같은 값을 낸다(재시도 없음·입력 0).
+            $r.Json.needsHuman | Should BeExactly 'human'
+            $r.Json.retry | Should BeExactly 'never'
+            $r.Json.retryable | Should Be $false
+            (Get-XKeys $f).Count | Should Be 0
             $f = New-FakeExportFlow
             $f.Mode = 'read-only'
             $r = Invoke-XJson @('테스트방', '--human') $f.Provider

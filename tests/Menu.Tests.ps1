@@ -430,20 +430,32 @@ Describe '번호 메뉴 명령 연결' {
         }
     }
 
-    It '잘못 입력하면 입력한 값을 되풀이하지 않고 허용되는 모양만 알려 준다 (화면과 기록 모두)' {
+    It '잘못 입력하면 단계마다 맞는 형식만 알려 주고 거절된 입력 값은 화면과 기록에 나오지 않는다 (방·낱말·종류·권한·켜기끄기)' {
         Use-TempHome {
             Set-TestConsent
-            foreach ($bad in '<가짜입력>', '%TEMP%', '$env:PATH', 'C:\비밀\경로') {
-                $r = Invoke-TestMenu @(5,2) @('가상', $bad, '변경')
+            $mark = '<가짜입력>%TEMP%$env:PATH\비밀'
+            $cases = @(
+                @{ Step = 'room'; Pos = @(2); Answers = @('--' + $mark) },
+                @{ Step = 'room'; Pos = @(5,2); Answers = @('--' + $mark) },
+                @{ Step = 'word'; Pos = @(3); Answers = @('가상', '--' + $mark) },
+                @{ Step = 'type'; Pos = @(5,2); Answers = @('가상', $mark) },
+                @{ Step = 'permission'; Pos = @(5,4); Answers = @('가상', $mark, 'on') },
+                @{ Step = 'state'; Pos = @(5,4); Answers = @('가상', 'aiRead', $mark) }
+            )
+            foreach ($c in $cases) {
+                $r = Invoke-TestMenu $c.Pos $c.Answers
                 $r.Exit | Should Be 1
-                $r.Text.Contains($bad) | Should Be $false
-                $r.Text | Should Match 'open·self·normal'
-                $r.Text | Should Match 'aiRead·aiSend·canSend·noDraft'
-                $r.Text | Should Match 'on·off'
-                $r.Text | Should Match '등록된 이름'
+                $r.Text.Contains((Get-Msg -Key ('menu.invalid.' + $c.Step))) | Should Be $true
                 $r.Text | Should Match '다음: '
-                ((Get-TestLogLines) -join "`n").Contains($bad) | Should Be $false
+                foreach ($part in '<가짜입력>', '%TEMP%', '$env:PATH', '비밀') { $r.Text.Contains($part) | Should Be $false }
+                ((Get-TestLogLines) -join "`n").Contains('가짜입력') | Should Be $false
             }
+            # 형식 설명은 그 단계에 맞는 것만 담는다(방 추가에 "등록된 이름"을 요구하지 않고, 낱말 오류에 방 형식을 말하지 않는다).
+            (Get-Msg -Key 'menu.invalid.room') | Should Not Match '등록된'
+            (Get-Msg -Key 'menu.invalid.word') | Should Not Match '방 이름|등록된|open|aiRead'
+            (Get-Msg -Key 'menu.invalid.type') | Should Match 'open, self, normal'
+            (Get-Msg -Key 'menu.invalid.permission') | Should Match 'aiRead, aiSend, canSend, noDraft'
+            (Get-Msg -Key 'menu.invalid.state') | Should Match 'on 또는 off'
         }
     }
 

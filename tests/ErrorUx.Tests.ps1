@@ -1,12 +1,8 @@
 ﻿# 오류 안내의 쉬운 문구와 AI 일관성 (K-117 묶음 6). 표 전체 봉투 대조 + 실제 kakao.cmd 새 프로세스 대조 + OCR 실패 문구.
 # 임시 데이터 폴더(KAKAO_KIT_HOME)만 쓴다. 카카오톡·실제 사용자 폴더·PATH 에 닿지 않는다(자식 프로세스의 PATH 만 바꾼다).
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('ErrorCodes', 'Config', 'Log', 'Consent')
+$libs = @('ErrorCodes', 'Config', 'Log', 'Consent', 'Help', 'Parse', 'Export', 'Search', 'InfoCommands')
 . (Join-Path $here '_Load.ps1')
-
-# 시험이 알고 있는 예외 목록: 표의 next 와 다르게 나오는 곳(보내기 명령이 저장 전·후에 따라 바꾼다). 여기 말고는 표와 같아야 한다.
-#   room.notAllowed: 저장 전은 방 추가·권한 변경 안내, 저장 후는 send.unresolvedAttempt 의 다음(Send.Tests.ps1 에서 실제 경로로 대조한다).
-$script:NextExceptions = @('room.notAllowed')
 
 # 실제 kakao.cmd 를 새 프로세스로 돌린다. $KitOnPath 가 거짓이면 이 자식 프로세스의 PATH 에서 키트 폴더를 뺀다.
 function Invoke-RealKakao {
@@ -79,10 +75,9 @@ Describe 'ErrorUx: 표 전체 봉투 대조 (모든 오류 열쇠)' {
             $e.retry | Should BeExactly $row.Retry
             $humanWant = if ($row.Human -ceq '-') { $null } else { $row.Human }
             $e.needsHuman | Should Be $humanWant
-            if ($script:NextExceptions -cnotcontains $key) {
-                $nextWant = if ([string]::IsNullOrEmpty($row.Next)) { $null } else { Convert-KitCallText -Text $row.Next }
-                $e.next | Should Be $nextWant
-            }
+            # 예외 없이 모든 열쇠를 표와 대조한다. 보내기 명령이 저장 전·후에 next 를 바꾸는 것(room.notAllowed)은 Send.Tests.ps1 의 실제 경로 시험이 전체 문장으로 고정한다.
+            $nextWant = if ([string]::IsNullOrEmpty($row.Next)) { $null } else { Convert-KitCallText -Text $row.Next }
+            $e.next | Should Be $nextWant
             $e.retryable | Should Be (($e.retry -ceq 'same') -and ($null -eq $e.needsHuman))
             (@($e.PSObject.Properties.Name) -join ',') | Should BeExactly ($script:EnvelopeFields -join ',')
             $a = Get-KeyEnvelope $key $true
@@ -93,18 +88,22 @@ Describe 'ErrorUx: 표 전체 봉투 대조 (모든 오류 열쇠)' {
         }
     }
 
-    It '동의 뒤 명령 안에서 나는 사용법 오류(cmd.argInvalid)도 error 와 next 가 같은 .\kakao.cmd help <이름> 이다(read·search·rooms), 모르는 이름은 공통 help' {
+    It '동의 뒤 실제 명령(Invoke-ReadCommand·Invoke-SearchCommand·Invoke-RoomsCommand)이 던지는 사용법 오류도 error 와 next 가 같은 .\kakao.cmd help <이름> 이다' {
         Use-TempHome {
-            foreach ($name in 'read', 'search', 'rooms') {
-                $e = New-KitError -Key 'cmd.argInvalid' -FormatArgs @('비밀입력') -ExitCode 1
-                $o = Get-StageEnvelope { Write-InfoJsonError -Name $name -Exception $e }
-                $o.next | Should BeExactly ('.\kakao.cmd help ' + $name)
-                $o.error | Should BeExactly ('명령 사용법이 올바르지 않습니다. 사용법: .\kakao.cmd help ' + $name + ' (키트 폴더에서 실행)')
+            Set-TestConsent
+            $calls = @(
+                @{ Name = 'read'; Run = { Invoke-ReadCommand -Argv @('--bogus', '비밀입력') -Json } },
+                @{ Name = 'search'; Run = { Invoke-SearchCommand -Argv @('--bogus', '비밀입력') -Json } },
+                @{ Name = 'rooms'; Run = { Invoke-RoomsCommand -Argv @('bogus', '비밀입력') -Json } }
+            )
+            foreach ($c in $calls) {
+                $o = Get-StageEnvelope $c.Run
+                $o.code | Should BeExactly 'usage.invalid'
+                [int]$o.exitCode | Should Be 1
+                $o.next | Should BeExactly ('.\kakao.cmd help ' + $c.Name)
+                $o.error | Should BeExactly ('명령 사용법이 올바르지 않습니다. 사용법: .\kakao.cmd help ' + $c.Name + ' (키트 폴더에서 실행)')
                 $o.error.Contains('비밀입력') | Should Be $false
             }
-            $e = New-KitError -Key 'cmd.argInvalid' -FormatArgs @('x') -ExitCode 1
-            $o = Get-StageEnvelope { Write-InfoJsonError -Name 'nosuchcmd' -Exception $e }
-            [string]$o.next | Should Match 'help$'
         }
     }
 
@@ -140,8 +139,10 @@ Describe 'ErrorUx: 표 전체 봉투 대조 (모든 오류 열쇠)' {
         $c.Contains('2_메뉴열기.bat') | Should Be $true
         $c.Contains('.\kakao.cmd menu') | Should Be $true
         (Get-KitErrorInfo -Key 'menu.console').Exit | Should Be 7
-        $i = Get-Msg -Key 'menu.invalid'
-        foreach ($w in 'open·self·normal', 'aiRead·aiSend·canSend·noDraft', 'on·off', '등록된 이름') { $i.Contains($w) | Should Be $true }
+        (Get-Msg -Key 'menu.invalid') | Should Not Match '등록된 이름'
+        $steps = @{ room = '비우지 말고'; word = '비우지 말고'; type = 'open, self, normal'; permission = 'aiRead, aiSend, canSend, noDraft'; state = 'on 또는 off' }
+        foreach ($k in $steps.Keys) { (Get-Msg -Key ('menu.invalid.' + $k)).Contains($steps[$k]) | Should Be $true }
+        (Get-Msg -Key 'menu.invalid.room') | Should Not Match '등록된 이름'
         $o = Get-Msg -Key 'ocr.failed'
         $o | Should Match 'OCR'
         $o | Should Match '알 수 없'
@@ -166,13 +167,17 @@ Describe 'ErrorUx: 표 전체 봉투 대조 (모든 오류 열쇠)' {
         $e.Message | Should BeExactly (Get-Msg -Key 'ocr.failed')
     }
 
-    It 'send.draftUnknown 문구는 한 문장 안에 noDraft 조건·미전송이 있고, 꼬리는 보내기 주의 한 줄뿐이다' {
+    It 'send.draftUnknown 문구: "아직 표시되지 않았다"는 사실과 "계속 초안을 남기지 않기로 한 사람만" 조건이 있고, 지금 초안이 없다는 것만으로 켜라고 읽히지 않으며, 꼬리는 보내기 주의 한 줄뿐이다' {
         $m = Get-Msg -Key 'send.draftUnknown'
-        $m | Should Match 'noDraft'
-        $m | Should Match '--human'
+        $m | Should Match '아직 "초안을 남기지 않는 방"으로 표시되지 않아'
+        $m | Should Match '계속 초안을 남기지 않기로 한 사람만'
+        $m.Contains('.\kakao.cmd rooms set <방 이름> noDraft on --human') | Should Be $true
         $m | Should Match '아무것도 보내지 않았습니다'
+        $m | Should Not Match '초안이 없|비어 있'
         @(Get-KitHintLines -Key 'send.draftUnknown' -Message $m).Count | Should Be 2
         @(Get-KitTailKeys -Key 'send.draftUnknown') -join ',' | Should BeExactly 'tail.sendDryRun'
+        (Get-Msg -Key 'tail.sendDryRun') | Should Match '--dry-run'
+        (Get-Msg -Key 'tail.sendDryRun') | Should Match '테스트방'
     }
 }
 
@@ -184,11 +189,17 @@ Describe 'ErrorUx: 실제 kakao.cmd 새 프로세스 (PATH 에 키트가 있을 
         @{ Words = 'search --limit --json'; Help = 'search' },
         @{ Words = 'rooms --json'; Help = 'rooms' },
         @{ Words = 'rooms bogus --json'; Help = 'rooms' },
-        @{ Words = 'rooms list x --json'; Help = 'rooms' }
+        @{ Words = 'rooms list x --json'; Help = 'rooms' },
+        @{ Words = 'read --json --bogus'; Help = 'read' },
+        @{ Words = 'read x --json y'; Help = 'read' },
+        @{ Words = 'search x --json --json'; Help = 'search' },
+        @{ Words = 'rooms list --json --json'; Help = 'rooms' }
     )
 
-    It 'read·search·rooms 의 사용법 오류(--json)는 오류 문구와 next 가 모두 .\kakao.cmd help <이름> 이고 입력은 되풀이하지 않는다' {
+    It 'read·search·rooms 의 사용법 오류(--json)는 오류 문구와 next 가 모두 .\kakao.cmd help <이름> 이고 입력은 되풀이하지 않는다(동의 전·후, 순서 틀림·중복 포함)' {
         Use-TempHome {
+            foreach ($consented in @($false, $true)) {
+            if ($consented) { Set-TestConsent }
             foreach ($onPath in @($true, $false)) {
                 foreach ($c in $cases) {
                     $r = Invoke-RealKakao -Words $c.Words -KitOnPath $onPath -Home2 $env:KAKAO_KIT_HOME
@@ -202,7 +213,44 @@ Describe 'ErrorUx: 실제 kakao.cmd 새 프로세스 (PATH 에 키트가 있을 
                     $r.Out.Contains('bogus') | Should Be $false
                 }
             }
+            }
         }
+    }
+
+    It 'menu.console: 출력이 실제로 다른 곳으로 연결된 새 프로세스에서 실제 Invoke-MenuAction 이 종료 7 과 새 문구·다음 줄을 낸다(사람 확인 창 검사만 건너뜀)' {
+        # kakao.cmd 를 창 없는 프로세스로 돌리면 "키보드로 직접 입력" 검사가 먼저 막아 이 분기에 닿지 못한다. 그래서 같은 코드를
+        # 새 프로세스에서 부르되, 창 유무를 보는 Assert-HumanPath 하나만 통과시키고 출력 연결 판정(Test-MenuOutputRedirected)은 진짜를 쓴다.
+        $script = Join-Path $env:TEMP ('kk-menu-' + [guid]::NewGuid().ToString('N') + '.ps1')
+        $body = @"
+`$ErrorActionPreference = 'Stop'
+`$libs = @('Config','Log','Parse','Export','Search','InfoCommands','Menu','Guard','Status','Send','SendCommand','ExportCommand')
+. '$($kitRoot)\tests\_Load.ps1'
+. '$($kitRoot)\src\kakao.ps1'
+function Assert-HumanPath { param([switch]`$Human) }
+`$code = Invoke-MenuAction -Action 'main.2'
+Write-Host ('종료=' + `$code)
+"@
+        [System.IO.File]::WriteAllText($script, $body, (New-Object System.Text.UTF8Encoding($true)))
+        try {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = (Join-Path $PSHOME 'powershell.exe')
+            $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $script + '"'
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+            $proc = [Diagnostics.Process]::Start($psi)
+            $out = $proc.StandardOutput.ReadToEndAsync()
+            $null = $proc.StandardError.ReadToEnd()
+            $proc.WaitForExit()
+            $text = $out.Result
+            $proc.Dispose()
+            $text.Contains((Get-Msg -Key 'menu.console')) | Should Be $true
+            $text | Should Match '종료=7'
+            $text | Should Match '다음: '
+        }
+        finally { Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue }
     }
 
     It '모르는 명령은 공통 help 안내를 그대로 둔다(읽기·검색의 전용 안내로 바뀌지 않는다)' {
