@@ -4,9 +4,20 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.20 (2026-12-19, pre-release to be published after merge)
+## v1.10.21 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.19` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.20`. The declared automated tests number 1490 (14 tests in the new error-guidance test file `ErrorUx.Tests.ps1`, 5 send tests and 1 menu test were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.20` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.21`. The declared automated tests number 1491 (1 send test was added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **The next line of the draft-free notice:** when an AI cannot send because a room is not marked as a room where no unfinished message is left (`send.draftUnknown`), the `다음:` ("next") line on the screen a person reads is now always `다음: .\kakao.cmd rooms list`, whether or not the kit is on the PATH (the global registration). Before, it showed `kakao rooms list` when the kit was on the PATH, which did not match the `.\kakao.cmd rooms set ...` line of the same notice.
+- **`--json` is unchanged:** the `next` of the `--json` result is not changed, so it is `kakao rooms list` when the kit is on the PATH and `.\kakao.cmd rooms list` when it is not. The `code` (`permission.denied`), `retry` (`same`), `needsHuman` (`human`) and the exit code (6) are the same.
+- **Inconvenience for you:** even when the kit is on the PATH, this line is written with `.\kakao.cmd`, so it runs as written only in the kit folder. In another folder you have to change it to `kakao rooms list` yourself.
+- **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are the same. In the code (`src`) only this one next line and the kit version number changed.
+- **Tests:** 1 was added (with the kit on the PATH and not, for the screen a person reads and for `--json`: nothing is sent, the screen has 3 lines or fewer with exactly one next line and no `다음: kakao ` form, and the `next` of `--json` is unchanged).
+
+## v1.10.20 (2026-12-19, pre-release published)
+
+This follows `v1.10.19` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.20` = commit `c56158e263c732d26b0d34ecc3a1b0060322f4c0`). The kit version shown on screen is `카카오톡 키트 1.10.20`. The declared automated tests number 1490 (14 tests in the new error-guidance test file `ErrorUx.Tests.ps1`, 5 send tests and 1 menu test were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **An AI can tell the stops that a person must clear:** in the `--json` result of 5 stops, `needsHuman` is now `human`: no permission for a room (`room.notAllowed`), a room not marked as draft-free (`send.draftUnknown`), the send lock (`error.sendLocked`), KakaoTalk not ready (`send.notReady`) and an unverified AI export (`export.unverifiedAi`). The `retry` value and the exit code are unchanged, and `retryable` is `false` because a person is needed. Now only 4 stops can have `retryable` as `true`: `error.roomNotFound`, `guard.locked`, `send.lockNotHeld` and `send.tooSoon`.
