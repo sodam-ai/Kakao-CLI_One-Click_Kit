@@ -227,27 +227,38 @@ Describe 'ErrorUx: 실제 kakao.cmd 새 프로세스 (PATH 에 키트가 있을 
 . '$($kitRoot)\tests\_Load.ps1'
 . '$($kitRoot)\src\kakao.ps1'
 function Assert-HumanPath { param([switch]`$Human) }
+# 출력 연결 차단이 깨지면 설정·대화를 읽는 쪽으로 넘어가기 전에 여기서 시험이 실패한다(어떤 파일도 읽지 않는다).
+function Assert-KitReady { Write-Host 'BLOCK-BROKEN'; exit 99 }
+function Read-Host { Write-Host 'BLOCK-BROKEN'; exit 99 }
+function Invoke-KakaoCommand { Write-Host 'BLOCK-BROKEN'; exit 99 }
 `$code = Invoke-MenuAction -Action 'main.2'
 Write-Host ('종료=' + `$code)
 "@
+        $tmpHome = Join-Path $env:TEMP ('kk-menuhome-' + [guid]::NewGuid().ToString('N'))
         [System.IO.File]::WriteAllText($script, $body, (New-Object System.Text.UTF8Encoding($true)))
         try {
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = (Join-Path $PSHOME 'powershell.exe')
-            $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $script + '"'
+            $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $script + '"'
             $psi.UseShellExecute = $false
             $psi.CreateNoWindow = $true
+            # 실제 사용자 폴더·설정을 읽지 않도록 비어 있는 임시 데이터 폴더를 지정한다(만들지 않으므로 아무것도 없다).
+            $psi.EnvironmentVariables['KAKAO_KIT_HOME'] = $tmpHome
+            $psi.RedirectStandardInput = $true
             $psi.RedirectStandardOutput = $true
             $psi.RedirectStandardError = $true
             $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
             $proc = [Diagnostics.Process]::Start($psi)
+            $proc.StandardInput.Close()
             $out = $proc.StandardOutput.ReadToEndAsync()
             $null = $proc.StandardError.ReadToEnd()
             $proc.WaitForExit()
             $text = $out.Result
             $proc.Dispose()
+            $text | Should Not Match 'BLOCK-BROKEN'
             $text.Contains((Get-Msg -Key 'menu.console')) | Should Be $true
             $text | Should Match '종료=7'
+            (Test-Path -LiteralPath $tmpHome) | Should Be $false
             $text | Should Match '다음: '
         }
         finally { Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue }
