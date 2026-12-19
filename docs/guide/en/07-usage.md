@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.22` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.22","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.23` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.23","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.22
+카카오톡 키트 1.10.23
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.22: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.23: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -510,9 +510,9 @@ After giving consent, open `2_메뉴열기.bat` or run `.\kakao.cmd menu` in a t
 숫자 하나를 누르세요. Enter는 필요 없습니다.
 ```
 
-Since 1.10.19 the screens are split into 4 groups and each item has a one-line description. The numbers, the functions and the confirmation steps did not change.
+Since 1.10.19 the screens are split into groups and each item has a one-line description (`0`, back or exit, has none). The numbers, the functions and the confirmation steps did not change.
 
-- **Groups and numbers:** the main screen has the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The numbers are the same as before, so `1` (send guidance) appears in the `[조심해서 쓰는 일]` group, not at the top. The More and Manage rooms screens also show group titles. Choose by the group title and the number text.
+- **Groups and numbers:** the main screen has the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The numbers are the same as before, so `1` (send guidance) appears in the `[조심해서 쓰는 일]` group, not at the top. The More screen also has 4 groups, and the Manage rooms screen has the 3 groups `[보기]`, `[바꾸기]` and `[그 밖]`. Choose by the group title and the number text.
 - **Current place and exit:** the top of every screen always shows `카카오톡 키트 > 이름` and what `0` does. The title `카카오톡 키트 번호 메뉴` that was on the first line up to 1.10.18 was replaced by this line.
 - **Confirmation marks:** `[사람 확인 필요]` appears only on items that really have a confirmation step (adding or removing a room, changing permissions, removal). Item `5` on the main screen says that a change is confirmed. The confirmation steps (`변경`, `--human`) are unchanged.
 - **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns, with the column where descriptions start aligned (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.
