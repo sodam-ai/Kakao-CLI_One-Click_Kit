@@ -4,9 +4,24 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.24 (2026-12-20, pre-release to be published after merge)
+## v1.10.25 (2026-12-20, pre-release to be published after merge)
 
-This follows `v1.10.23` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.24`. The declared automated tests number 1517 (the clipboard tests `Clip.Tests.ps1` grew by 17, from 10 to 27, and the new test file `TestAll.Tests.ps1` adds 8). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.24` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **Carrying the old registration over after an update:** if an update changed the kit folder and PATH still holds the old folder, open the `1_처음한번_등록.bat` of the new folder once (or `path add --human`) and type `등록`, and the one kit line in PATH is carried over to the new folder. You do not have to remove it first with the `3_등록취소.bat` of the old folder. Other PATH entries are not changed, and the kit does not move, delete or download any folder.
+- **The old folder leaves PATH:** once carried over, the kit in the old folder no longer opens as `kakao` through PATH. Deleting the old folder is up to a person.
+- **Order:** it first writes the `변경 예정` mark, then changes PATH, reads it again to confirm, and then finalizes the record. Only the one old entry is replaced, and the order and type of the other entries stay.
+- **If it stopped halfway:** a `변경 예정` mark may stay, and meanwhile `path status` shows the `path.state.pending` text. If you open `1_처음한번_등록.bat` again in the new folder, it starts over, or, if PATH already has the new value, finishes only the record without writing PATH, or otherwise stops and tells you why.
+- **Clearing only the mark:** if the mark is still there, `path remove --human` (or `3_등록취소.bat`) leaves PATH and the registration record as they are and clears only the mark. A separate question (`해제`) comes, and since this is not removing the registration the exit code is 1. If PATH already has the new value, it does not clear the mark and tells you to finish with the `1_처음한번_등록.bat` of the new folder.
+- **If it cannot carry over, nothing is new:** if the old line is missing, appears more than once or cannot be confirmed as a line the kit added, nothing is changed and the `path.state.stale.manual` text shows how to remove it by hand.
+- **Inconvenience for you:** after carrying it over, the kit in the old folder no longer opens through PATH, and if it stops halfway a mark may stay so that you have to open it once more in the new folder.
+- **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and carrying over also happens only after the same confirmation by a person. There is no new state name, JSON value, command or confirmation word.
+- **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
+
+## v1.10.24 (2026-12-20, pre-release published)
+
+This follows `v1.10.23` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-20 (tag `v1.10.24` = commit `6867ef519048a614b3a4a1b43120dcac550ad451`). The kit version shown on screen is `카카오톡 키트 1.10.24`. The declared automated tests number 1517 (the clipboard tests `Clip.Tests.ps1` grew by 17, from 10 to 27, and the new test file `TestAll.Tests.ps1` adds 8). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **The product behaves the same:** the screens a person reads, the `--json` results, the exit codes and the sending flow are all the same.

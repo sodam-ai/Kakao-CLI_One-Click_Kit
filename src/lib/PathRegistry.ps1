@@ -103,7 +103,7 @@ function Test-KitPathFolder {
 # 상태 이름: registered(지금 폴더가 PATH 에 있고 키트가 더한 기록과 같음), stale(키트가 더한 줄이 있으나 다른 폴더),
 # unrecorded(지금 폴더가 PATH 에 있지만 키트가 더한 기록이 없음), notRegistered(없음).
 function Get-KitPathState {
-    param([Parameter(Mandatory)][hashtable]$Settings)
+    param([Parameter(Mandatory)][hashtable]$Settings, [switch]$Raw)
     $ErrorActionPreference = 'Stop'
     $current = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
     if ($current.Exists -and $current.Kind -notin 'String', 'ExpandString') { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
@@ -117,6 +117,10 @@ function Get-KitPathState {
     if ($folderOn -and $recordKey -eq $folderKey) { $state = 'registered' }
     elseif ($recordOn) { $state = 'stale' }
     elseif ($folderOn) { $state = 'unrecorded' }
+    # 변경 예정 단계 표식이 남아 있으면 PATH 와 기록이 맞아 보여도 등록됐다고 말하지 않는다(새 상태 이름 없이 stale). -Raw 는 변경 예정을 따로 보는 쪽(등록·해제 본체)이 쓴다.
+    if (-not $Raw -and $state -in 'registered', 'unrecorded') {
+        if ((Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingStage').Exists) { $state = 'stale' }
+    }
     return @{ State = $state; Current = $current }
 }
 
@@ -214,6 +218,12 @@ function Restore-KitPathValue {
 # 기록 필드끼리 앞뒤가 안 맞아도(원래 PATH 가 없었다는데 보관한 원래 값은 비어 있지 않음) 믿지 않는다(corrupt).
 function Read-KitPathRecord {
     param([Parameter(Mandatory)][hashtable]$Settings)
+    return (Read-KitPathRecordCore -Settings $Settings -Folder ([string]$Settings.Folder))
+}
+
+# Read-KitPathRecord 의 속살. 기록이 어느 폴더(Folder)의 것인지 인자로 받는다. 해제는 언제나 Settings.Folder 로 부르고(위 껍질), 이어 주기만 기록에 적힌 옛 폴더로 부른다.
+function Read-KitPathRecordCore {
+    param([Parameter(Mandatory)][hashtable]$Settings, [Parameter(Mandatory)][AllowEmptyString()][string]$Folder)
     $ErrorActionPreference = 'Stop'
     $entry = Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry'
     if (-not $entry.Exists) { return @{ Status = 'none' } }
@@ -226,7 +236,7 @@ function Read-KitPathRecord {
         $originalValue.Exists -and $originalValue.Kind -ceq 'String' -and $originalValue.Value -is [string] -and
         -not ([string]$originalKind.Value -ceq 'absent' -and -not [string]::IsNullOrEmpty([string]$originalValue.Value))
     if (-not $valid) { return @{ Status = 'corrupt' } }
-    $target = [string]$Settings.Folder
+    $target = $Folder
     if (-not (Test-KitPathEntryText -Text $target) -or -not [string]::Equals([string]$entry.Value, $target, [System.StringComparison]::Ordinal)) { return @{ Status = 'mismatch' } }
     # 원래 값 보관에 이 폴더가 이미 들어 있는지는 등록할 때와 같은 정규화(따옴표·끝 역슬래시 제거, %변수% 풀기, 대소문자 무시)로 비교한다. 실제로 지우는 줄은 이것과 달리 글자 그대로 한 건이다.
     $targetKey = ConvertTo-KitPathKey $target
@@ -237,18 +247,295 @@ function Read-KitPathRecord {
     return @{ Status = 'valid'; Entry = [string]$entry.Value; Id = [string]$id.Value; OriginalKind = [string]$originalKind.Value; OriginalValue = [string]$originalValue.Value }
 }
 
+# ---- 업데이트 때 등록 이어 주기(다른 폴더로 등록된 줄을 이 폴더로 바꾼다) ----
+# 키트는 폴더를 옮기거나 지우거나 내려받지 않는다. 바꾸는 것은 PATH 의 키트 줄 한 줄과 키트 기록뿐이다.
+# 순서(모두 같은 잠금 안): 사람 확인 → 쓰기 직전 양쪽 다시 읽기·대조 → 기록에 변경 예정(옛→새, 바꾸기 전·후 PATH)을 먼저 남김(단계 표식은 맨 마지막)
+#   → PATH 를 '비교 후 교체'로 한 번 씀 → 다시 읽어 확인 → 기록 확정(PathEntry·새 식별자, 변경 예정은 단계 표식부터 지움) → 다시 읽어 성공 판정.
+# 읽기→비교→쓰기는 한 번에 일어나는 일(원자적)이 아니다: 비교와 쓰기 사이의 짧은 틈에 다른 프로그램이 바꾸는 것까지는 막지 못한다(잠금도 같은 키트끼리만 지킨다).
+
+# 변경 예정 기록의 값 이름. 단계 표식(PathPendingStage)은 맨 마지막에 쓰고 맨 처음에 지운다.
+function Get-KitPendingNames {
+    return [string[]]@('PathPendingOld', 'PathPendingNew', 'PathPendingBefore', 'PathPendingAfter', 'PathPendingKind', 'PathPendingId', 'PathPendingStage')
+}
+
+# 화면에 보이거나 PATH 에 쓸 폴더 글자인가: 드라이브 글자로 시작, ; " < > | * ? % 와 제어 문자(0x00~0x1F, 0x7F~0x9F: ESC 포함)가 없다.
+function Test-KitPathDisplayText {
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+    return ($Text -cmatch '\A[A-Za-z]:\\[^;"<>|*?%\x00-\x1f\x7f-\x9f]+\z')
+}
+
+# PATH 항목 목록에서 한 줄을 찾는다. Exact = 글자 그대로 같은 자리들, Similar = 정규화(따옴표·끝 역슬래시·%변수%·대소문자)하면 같지만 글자는 다른 줄 수.
+function Find-KitPathItem {
+    param([AllowEmptyCollection()][string[]]$Parts = @(), [AllowNull()][AllowEmptyString()][string]$Item)
+    $exact = New-Object System.Collections.Generic.List[int]
+    $similar = 0
+    $key = ConvertTo-KitPathKey $Item
+    for ($i = 0; $i -lt $Parts.Count; $i++) {
+        if ([string]::Equals([string]$Parts[$i], $Item, [System.StringComparison]::Ordinal)) { $exact.Add($i) }
+        elseif ($key -ne '' -and (ConvertTo-KitPathKey ([string]$Parts[$i])) -eq $key) { $similar++ }
+    }
+    return @{ Exact = @($exact); Similar = $similar }
+}
+
+# PATH 값에서 옛 줄 한 항목만 새 줄로 바꾼 값을 돌려준다(; 로 나눈 항목 중 인덱스로 찾은 한 개만 바꾸고 다시 합친다. 문자열 전체 바꾸기는 쓰지 않는다).
+# 옛 줄이 글자 그대로 정확히 한 건이고 닮은 줄이 없을 때만 값을 돌려주고, 아니면 $null.
+function Set-KitPathItem {
+    param([AllowNull()][AllowEmptyString()][string]$Value, [string]$Old, [string]$New)
+    $parts = @(Split-KitPathValue $Value)
+    $found = Find-KitPathItem -Parts $parts -Item $Old
+    if ($found.Exact.Count -ne 1 -or $found.Similar -ne 0) { return $null }
+    $parts[$found.Exact[0]] = $New
+    return ($parts -join ';')
+}
+
+# 변경 예정 값들을 읽는다(PATH 는 읽지 않는다). Status: none(하나도 없음) | partial(단계 표식이 없음: PATH 는 아직 쓰지 않은 조각) |
+# broken(단계 표식은 있는데 값이 빠졌거나 형식·앞뒤 관계가 맞지 않음) | valid(Old, New, Before, After, Kind, Id). Raw 는 읽은 그대로다.
+function Read-KitPathPending {
+    param([Parameter(Mandatory)][hashtable]$Settings)
+    $ErrorActionPreference = 'Stop'
+    $raw = @{}
+    $any = $false
+    foreach ($n in (Get-KitPendingNames)) {
+        $raw[$n] = Read-KitRegistryValue -Key $Settings.RecordKey -Name $n
+        if ($raw[$n].Exists) { $any = $true }
+    }
+    if (-not $any) { return @{ Status = 'none'; Raw = $raw } }
+    if (-not $raw['PathPendingStage'].Exists) { return @{ Status = 'partial'; Raw = $raw } }
+    foreach ($n in (Get-KitPendingNames)) {
+        $v = $raw[$n]
+        if (-not ($v.Exists -and $v.Kind -ceq 'String' -and $v.Value -is [string])) { return @{ Status = 'broken'; Raw = $raw } }
+    }
+    $old = [string]$raw['PathPendingOld'].Value
+    $new = [string]$raw['PathPendingNew'].Value
+    $before = [string]$raw['PathPendingBefore'].Value
+    $after = [string]$raw['PathPendingAfter'].Value
+    $kind = [string]$raw['PathPendingKind'].Value
+    $id = [string]$raw['PathPendingId'].Value
+    $good = ([string]$raw['PathPendingStage'].Value) -ceq 'ready' -and
+        (Test-KitPathDisplayText -Text $old) -and (Test-KitPathDisplayText -Text $new) -and -not [string]::Equals($old, $new, [System.StringComparison]::Ordinal) -and
+        $kind -cin 'String', 'ExpandString' -and $id -cmatch '\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z' -and
+        $before.Length -gt 0 -and $before.Length -le 32767 -and $after.Length -gt 0 -and $after.Length -le 32767
+    if ($good) {
+        $derived = Set-KitPathItem -Value $before -Old $old -New $new
+        $good = $null -ne $derived -and [string]::Equals($derived, $after, [System.StringComparison]::Ordinal)
+    }
+    if (-not $good) { return @{ Status = 'broken'; Raw = $raw } }
+    return @{ Status = 'valid'; Raw = $raw; Old = $old; New = $new; Before = $before; After = $after; Kind = $kind; Id = $id }
+}
+
+# 변경 예정과 지금 PATH 를 견준다. Case: none | partial | broken | a(PATH 가 바꾸기 전 값 그대로: 아직 안 씀) | b(PATH 가 바꾼 뒤 값이고 새 줄이 지금 폴더: 이어서 끝낼 수 있음) |
+# other(PATH 가 바꾼 뒤 값이지만 새 줄이 지금 폴더가 아님) | c(둘 다 아님: 다른 프로그램이 바꿨거나 믿을 수 없음). valid 일 때만 PATH 를 읽는다.
+function Get-KitPathPendingCase {
+    param([Parameter(Mandatory)][hashtable]$Settings, [hashtable]$Pending)
+    $ErrorActionPreference = 'Stop'
+    if ($null -eq $Pending) { $Pending = Read-KitPathPending -Settings $Settings }
+    if ($Pending.Status -ne 'valid') { return @{ Case = [string]$Pending.Status; Pending = $Pending; Current = $null } }
+    $current = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+    $case = 'c'
+    if (Test-KitSameRegistryValue -A $current -B @{ Exists = $true; Value = $Pending.Before; Kind = $Pending.Kind }) { $case = 'a' }
+    elseif (Test-KitSameRegistryValue -A $current -B @{ Exists = $true; Value = $Pending.After; Kind = $Pending.Kind }) {
+        $case = if ([string]::Equals([string]$Pending.New, [string]$Settings.Folder, [System.StringComparison]::Ordinal)) { 'b' } else { 'other' }
+    }
+    return @{ Case = $case; Pending = $Pending; Current = $current }
+}
+
+# 변경 예정 값을 지운다: 단계 표식을 가장 먼저, 그 뒤 나머지(중간에 끊겨도 표식이 없으면 조각일 뿐이다).
+function Clear-KitPathPendingValues {
+    param([Parameter(Mandatory)][hashtable]$Settings)
+    $ErrorActionPreference = 'Stop'
+    Remove-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingStage'
+    foreach ($n in (Get-KitPendingNames)) { if ($n -cne 'PathPendingStage') { Remove-KitRegistryValue -Key $Settings.RecordKey -Name $n } }
+}
+
+# 이어 줄 수 있는지 읽기만 하고 계획을 돌려준다(아무것도 쓰지 않는다). Ok 가 아니면 Reason: unsafe(새 폴더 등록 불가) | tooLong | record(기록을 믿을 수 없음) | path(PATH 에 옛 줄이 정확히 한 건이 아니거나 새 폴더가 이미 있음) | original(새 폴더가 원래 PATH 에 있었음).
+# ① PATH 에 옛 줄이 글자 그대로 한 건(닮은 줄 없음) ② 키트 기록이 그 옛 줄의 것으로 믿을 만함(원래 PATH 에 옛 줄이 없었음 포함) ③ 새 폴더가 등록 가능(path.unsafe 검사)이고 PATH·원래 PATH 에 없음.
+function Get-KitPathContinuePlan {
+    param([Parameter(Mandatory)][hashtable]$Settings)
+    $ErrorActionPreference = 'Stop'
+    $bad = { param($r) return @{ Ok = $false; Reason = $r } }
+    $entry = Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry'
+    if (-not ($entry.Exists -and $entry.Kind -ceq 'String' -and $entry.Value -is [string])) { return (& $bad 'record') }
+    $old = [string]$entry.Value
+    if (-not (Test-KitPathDisplayText -Text $old)) { return (& $bad 'record') }
+    $core = Read-KitPathRecordCore -Settings $Settings -Folder $old
+    if ($core.Status -ne 'valid') { return (& $bad 'record') }
+    $new = [string]$Settings.Folder
+    if (-not (Test-KitPathDisplayText -Text $new) -or -not (Test-KitPathFolder -Folder $new)) { return (& $bad 'unsafe') }
+    $newKey = ConvertTo-KitPathKey $new
+    if ([string]::Equals($old, $new, [System.StringComparison]::Ordinal) -or (ConvertTo-KitPathKey $old) -eq $newKey) { return (& $bad 'record') }
+    $current = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+    if (-not $current.Exists -or $current.Kind -notin 'String', 'ExpandString' -or $current.Value -isnot [string]) { return (& $bad 'path') }
+    $parts = @(Split-KitPathValue ([string]$current.Value))
+    $foundOld = Find-KitPathItem -Parts $parts -Item $old
+    if ($foundOld.Exact.Count -ne 1 -or $foundOld.Similar -ne 0) { return (& $bad 'path') }
+    foreach ($p in $parts) { if ((ConvertTo-KitPathKey $p) -eq $newKey) { return (& $bad 'path') } }
+    foreach ($p in @(Split-KitPathValue ([string]$core.OriginalValue))) { if ((ConvertTo-KitPathKey $p) -eq $newKey) { return (& $bad 'original') } }
+    $after = Set-KitPathItem -Value ([string]$current.Value) -Old $old -New $new
+    if ($null -eq $after) { return (& $bad 'path') }
+    if ($after.Length -gt 32767) { return (& $bad 'tooLong') }
+    return @{ Ok = $true; Reason = ''; Old = $old; New = $new; Id = [string]$core.Id; Current = $current; After = $after }
+}
+
+# 이어졌는지 판정한다(읽기 전용). 모두 다시 읽어서 확인될 때만 $true: PATH 가 바꾸기 전 값에서 옛 줄 자리만 새 줄로 바꾼 것과 항목·순서·종류까지 같고,
+# 기록 PathEntry 가 새 줄, PathRegistrationId 가 새 식별자이며, 변경 예정 값이 하나도 남아 있지 않다. '이어졌습니다' 문구는 이 함수가 $true 일 때만 보인다.
+function Test-KitPathContinued {
+    param([Parameter(Mandatory)][hashtable]$Settings, [Parameter(Mandatory)][hashtable]$Plan)
+    try {
+        $now = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+        if (-not $now.Exists -or $now.Value -isnot [string] -or -not [string]::Equals([string]$now.Kind, [string]$Plan.Kind, [System.StringComparison]::Ordinal)) { return $false }
+        $expected = @(Split-KitPathValue ([string]$Plan.Before))
+        $found = Find-KitPathItem -Parts $expected -Item ([string]$Plan.Old)
+        if ($found.Exact.Count -ne 1) { return $false }
+        $expected[$found.Exact[0]] = [string]$Plan.New
+        $actual = @(Split-KitPathValue ([string]$now.Value))
+        if ($actual.Count -ne $expected.Count) { return $false }
+        for ($i = 0; $i -lt $actual.Count; $i++) { if (-not [string]::Equals([string]$actual[$i], [string]$expected[$i], [System.StringComparison]::Ordinal)) { return $false } }
+        $entry = Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry'
+        if (-not ($entry.Exists -and $entry.Kind -ceq 'String' -and [string]::Equals([string]$entry.Value, [string]$Plan.New, [System.StringComparison]::Ordinal))) { return $false }
+        $id = Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathRegistrationId'
+        if (-not ($id.Exists -and $id.Kind -ceq 'String' -and [string]::Equals([string]$id.Value, [string]$Plan.Id, [System.StringComparison]::Ordinal))) { return $false }
+        foreach ($n in (Get-KitPendingNames)) { if ((Read-KitRegistryValue -Key $Settings.RecordKey -Name $n).Exists) { return $false } }
+        return $true
+    }
+    catch { return $false }
+}
+
+# 이어 주기 본체(Add-KitPathEntry 의 잠금 안에서만 부른다). Expected 는 사람이 확인 질문을 받은 때 읽은 계획(Old, New, Id, Path)이다.
+function Invoke-KitPathContinueInLock {
+    param([Parameter(Mandatory)][hashtable]$Settings, [Parameter(Mandatory)][hashtable]$Expected, [bool]$ClearPending)
+    $ErrorActionPreference = 'Stop'
+    $plan = Get-KitPathContinuePlan -Settings $Settings
+    if (-not $plan.Ok) {
+        $why = switch ($plan.Reason) { 'unsafe' { 'path.unsafe' } 'tooLong' { 'path.tooLong' } default { 'path.add.changed' } }
+        throw (New-KitError -Key $why -ExitCode 3)
+    }
+    if (-not [string]::Equals([string]$plan.Old, [string]$Expected.Old, [System.StringComparison]::Ordinal) -or
+        -not [string]::Equals([string]$plan.New, [string]$Expected.New, [System.StringComparison]::Ordinal) -or
+        -not [string]::Equals([string]$plan.Id, [string]$Expected.Id, [System.StringComparison]::Ordinal) -or
+        -not (Test-KitSameRegistryValue -A $plan.Current -B $Expected.Path)) { throw (New-KitError -Key 'path.add.changed' -ExitCode 3) }
+    $current = $plan.Current
+    $kind = [string]$current.Kind
+    $newId = [guid]::NewGuid().ToString('D')
+    $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names (@('PathEntry', 'PathRegistrationId') + (Get-KitPendingNames))
+    $pathAttempted = $false
+    $concurrent = $false
+    try {
+        if ($ClearPending) { Clear-KitPathPendingValues -Settings $Settings }
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingOld' -Value ([string]$plan.Old)
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingNew' -Value ([string]$plan.New)
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingBefore' -Value ([string]$current.Value)
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingAfter' -Value ([string]$plan.After)
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingKind' -Value $kind
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingId' -Value $newId
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingStage' -Value 'ready'
+        # 쓰기 직전에 PATH 와 기록의 옛 줄을 다시 읽어 대조한다. 그 사이 바뀌었으면 PATH 는 쓰지 않고 변경 예정만 되돌린다.
+        $latest = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+        $entryNow = Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry'
+        if (-not (Test-KitSameRegistryValue -A $latest -B $current) -or -not ($entryNow.Exists -and [string]::Equals([string]$entryNow.Value, [string]$plan.Old, [System.StringComparison]::Ordinal))) { $concurrent = $true; throw 'path changed before write' }
+        $pathAttempted = $true
+        Write-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path' -Value ([string]$plan.After) -Kind $kind
+        $written = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+        if (-not (Test-KitSameRegistryValue -A $written -B @{ Exists = $true; Value = [string]$plan.After; Kind = $kind })) { throw 'path is not what was written' }
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry' -Value ([string]$plan.New)
+        Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathRegistrationId' -Value $newId
+        Clear-KitPathPendingValues -Settings $Settings
+    }
+    catch {
+        $pathResult = 'untouched'
+        if ($pathAttempted) { $pathResult = Restore-KitPathValue -Settings $Settings -Written @{ Exists = $true; Value = [string]$plan.After; Kind = $kind } -Original $current }
+        $clean = $pathResult -in 'untouched', 'unchanged', 'restored'
+        if ($clean) { $clean = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot }
+        $reason = if (-not $clean) { 'path.partial' } elseif ($concurrent) { 'path.add.changed' } else { 'path.failed' }
+        throw (New-KitError -Key $reason -ExitCode 3)
+    }
+    $judged = Test-KitPathContinued -Settings $Settings -Plan @{ Before = [string]$current.Value; Kind = $kind; Old = [string]$plan.Old; New = [string]$plan.New; Id = $newId }
+    if (-not $judged) { throw (New-KitError -Key 'path.partial' -ExitCode 3) }
+    return 'continued'
+}
+
+# 이어 주기를 끝낸다(4⒝): 변경 예정의 PATH 후값이 이미 PATH 에 있고 새 줄이 지금 폴더일 때만, PATH 는 쓰지 않고 기록만 확정한다.
+function Complete-KitPathContinue {
+    param([Parameter(Mandatory)][hashtable]$Settings)
+    $ErrorActionPreference = 'Stop'
+    $result = Invoke-KitPathLocked -Settings $Settings -Action {
+        $pc = Get-KitPathPendingCase -Settings $Settings
+        if ($pc.Case -ne 'b') { throw (New-KitError -Key 'path.add.changed' -ExitCode 3) }
+        $p = $pc.Pending
+        $entry = Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry'
+        if (-not ($entry.Exists -and $entry.Kind -ceq 'String' -and $entry.Value -is [string])) { throw (New-KitError -Key 'path.add.changed' -ExitCode 3) }
+        $entryText = [string]$entry.Value
+        if (-not ([string]::Equals($entryText, [string]$p.Old, [System.StringComparison]::Ordinal) -or [string]::Equals($entryText, [string]$p.New, [System.StringComparison]::Ordinal))) { throw (New-KitError -Key 'path.add.changed' -ExitCode 3) }
+        if ((Read-KitPathRecordCore -Settings $Settings -Folder $entryText).Status -ne 'valid') { throw (New-KitError -Key 'path.add.changed' -ExitCode 3) }
+        $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names (@('PathEntry', 'PathRegistrationId') + (Get-KitPendingNames))
+        try {
+            Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathEntry' -Value ([string]$p.New)
+            Write-KitRegistryValue -Key $Settings.RecordKey -Name 'PathRegistrationId' -Value ([string]$p.Id)
+            Clear-KitPathPendingValues -Settings $Settings
+        }
+        catch {
+            $ok = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot
+            throw (New-KitError -Key $(if ($ok) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
+        }
+        if (-not (Test-KitPathContinued -Settings $Settings -Plan @{ Before = [string]$p.Before; Kind = [string]$p.Kind; Old = [string]$p.Old; New = [string]$p.New; Id = [string]$p.Id })) { throw (New-KitError -Key 'path.partial' -ExitCode 3) }
+        return 'continued'
+    }
+    try { & $Settings.Broadcast } catch { }
+    return $result
+}
+
+# 변경 예정 표식만 지운다(PATH 는 읽기만 하고 쓰지 않는다. 등록 해제가 아니다). Expected = @{ Raw(질문 때 읽은 값들); Path(질문 때 읽은 PATH) }.
+# 표식이 있는데 PATH 가 이미 바뀐 값(b·other)이면 지우지 않는다: 지우면 키트가 더한 줄의 주인 기록이 사라진다.
+function Clear-KitPathPendingMarker {
+    param([Parameter(Mandatory)][hashtable]$Settings, [Parameter(Mandatory)][hashtable]$Expected)
+    $ErrorActionPreference = 'Stop'
+    return (Invoke-KitPathLocked -Settings $Settings -Action {
+        $pc = Get-KitPathPendingCase -Settings $Settings
+        if ($pc.Case -in 'none', 'b', 'other') { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
+        foreach ($n in (Get-KitPendingNames)) {
+            if (-not (Test-KitSameRegistryValue -A $pc.Pending.Raw[$n] -B $Expected.Raw[$n])) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
+        }
+        $latest = Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path'
+        if (-not (Test-KitSameRegistryValue -A $latest -B $Expected.Path)) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
+        $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names (Get-KitPendingNames)
+        try { Clear-KitPathPendingValues -Settings $Settings }
+        catch {
+            $ok = Restore-KitRecordSnapshot -Settings $Settings -Snapshot $snapshot
+            throw (New-KitError -Key $(if ($ok) { 'path.failed' } else { 'path.partial' }) -ExitCode 3)
+        }
+        return 'cleared'
+    })
+}
+
 # 등록: 'added' | 'already' | 'stale'. 잠금 안에서 상태를 다시 읽고, 원래 값과 등록 기록(식별자 포함)을 키트 전용 키에 먼저 적은 뒤 PATH 를 바꾼다.
 # 어느 단계가 실패하면 적은 기록을 이전 모습으로 되돌린다(PATH 는 마지막 한 번만 쓰므로 그 앞에서 멈추면 PATH 는 그대로다).
 # PATH 를 쓰기 직전에 다시 읽어 처음 읽은 값과 다르면(그 사이 다른 프로그램이 바꿨다) PATH 는 건드리지 않고 기록만 되돌린 뒤 path.add.changed 로 멈춘다.
 # 레지스트리 키는 어떤 경우에도 지우지 않는다(값만 비교한 뒤 되돌린다). 그래서 처음 등록이 실패하면 값은 처음 모습으로 돌아가도 빈 KakaoKit 키가 남을 수 있다(한계, 설명서에 적음).
+# 'pending' = 변경 예정 표식이 남아 있어 쓰지 않고 멈춤. -Expected(확인 질문 때 읽은 계획)를 줄 때만 다른 폴더로 등록된 줄을 이 폴더로 이어 'continued' 를 돌려준다(없으면 stale 은 그대로 'stale').
 function Add-KitPathEntry {
-    param([Parameter(Mandatory)][hashtable]$Settings)
+    param([Parameter(Mandatory)][hashtable]$Settings, [hashtable]$Expected)
     $ErrorActionPreference = 'Stop'
     if (-not (Test-KitPathFolder -Folder $Settings.Folder)) { throw (New-KitError -Key 'path.unsafe' -ExitCode 3) }
     $result = Invoke-KitPathLocked -Settings $Settings -Action {
-        $state = Get-KitPathState -Settings $Settings
-        if ($state.State -in 'registered', 'unrecorded') { return 'already' }
-        if ($state.State -eq 'stale') { return 'stale' }
+        # 변경 예정은 상태 판정보다 먼저 본다(PATH 가 바뀐 뒤 끊긴 경우를 '이미 등록됨' 으로 착각하지 않게).
+        $pend = Read-KitPathPending -Settings $Settings
+        $pendCase = Get-KitPathPendingCase -Settings $Settings -Pending $pend
+        if ($pendCase.Case -in 'broken', 'b', 'other', 'c') { return 'pending' }
+        $clearPending = $pendCase.Case -in 'a', 'partial'
+        $state = Get-KitPathState -Settings $Settings -Raw
+        if ($state.State -in 'registered', 'unrecorded') {
+            if ($pendCase.Case -eq 'a') { return 'pending' }
+            if ($clearPending) {
+                $leftover = Get-KitRecordSnapshot -Settings $Settings -Names (Get-KitPendingNames)
+                try { Clear-KitPathPendingValues -Settings $Settings }
+                catch { throw (New-KitError -Key $(if (Restore-KitRecordSnapshot -Settings $Settings -Snapshot $leftover) { 'path.failed' } else { 'path.partial' }) -ExitCode 3) }
+            }
+            return 'already'
+        }
+        if ($state.State -eq 'stale') {
+            if ($null -eq $Expected) { return 'stale' }
+            return (Invoke-KitPathContinueInLock -Settings $Settings -Expected $Expected -ClearPending $clearPending)
+        }
+        if ($null -ne $Expected) { throw (New-KitError -Key 'path.add.changed' -ExitCode 3) }
         $current = $state.Current
         $text = if ($current.Exists) { [string]$current.Value } else { '' }
         $new = if ($text.Trim().Length -eq 0) { [string]$Settings.Folder } else { $text.TrimEnd(';') + ';' + $Settings.Folder }
@@ -256,10 +543,13 @@ function Add-KitPathEntry {
         $kind = if ($current.Exists) { [string]$current.Kind } else { 'ExpandString' }
 
         $record = $Settings.RecordKey
-        $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names @('PathOriginalValue', 'PathOriginalKind', 'RegisteredAt', 'KitVersion', 'PathRegistrationId', 'PathEntry')
+        $snapshotNames = @('PathOriginalValue', 'PathOriginalKind', 'RegisteredAt', 'KitVersion', 'PathRegistrationId', 'PathEntry')
+        if ($clearPending) { $snapshotNames += @(Get-KitPendingNames) }
+        $snapshot = Get-KitRecordSnapshot -Settings $Settings -Names $snapshotNames
         $pathAttempted = $false
         $concurrent = $false
         try {
+            if ($clearPending) { Clear-KitPathPendingValues -Settings $Settings }
             Write-KitRegistryValue -Key $record -Name 'PathOriginalValue' -Value $text
             Write-KitRegistryValue -Key $record -Name 'PathOriginalKind' -Value $(if ($current.Exists) { [string]$current.Kind } else { 'absent' })
             Write-KitRegistryValue -Key $record -Name 'RegisteredAt' -Value ([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))
@@ -283,7 +573,7 @@ function Add-KitPathEntry {
         }
         return 'added'
     }
-    if ($result -eq 'added') { try { & $Settings.Broadcast } catch { } }
+    if ($result -in 'added', 'continued') { try { & $Settings.Broadcast } catch { } }
     return $result
 }
 
@@ -294,6 +584,8 @@ function Remove-KitPathEntry {
     param([Parameter(Mandatory)][hashtable]$Settings, [hashtable]$Expected)
     $ErrorActionPreference = 'Stop'
     $result = Invoke-KitPathLocked -Settings $Settings -Action {
+        # 변경 예정 표식이 있으면 PATH 줄을 지우지 않는다(표식 정리는 Clear-KitPathPendingMarker 가 따로 한다).
+        if ((Read-KitPathPending -Settings $Settings).Status -in 'valid', 'broken') { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
         $rec = Read-KitPathRecord -Settings $Settings
         if ($rec.Status -eq 'none') {
             if ($null -ne $Expected) { throw (New-KitError -Key 'path.remove.changed' -ExitCode 3) }
@@ -393,18 +685,67 @@ function Invoke-PathCommand {
         if ($null -eq $Settings) { $Settings = Get-KitPathSettings }
         if ($status) {
             $key = 'path.state.' + (Get-KitPathState -Settings $Settings).State
+            # 다른 폴더로 등록된 상태는 이어 줄 수 있는지에 따라 안내가 다르다(읽기만 하고 아무것도 쓰지 않는다).
+            if ($key -ceq 'path.state.stale') {
+                $key = if ((Read-KitRegistryValue -Key $Settings.RecordKey -Name 'PathPendingStage').Exists) { 'path.state.pending' }
+                elseif ((Get-KitPathContinuePlan -Settings $Settings).Ok) { 'path.state.stale' }
+                else { 'path.state.stale.manual' }
+            }
             Write-Host (Get-Msg -Key $key)
             return 0
         }
         if ($sub -ceq 'add') {
-            $state = (Get-KitPathState -Settings $Settings).State
+            $pc = Get-KitPathPendingCase -Settings $Settings
+            if ($pc.Case -in 'broken', 'c') {
+                Write-Host (Get-Msg -Key 'path.pending.stuck')
+                Write-KitNextHint -Key 'path.pending.stuck'
+                return 1
+            }
+            if ($pc.Case -eq 'other') {
+                Write-Host (Get-Msg -Key 'path.pending.other')
+                Write-KitNextHint -Key 'path.pending.other'
+                return 1
+            }
+            if ($pc.Case -eq 'b') {
+                # 사람이 이미 확인해 쓴 변경 예정이고 PATH 가 그 후값과 글자·종류까지 같다: 확인 없이 기록만 마무리한다(PATH 는 쓰지 않는다).
+                Write-Host (Get-Msg -Key 'path.continue.finalizing')
+                [void](Complete-KitPathContinue -Settings $Settings)
+                Write-Host (Get-Msg -Key 'path.continue.done')
+                return 0
+            }
+            $state = (Get-KitPathState -Settings $Settings -Raw).State
             if ($state -in 'registered', 'unrecorded') {
+                if ($pc.Case -eq 'a') {
+                    Write-Host (Get-Msg -Key 'path.pending.stuck')
+                    Write-KitNextHint -Key 'path.pending.stuck'
+                    return 1
+                }
+                if ($pc.Case -eq 'partial') { [void](Add-KitPathEntry -Settings $Settings) }
                 Write-Host (Get-Msg -Key 'path.add.already')
                 return 0
             }
             if ($state -eq 'stale') {
-                Write-Host (Get-Msg -Key 'path.state.stale')
-                Write-KitNextHint -Key 'path.state.stale'
+                $plan = Get-KitPathContinuePlan -Settings $Settings
+                if (-not $plan.Ok) {
+                    if ($plan.Reason -ceq 'unsafe') { throw (New-KitError -Key 'path.unsafe' -ExitCode 3) }
+                    if ($plan.Reason -ceq 'tooLong') { throw (New-KitError -Key 'path.tooLong' -ExitCode 3) }
+                    Write-Host (Get-Msg -Key 'path.state.stale.manual')
+                    Write-KitNextHint -Key 'path.state.stale.manual'
+                    return 1
+                }
+                if (-not (Test-KitTypedWord (Read-Host ((Get-Msg -Key 'path.continue.confirm' -FormatArgs @([string]$plan.Old, [string]$plan.New, [Environment]::NewLine)) + [Environment]::NewLine + (Get-Msg -Key 'input.help') + [Environment]::NewLine + (Get-Msg -Key 'batch.terminateNote'))) '등록')) {
+                    Write-Host (Get-Msg -Key 'path.add.cancelled')
+                    Write-KitNextHint -Key 'path.add.cancelled'
+                    return 1
+                }
+                $continued = Add-KitPathEntry -Settings $Settings -Expected @{ Old = [string]$plan.Old; New = [string]$plan.New; Id = [string]$plan.Id; Path = $plan.Current }
+                if ($continued -ceq 'continued') {
+                    Write-Host (Get-Msg -Key 'path.continue.done')
+                    return 0
+                }
+                $stopKey = if ($continued -ceq 'pending') { 'path.pending.stuck' } else { 'path.state.stale.manual' }
+                Write-Host (Get-Msg -Key $stopKey)
+                Write-KitNextHint -Key $stopKey
                 return 1
             }
             if (-not (Test-KitTypedWord (Read-Host ((Get-Msg -Key 'path.add.confirm') + [Environment]::NewLine + (Get-Msg -Key 'input.help') + [Environment]::NewLine + (Get-Msg -Key 'batch.terminateNote'))) '등록')) {
@@ -416,6 +757,25 @@ function Invoke-PathCommand {
             Write-Host (Get-Msg -Key $(if ($result -eq 'added') { 'path.add.done' } elseif ($result -eq 'stale') { 'path.state.stale' } else { 'path.add.already' }))
             if ($result -eq 'stale') { Write-KitNextHint -Key 'path.state.stale' }
             return $(if ($result -eq 'stale') { 1 } else { 0 })
+        }
+        # 변경 예정 표식이 있으면 기록 검사보다 먼저 표식부터 다룬다. 표식이 없으면 이 갈래를 건너뛰어 아래 해제 흐름은 그대로다.
+        $pc = Get-KitPathPendingCase -Settings $Settings
+        if ($pc.Case -ne 'none') {
+            if ($pc.Case -in 'b', 'other') {
+                Write-Host (Get-Msg -Key 'path.pending.removeBlocked')
+                Write-KitNextHint -Key 'path.pending.removeBlocked'
+                return 1
+            }
+            $clearExpected = @{ Raw = $pc.Pending.Raw; Path = (Read-KitRegistryValue -Key $Settings.EnvironmentKey -Name 'Path') }
+            if (-not (Test-KitTypedWord (Read-Host ((Get-Msg -Key 'path.pending.clear.confirm') + [Environment]::NewLine + (Get-Msg -Key 'input.help') + [Environment]::NewLine + (Get-Msg -Key 'batch.terminateNote'))) '해제')) {
+                Write-Host (Get-Msg -Key 'path.pending.clear.cancelled')
+                Write-KitNextHint -Key 'path.pending.clear.cancelled'
+                return 1
+            }
+            [void](Clear-KitPathPendingMarker -Settings $Settings -Expected $clearExpected)
+            Write-Host (Get-Msg -Key 'path.pending.clear.done')
+            Write-KitNextHint -Key 'path.pending.clear.done'
+            return 1
         }
         # 확인 질문 전에 기록(등록 식별자)과 PATH 를 읽어 두고, 해제는 잠금 안에서 쓰기 직전에 다시 읽어 질문 때와 대조한다.
         $record = Read-KitPathRecord -Settings $Settings

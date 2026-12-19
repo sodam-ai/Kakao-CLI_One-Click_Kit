@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.24` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.24","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.25` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.25","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.24
+카카오톡 키트 1.10.25
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.24: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.25: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -81,7 +81,7 @@
 ```text
 지금 상태: kakao 가 다른 폴더에 등록되어 있습니다. 이 키트 폴더에서는 .\kakao.cmd 로 칩니다. 사용 동의: 함.
   다음 1. .\kakao.cmd path status   등록된 곳이 다른 폴더인지 봅니다.
-  다음 2. 처음 등록했던 폴더의 3_등록취소.bat 으로 풀고, 그 뒤 이 폴더의 1_처음한번_등록.bat 을 열면 이 폴더로 다시 등록합니다.
+  다음 2. 이 폴더의 1_처음한번_등록.bat 을 한 번 열면 PATH 의 키트 줄이 이 폴더로 이어집니다(풀고 싶으면 처음 등록했던 폴더의 3_등록취소.bat).
   다음 3. .\kakao.cmd help   모든 명령을 봅니다.
   확인: .\kakao.cmd path status 로 등록 상태를 봅니다.
 ```
@@ -418,8 +418,29 @@ Until now you had to call `.\kakao.cmd` from inside the kit folder. With global 
 
 - **Only one line changes:** the kit folder is added to the end of your account's PATH (the `Path` value under `HKCU\Environment`). Other entries, settings and kept chats are not changed. Command windows that are already open do not pick it up.
 - **The original value is kept:** before changing anything, the kit writes the previous PATH value and its type, the time, the kit version, the added folder and a new identifier made at each registration (a random GUID) under `HKCU\Software\KakaoKit` (no room names or chat content). Removing takes out only the one line that is exactly the folder the kit works out now, not whatever the record says; the record (added folder, identifier, original value) is only a check. Other spellings of the same folder (`%variables%`, different case, a trailing backslash) and lines a person added later are left as they are. If the record is damaged, the folder in the record differs from the kit's current folder (the record was edited or the kit folder was moved), the saved original value already contains this folder (checked with the same comparison as registering, so a different case, trailing backslash, quotes or `%variables%` spelling counts as the same folder), the identical line appears more than once, or only look-alike lines exist so the kit's own line cannot be told apart, it stops and changes nothing. Fields of the record that contradict each other (it says PATH did not exist originally, yet the saved original value is not empty) are not trusted either (after a move, first remove it with `3_등록취소.bat` of the old folder).
-- **Safety checks:** only a folder that starts with a drive letter, contains `kakao.cmd` and has no `;` or `%` in its name is registered. If PATH would become too long, it stops. If another folder is already registered, it does not overwrite it and tells you how to fix it. If this same folder is already in PATH without a kit record, the kit leaves it alone. Before it asks for the confirmation word, removal reads the identifier and the PATH value and type; inside a lock that keeps two kit runs apart it reads PATH and the kit record again just before writing, and if anything differs it stops and changes nothing. Registering also reads PATH again just before the write (existence, type, text); if it differs from the first read, PATH is not touched, only the record being written is put back to how it was, and it stops (`path.add.changed`). When it stops for the reasons above before starting, nothing was changed. If a step fails midway, what was already changed is put back. PATH is restored by compare-then-replace only: it is written back to the original value only if the current PATH is exactly the value the kit just wrote (text and type), and if another program changed it in between, PATH is left alone. The kit never deletes registry keys in any case; it only puts values back. So if a first registration fails and the values are restored to how they were, an empty `HKCU\Software\KakaoKit` key may remain (a limit: the key holds no values, so it has no effect, and a person can delete it by hand if wanted). If that is not possible, a fixed message (`path.partial`) tells you and asks you to check.
-- **Exit codes:** 0 on success or when nothing needed changing; 1 when the usage is wrong, you cancel, or another folder is already registered; 7 when `--human` is missing or input or output is redirected; 3 when PATH or the record cannot be read or changed, something changed between the question and the write, or the record cannot be trusted.
+- **Safety checks:** only a folder that starts with a drive letter, contains `kakao.cmd` and has no `;` or `%` in its name is registered. If PATH would become too long, it stops. If another folder is already registered, since 1.10.25 it carries just the one kit line over as described below in "After moving or updating the folder", and if it cannot, it does not overwrite it and tells you how to fix it. If this same folder is already in PATH without a kit record, the kit leaves it alone. Before it asks for the confirmation word, removal reads the identifier and the PATH value and type; inside a lock that keeps two kit runs apart it reads PATH and the kit record again just before writing, and if anything differs it stops and changes nothing. Registering also reads PATH again just before the write (existence, type, text); if it differs from the first read, PATH is not touched, only the record being written is put back to how it was, and it stops (`path.add.changed`). When it stops for the reasons above before starting, nothing was changed. If a step fails midway, what was already changed is put back. PATH is restored by compare-then-replace only: it is written back to the original value only if the current PATH is exactly the value the kit just wrote (text and type), and if another program changed it in between, PATH is left alone. The kit never deletes registry keys in any case; it only puts values back. So if a first registration fails and the values are restored to how they were, an empty `HKCU\Software\KakaoKit` key may remain (a limit: the key holds no values, so it has no effect, and a person can delete it by hand if wanted). If that is not possible, a fixed message (`path.partial`) tells you and asks you to check.
+- **Exit codes:** 0 on success or when nothing needed changing; 1 when the usage is wrong, you cancel, another folder is registered that cannot be carried over, or only a mark was cleared; 7 when `--human` is missing or input or output is redirected; 3 when PATH or the record cannot be read or changed, something changed between the question and the write, or the record cannot be trusted.
+
+**After moving or updating the folder (since 1.10.25)**
+
+If an update changed the kit folder and PATH still holds the old folder, open the `1_처음한번_등록.bat` of the new folder once (or `path add --human`). You do not have to remove the registration first with the `3_등록취소.bat` of the old folder. The kit changes only the one kit line in PATH from the old folder to this one, and there is just one question, `등록`. It does not change other PATH entries, and the kit does not move, delete or download any folder. Example screen (an excerpt: only the question and the screen after it; this question shows the paths of the old folder and of this folder, while `path status` shows no path; the kit prints Korean):
+
+```text
+다른 폴더로 등록되어 있습니다. PATH 의 키트 줄 한 줄만 옛 폴더에서 이 폴더로 바꿉니다. 다른 항목은 바꾸지 않고 키트는 폴더를 옮기거나 지우거나 내려받지 않습니다.
+옛 폴더: <옛 폴더 경로>
+이 폴더: <이 폴더 경로>
+바꾸면 옛 폴더의 키트는 PATH 에서 빠져 더는 kakao 로 열리지 않습니다. 옛 폴더가 필요 없으면 직접 지우세요. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바꾸려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
+이 폴더로 이어졌습니다. PATH 의 키트 줄이 이 폴더로 바뀌었고 키트 기록도 같습니다. 새로 여는 명령 창부터 적용됩니다. 옛 폴더는 키트가 지우지 않으니 필요 없으면 직접 지우세요.
+```
+
+- **The old folder leaves PATH:** once carried over, the old folder's line in PATH becomes this folder, so the kit in the old folder no longer opens as `kakao` through PATH. The kit does not delete the old folder; a person does that by hand.
+- **Order and checks:** it first writes the `변경 예정` mark, then changes PATH, reads it again to confirm it is right, and then finalizes the record. Only the one old entry is replaced, and the order and type of the other entries stay. It judges by reading again after the write.
+- **If it cannot carry it over, nothing is new:** if the old line is missing, appears more than once, or cannot be confirmed as a line the kit added, nothing is changed and `path.state.stale.manual` tells you (exit code 1). Then check the old kit line yourself in the Windows environment variable window and delete it, then open the `1_처음한번_등록.bat` of this folder, or, if the old folder is still there, remove it with the `3_등록취소.bat` of that folder.
+- **If it stopped halfway:** a `변경 예정` mark may stay under `HKCU\Software\KakaoKit`. Meanwhile `path status` does not say it is registered and shows the `path.state.pending` text. If you open the `1_처음한번_등록.bat` of the new folder again, it asks again from the start if PATH was not changed yet, finishes only the record without writing PATH and without a question if PATH already has the new value, and otherwise stops and tells you why (`path.pending.stuck`, or `path.pending.other` if the mark's new folder is not this folder; exit code 1).
+- **Clearing only the mark:** if the mark is still there, `path remove --human` (or `3_등록취소.bat`) leaves PATH and the registration record as they are and clears only the mark. A separate question comes (type `해제`), it is not removing the registration so the exit code is 1, and you must run it once more to remove the registration. If PATH already has the new value or the mark's new folder is not this folder, it does not clear the mark (`path.pending.removeBlocked`) and tells you to finish with the `1_처음한번_등록.bat` of the new folder. If PATH or the mark changes while you answer the question, it does not clear anything.
+- **Notes of the two .bat files:** `1_처음한번_등록.bat` shows one more line in its opening note saying it carries a registration to another folder over, and `3_등록취소.bat` shows one more line saying that, if a mark from an interrupted move is there, it clears only the mark and that this is not removing the registration. The commands they call and the number of inputs are the same.
+- **Inconvenience for you, in one line:** after carrying it over, the kit in the old folder no longer opens through PATH, and if it stops halfway a mark may stay so that you have to open it once more in the new folder.
+- **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
 
 **The [1/3] to [3/3] screens of `1_처음한번_등록.bat` (since 1.10.18)**
 
