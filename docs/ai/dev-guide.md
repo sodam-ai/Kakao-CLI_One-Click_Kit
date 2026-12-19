@@ -16,6 +16,7 @@ $env:KAKAO_KIT_HOME = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 
 - 전체 시험(`powershell.exe -NoProfile -Sta -File .\tools\Test-All.ps1`)과 `-Name Clip`은 실제 클립보드를 사용합니다. 사용자가 시험을 허락한 경우에만 한 담당자가 단독으로 실행합니다.
 - 실패하면 원인을 먼저 확인하고, 통과·실패·건너뜀 수와 실행하지 못한 범위를 구분해 보고합니다.
+- 건너뜀의 기준선은 0 입니다. 건너뜀이 있으면 `Test-All.ps1` 이 `경고: 건너뜀 N: 통과로 세지 않음` 한 줄을 더 보여 주며(종료 코드는 그대로), 건너뜀은 통과로 세지 않고 이유와 함께 보고합니다.
 
 ## 카카오톡·사용자 데이터 보호 세부
 

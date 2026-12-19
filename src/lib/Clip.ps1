@@ -3,6 +3,24 @@
 # 모든 읽기·쓰기는 "읽혔는지 확인하고, 안 읽히면 재시도하고, 끝내 안 되면 중단"한다. (빈 값을 그대로 믿고 복원하면 사용자의 복사 내용이 지워진다)
 Add-Type -AssemblyName System.Windows.Forms
 
+# 윈도우 클립보드에 닿는 호출은 전부 이 함수 한 곳에 모은다(시험이 이 접점만 가짜로 바꿔 실제 클립보드를 건드리지 않게 하려는 것).
+# 각 항목은 호출 한 줄을 인자 그대로 감쌀 뿐이다. 재시도·대기·예외 처리·판정은 아래 제품 함수에 그대로 있고, 여기에는 넣지 않는다.
+function New-KitRealClipboardApi {
+    return @{
+        ContainsImage        = { [System.Windows.Forms.Clipboard]::ContainsImage() }
+        ContainsFileDropList = { [System.Windows.Forms.Clipboard]::ContainsFileDropList() }
+        ContainsAudio        = { [System.Windows.Forms.Clipboard]::ContainsAudio() }
+        ContainsText         = { [System.Windows.Forms.Clipboard]::ContainsText() }
+        GetText              = { [System.Windows.Forms.Clipboard]::GetText() }
+        GetDataObject        = { [System.Windows.Forms.Clipboard]::GetDataObject() }
+        SetDataObject        = { param($Data) [System.Windows.Forms.Clipboard]::SetDataObject($Data, $true, 10, 100) }
+        Clear                = { [System.Windows.Forms.Clipboard]::Clear() }
+    }
+}
+
+# 제품은 항상 진짜 접점을 쓴다. 불러올 때 무조건 이 값으로 정하고, 환경 변수·명령줄·설정은 읽지 않는다(시험만 같은 범위 변수를 잠깐 바꾼다).
+$script:KitClipApi = New-KitRealClipboardApi
+
 function New-ClipboardError {
     param([Parameter(Mandatory)][string]$Key)
     $e = New-Object KakaoClipboardException -ArgumentList @(Get-Msg -Key $Key)
@@ -36,10 +54,9 @@ function Invoke-ClipboardRetry {
 # 클립보드에 기대한 글이 읽힐 때까지(최대 TimeoutMs) 기다린다. 읽기가 일시적으로 비어 보이는 경우를 견딘다.
 function Wait-ClipboardText {
     param([string]$Expected, [int]$TimeoutMs = 2000)
-    $cb = [System.Windows.Forms.Clipboard]
     $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
     do {
-        try { if ([string]::Equals($cb::GetText(), $Expected, [System.StringComparison]::Ordinal)) { return $true } } catch { }
+        try { if ([string]::Equals((& $script:KitClipApi.GetText), $Expected, [System.StringComparison]::Ordinal)) { return $true } } catch { }
         Start-Sleep -Milliseconds 50
     } while ([DateTime]::UtcNow -lt $deadline)
     return $false
@@ -50,22 +67,21 @@ function Wait-ClipboardText {
 function Get-ClipboardSnapshot {
     $ErrorActionPreference = 'Stop'
     Assert-ClipboardSta
-    $cb = [System.Windows.Forms.Clipboard]
     $emptySeen = 0
     $emptyTextSeen = 0
     for ($i = 1; $i -le 40; $i++) {
         try {
-            if ($cb::ContainsImage() -or $cb::ContainsFileDropList() -or $cb::ContainsAudio()) { throw (New-ClipboardError -Key 'clip.nonText') }
-            if ($cb::ContainsText()) {
+            if ((& $script:KitClipApi.ContainsImage) -or (& $script:KitClipApi.ContainsFileDropList) -or (& $script:KitClipApi.ContainsAudio)) { throw (New-ClipboardError -Key 'clip.nonText') }
+            if (& $script:KitClipApi.ContainsText) {
                 $emptySeen = 0
-                $text = $cb::GetText()
+                $text = & $script:KitClipApi.GetText
                 if ($text.Length -gt 0) { return @{ HasText = $true; Text = $text } }
                 # 일시적 빈 값은 곧 글이 읽히지만, 계속 비어 있으면 진짜 빈 글(보존할 내용 없음)이다.
                 $emptyTextSeen++
                 if ($emptyTextSeen -ge 20) { return @{ HasText = $false; Text = $null } }
             }
             else {
-                $data = $cb::GetDataObject()
+                $data = & $script:KitClipApi.GetDataObject
                 if ($null -ne $data -and @($data.GetFormats()).Count -gt 0) { throw (New-ClipboardError -Key 'clip.nonText') }
                 $emptySeen++
                 if ($emptySeen -ge 2) { return @{ HasText = $false; Text = $null } }
@@ -89,7 +105,7 @@ function Set-KitClipboardText {
             $data.SetData($format, (New-Object System.IO.MemoryStream (, [byte[]](0, 0, 0, 0))))
         }
     }
-    [void](Invoke-ClipboardRetry { [System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 100) })
+    [void](Invoke-ClipboardRetry { & $script:KitClipApi.SetDataObject $data })
 }
 
 function Restore-ClipboardSnapshot {
@@ -99,7 +115,7 @@ function Restore-ClipboardSnapshot {
         Set-KitClipboardText -Text ([string]$Snapshot.Text) -KeepInHistory
         if (-not (Wait-ClipboardText -Expected ([string]$Snapshot.Text) -TimeoutMs 2000)) { throw (New-ClipboardError -Key 'clip.restoreFailed') }
     }
-    else { [void](Invoke-ClipboardRetry { [System.Windows.Forms.Clipboard]::Clear() }) }
+    else { [void](Invoke-ClipboardRetry { & $script:KitClipApi.Clear }) }
 }
 
 function Use-TextClipboard {
