@@ -4,9 +4,19 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.21 (2026-12-19, pre-release to be published after merge)
+## v1.10.22 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.20` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.21`. The declared automated tests number 1491 (1 send test was added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.21` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.22`. The declared automated tests stay at 1491 (1 test in the error guidance test file `ErrorUx.Tests.ps1` was changed). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **The next line of the menu notice:** when the menu cannot be used because the output is redirected (exit code 7), the `다음:` ("next") line under the notice is now always `다음: .\kakao.cmd help`, whether or not the kit is on the PATH (the global registration). Before, it showed `kakao help` when the kit was on the PATH, which did not match the `.\kakao.cmd menu` that the notice itself tells you to type.
+- **Inconvenience for you:** even when the kit is on the PATH, this line is written with `.\kakao.cmd`, so it runs as written only in the kit folder. In another folder you have to change it to `kakao help` yourself.
+- **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit code (7) and the `retry` values are the same. In the code (`src`) only these two next lines, the small helper function that builds their text, and the kit version number changed.
+- **Tests:** the number is unchanged. 1 menu redirected-output test was changed to run with the kit on the PATH (a plain entry, an entry with spaces and quotes) and not on it, and to compare whole lines: the screen has only one notice line and one next line, the next line is exactly `다음: .\kakao.cmd help`, and the `다음: kakao ` form never appears.
+
+## v1.10.21 (2026-12-19, pre-release published)
+
+This follows `v1.10.20` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.21` = commit `02bb1860e69003c186ec3715495bdf60cc9a88d3`). The kit version shown on screen is `카카오톡 키트 1.10.21`. The declared automated tests number 1491 (1 send test was added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **The next line of the draft-free notice:** when an AI cannot send because a room is not marked as a room where no unfinished message is left (`send.draftUnknown`), the `다음:` ("next") line on the screen a person reads is now always `다음: .\kakao.cmd rooms list`, whether or not the kit is on the PATH (the global registration). Before, it showed `kakao rooms list` when the kit was on the PATH, which did not match the `.\kakao.cmd rooms set ...` line of the same notice.
