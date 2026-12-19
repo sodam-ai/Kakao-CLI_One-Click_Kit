@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.19` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.19","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.20` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.20","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.19
+카카오톡 키트 1.10.20
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.19: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.20: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -535,7 +535,7 @@ Since 1.10.19 the screens are split into 4 groups and each item has a one-line d
 
 Replace `<방>` with the test room name and `<파일>` with a UTF-8 file path. Remove the angle brackets and quote paths that contain spaces. Whether or not PATH registration was done, both commands start with `.\kakao.cmd`, so run them in the kit folder. Preview first with `--dry-run`, in a test room only. Only a person who has checked the room and file should type `--yes` to send.
 
-Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Without consent, `kakao menu` returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3.
+Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Without consent, `kakao menu` returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3. The numbered menu is a screen for the keyboard only, so it has no `--json`. `kakao menu --json` does not open the menu and answers with a JSON usage error (exit code 1) before the consent check. A wrong input is not repeated on the screen or in the log.
 
 Missing consent or damaged settings leave the log untouched. Damaged settings stop the menu with code 3 without displaying a path. If output is redirected, the menu returns 7 (5 before consent) before displaying the first screen or waiting for a key. Declining a change also returns 1. The following prompts and notices appear as needed.
 
@@ -549,8 +549,8 @@ on(켜기) 또는 off(끄기)를 입력하세요
 허용 목록을 변경했습니다.
 허용 목록에서 삭제했습니다. 보관한 대화 파일은 지우지 않았습니다.
 취소했습니다. 설정은 바뀌지 않았습니다.
-출력을 다른 곳으로 보내지 말고 터미널에서 직접 실행하세요.
-입력값과 방의 허용 여부를 확인하세요.
+출력을 다른 곳으로 보내면 메뉴를 쓸 수 없습니다. 키트 폴더의 2_메뉴열기.bat 을 열거나 터미널에서 .\kakao.cmd menu 를 직접 입력하세요.
+입력한 값을 받을 수 없습니다. 종류는 open·self·normal, 권한은 aiRead·aiSend·canSend·noDraft, 켜기·끄기는 on·off 이고, 방은 등록된 이름이어야 합니다.
 이 방에 보관된 대화 파일이 없습니다.
 메뉴 작업을 마칠 수 없습니다. 설정과 보관 파일을 확인하세요.
 ```
