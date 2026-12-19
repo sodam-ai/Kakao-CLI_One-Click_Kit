@@ -34,6 +34,7 @@ $script:KitErrorRows = @(
     'consent.declined|consent.declined|1|never|-|kakao consent --human'
     'menu.cancelled|menu.cancelled|1|never|-|-'
     'path.add.cancelled|path.cancelled|1|never|-|kakao path add --human'
+    'path.shortcut.cancelled|path.cancelled|1|never|-|kakao path add --human'
     'path.remove.cancelled|path.cancelled|1|never|-|kakao path remove --human'
     'path.state.stale|path.stale|1|never|-|kakao path status'
     'path.state.stale.manual|path.stale|1|never|-|kakao path status'

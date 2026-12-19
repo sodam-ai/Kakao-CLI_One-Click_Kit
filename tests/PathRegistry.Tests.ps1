@@ -21,8 +21,12 @@ function Use-FakePathRegistry {
     $folder = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-pathtest-' + [guid]::NewGuid().ToString('N'))
     [void][System.IO.Directory]::CreateDirectory($folder)
     [System.IO.File]::WriteAllText((Join-Path $folder 'kakao.cmd'), '@echo off')
+    [System.IO.File]::WriteAllText((Join-Path $folder '2_메뉴열기.bat'), '@echo off')
+    # 바로가기 두 폴더도 임시 폴더만 넣는다(진짜 바탕화면·시작 메뉴로 되돌아가지 않는다). 기본은 아직 없는 폴더라 바로가기는 건너뛴다(바로가기 시험이 따로 폴더를 만든다).
+    $shortcutRoot = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-test-' + [guid]::NewGuid().ToString('N'))
     $counter = @{ Count = 0 }
     $settings = @{
+        ShortcutFolders = @{ Desktop = (Join-Path $shortcutRoot 'Desktop'); StartMenu = (Join-Path $shortcutRoot 'Programs') }
         EnvironmentKey = "HKCU:\Software\$tag\Env"
         RecordKey      = "HKCU:\Software\$tag\Record"
         Folder         = $folder
@@ -1172,7 +1176,8 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             param($s)
             $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
             $r.Exit | Should Be 0
-            $r.Text | Should Be (Get-Msg -Key 'path.add.done')
+            # 바로가기 폴더는 아직 없는 임시 폴더라 바로가기는 건너뛰고, 그 한 줄이 완료 문구 뒤에 붙는다.
+            $r.Text | Should Be ((Get-Msg -Key 'path.add.done') + "`n" + (Get-Msg -Key 'path.shortcut.skip.folder'))
             $r.Prompts | Should Be 1
             (Get-KitPathState -Settings $s).State | Should Be 'registered'
             $r.Text.Contains($s.Folder) | Should Be $false
@@ -2326,5 +2331,929 @@ Describe '전역 등록(PATH): 변경 예정 값을 지울 때 단계 표식을 
             $script:stageSeen | Should Be $false
             $script:fr.Exit | Should Not Be 0
         }
+    }
+}
+
+# ===== K-122: 바탕화면·시작 메뉴 바로가기 =====
+# 모든 시험은 임시 폴더(kakaokit-test-<무작위>) 두 개를 바탕화면·시작 메뉴 자리에 주입한다. 진짜 바탕화면·시작 메뉴·진짜 HKCU:\Software\KakaoKit 은 읽지도 쓰지도 않는다.
+# .lnk 쓰기·읽기는 진짜 WScript.Shell 과 진짜 Invoke-PathCommand 를 그대로 지난다(가짜는 "대상이 틀리게 저장됨" 시험과 "COM 이 막힘" 시험에만 쓴다).
+
+function Use-ShortcutRegistry {
+    param([scriptblock]$ShortcutBody)
+    Use-FakePathRegistry {
+        param($s, $counter)
+        $root = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-test-' + [guid]::NewGuid().ToString('N'))
+        $desk = Join-Path $root 'Desktop'
+        $prog = Join-Path $root 'Programs'
+        [void][System.IO.Directory]::CreateDirectory($desk)
+        [void][System.IO.Directory]::CreateDirectory($prog)
+        $s.ShortcutFolders = @{ Desktop = $desk; StartMenu = $prog }
+        try { & $ShortcutBody $s $counter $desk $prog }
+        finally { if ($root -like '*kakaokit-test-*' -and (Test-Path -LiteralPath $root)) { Remove-Item -LiteralPath $root -Recurse -Force } }
+    }
+}
+function Get-TestLnkPath([string]$Dir) { return (Join-Path $Dir '카카오톡 키트.lnk') }
+function Get-TestFileHash([string]$Path) { return (Get-KitBytesHash -Bytes ([System.IO.File]::ReadAllBytes($Path))) }
+# 폴더의 모습(이름·크기·속성·내용 해시)을 한 글자열로 모은다. 바뀐 것이 없는지 대조할 때 쓴다.
+function Get-TestDirSnapshot([string]$Dir) {
+    $rows = @(Get-ChildItem -LiteralPath $Dir -Force | Sort-Object Name | ForEach-Object {
+            $h = if ($_.PSIsContainer) { 'dir' } else { Get-TestFileHash $_.FullName }
+            $_.Name + '|' + $_.Attributes + '|' + $h })
+    return ($rows -join "`n")
+}
+function Get-TestTempLeft([string]$Dir) { return @(Get-ChildItem -LiteralPath $Dir -Force -Filter '~kakaokit-*').Count }
+# 진짜 WScript.Shell 로 바로가기를 하나 만든다(사용자가 만든 것·바뀐 것을 흉내 낼 때 쓴다).
+function New-TestLnk([string]$Path, [string]$Target, [string]$WorkDir, [string]$Desc, [string]$LnkArgs = '') {
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($Path)
+    $link.TargetPath = $Target
+    $link.WorkingDirectory = $WorkDir
+    $link.Description = $Desc
+    if ($LnkArgs -ne '') { $link.Arguments = $LnkArgs }
+    $link.Save()
+    [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($link)
+    [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+}
+# 저장할 때 대상을 틀리게 저장하는 가짜 셸(읽을 때는 실제 파일의 값을 그대로 돌려준다). "쓴 것을 다시 읽어 확인" 시험용.
+function New-WrongTargetShell {
+    $outer = New-Object PSObject
+    $outer | Add-Member -NotePropertyName _real -NotePropertyValue (New-Object -ComObject WScript.Shell)
+    $outer | Add-Member -MemberType ScriptMethod -Name CreateShortcut -Value {
+        param($p)
+        $w = New-Object PSObject
+        $w | Add-Member -NotePropertyName _l -NotePropertyValue ($this._real.CreateShortcut($p))
+        $w | Add-Member -MemberType ScriptProperty -Name TargetPath -Value ([scriptblock]::Create('$this._l.TargetPath')) -SecondValue ([scriptblock]::Create('param($v) $this._l.TargetPath = ''C:\Windows\System32\notepad.exe'''))
+        foreach ($n in 'WorkingDirectory', 'Description', 'Arguments', 'IconLocation') {
+            $w | Add-Member -MemberType ScriptProperty -Name $n -Value ([scriptblock]::Create('$this._l.' + $n)) -SecondValue ([scriptblock]::Create('param($v) $this._l.' + $n + ' = $v'))
+        }
+        $w | Add-Member -MemberType ScriptMethod -Name Save -Value { $this._l.Save() }
+        return $w
+    }
+    return $outer
+}
+# 처음 등록(낱말 입력)으로 바탕화면·시작 메뉴 바로가기를 둘 다 만든다.
+function Add-TestShortcuts($s) {
+    $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+    if ($r.Exit -ne 0) { throw '시험 준비 실패: 등록' }
+    return $r
+}
+
+Describe '바로가기: 폴더 얻기와 시험 가드' {
+    It '시험 전용 기록 키와 임시 폴더 접두(kakaokit-test-)를 넣으면 그 폴더를 그대로 받는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $f = Get-KitShortcutFolders -Settings $s
+            $f.Desktop | Should BeExactly $d
+            $f.StartMenu | Should BeExactly $p
+        }
+    }
+    It '진짜 기록 키(HKCU:\Software\KakaoKit)에 폴더를 넣으면 던진다(진짜 레지스트리에 시험이 쓰지 못하게)' {
+        $real = (Get-KitPathRegistryDefaults).RecordKey
+        $root = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-test-' + [guid]::NewGuid().ToString('N'))
+        $s = @{ RecordKey = $real; ShortcutFolders = @{ Desktop = (Join-Path $root 'a'); StartMenu = (Join-Path $root 'b') } }
+        $threw = $false
+        try { [void](Get-KitShortcutFolders -Settings $s) } catch { $threw = $true }
+        $threw | Should Be $true
+    }
+    It '시험 전용 기록 키인데 폴더를 넣지 않으면 진짜 바탕화면·시작 메뉴로 되돌아가지 않고 던진다' {
+        Use-FakePathRegistry {
+            param($s)
+            $s.Remove('ShortcutFolders')
+            $threw = $false
+            try { [void](Get-KitShortcutFolders -Settings $s) } catch { $threw = $true }
+            $threw | Should Be $true
+        }
+    }
+    It '임시 폴더 밖이거나 접두가 다른 폴더를 넣으면 던진다' {
+        Use-FakePathRegistry {
+            param($s)
+            $s.ShortcutFolders = @{ Desktop = (Join-Path $env:USERPROFILE 'Desktop'); StartMenu = (Join-Path ([System.IO.Path]::GetTempPath()) 'kakaokit-test-ok\p') }
+            $a = $false
+            try { [void](Get-KitShortcutFolders -Settings $s) } catch { $a = $true }
+            $a | Should Be $true
+            $s.ShortcutFolders = @{ Desktop = (Join-Path ([System.IO.Path]::GetTempPath()) 'other-prefix\d'); StartMenu = (Join-Path ([System.IO.Path]::GetTempPath()) 'kakaokit-test-ok\p') }
+            $b = $false
+            try { [void](Get-KitShortcutFolders -Settings $s) } catch { $b = $true }
+            $b | Should Be $true
+        }
+    }
+    It '소스 점검: 운영체제에 바탕화면·시작 메뉴 폴더를 묻는 곳은 Get-KitShortcutFolders 한 곳뿐이다' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'PathRegistry.ps1'), [System.Text.Encoding]::UTF8)
+        $m = [regex]::Match($text, '(?ms)^function Get-KitShortcutFolders \{.*?^\}')
+        $m.Success | Should Be $true
+        ([regex]::Matches($text, "GetFolderPath\('Desktop'\)")).Count | Should Be 1
+        ([regex]::Matches($text, "GetFolderPath\('Programs'\)")).Count | Should Be 1
+        ([regex]::Matches($m.Value, "GetFolderPath\('(Desktop|Programs)'\)")).Count | Should Be 2
+        $others = 0
+        foreach ($file in Get-ChildItem -LiteralPath $kitLibDir -Filter '*.ps1') {
+            if ($file.Name -ceq 'PathRegistry.ps1') { continue }
+            if ([System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8) -match "GetFolderPath\('Programs'\)") { $others++ }
+        }
+        $others | Should Be 0
+    }
+    It '소스 점검: 바로가기 만들기·지우기·확인 호출은 Invoke-PathCommand 안(사람 확인 뒤)에만 있다' {
+        $text = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'PathRegistry.ps1'), [System.Text.Encoding]::UTF8)
+        $body = [regex]::Match($text, '(?ms)^function Invoke-PathCommand \{.*?^\}').Value
+        $body.Length | Should BeGreaterThan 1000
+        $rest = $text.Replace($body, '')
+        ([regex]::Matches($body, 'Invoke-KitShortcutCreate -Settings')).Count | Should Be 3
+        ([regex]::Matches($body, 'Invoke-KitShortcutRemove -Settings')).Count | Should Be 1
+        ([regex]::Matches($body, 'Get-KitShortcutFreeCount -Settings')).Count | Should Be 1
+        ([regex]::Matches($rest, '(Invoke-KitShortcutCreate|Invoke-KitShortcutRemove|Get-KitShortcutFreeCount) -Settings \$Settings\)')).Count | Should Be 0
+        $outside = 0
+        foreach ($file in (Get-ChildItem -LiteralPath $kitLibDir -Filter '*.ps1') + (Get-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1') -ErrorAction SilentlyContinue)) {
+            if ($file.Name -ceq 'PathRegistry.ps1') { continue }
+            if ([System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8) -match 'Invoke-KitShortcut|New-KitShortcutOne|Remove-KitShortcutOne') { $outside++ }
+        }
+        $outside | Should Be 0
+        # 사람 확인 낱말 판정(Test-KitTypedWord) 뒤에서만 부른다: 호출 줄 앞 12줄 안에 확인 낱말 판정이 있다.
+        $lines = $body -split "`n"
+        $calls = 0
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match 'Invoke-KitShortcutCreate -Settings|Invoke-KitShortcutRemove -Settings') {
+                $calls++
+                $window = ($lines[[Math]::Max(0, $i - 14)..$i]) -join "`n"
+                $window | Should Match 'Test-KitTypedWord|Add-KitPathEntry|Remove-KitPathEntry'
+            }
+        }
+        $calls | Should Be 4
+    }
+    It '메시지 점검: 바로가기를 만드는 확인 질문 세 개는 두 폴더·건너뜀·덮어쓰지 않음·전체 경로·동기화를 모두 밝힌다' {
+        foreach ($key in 'path.add.confirm', 'path.continue.confirm', 'path.shortcut.confirm') {
+            $text = Get-Msg -Key $key -FormatArgs @('x', 'y', "`n")
+            $text | Should Match '바탕화면'
+            $text | Should Match '시작 메뉴'
+            $text | Should Match '2_메뉴열기\.bat'
+            $text | Should Match '덮어쓰지 않습니다'
+            $text | Should Match '전체 경로'
+            $text | Should Match '동기화'
+        }
+        (Get-Msg -Key 'path.remove.confirm') | Should Match '바로가기도 함께 지웁니다'
+    }
+}
+
+Describe '바로가기: 처음 등록에서 만들기' {
+    It '등록 낱말을 입력하면 두 자리에 만들고 대상·작업 폴더·인자·설명이 맞으며 두 해시가 각 자리 파일과 같다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match '바로가기 2개를 만들었습니다'
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            $menu = Join-Path $s.Folder '2_메뉴열기.bat'
+            $props = Read-KitShortcutProps -Path (Get-TestLnkPath $d)
+            $props.Target | Should BeExactly $menu
+            $props.WorkDir | Should BeExactly $s.Folder
+            $props.Args | Should BeExactly ''
+            $props.Desc | Should BeExactly (Get-KitShortcutInfo).Description
+            (Get-KitShortcutVerdict -Props (Read-KitShortcutProps -Path (Get-TestLnkPath $p)) -KitFolder $s.Folder) | Should BeExactly 'ours'
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Value | Should BeExactly (Get-TestFileHash (Get-TestLnkPath $d))
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Value | Should BeExactly (Get-TestFileHash (Get-TestLnkPath $p))
+            (Get-TestTempLeft $d) + (Get-TestTempLeft $p) | Should Be 0
+        }
+    }
+    It '두 자리의 해시 기록이 각 자리에 매여 있다(시작 메뉴 파일만 고치면 시작 메뉴만 그대로 남고 바탕화면 것은 지워진다)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $p
+            [System.IO.File]::AppendAllText($file, 'x')
+            [void](Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제'))
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $false
+            Test-Path -LiteralPath $file | Should Be $true
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $true
+        }
+    }
+    It '낱말이 다르면(취소) 바로가기도 PATH 도 만들지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('아니오')
+            $r.Exit | Should Be 1
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            (Get-FakePath $s).Exists | Should Be $false
+        }
+    }
+    It '화면·기록·로그 어디에도 경로가 나오지 않는다(고정 문구와 개수뿐, 해시 값은 64자리 16진수뿐)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $r = Add-TestShortcuts $s
+            $r.Text.Contains($s.Folder) | Should Be $false
+            $r.Text.Contains($d) | Should Be $false
+            $r.Text.Contains($p) | Should Be $false
+            $r.Text.Contains([System.IO.Path]::GetTempPath()) | Should Be $false
+            ([string](Get-FakeRecord $s 'ShortcutHashDesktop').Value) | Should Match '\A[0-9a-f]{64}\z'
+            ([string](Get-FakeRecord $s 'ShortcutHashStartMenu').Value) | Should Match '\A[0-9a-f]{64}\z'
+        }
+    }
+    It '같은 이름의 사용자 파일이 있으면 덮어쓰지 않고 그 자리만 건너뛴다(다른 자리는 만든다, 종료 코드 0)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $mine = Get-TestLnkPath $d
+            New-TestLnk $mine 'C:\Windows\System32\notepad.exe' 'C:\Windows' 'my own shortcut'
+            $before = Get-TestDirSnapshot $d
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            Get-TestDirSnapshot $d | Should BeExactly $before
+            $r.Text | Should Match '같은 이름의 파일이 이미 있어'
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $true
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $true
+        }
+    }
+    It '숨김·시스템 속성의 같은 이름 파일도 덮어쓰지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $mine = Get-TestLnkPath $d
+            New-TestLnk $mine 'C:\Windows\System32\notepad.exe' 'C:\Windows' 'my own shortcut'
+            [System.IO.File]::SetAttributes($mine, ([System.IO.FileAttributes]::Hidden -bor [System.IO.FileAttributes]::System))
+            $before = Get-TestDirSnapshot $d
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            Get-TestDirSnapshot $d | Should BeExactly $before
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+        }
+    }
+    It '같은 이름이 폴더이거나 읽을 수 없는 빈 파일이면 건너뛰고 읽을 수 없음 문구를 보인다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void][System.IO.Directory]::CreateDirectory((Get-TestLnkPath $d))
+            [System.IO.File]::WriteAllBytes((Get-TestLnkPath $p), [byte[]]@())
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match '읽을 수 없는 모습이거나 바로가기가 아니어서'
+            [System.IO.Directory]::Exists((Get-TestLnkPath $d)) | Should Be $true
+            ([System.IO.FileInfo](Get-TestLnkPath $p)).Length | Should Be 0
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $false
+        }
+    }
+    It '존재 검사 뒤 놓기 직전에 같은 이름 파일이 생기면(경쟁) 덮어쓰지 않고 건너뛰며 임시 파일을 남기지 않는다(실패가 아님)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:raceTarget = Get-TestLnkPath $d
+            $script:raceDone = $false
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'beforeMove' -and -not $script:raceDone) { $script:raceDone = $true; New-TestLnk $script:raceTarget 'C:\Windows\System32\notepad.exe' 'C:\Windows' 'raced user shortcut' } }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            (Read-KitShortcutProps -Path $script:raceTarget).Desc | Should BeExactly 'raced user shortcut'
+            $r.Text | Should Match '같은 이름의 파일이 이미 있어'
+            $r.Text.Contains((Get-Msg -Key 'path.shortcut.partial')) | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            Get-TestTempLeft $d | Should Be 0
+        }
+    }
+    It '놓기 직전에 임시 파일이 사라지는 것은 건너뜀이 아니라 실패(일부만 문구, PATH 는 그대로, 종료 코드 0)로 센다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:dir = $d
+            $script:goneDone = $false
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'beforeMove' -and -not $script:goneDone) { $script:goneDone = $true; Get-ChildItem -LiteralPath $script:dir -Force -Filter '~kakaokit-*' | Remove-Item -Force } }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $false
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $true
+        }
+    }
+    It '임시 파일이 남으면(놓지 못했고 우리 바이트가 아님) 지우지 않고 한 줄로 알린다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:dir = $d
+            $script:leftDone = $false
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'beforeMove' -and -not $script:leftDone) {
+                    $script:leftDone = $true
+                    $tmp = @(Get-ChildItem -LiteralPath $script:dir -Force -Filter '~kakaokit-*')[0].FullName
+                    [System.IO.File]::WriteAllText($tmp, 'user changed')
+                    [System.IO.File]::WriteAllText((Join-Path $script:dir '카카오톡 키트.lnk'), 'racing user file')
+                } }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            Get-TestTempLeft $d | Should Be 1
+            $r.Text | Should Match '~kakaokit-'
+            [System.IO.File]::ReadAllText((Join-Path $d '카카오톡 키트.lnk')) | Should BeExactly 'racing user file'
+        }
+    }
+    It '폴더가 없으면 만들지 않고 건너뛰며(고정 문구) PATH 등록은 그대로 성공한다' {
+        Use-FakePathRegistry {
+            param($s)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match '폴더를 쓸 수 없어'
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            Test-Path -LiteralPath $s.ShortcutFolders.Desktop | Should Be $false
+            Test-Path -LiteralPath $s.ShortcutFolders.StartMenu | Should Be $false
+        }
+    }
+    It '폴더 자신이 재해석 지점(junction)이면 그 안에 쓰지 않고 건너뛴다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $dest = Join-Path (Split-Path -Parent $d) 'linkdest'
+            [void][System.IO.Directory]::CreateDirectory($dest)
+            $link = Join-Path (Split-Path -Parent $d) 'Desk2'
+            cmd.exe /c mklink /J $link $dest | Out-Null
+            try {
+                $s.ShortcutFolders.Desktop = $link
+                $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+                $r.Exit | Should Be 0
+                @(Get-ChildItem -LiteralPath $dest -Force).Count | Should Be 0
+                $r.Text | Should Match '폴더를 쓸 수 없어'
+                (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            }
+            finally { cmd.exe /c rmdir $link | Out-Null }
+        }
+    }
+    It '키트의 2_메뉴열기.bat 이 없으면 만들지 않고 실패(일부만 문구)로 센다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            Remove-Item -LiteralPath (Join-Path $s.Folder '2_메뉴열기.bat') -Force
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It 'COM 이 막힌 환경이면 실패 2건(일부만 문구)이고 PATH 는 등록되며 종료 코드 0, 임시 파일이 없다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            function New-KitShellObject { throw 'blocked by policy' }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It '일부만 만든 결과에서는 일부만 문구가 화면의 마지막 줄이다(1_처음한번_등록.bat 의 완료 줄 바로 위에 보인다)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [System.IO.File]::WriteAllText((Get-TestLnkPath $p), 'user file')
+            function New-KitShellObject { throw 'blocked by policy' }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text.EndsWith((Get-Msg -Key 'path.shortcut.partial')) | Should Be $true
+            $bat = [System.IO.File]::ReadAllText((Join-Path $kitRoot '1_처음한번_등록.bat'), [System.Text.Encoding]::UTF8)
+            $bat | Should Match '확인 끝: 위 안내가 등록 결과입니다\(바로가기'
+        }
+    }
+    It '쓴 것을 다시 읽어 대상이 다르면(저장이 틀렸음) 만들지 않고 임시 파일도 남기지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            function New-KitShellObject { return (New-WrongTargetShell) }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $false
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+            (Get-TestTempLeft $d) + (Get-TestTempLeft $p) | Should Be 0
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+        }
+    }
+    It '놓은 직후 파일이 바뀌면(최종 해시 재비교가 다름) 기록하지도 지우지도 않고 실패로 센다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:swapTarget = Get-TestLnkPath $d
+            $script:swapDone = $false
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'afterMove' -and -not $script:swapDone) { $script:swapDone = $true; [System.IO.File]::WriteAllText($script:swapTarget, 'replaced right after move') } }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            [System.IO.File]::ReadAllText($script:swapTarget) | Should BeExactly 'replaced right after move'
+        }
+    }
+    It '해시 기록을 쓰지 못하면 방금 놓은 파일을 되돌려 지우고(고아 없음) 다른 자리는 만든다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Write:ShortcutHashDesktop') { $script:fr = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') }
+            $script:fr.Exit | Should Be 0
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $false
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $true
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $true
+        }
+    }
+    It 'PATH 쓰기가 실패하면 바로가기는 만들지 않는다(PATH 성공 뒤에만)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Write:PathEntry') { $script:fr = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') }
+            $script:fr.Exit | Should Be 3
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It '한쪽이 실패해도 다른 쪽과 PATH 는 이어지고 종료 코드는 0이다(두 번째 자리에서 COM 실패)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $script:comBroken = $false
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'afterMove') { $script:comBroken = $true } }
+            function New-KitShellObject {
+                if ($script:comBroken) { throw 'blocked' }
+                return (New-Object -ComObject WScript.Shell)
+            }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $true
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+            $r.Text | Should Match '바로가기 1개를 만들었습니다'
+            $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
+        }
+    }
+}
+
+Describe '바로가기: 경로 모양(한글·공백·특수 글자·대소문자·8.3·긴 경로)' {
+    It '한글·공백·^·& 가 든 키트 폴더에서도 대상·작업 폴더가 정확히 저장되고 같은 정규화로 확인된다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $kit = Join-Path (Split-Path -Parent $d) '키트 폴더 ^ & 한글'
+            [void][System.IO.Directory]::CreateDirectory($kit)
+            [System.IO.File]::WriteAllText((Join-Path $kit '2_메뉴열기.bat'), '@echo off')
+            $one = New-KitShortcutOne -Settings $s -Slot (Get-KitShortcutInfo).Slots[0] -Folder $d -KitFolder $kit
+            $one.Status | Should BeExactly 'created'
+            $props = Read-KitShortcutProps -Path (Get-TestLnkPath $d)
+            $props.Target | Should BeExactly (Join-Path $kit '2_메뉴열기.bat')
+            (Get-KitShortcutVerdict -Props $props -KitFolder $kit) | Should BeExactly 'ours'
+        }
+    }
+    It '% 가 든 키트 폴더는 저장할 때 환경 변수로 풀려 대상이 달라지므로(다시 읽어 확인) 만들지 않고 임시 파일도 남기지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $kit = Join-Path (Split-Path -Parent $d) 'kit%PATH%x'
+            [void][System.IO.Directory]::CreateDirectory($kit)
+            [System.IO.File]::WriteAllText((Join-Path $kit '2_메뉴열기.bat'), '@echo off')
+            $one = New-KitShortcutOne -Settings $s -Slot (Get-KitShortcutInfo).Slots[0] -Folder $d -KitFolder $kit
+            $one.Status | Should BeExactly 'fail'
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $false
+            Get-TestTempLeft $d | Should Be 0
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+        }
+    }
+    It '대소문자만 다른 대상은 같은 것으로 판정하고, 다른 폴더의 메뉴 파일은 otherkit, 그 밖은 bad 로 가른다' {
+        $kit = 'C:\Kits\Kakao Kit'
+        $props = @{ Target = 'c:\kits\KAKAO KIT\2_메뉴열기.bat'; Args = ''; WorkDir = 'c:\KITS\kakao kit\'; Desc = (Get-KitShortcutInfo).Description; Icon = ',0' }
+        (Get-KitShortcutVerdict -Props $props -KitFolder $kit) | Should BeExactly 'ours'
+        $props.Target = 'C:\Other\2_메뉴열기.bat'
+        (Get-KitShortcutVerdict -Props $props -KitFolder $kit) | Should BeExactly 'otherkit'
+        $props.Target = 'C:\Windows\notepad.exe'
+        (Get-KitShortcutVerdict -Props $props -KitFolder $kit) | Should BeExactly 'bad'
+    }
+    It '8.3 짧은 이름으로 쓴 같은 폴더도 같은 정규화 값이다(이 볼륨이 짧은 이름을 만들지 않으면 같은 글자라 시험이 약해진다)' {
+        $long = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-test-shortname-' + [guid]::NewGuid().ToString('N'))
+        [void][System.IO.Directory]::CreateDirectory($long)
+        try {
+            $fso = New-Object -ComObject Scripting.FileSystemObject
+            $short = $fso.GetFolder($long).ShortPath
+            [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($fso)
+            (ConvertTo-KitShortcutPathKey $short) | Should BeExactly (ConvertTo-KitShortcutPathKey $long)
+        }
+        finally { Remove-Item -LiteralPath $long -Recurse -Force }
+    }
+    It '경로가 MAX_PATH 근처로 긴 키트 폴더(약 230자)에서도 만들어지고, 한도를 넘으면 만들지 않고 실패로 끝난다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $base = Split-Path -Parent $d
+            $name = 'k' * (225 - $base.Length)
+            $kit = Join-Path $base $name
+            $one = $null
+            [void][System.IO.Directory]::CreateDirectory($kit)
+            [System.IO.File]::WriteAllText((Join-Path $kit '2_메뉴열기.bat'), '@echo off')
+            $one = New-KitShortcutOne -Settings $s -Slot (Get-KitShortcutInfo).Slots[0] -Folder $d -KitFolder $kit
+            $one.Status | Should BeExactly 'created'
+            Remove-Item -LiteralPath (Get-TestLnkPath $d) -Force
+            $tooLong = Join-Path $base ('k' * (262 - $base.Length))
+            $over = New-KitShortcutOne -Settings $s -Slot (Get-KitShortcutInfo).Slots[1] -Folder $p -KitFolder $tooLong
+            $over.Status | Should BeExactly 'fail'
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+            Get-TestTempLeft $p | Should Be 0
+        }
+    }
+}
+
+Describe '바로가기: 이미 등록되어 있을 때(새 질문)' {
+    It '등록되어 있고 바로가기가 없으면 새 질문을 하고, 등록 낱말을 받으면 PATH 는 다시 쓰지 않고 바로가기만 만든다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-KitPathEntry -Settings $s)
+            $pathBefore = (Get-FakePath $s).Value
+            $idBefore = (Get-FakeRecord $s 'PathRegistrationId').Value
+            $c.Count = 0
+            $script:promptText = ''
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -OnPrompt { }
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 1
+            $c.Count | Should Be 0
+            (Get-FakePath $s).Value | Should BeExactly $pathBefore
+            (Get-FakeRecord $s 'PathRegistrationId').Value | Should BeExactly $idBefore
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $true
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $true
+        }
+    }
+    It '새 질문 문구가 두 폴더·건너뜀·전체 경로 안내를 보이고, 낱말이 다르면 아무것도 만들지 않는다(1)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-KitPathEntry -Settings $s)
+            function Test-KitPathConsole { return $true }
+            function Read-Host { param([string]$Prompt) $script:seenPrompt = $Prompt; return '아니오' }
+            $r = @(Invoke-PathCommand -Argv @('add', '--human') -Settings $s 6>&1)
+            $script:seenPrompt | Should Match '바탕화면과 시작 메뉴'
+            $script:seenPrompt | Should Match '건너뛰고 덮어쓰지 않습니다'
+            $script:seenPrompt | Should Match '전체 경로'
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+            ($r | Where-Object { $_ -is [int] })[-1] | Should Be 1
+        }
+    }
+    It '등록되어 있고 바로가기가 둘 다 있으면 질문 없이 이미 등록(0)이고 폴더가 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $before = (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 0
+            $r.Text | Should BeExactly (Get-Msg -Key 'path.add.already')
+            (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p) | Should BeExactly $before
+        }
+    }
+    It '등록되어 있고 두 자리 모두 같은 이름의 사용자 파일이 있으면 만들 것이 없어 질문하지 않는다(매번 묻지 않음)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-KitPathEntry -Settings $s)
+            [System.IO.File]::WriteAllText((Get-TestLnkPath $d), 'u1')
+            [System.IO.File]::WriteAllText((Get-TestLnkPath $p), 'u2')
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Prompts | Should Be 0
+            $r.Text | Should BeExactly (Get-Msg -Key 'path.add.already')
+        }
+    }
+    It '변경 예정 표식이 중간 찌꺼기(partial)인 등록 상태에서는 보정만 하고 바로가기는 만지지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-KitPathEntry -Settings $s)
+            Set-FakePending $s 'C:\old' $s.Folder 'C:\x' 'C:\y' ''
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'partial'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 0
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It '⒝ 기록만 마무리하는 길·⒞·other·status 에서는 바로가기 폴더가 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            $after = 'C:\a;' + $s.Folder + ';C:\b'
+            Set-FakePending $s $old $s.Folder $before $after
+            Set-FakePathRaw $s $after
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'b'
+            $r = Invoke-TestPathCommand @('add', '--human') $s
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 0
+            $st = Invoke-TestPathCommand @('status') $s
+            $st.Prompts | Should Be 0
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It '⒞(PATH 가 바꾸기 전도 후도 아님)와 other 에서 멈출 때 바로가기 폴더가 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            Set-FakePathRaw $s 'C:\someone-else'
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'c'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+            $before = (Get-FakePath $s).Value
+            $elsewhere = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) 'kakaokit-elsewhere'
+            $after = 'C:\a;' + $elsewhere
+            Set-FakePending $s $old $elsewhere $before $after
+            Set-FakePathRaw $s $after
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'other'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 1
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It '다른 폴더로 등록된 줄을 이어 준 뒤(확인 낱말 입력)에는 새 폴더로 바로가기를 만든다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match '바로가기 2개를 만들었습니다'
+            (Read-KitShortcutProps -Path (Get-TestLnkPath $d)).WorkDir | Should BeExactly $s.Folder
+        }
+    }
+    It '키트 폴더를 옮겨 이어 줄 때 옛 폴더를 가리키는 우리 바로가기는 덮어쓰지 않고 옛 바로가기 문구를 보인다(자동 교체 없음)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            [System.IO.File]::WriteAllText((Join-Path $old '2_메뉴열기.bat'), '@echo off')
+            $os = @{} + $s
+            $os.Folder = $old
+            $made = Invoke-KitShortcutCreate -Settings $os
+            $made.Created | Should Be 2
+            $before = (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match '옛 바로가기가 다른 폴더를 가리킵니다'
+            (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p) | Should BeExactly $before
+            (Read-KitShortcutProps -Path (Get-TestLnkPath $d)).WorkDir | Should BeExactly $old
+        }
+    }
+    It '같은 이름이 있음·옛 바로가기·읽을 수 없음 세 문구는 서로 다르다' {
+        $a = Get-Msg -Key 'path.shortcut.skip.exists'
+        $b = Get-Msg -Key 'path.shortcut.skip.otherkit'
+        $x = Get-Msg -Key 'path.shortcut.skip.broken'
+        $a | Should Not Be $b
+        $b | Should Not Be $x
+        $a | Should Not Be $x
+    }
+}
+
+Describe '바로가기: 해제에서 우리가 만든 것만 지우기' {
+    It '해제 낱말을 입력하면 PATH 를 빼고 우리 바로가기 두 개와 해시 기록을 지운다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match '바로가기 2개를 지웠습니다'
+            (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $false
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $false
+        }
+    }
+    It '해제를 취소하면(낱말 다름) 바로가기도 해시 기록도 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $before = (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('아니오')
+            $r.Exit | Should Be 1
+            (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p) | Should BeExactly $before
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $true
+        }
+    }
+    It '사용자가 고친 바로가기(바이트 다름)는 그대로 두고 안내하며 다른 자리는 지운다, 해시 기록은 남는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            $bytes = [System.IO.File]::ReadAllBytes($file)
+            [System.IO.File]::WriteAllBytes($file, ([byte[]]($bytes + [byte]0)))
+            $edited = Get-TestFileHash $file
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            Get-TestFileHash $file | Should BeExactly $edited
+            $r.Text | Should Match '그대로 둡니다'
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $true
+            (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+        }
+    }
+    It '해시 기록이 없으면(만든 증거 없음) 우리 모양이어도 지우지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            Remove-KitRegistryValue -Key $s.RecordKey -Name 'ShortcutHashDesktop'
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $true
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+        }
+    }
+    It '해시는 맞는데 대상이 다른 바로가기는 지우지 않는다(대상 검사)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            Remove-Item -LiteralPath $file -Force
+            New-TestLnk $file 'C:\Windows\System32\notepad.exe' $s.Folder (Get-KitShortcutInfo).Description
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'ShortcutHashDesktop' -Value (Get-TestFileHash $file)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            Test-Path -LiteralPath $file | Should Be $true
+        }
+    }
+    It '대상은 우리 것인데 해시가 다르면(같은 속성으로 다시 만든 파일) 지우지 않는다(해시 검사)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            (Get-KitShortcutVerdict -Props (Read-KitShortcutProps -Path $file) -KitFolder $s.Folder) | Should BeExactly 'ours'
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'ShortcutHashDesktop' -Value ('0' * 63 + '1')
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            Test-Path -LiteralPath $file | Should Be $true
+        }
+    }
+    It '해시도 대상도 맞지만 인자가 붙었으면 지우지 않는다(인자 검사)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            Remove-Item -LiteralPath $file -Force
+            New-TestLnk $file (Join-Path $s.Folder '2_메뉴열기.bat') $s.Folder (Get-KitShortcutInfo).Description 'extra'
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'ShortcutHashDesktop' -Value (Get-TestFileHash $file)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            Test-Path -LiteralPath $file | Should Be $true
+        }
+    }
+    It '해시도 대상도 맞지만 설명 표식이 다르면 지우지 않는다(설명 검사)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            Remove-Item -LiteralPath $file -Force
+            New-TestLnk $file (Join-Path $s.Folder '2_메뉴열기.bat') $s.Folder 'my own description'
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'ShortcutHashDesktop' -Value (Get-TestFileHash $file)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            Test-Path -LiteralPath $file | Should Be $true
+        }
+    }
+    It '해시도 대상도 맞지만 작업 폴더가 다르면 지우지 않는다(작업 폴더 검사)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            Remove-Item -LiteralPath $file -Force
+            New-TestLnk $file (Join-Path $s.Folder '2_메뉴열기.bat') $env:TEMP (Get-KitShortcutInfo).Description
+            Write-KitRegistryValue -Key $s.RecordKey -Name 'ShortcutHashDesktop' -Value (Get-TestFileHash $file)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            Test-Path -LiteralPath $file | Should Be $true
+        }
+    }
+    It '키트 폴더가 바뀐 뒤 새 폴더의 키트는 옛 폴더를 가리키는 바로가기를 지우지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $other = @{} + $s
+            $other.Folder = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-test-other-' + [guid]::NewGuid().ToString('N'))
+            $res = Invoke-KitShortcutRemove -Settings $other
+            $res.removed | Should Be 0
+            $res.left | Should Be 2
+            Test-Path -LiteralPath (Get-TestLnkPath $d) | Should Be $true
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $true
+        }
+    }
+    It '이미 지워진 바로가기는 해시 기록만 정리하고 안내 없이 끝난다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            Remove-Item -LiteralPath (Get-TestLnkPath $d) -Force
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
+            $r.Text.Contains((Get-Msg -Key 'path.shortcut.keep')) | Should Be $false
+        }
+    }
+    It '이름 자리에 폴더(junction)가 있으면 지우지 않는다(재해석 지점·폴더는 그대로 둔다)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $file = Get-TestLnkPath $d
+            Remove-Item -LiteralPath $file -Force
+            $dest = Join-Path (Split-Path -Parent $d) 'linkdest2'
+            [void][System.IO.Directory]::CreateDirectory($dest)
+            cmd.exe /c mklink /J $file $dest | Out-Null
+            try {
+                $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+                $r.Exit | Should Be 0
+                [System.IO.Directory]::Exists($file) | Should Be $true
+                (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $true
+            }
+            finally { cmd.exe /c rmdir $file | Out-Null }
+        }
+    }
+    It '지우기에 실패하면(다른 프로그램이 열고 있음) 해시 기록을 남기고, PATH 해제 결과와 종료 코드 0 은 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $script:holdPath = Get-TestLnkPath $d
+            $script:holdStream = $null
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'beforeDelete' -and $null -eq $script:holdStream) { $script:holdStream = New-Object System.IO.FileStream ($script:holdPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read) } }
+            try {
+                $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+                $r.Exit | Should Be 0
+                (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+                $r.Text | Should Match '일부 바로가기를 지우지 못했습니다'
+                Test-Path -LiteralPath $script:holdPath | Should Be $true
+                (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $true
+                Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $false
+            }
+            finally { if ($null -ne $script:holdStream) { $script:holdStream.Dispose() } }
+        }
+    }
+    It '판정 뒤 지우기 직전에 파일이 바뀌면 지우지 않는다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $script:editPath = Get-TestLnkPath $d
+            $script:editDone = $false
+            $s.ShortcutHook = { param($pt) if ($pt -eq 'beforeDelete' -and -not $script:editDone) { $script:editDone = $true; [System.IO.File]::AppendAllText($script:editPath, 'x') } }
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            Test-Path -LiteralPath $script:editPath | Should Be $true
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $true
+        }
+    }
+    It '해시 기록 지우기가 실패하면(지우기는 성공) 일부 실패로 알리고 PATH 해제 결과는 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Remove:ShortcutHashDesktop') { $script:fr = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제') }
+            $script:fr.Exit | Should Be 0
+            (Get-KitPathState -Settings $s).State | Should Be 'notRegistered'
+            $script:fr.Text | Should Match '일부 바로가기를 지우지 못했습니다'
+        }
+    }
+    It 'PATH 해제가 일어나지 않는 길(기록 없음)에서는 바로가기를 만지지 않고 그대로 둔다는 한 줄만 보인다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $made = Invoke-KitShortcutCreate -Settings $s
+            $made.Created | Should Be 2
+            $before = (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            $r.Text | Should Match 'PATH 해제가 일어나지 않아'
+            (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p) | Should BeExactly $before
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $true
+        }
+    }
+    It 'PATH 줄이 이미 수동으로 빠진 상태의 해제에서도 바로가기는 그대로 둔다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](Add-TestShortcuts $s)
+            Set-FakePathRaw $s 'C:\only-this'
+            $before = (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p)
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            (Get-TestDirSnapshot $d) + (Get-TestDirSnapshot $p) | Should BeExactly $before
+        }
+    }
+    It '임시 파일 정리는 이름 규칙뿐 아니라 방금 쓴 바이트와 설명 표식이 맞을 때만 지운다(사용자 파일은 그대로)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $user = Join-Path $d '~kakaokit-user.lnk'
+            [System.IO.File]::WriteAllText($user, 'user data')
+            (Remove-KitShortcutTemp -Path $user -WrittenHash (Get-TestFileHash $user)) | Should Be $false
+            (Remove-KitShortcutTemp -Path $user -WrittenHash ('0' * 64)) | Should Be $false
+            Test-Path -LiteralPath $user | Should Be $true
+            $named = Join-Path $d 'other-name.lnk'
+            New-TestLnk $named (Join-Path $s.Folder '2_메뉴열기.bat') $s.Folder (Get-KitShortcutInfo).Description
+            (Remove-KitShortcutTemp -Path $named -WrittenHash (Get-TestFileHash $named)) | Should Be $false
+            Test-Path -LiteralPath $named | Should Be $true
+            $ours = Join-Path $d '~kakaokit-ours.lnk'
+            New-TestLnk $ours (Join-Path $s.Folder '2_메뉴열기.bat') $s.Folder (Get-KitShortcutInfo).Description
+            (Remove-KitShortcutTemp -Path $ours -WrittenHash (Get-TestFileHash $ours)) | Should Be $true
+            Test-Path -LiteralPath $ours | Should Be $false
+            $edited = Join-Path $d '~kakaokit-edited.lnk'
+            New-TestLnk $edited (Join-Path $s.Folder '2_메뉴열기.bat') $s.Folder 'someone edited the description'
+            (Remove-KitShortcutTemp -Path $edited -WrittenHash (Get-TestFileHash $edited)) | Should Be $false
+            Test-Path -LiteralPath $edited | Should Be $true
+        }
+    }
+    It '이전에 남은 ~kakaokit- 임시 파일은 등록·해제가 지우지 않는다(자기 임시 파일만 정리)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $old = Join-Path $d '~kakaokit-oldleftover.lnk'
+            New-TestLnk $old (Join-Path $s.Folder '2_메뉴열기.bat') $s.Folder (Get-KitShortcutInfo).Description
+            $hash = Get-TestFileHash $old
+            [void](Add-TestShortcuts $s)
+            [void](Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제'))
+            Test-Path -LiteralPath $old | Should Be $true
+            Get-TestFileHash $old | Should BeExactly $hash
+        }
+    }
+}
+
+Describe '바로가기: 안내 문구와 배치 파일' {
+    It '도움말·해제 확인·kakao uninstall 안내가 바로가기를 밝힌다' {
+        (Get-Msg -Key 'help.sub.path.add') | Should Match '바로가기'
+        (Get-Msg -Key 'help.sub.path.remove') | Should Match '바로가기'
+        (Get-Msg -Key 'uninstall.pathNote') | Should Match '바로가기'
+    }
+    It '1_처음한번_등록.bat 과 3_등록취소.bat 안내가 바탕화면·시작 메뉴 바로가기와 덮어쓰지 않음을 밝히고 CRLF 이며 BOM 이 없다' {
+        $add = [System.IO.File]::ReadAllBytes((Join-Path $kitRoot '1_처음한번_등록.bat'))
+        $del = [System.IO.File]::ReadAllBytes((Join-Path $kitRoot '3_등록취소.bat'))
+        $addText = [System.Text.Encoding]::UTF8.GetString($add)
+        $delText = [System.Text.Encoding]::UTF8.GetString($del)
+        $addText | Should Match '바탕화면과 시작 메뉴'
+        $addText | Should Match '덮어쓰지 않'
+        $delText | Should Match '바로가기'
+        foreach ($bytes in $add, $del) {
+            ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) | Should Be $false
+        }
+        ([regex]::Matches($addText, "(?<!`r)`n")).Count | Should Be 0
+        ([regex]::Matches($delText, "(?<!`r)`n")).Count | Should Be 0
     }
 }
