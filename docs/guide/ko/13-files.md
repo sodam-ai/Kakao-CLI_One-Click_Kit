@@ -13,7 +13,7 @@
 ├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
 ├─ 1_처음한번_등록.bat                    처음 한 번 쓰는 파일. 내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
 ├─ 2_메뉴열기.bat                       평소에 쓰는 파일. 버전 확인 후 번호 메뉴 또는 동의 안내
-├─ 3_등록취소.bat                       등록을 풀 때 쓰는 파일. 1_처음한번_등록.bat 이 더한 PATH 한 줄만 빼기
+├─ 3_등록취소.bat                       등록을 풀 때 쓰는 파일. 1_처음한번_등록.bat 이 더한 PATH 한 줄만 빼기(옮기다 멈춘 표식이 있으면 표식만 지움)
 ├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
 ├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
 ├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
@@ -70,4 +70,4 @@
 | `verify\` | 임시 내보내기 파일 (**대화 내용 포함**, 읽은 뒤 삭제) | `kakao export` 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음 |
 | `manifest.json` | 키트가 새로 만든 것의 분류 이름(`config`·`logs`·`send-state`·`send-unresolved`·`verify`·`export:` 뒤 해시 12자리)과 데이터 폴더를 키트가 만들었는지만 적음. 경로·방 이름 없음. 이 기록이 생기기 전에 있던 것은 적지 않음 | ✅ 적습니다. 이 목록은 `uninstall` 미리보기와 `uninstall --human` 이 읽습니다 |
 
-**레지스트리(전역 등록을 한 경우에만):** 파일이 아니라 `HKCU\Software\KakaoKit` 에 `PathEntry`(더한 폴더), `PathRegistrationId`(등록마다 새로 만드는 식별자), `PathOriginalValue`·`PathOriginalKind`(바꾸기 전 PATH 값과 종류), `RegisteredAt`, `KitVersion`, 풀었을 때 `PathRemovedAt` 를 적습니다. 내 계정의 `HKCU\Environment` 의 `Path` 도 한 줄 늘어납니다. `uninstall --human` 은 이것을 지우지 않습니다(`3_등록취소.bat` 사용).
+**레지스트리(전역 등록을 한 경우에만):** 파일이 아니라 `HKCU\Software\KakaoKit` 에 `PathEntry`(더한 폴더), `PathRegistrationId`(등록마다 새로 만드는 식별자), `PathOriginalValue`·`PathOriginalKind`(바꾸기 전 PATH 값과 종류), `RegisteredAt`, `KitVersion`, 풀었을 때 `PathRemovedAt` 를 적습니다. 다른 폴더로 등록을 이어 주는 도중에만 `PathPendingOld`·`PathPendingNew`(옛·새 폴더), `PathPendingBefore`·`PathPendingAfter`(바꾸기 전·후 PATH 값), `PathPendingKind`, `PathPendingId`, `PathPendingStage`(단계 표식, 마지막에 쓰고 맨 먼저 지움)를 `변경 예정` 표식으로 임시로 더 적습니다. 내 계정의 `HKCU\Environment` 의 `Path` 도 한 줄 늘어납니다. `uninstall --human` 은 이것을 지우지 않습니다(`3_등록취소.bat` 사용).

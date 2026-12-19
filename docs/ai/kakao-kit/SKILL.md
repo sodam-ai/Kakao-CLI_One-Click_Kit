@@ -2,7 +2,7 @@
 name: kakao-kit
 description: 카카오 키트 공통 스킬에서 카카오 키트 상태를 조회하고 오류가 나면 사람이 할 일을 안내합니다.
 metadata:
-  version: "1.10.24"
+  version: "1.10.25"
   requirements: Windows PowerShell 5.1과 카카오 키트의 kakao.cmd
 ---
 
