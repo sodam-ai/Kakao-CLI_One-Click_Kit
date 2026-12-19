@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.21` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.21","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.22` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.22","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.21
+카카오톡 키트 1.10.22
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.21: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.22: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -537,7 +537,7 @@ Replace `<방>` with the test room name and `<파일>` with a UTF-8 file path. R
 
 Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Without consent, `kakao menu` returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3. The numbered menu is a screen for the keyboard only, so it has no `--json`. `kakao menu --json` does not open the menu and answers with a JSON usage error (exit code 1) before the consent check. A wrong input is not repeated on the screen or in the log.
 
-Missing consent or damaged settings leave the log untouched. Damaged settings stop the menu with code 3 without displaying a path. If output is redirected, the menu returns 7 (5 before consent) before displaying the first screen or waiting for a key. Declining a change also returns 1. The following prompts and notices appear as needed.
+Missing consent or damaged settings leave the log untouched. Damaged settings stop the menu with code 3 without displaying a path. If output is redirected, the menu returns 7 (5 before consent) before displaying the first screen or waiting for a key. The `다음:` ("next") line under that notice is always `다음: .\kakao.cmd help`, whether or not the kit is registered globally (run it in the kit folder). Declining a change also returns 1. The following prompts and notices appear as needed.
 
 ```text
 방 이름을 정확히 입력하세요
