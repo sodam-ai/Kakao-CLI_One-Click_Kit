@@ -4,9 +4,21 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.22 (2026-12-19, pre-release to be published after merge)
+## v1.10.23 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.21` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.22`. The declared automated tests stay at 1491 (1 test in the error guidance test file `ErrorUx.Tests.ps1` was changed). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.22` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.23`. The declared automated tests number 1492 (1 was added to the error guidance test file `ErrorUx.Tests.ps1`). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **No text a person reads changed:** the text of no command or menu screen changed, and the `--json` results and the exit codes are the same.
+- **3 unused messages removed:** 3 title messages of the number menu that nothing called (`카카오톡 키트 번호 메뉴`, `더 보기`, `내 방 관리`) were removed from the message list. Nothing on screen is affected.
+- **1 test added:** when the kit folder is not on the PATH, it checks that no `kakao <명령>` form that follows the PATH is left in the guidance a person reads (every message and the screens of real new processes; the only intended exceptions are the help title and the notice right after registration).
+- **Documents corrected:** Chapter 7 now describes the number menu as it really is (the main screen and More have 4 groups, Manage rooms has 3 groups, item `0` has no description). Chapter 18 adds the test of the path inside the menu to the menu test description.
+- **Inconvenience for you:** nothing changes for end users.
+- **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are the same. In the code (`src`) only 3 unused message lines and the kit version number changed.
+
+## v1.10.22 (2026-12-19, pre-release published)
+
+This follows `v1.10.21` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.22` = commit `7002967aa57a41fff0d3a46d011553cdde3f8082`). The kit version shown on screen is `카카오톡 키트 1.10.22`. The declared automated tests stay at 1491 (1 test in the error guidance test file `ErrorUx.Tests.ps1` was changed). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **The next line of the menu notice:** when the menu cannot be used because the output is redirected (exit code 7), the `다음:` ("next") line under the notice is now always `다음: .\kakao.cmd help`, whether or not the kit is on the PATH (the global registration). Before, it showed `kakao help` when the kit was on the PATH, which did not match the `.\kakao.cmd menu` that the notice itself tells you to type.

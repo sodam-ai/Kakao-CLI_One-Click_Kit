@@ -40,16 +40,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h2>7. 사용 방법</h2>
 <h3>지금 할 수 있는 일</h3>
 <ul>
-<li>버전 확인: <code>.\kakao.cmd version</code> 을 입력하면 <code>카카오톡 키트 1.10.22</code> 이 나옵니다(종료 코드 0). <code>.\kakao.cmd --version</code> 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. <code>--json</code> 이면 봉투의 <code>data</code> 에 <code>{"kitVersion":"1.10.22","updateCheck":"manual"}</code> 가 들어갑니다(<code>manual</code> 은 "새 버전 확인은 사람이 직접 한다"는 뜻이고 <code>kakao update</code> 가 방법만 안내합니다). 화면 예:
+<li>버전 확인: <code>.\kakao.cmd version</code> 을 입력하면 <code>카카오톡 키트 1.10.23</code> 이 나옵니다(종료 코드 0). <code>.\kakao.cmd --version</code> 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. <code>--json</code> 이면 봉투의 <code>data</code> 에 <code>{"kitVersion":"1.10.23","updateCheck":"manual"}</code> 가 들어갑니다(<code>manual</code> 은 "새 버전 확인은 사람이 직접 한다"는 뜻이고 <code>kakao update</code> 가 방법만 안내합니다). 화면 예:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.10.22
+<pre><code class="language-text">카카오톡 키트 1.10.23
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.</code></pre>
 <ul>
 <li><code>2_메뉴열기.bat</code>을 더블클릭하면 버전 확인 후 사용 동의 여부에 따라 번호 메뉴 또는 동의 안내가 나옵니다.
 </li>
 <li>명령 없이 <code>.\kakao.cmd</code> 만 입력하면 처음 쓰는 사람을 위한 입문 안내가 나옵니다(종료 코드 0). 처음 해 볼 5단계와 <code>kakao help</code> 안내이며, 동의가 없어도 되고 기록·파일·폴더를 하나도 만들지 않습니다. 단계 4·5 의 <code>예시방</code> 은 예시 이름이라 허용한 방 이름으로 바꿔야 합니다:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.10.22: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+<pre><code class="language-text">카카오톡 키트 1.10.23: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -496,9 +496,9 @@ KAKAO_KIT_HOME 지정: 아니오
 [그 밖]
    0. 뒤로
 숫자 하나를 누르세요. Enter는 필요 없습니다.</code></pre>
-<p>1.10.19 부터 화면이 4개 묶음으로 나뉘고 항목마다 한 줄 설명이 붙습니다. 번호와 기능, 확인 단계는 바뀌지 않았습니다.</p>
+<p>1.10.19 부터 화면이 묶음으로 나뉘고 항목마다 한 줄 설명이 붙습니다(<code>0</code> 은 뒤로·종료라 설명이 없습니다). 번호와 기능, 확인 단계는 바뀌지 않았습니다.</p>
 <ul>
-<li><strong>묶음과 번호:</strong> 첫 화면은 <code>[자주 쓰는 일]</code>·<code>[설정·점검]</code>·<code>[조심해서 쓰는 일]</code>·<code>[그 밖]</code> 4개 묶음입니다. 번호는 예전 그대로라서 <code>1</code>(메시지 보내기 안내)은 위가 아니라 <code>[조심해서 쓰는 일]</code> 묶음에 나옵니다. 더 보기와 내 방 관리 화면도 묶음 제목을 보여 줍니다. 묶음 제목과 번호 글자를 보고 고르세요.
+<li><strong>묶음과 번호:</strong> 첫 화면은 <code>[자주 쓰는 일]</code>·<code>[설정·점검]</code>·<code>[조심해서 쓰는 일]</code>·<code>[그 밖]</code> 4개 묶음입니다. 번호는 예전 그대로라서 <code>1</code>(메시지 보내기 안내)은 위가 아니라 <code>[조심해서 쓰는 일]</code> 묶음에 나옵니다. 더 보기 화면도 4개 묶음이고, 내 방 관리 화면은 <code>[보기]</code>·<code>[바꾸기]</code>·<code>[그 밖]</code> 3개 묶음입니다. 묶음 제목과 번호 글자를 보고 고르세요.
 </li>
 <li><strong>현재 위치와 종료:</strong> 모든 화면 맨 위에 <code>카카오톡 키트 &gt; 이름</code> 과 <code>0</code> 이 하는 일이 항상 보입니다. 1.10.18 까지 첫 줄에 있던 <code>카카오톡 키트 번호 메뉴</code> 제목은 이 줄로 바뀌었습니다.
 </li>

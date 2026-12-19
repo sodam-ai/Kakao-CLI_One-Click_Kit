@@ -7,7 +7,8 @@ $libs = @('ErrorCodes', 'Config', 'Log', 'Consent', 'Help', 'Parse', 'Export', '
 # 실제 kakao.cmd 를 새 프로세스로 돌린다. $KitOnPath 가 거짓이면 이 자식 프로세스의 PATH 에서 키트 폴더를 뺀다.
 function Invoke-RealKakao {
     param([string]$Words, [bool]$KitOnPath, [string]$Home2)
-    $parts = @($env:PATH -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $kitRoot.TrimEnd('\')) })
+    # 키트 폴더 항목 판정은 제품 Test-KitFolderOnPath 와 같다(앞뒤 공백·따옴표·끝 \ 제거, 대소문자 무시). 한 항목씩 같은 함수로 본다.
+    $parts = @($env:PATH -split ';' | Where-Object { $_ -and -not (Test-KitFolderOnPath -PathValue $_ -KitRoot $kitRoot) })
     $path = if ($KitOnPath) { $kitRoot + ';' + ($parts -join ';') } else { $parts -join ';' }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $env:ComSpec
@@ -338,6 +339,50 @@ Write-Host ('종료=' + `$code)
             $r = Invoke-RealKakao -Words 'read' -KitOnPath $false -Home2 $env:KAKAO_KIT_HOME
             $r.Code | Should Be 1
             $r.Out.Contains('다음: .\kakao.cmd help') | Should Be $true
+        }
+    }
+
+    It '키트 폴더가 PATH 에 없으면 사람 화면 안내 어디에도 PATH 를 따르는 `kakao <명령>` 이 남지 않는다(의도된 예외 help.title·path.add.done 만)' {
+        $words = $script:KitCallCommandWords
+        $rx = '(?<![\w.\\-])kakao (?=(?:' + $words + ')(?![\w-])|<)'
+        # 의도된 예외: 두 부르는 법을 함께 설명하는 제목, 등록 뒤 새 창에서는 PATH 에 있으니 kakao 가 맞는 안내.
+        $allowed = @('help.title', 'path.add.done')
+        $savedPath = $env:PATH
+        try {
+            # 앞뒤 공백·따옴표·대문자·끝 \ 가 붙은 키트 항목이 섞인 PATH 도 항목마다 제품 판정으로 걸러 낸다.
+            $messy = @('  "' + $kitRoot.ToUpperInvariant() + '\"  ') + @($env:PATH -split ';')
+            $others = @($messy | Where-Object { $_ -and -not (Test-KitFolderOnPath -PathValue $_ -KitRoot $kitRoot) })
+            $others.Count | Should BeGreaterThan 0
+            $env:PATH = $others -join ';'
+            # 사례마다 제품 판정을 먼저 확인한다(시험이 만든 PATH 에 키트가 정말 없는가).
+            (Test-KitFolderOnPath -PathValue $env:PATH -KitRoot $kitRoot) | Should Be $false
+            (Get-CallName) | Should BeExactly '.\kakao.cmd'
+
+            # 1) 모든 문구 키: 펼친 글에 변환되지 않은 표기가 남은 키는 예외 목록과 정확히 같다.
+            $left = @()
+            foreach ($k in @($script:KitMessages.Keys | Sort-Object)) {
+                $t = Get-Msg -Key $k -FormatArgs @('x', 'x', 'x', 'x', 'x')
+                if ($t -cmatch $rx) { $left += $k }
+            }
+            ($left -join ',') | Should BeExactly (($allowed | Sort-Object) -join ',')
+        }
+        finally { $env:PATH = $savedPath }
+
+        # 2) 실제 새 프로세스로 사람 화면(--json 없음, 카카오톡·--human 없음)을 본다. 키트 항목은 자식 PATH 에서 같은 판정으로 뺀다.
+        Use-TempHome {
+            foreach ($w in 'help', 'help rooms add', 'help send', 'help path add', 'version x', 'status x', 'home x', 'path foo', 'consent x', 'uninstall x', 'rooms foo', 'read', 'search', 'send', 'foo') {
+                $r = Invoke-RealKakao -Words $w -KitOnPath $false -Home2 $env:KAKAO_KIT_HOME
+                $r.Err | Should BeNullOrEmpty
+                $r.Out.Length | Should BeGreaterThan 0
+                $shown = @($r.Out -split "`r?`n")
+                $bad = @($shown | Where-Object { $_ -cmatch $rx })
+                if ($w -ceq 'help') {
+                    # 첫 도움말 화면의 제목 한 줄만 예외(제목 줄 전체가 문구와 같아야 한다).
+                    $bad.Count | Should Be 1
+                    $bad[0] | Should BeExactly (Get-Msg -Key 'help.title')
+                }
+                else { $bad.Count | Should Be 0 }
+            }
         }
     }
 }
