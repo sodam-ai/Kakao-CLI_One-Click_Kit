@@ -6,7 +6,7 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.10.25 (2026-12-20, pre-release to be published after merge)
 
-This follows `v1.10.24` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.25`. The declared automated tests number 1575 (`PathRegistry.Tests.ps1` grew by 58, from 68 to 126). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.24` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Carrying the old registration over after an update:** if an update changed the kit folder and PATH still holds the old folder, open the `1_처음한번_등록.bat` of the new folder once (or `path add --human`) and type `등록`, and the one kit line in PATH is carried over to the new folder. You do not have to remove it first with the `3_등록취소.bat` of the old folder. Other PATH entries are not changed, and the kit does not move, delete or download any folder.
