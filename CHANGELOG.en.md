@@ -4,9 +4,21 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.23 (2026-12-19, pre-release to be published after merge)
+## v1.10.24 (2026-12-20, pre-release to be published after merge)
 
-This follows `v1.10.22` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.23`. The declared automated tests number 1492 (1 was added to the error guidance test file `ErrorUx.Tests.ps1`). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.23` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.24`. The declared automated tests number 1517 (the clipboard tests `Clip.Tests.ps1` grew by 17, from 10 to 27, and the new test file `TestAll.Tests.ps1` adds 8). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **The product behaves the same:** the screens a person reads, the `--json` results, the exit codes and the sending flow are all the same.
+- **Clipboard calls in one place:** the 8 Windows clipboard calls that `Clip.ps1` uses were gathered into one thin seam. Each call only passes the values on; the retrying, waiting, exception handling and decisions are as before. The product always uses the real seam.
+- **Fake clipboard tests:** only in tests, that seam is replaced by a fake one, so keeping, restoring, retrying and the failure notices are checked without touching the real clipboard. A check over all of the source also confirms that this is the only place where the product touches the clipboard.
+- **Skip warning:** when tests were skipped, `Test-All.ps1` now shows one more line `경고: 건너뜀 N: 통과로 세지 않음` ("warning: N skipped, not counted as passed"), with the reason added when only clipboard tests were skipped. With 0 skipped the output is the same as before, and the exit code never changes. The new file is `tools\Get-KitSkipWarning.ps1`.
+- **Inconvenience for you:** none.
+- **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are the same.
+
+## v1.10.23 (2026-12-19, pre-release published)
+
+This follows `v1.10.22` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.23` = commit `d8b07533be05b73e67a000c8a0e0297c92b7e3ec`). The kit version shown on screen is `카카오톡 키트 1.10.23`. The declared automated tests number 1492 (1 was added to the error guidance test file `ErrorUx.Tests.ps1`). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **No text a person reads changed:** the text of no command or menu screen changed, and the `--json` results and the exit codes are the same.
