@@ -7,7 +7,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-19 | `v1.10.19`(병합 뒤 시험판 게시 예정). 번호 메뉴를 읽기 쉽게 바꿨습니다. 첫 화면이 `[자주 쓰는 일]`·`[설정·점검]`·`[조심해서 쓰는 일]`·`[그 밖]` 4개 묶음으로 나뉘고, 항목마다 한 줄 설명이 붙으며, 모든 화면 맨 위에 현재 위치와 `0` 이 하는 일이 항상 보입니다. 한 줄은 78칸 이하이고 설명이 시작하는 칸은 같은 열로 맞춰지며 색이나 상자 글자는 쓰지 않습니다. 보내기 안내(`1`)는 2줄로 나뉘고 두 명령은 `.\\kakao.cmd` 로 시작합니다(키트 폴더에서 실행). 쓰는 사람 불편: 첫 화면이 10줄에서 16줄로 길어지고 `1` 번이 `[조심해서 쓰는 일]` 묶음에 나옵니다(번호는 그대로이고 묶음 제목과 번호 글자로 구분). **안전 규칙은 바뀌지 않았습니다:** 번호와 기능의 연결, `변경`·`--human` 확인 단계, 입력 횟수, 동의 가드, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 7개를 더해 선언된 시험 수는 1463개에서 1470개로 바뀌었습니다. |",
+        "| 2026-12-19 | `v1.10.20`(병합 뒤 시험판 게시 예정). 오류 안내를 쉽게 하고 AI 가 읽는 값과 맞췄습니다. 방 권한 없음·초안 없음 표시 안 됨·보내기 잠금·카카오톡 준비 안 됨·확인 안 된 AI 내보내기 5개 멈춤의 `--json` 결과가 `needsHuman` `human` 이 되어 `retryable` 은 `false` 이고(`retry` 값은 그대로), `retryable` 이 `true` 일 수 있는 멈춤은 `error.roomNotFound`·`guard.locked`·`send.lockNotHeld`·`send.tooSoon` 4개뿐입니다. `read`·`search`·`rooms` 사용법 오류(`--json`)는 `error` 와 `next` 가 `.\\kakao.cmd help read` 처럼 그 명령의 도움말을 가리키고(키트 폴더에서 실행) 입력한 글자를 되풀이하지 않습니다. `home`·`menu`·`path`·`rooms` 에 모양이 틀린 `--json` 을 붙이면 JSON 사용법 오류(종료 코드 1)로 답하고 `rooms add`·`rooms remove`·`rooms set` 은 7 그대로입니다. 메뉴 출력 방향 안내, 메뉴 입력 오류 안내, 화면 글자 읽기 실패 안내, 초안 없음 표시 안내를 쉬운 문구로 고쳤습니다. 쓰는 사람 불편: AI 가 이 5개 멈춤에서 스스로 다시 시도하지 않고 사람에게 넘기므로 사람이 확인할 일이 늘 수 있고, 사용법 오류의 `next` 는 키트 폴더 안에서만 그대로 실행됩니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 종료 코드, `retry` 값, 보호 값은 그대로입니다. 시험 17개를 더해 선언된 시험 수는 1470개에서 1487개로 바뀌었습니다. |",
+        "| 2026-12-19 | `v1.10.19`(2026-12-19 시험판 게시됨). 번호 메뉴를 읽기 쉽게 바꿨습니다. 첫 화면이 `[자주 쓰는 일]`·`[설정·점검]`·`[조심해서 쓰는 일]`·`[그 밖]` 4개 묶음으로 나뉘고, 항목마다 한 줄 설명이 붙으며, 모든 화면 맨 위에 현재 위치와 `0` 이 하는 일이 항상 보입니다. 한 줄은 78칸 이하이고 설명이 시작하는 칸은 같은 열로 맞춰지며 색이나 상자 글자는 쓰지 않습니다. 보내기 안내(`1`)는 2줄로 나뉘고 두 명령은 `.\\kakao.cmd` 로 시작합니다(키트 폴더에서 실행). 쓰는 사람 불편: 첫 화면이 10줄에서 16줄로 길어지고 `1` 번이 `[조심해서 쓰는 일]` 묶음에 나옵니다(번호는 그대로이고 묶음 제목과 번호 글자로 구분). **안전 규칙은 바뀌지 않았습니다:** 번호와 기능의 연결, `변경`·`--human` 확인 단계, 입력 횟수, 동의 가드, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 7개를 더해 선언된 시험 수는 1463개에서 1470개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.18`(2026-12-19 시험판 게시됨). `1_처음한번_등록.bat` 이 [1/3] 준비 확인, [2/3] 사용 동의, [3/3] 전역 등록 순서로 단계 제목과 안내(왜 하는지·끝난 뒤 확인·다음 할 일)를 보여 줍니다. 동의는 등록과 별개로 먼저 저장되며, 등록을 취소하거나 마치지 못해도 남는다는 한 줄을 보여 줍니다. 등록이 0 이 아닌 종료 코드로 끝나면 키트가 낸 안내를 그대로 두고 \"동의는 저장됐고 등록 단계가 완료되지 않았습니다\" 한 줄만 더하며, 등록 상태를 단정하지 않고 성공 안내도 내지 않습니다. 부르는 명령은 전과 같이 둘뿐이고 상태 조회는 더하지 않았습니다. 쓰는 사람 불편: 입력 2번은 안전 때문에 그대로이고 화면만 조금 길어졌습니다. **안전 규칙은 바뀌지 않았습니다:** 질문, 확인 낱말, 입력 횟수, `--human` 키보드 직접 입력, 동의 가드, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 5개를 더해 선언된 시험 수는 1458개에서 1463개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.17`(2026-12-19 시험판 게시됨). 명령 없이 `kakao` 만 치면 입문 안내 위에 지금 상태와 다음 할 일 6줄이 먼저 나옵니다. 전역 등록 상태 4가지와 사용 동의 2가지를 합친 8가지 화면이 있고, 모든 상태에서 이 키트 폴더의 `.\\kakao.cmd ...` 만 안내합니다. 읽기만 하고 아무것도 쓰지 않으며, 시간 상한 장치는 없고 읽는 대상과 양에 한도를 둡니다(전역 등록 값 둘과 설정 파일 하나, 설정 파일은 내 PC 고정·이동식·RAM 드라이브의 200자 이하 경로의 파일만 열고 같은 열린 파일에서 최대 64KB+1바이트만 읽어 64KB 초과면 생략). 원격(네트워크) 폴더·링크·상대 경로·한도를 넘는 경로나 파일·읽기 예외는 조회를 생략하고 예전 입문 안내만 보여 줍니다(종료 코드 0). 사용 동의는 설정 파일이 없거나 동의 기록이 없거나 JSON null 일 때만 '아직 안 함'으로 보고, 그 밖은 읽을 수 없는 것으로 봅니다. 모든 상태에서 `.\\kakao.cmd` 로 쳐야 해서 조금 길지만 틀린 명령을 치게 하지는 않습니다. 경로·계정·방 이름·동의 시각은 나오지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드와 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 시험 25개를 더해 선언된 시험 수는 1433개에서 1458개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.16`(2026-12-19 시험판 게시됨). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: `1_처음한번_등록.bat`(예전 `설치.bat`), `2_메뉴열기.bat`(예전 `시작.bat`), `3_등록취소.bat`(예전 `되돌리기.bat`). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. **안전 규칙은 바뀌지 않았습니다:** 사용 동의, 확인 낱말, `--human` 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다. |",
@@ -22,7 +23,7 @@
         "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ],
       "add": [
-        "문서 기준일: 2026-12-19 · 키트 버전 1.10.19(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
+        "문서 기준일: 2026-12-19 · 키트 버전 1.10.20(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
         "",
         "**더블클릭 파일은 3개입니다. 지금 하려는 일에 맞는 것 하나만 여세요.**",
         "",
@@ -74,7 +75,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.19"
+        "카카오톡 키트 1.10.20"
       ]
     },
     {
@@ -84,7 +85,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.19"
+        "카카오톡 키트 1.10.20"
       ]
     },
     {
@@ -124,7 +125,7 @@
         "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.13`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ],
       "add": [
-        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.18`(2026-12-19)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.19`(2026-12-19)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
     },
     {
@@ -217,7 +218,7 @@
         "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ],
       "add": [
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.19` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.19\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.20` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.20\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -227,7 +228,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.19"
+        "카카오톡 키트 1.10.20"
       ]
     },
     {
@@ -247,7 +248,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.19: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.20: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -590,6 +591,28 @@
       ]
     },
     {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 803,
+      "remove": [
+        "뒤에 글자를 붙이면 `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)`가 나옵니다(종료 코드 1). `kakao menu`는 동의가 없으면 종료 코드 5로 멈춥니다. 동의한 뒤에도 키보드 대신 파이프나 파일로 입력을 넘기면 종료 코드 7로 멈춥니다. 윈도우가 취소나 입력 오류를 알리면 `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.`가 나오고 종료 코드 3으로 멈춥니다."
+      ],
+      "add": [
+        "뒤에 글자를 붙이면 `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)`가 나옵니다(종료 코드 1). `kakao menu`는 동의가 없으면 종료 코드 5로 멈춥니다. 동의한 뒤에도 키보드 대신 파이프나 파일로 입력을 넘기면 종료 코드 7로 멈춥니다. 윈도우가 취소나 입력 오류를 알리면 `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.`가 나오고 종료 코드 3으로 멈춥니다. 번호 메뉴는 키보드로만 쓰는 화면이라 `--json` 이 없습니다. `kakao menu --json` 은 메뉴를 열지 않고, 동의 확인보다 먼저 JSON 사용법 오류(종료 코드 1)로 답합니다. 잘못 입력해도 입력한 값은 화면과 기록에 되풀이하지 않습니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 817,
+      "remove": [
+        "출력을 다른 곳으로 보내지 말고 터미널에서 직접 실행하세요.",
+        "입력값과 방의 허용 여부를 확인하세요."
+      ],
+      "add": [
+        "출력을 다른 곳으로 보내면 메뉴를 쓸 수 없습니다. 키트 폴더의 2_메뉴열기.bat 을 열거나 터미널에서 .\\kakao.cmd menu 를 직접 입력하세요.",
+        "입력한 값을 받을 수 없습니다. 종류는 open·self·normal, 권한은 aiRead·aiSend·canSend·noDraft, 켜기·끄기는 on·off 이고, 방은 등록된 이름이어야 합니다."
+      ]
+    },
+    {
       "file": "docs/guide/ko/08-commands.md",
       "afterLine": 847,
       "remove": [
@@ -597,7 +620,7 @@
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다. 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.19` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.20` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다(`kakao` 단독은 상태 줄을 위해 전역 등록 상태와 동의 날짜를 읽기만 하고 아무것도 쓰지 않습니다). 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ]
     },
@@ -619,6 +642,16 @@
       ],
       "add": [
         "| `kakao path (status \\| add \\| remove)` | ✅ 사용 가능 (시험 전용 가짜 레지스트리로만 시험, 이 PC 에서는 실행 안 함) | `path status [--json]` 은 키트 폴더가 PATH 에 등록돼 있는지 읽기만 해서 보여 줍니다(동의 없이도 됨, 폴더 경로는 출력하지 않음). `path add --human`·`path remove --human` 은 사람이 키보드 앞에서 `등록`·`해제` 를 그대로 입력할 때만 내 계정의 PATH 한 줄을 더하거나 뺍니다(`--human` 이 없으면 종료 코드 7, 관리자 권한 필요 없음). 원래 값은 `HKCU\\Software\\KakaoKit` 에 보관하고 키트가 더한 한 줄만 뺍니다. `1_처음한번_등록.bat`·`3_등록취소.bat` 이 같은 일을 합니다. | 12 |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/08-commands.md",
+      "afterLine": 886,
+      "remove": [
+        "동의가 없으면 5(`consent.required`, `needsHuman` 은 `consent`), 방 단위 권한이 없으면 6(`permission.denied`), 사람 전용 명령에 `--json` 을 붙이면 동의 확인보다 먼저 7(`human.required`, `needsHuman` 은 `human`)로 멈추고 아무것도 만들지 않습니다. 인자가 잘못됐으면 1, 환경 오류는 3 입니다. 이 한 줄 규칙은 `--json` 을 받는 명령(`version`·`status`·`rooms list`·`consent`(상태)·`read`·`search`·`open`·`export`·`help`·`uninstall`·`path status`·`home check`·`login`·`update`·`send`)에서 시험합니다. `kakao send` 의 결과는 `data` 에 `stage`·`attemptId`·`status` 를 담고, 멈췄을 때도 담습니다(방 이름·본문은 없음, 자세한 것은 `docs/ai/json-schema.md`)."
+      ],
+      "add": [
+        "동의가 없으면 5(`consent.required`, `needsHuman` 은 `consent`), 방 단위 권한이 없으면 6(`permission.denied`), 사람 전용 명령에 `--json` 을 붙이면 동의 확인보다 먼저 7(`human.required`, `needsHuman` 은 `human`)로 멈추고 아무것도 만들지 않습니다. 방 권한 없음·초안 없음 표시 안 됨·보내기 잠금·카카오톡 준비 안 됨·확인 안 된 AI 내보내기처럼 사람이 풀어야 하는 멈춤도 `needsHuman` 이 `human` 이라 `retryable` 은 `false` 입니다(`retry` 값과 종료 코드는 그대로). `retryable` 이 `true` 일 수 있는 멈춤은 `error.roomNotFound`·`guard.locked`·`send.lockNotHeld`·`send.tooSoon` 4개뿐입니다. 인자가 잘못됐으면 1 이고(`read`·`search`·`rooms` 는 `next` 가 `.\\kakao.cmd help read` 처럼 그 명령의 도움말이며 키트 폴더에서 실행합니다, 모양이 틀린 `--json` 도 `home`·`menu`·`path`·`rooms` 에서 JSON 으로 1), 환경 오류는 3 입니다. 이 한 줄 규칙은 `--json` 을 받는 명령(`version`·`status`·`rooms list`·`consent`(상태)·`read`·`search`·`open`·`export`·`help`·`uninstall`·`path status`·`home check`·`login`·`update`·`send`)에서 시험합니다. `kakao send` 의 결과는 `data` 에 `stage`·`attemptId`·`status` 를 담고, 멈췄을 때도 담습니다(방 이름·본문은 없음, 자세한 것은 `docs/ai/json-schema.md`)."
       ]
     },
     {
@@ -649,7 +682,7 @@
         "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
       ],
       "add": [
-        "            -> \"카카오톡 키트 1.10.19\" 출력, 종료 코드 0"
+        "            -> \"카카오톡 키트 1.10.20\" 출력, 종료 코드 0"
       ]
     },
     {
@@ -740,6 +773,16 @@
     },
     {
       "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1812,
+      "remove": [
+        "| `이 방은 \"초안을 남기지 않는 방\"으로 표시되어 있지 않아 AI 는 보낼 수 없습니다. 카카오톡은 방 창을 닫았다 열어도 쓰다 만 글을 남기므로, 그 위에 덧붙어 잘못 전송될 수 있습니다. 사람이 이 방에 초안을 쓰지 않기로 하고 표시해야 합니다(kakao rooms set 방이름 noDraft on --human). 아무것도 보내지 않았습니다.` | AI 가 보내려는데 사람이 그 방을 \"초안 없음\"으로 표시하지 않았습니다. 시험에서 방 창을 닫았다 열어도 쓰다 만 글이 남는 것이 확인되었고(2026-11-14), AI 는 사람에게 \"비어 있습니까?\"를 물을 수 없어서 사람이 미리 정해 둔 방에만 보냅니다. | 사람이 그 방에는 쓰다 만 글을 남기지 않기로 정한 뒤 `kakao rooms set 방이름 noDraft on --human` 으로 표시하세요. |"
+      ],
+      "add": [
+        "| `이 방은 \"초안을 남기지 않는 방\"이 아니라서 AI 는 보낼 수 없습니다. 사람이 방에 쓰다 만 글이 없음을 확인한 뒤 kakao rooms set 방이름 noDraft on --human 으로 표시해야 합니다. 아무것도 보내지 않았습니다.` | AI 가 보내려는데 사람이 그 방을 \"초안 없음\"으로 표시하지 않았습니다. 시험에서 방 창을 닫았다 열어도 쓰다 만 글이 남는 것이 확인되었고(2026-11-14), AI 는 사람에게 \"비어 있습니까?\"를 물을 수 없어서 사람이 미리 정해 둔 방에만 보냅니다. JSON 결과에서는 `needsHuman` 이 `human` 이라 AI 가 스스로 다시 시도하지 않습니다. | 사람이 그 방에 쓰다 만 글이 없음을 확인한 뒤 `kakao rooms set 방이름 noDraft on --human` 으로 표시하세요. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
       "afterLine": 1861,
       "remove": [
         "| `지금 위치에서는 대화를 내보낼 수 없고 키트 자료도 아직 없습니다. 설치.bat 을 열기 전에, 사람이 윈도우 사용자 환경 변수(윈도우가 내 계정에 기억해 두는 설정값) KAKAO_KIT_HOME 을 영문 폴더(예: C:\\KakaoKitData)로 직접 만들고 새 명령 창을 연 뒤 kakao home check 로 다시 확인하세요.` | 새 PC 인데 경로에 한글 등이 있습니다. | 6장 \"환경 변수\"의 순서대로 사람이 직접 지정하세요. |"
@@ -756,6 +799,16 @@
       ],
       "add": [
         "| `먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.` | 동의 전에는 `open`·`export`·`send`·`read`·`search`·`menu`·`rooms add/remove/set` 을 실행하지 않습니다. | 키보드 앞에서 `.\\kakao.cmd consent --human` 을 입력해 안내를 읽고 직접 동의하세요. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1955,
+      "remove": [
+        "| `화면 글자를 읽지 못했습니다.` | 화면 글자 읽기가 15초 안에 끝나지 않았거나 실패했습니다. | 카카오톡 창이 보이는지 확인하고 다시 실행하세요. |"
+      ],
+      "add": [
+        "| `화면 글자 읽기(OCR)에 실패했습니다. 원인과 방은 알 수 없으니 카카오톡 화면을 직접 확인하세요.` | 화면 글자 읽기가 15초 안에 끝나지 않았거나 실패했습니다. 키트는 원인과 방을 추측하지 않습니다. | 카카오톡 창이 보이는지 직접 확인하고 다시 실행하세요. |"
       ]
     },
     {
@@ -858,7 +911,7 @@
         "| `Menu.Tests.ps1` | # | 세 화면의 키 위치와 뒤로·종료·취소·오류, 합성 자료 조회, 방 관리 확인과 동의 재검사, 기록·경로 보호, 저장 연결과 미검증 버전 질문, 두 보내기 명령 해석과 `--yes` 누락 거절, 출력 전환 시 첫 화면 차단과 입력 종료(EOF), 선택 후 출력 전환 재검사, 안 보이는 문자가 섞인 `변경` 거절, 업데이트·로그인 안내·제거 연결, 더 보기 6번 등록 상태 |"
       ],
       "add": [
-        "| `Menu.Tests.ps1` | # | 첫 화면 4개 묶음과 한 줄 설명, 현재 위치와 `0` 안내, 번호가 정확히 한 번씩 나오고 표시 순서와 키 순서가 분리됨, `[사람 확인 필요]` 표시와 확인 단계의 일치, 색·상자 글자 없음, 모든 줄 78칸 이하, 설명이 시작하는 칸의 열 맞춤, 1번의 `.\\kakao.cmd` 보내기 안내 두 줄, 세 화면의 키 위치와 뒤로·종료·취소·오류, 합성 자료 조회, 방 관리 확인과 동의 재검사, 기록·경로 보호, 저장 연결과 미검증 버전 질문, 두 보내기 명령 해석과 `--yes` 누락 거절, 출력 전환 시 첫 화면 차단과 입력 종료(EOF), 선택 후 출력 전환 재검사, 안 보이는 문자가 섞인 `변경` 거절, 업데이트·로그인 안내·제거 연결, 더 보기 6번 등록 상태 |"
+        "| `Menu.Tests.ps1` | # | 첫 화면 4개 묶음과 한 줄 설명, 현재 위치와 `0` 안내, 번호가 정확히 한 번씩 나오고 표시 순서와 키 순서가 분리됨, `[사람 확인 필요]` 표시와 확인 단계의 일치, 색·상자 글자 없음, 모든 줄 78칸 이하, 설명이 시작하는 칸의 열 맞춤, 1번의 `.\\kakao.cmd` 보내기 안내 두 줄, 세 화면의 키 위치와 뒤로·종료·취소·오류, 합성 자료 조회, 방 관리 확인과 동의 재검사, 기록·경로 보호, 저장 연결과 미검증 버전 질문, 두 보내기 명령 해석과 `--yes` 누락 거절, 출력 전환 시 첫 화면 차단과 입력 종료(EOF), 선택 후 출력 전환 재검사, 안 보이는 문자가 섞인 `변경` 거절, 업데이트·로그인 안내·제거 연결, 더 보기 6번 등록 상태, 잘못 입력해도 입력한 값을 화면과 기록에 되풀이하지 않음 |"
       ]
     },
     {
@@ -873,12 +926,30 @@
     },
     {
       "file": "docs/guide/ko/18-dev.md",
+      "afterLine": 2255,
+      "remove": [
+        "| `Send.Tests.ps1` | # | 보내기 안전 틀(가짜 부품만 씀, 카카오톡은 건드리지 않음): 키는 지문·시각을 적은 뒤 25초 안에만 나감(`Ctrl+V` 전에 늦으면 키 0·같은 글 차단 없음, `Ctrl+V` 뒤에 늦으면 `Enter` 없이 불명·경고, 타이머를 못 읽으면 키 0, 40초 지연과 기록 실패가 겹쳐도 키 0), 시작할 때 카카오톡 버전을 기록(본문 없음, 못 읽으면 unknown, 입력 전에 멈추면 기록 없음, 실제 제공자에 버전 읽기가 있음), 입력 전에 거절(빈 글·1000자·보이지 않는 글자와 조작 문자·허용 안 된 방·AI 권한·시험 안 한 버전·확인 없음·이미 열린 창·잘못된 시도 번호·호출자 불명·AI 시도 번호 누락·실행 잠금 없음), 2초 간격과 시도 번호가 프로세스가 달라도 지켜짐, 같은 방에 같은 글을 90초 안에 다시 보내려 하면 입력 0 으로 멈춤(89초는 거절·90초는 허용, 다른 방이나 다른 글과 옛 기록 파일은 막지 않음, 이전 시도 여러 개를 기억, 줄 끝·줄 끝 공백 차이는 같은 글, 기록에는 본문·방 이름 없이 지문만 남음, 손상된 기록이면 멈춤, 거절된 시도는 시도 번호를 쓰지 않음, 명령줄이 확인 부품을 보내기보다 먼저 불러옴), 손상되거나 임시 파일만 남은 기록이면 멈춤, 기록을 한 번에 교체, 입력 전에 기록, 확인됨·불명 분류와 재시도 없음, 키가 나가기 전에 멈추면 실패, 본문이 변형 없이 전달됨, 붙여넣기 뒤(Enter 실패 때도) 기다렸다가 클립보드 복원, 기록에 본문이 없음, 소스에 Ctrl+V·Enter 외의 키와 클릭이 없음, 실제 제공자의 Ready 는 승인 뒤 참이고 읽기만 함(실제 입력은 부르지 않음), 입력란이 비었다는 확인(AI 는 `noDraft` 표시 방만·사람은 y/N 질문, 그 밖의 답은 입력 0), 입력란을 읽어 초안이 보이면 멈춤(읽기만, 사람·AI 모두), 붙여넣기 직전 입력란 다시 읽기(기다리는 동안 새 글이 생기면 사람·AI 모두 키 0, 처음에 비었다고 읽었는데 다시 못 읽으면 키 0, 포커스 확인 뒤·같은 글 지문 기록 앞·붙여넣기 앞이라는 순서), 버전 목록 파일을 디스크에서 읽어 그대로인지 비교, 클릭 없는 입력란 포커스 확인(창 올리기 → 맨 앞이 아니면 대기 → 클릭 직후 손 떼기 대기 → 포커스 읽기, 이미 맨 앞이면 손 떼기 대기 없음, 손 떼기 장치가 없거나 손을 안 떼면 입력 0 정지, 진짜 참 하나일 때만 통과, 아니면 입력 0 정지)과 Ready 조건(VerifySent 구현과 사람 승인이 둘 다 있어야 열림, 확인 장치와 사람 승인이 둘 다 켜져 있음), 보낸 글 확인에 보낸 시각(지역 시각)이 넘어감, 실제 제공자는 내보내기가 없어 확인하지 않고 던지지도 않으며, 보내기 전·후 목록 비교(키를 보내기 전에 목록을 읽어 두고 보낸 뒤 판정에 그대로 넘김·빈 목록도 빈 목록으로 넘김·AI 도 같음, 읽지 못하거나 읽는 장치가 없거나 받은 것이 메시지 목록이 아니면(아무것도 없음·글자·널 항목) 키 0 으로 종료 코드 2 에 창은 닫고 같은 글은 막지 않음, 키트가 내는 멈춤은 이유 그대로 통과, 실제 제공자는 전 목록과 비교해 정확히 1개가 덧붙었을 때만 확인됨이고 전 목록이 없거나 같은 목록이면 확인되지 않음, 실제 읽기·확인 연결에 가짜 내보내기만 끼운 전체 흐름에서 같은 분의 옛 같은 글이 있어도 전송 실패는 불명·정확히 1개 늘면 확인됨·2개 늘면 불명), 기록 파일을 다른 프로그램이 잠깐 잡아도 다시 해서 저장, 권한 확인 전에 멈추면 입력받은 방 이름을 기록하지 않음, 입력란 확인 질문에 안 보이는 문자가 섞인 `y` 는 아니오, 비대화 모드에서 멈추면 `send.focusRequired`(종료 코드 8)와 미해결 표시 방 한 번 재순환(기준 내보내기 뒤 키트가 연 방의 남은 완료 창일 때만 닫고 다시 열기: 한 번만, 남으면 종료 코드 8·키 0, 사람이 연 방은 닫지 않음, 다시 연 뒤 초안 재확인 실패 시 정지, 닫기 직전 재확인, 닫기 요청 한 번, 숨은 창·목록 읽기 실패·시간 초과는 닫힘이 아님, 재순환 뒤 확인됨 불가, 키 호출 집합 불변, 기록에 제목·방 이름 없음)과 멈춤 기록의 `popupMs`·`end` 보존, 입력란 읽기 자식의 HasExited 를 읽지 못해도 Kill 을 시도하고 끝남을 확인하지 못하면 stuck |"
+      ],
+      "add": [
+        "| `Send.Tests.ps1` | # | 보내기 안전 틀(가짜 부품만 씀, 카카오톡은 건드리지 않음): 키는 지문·시각을 적은 뒤 25초 안에만 나감(`Ctrl+V` 전에 늦으면 키 0·같은 글 차단 없음, `Ctrl+V` 뒤에 늦으면 `Enter` 없이 불명·경고, 타이머를 못 읽으면 키 0, 40초 지연과 기록 실패가 겹쳐도 키 0), 시작할 때 카카오톡 버전을 기록(본문 없음, 못 읽으면 unknown, 입력 전에 멈추면 기록 없음, 실제 제공자에 버전 읽기가 있음), 입력 전에 거절(빈 글·1000자·보이지 않는 글자와 조작 문자·허용 안 된 방·AI 권한·시험 안 한 버전·확인 없음·이미 열린 창·잘못된 시도 번호·호출자 불명·AI 시도 번호 누락·실행 잠금 없음), 2초 간격과 시도 번호가 프로세스가 달라도 지켜짐, 같은 방에 같은 글을 90초 안에 다시 보내려 하면 입력 0 으로 멈춤(89초는 거절·90초는 허용, 다른 방이나 다른 글과 옛 기록 파일은 막지 않음, 이전 시도 여러 개를 기억, 줄 끝·줄 끝 공백 차이는 같은 글, 기록에는 본문·방 이름 없이 지문만 남음, 손상된 기록이면 멈춤, 거절된 시도는 시도 번호를 쓰지 않음, 명령줄이 확인 부품을 보내기보다 먼저 불러옴), 손상되거나 임시 파일만 남은 기록이면 멈춤, 기록을 한 번에 교체, 입력 전에 기록, 확인됨·불명 분류와 재시도 없음, 키가 나가기 전에 멈추면 실패, 본문이 변형 없이 전달됨, 붙여넣기 뒤(Enter 실패 때도) 기다렸다가 클립보드 복원, 기록에 본문이 없음, 소스에 Ctrl+V·Enter 외의 키와 클릭이 없음, 실제 제공자의 Ready 는 승인 뒤 참이고 읽기만 함(실제 입력은 부르지 않음), 입력란이 비었다는 확인(AI 는 `noDraft` 표시 방만·사람은 y/N 질문, 그 밖의 답은 입력 0), 입력란을 읽어 초안이 보이면 멈춤(읽기만, 사람·AI 모두), 붙여넣기 직전 입력란 다시 읽기(기다리는 동안 새 글이 생기면 사람·AI 모두 키 0, 처음에 비었다고 읽었는데 다시 못 읽으면 키 0, 포커스 확인 뒤·같은 글 지문 기록 앞·붙여넣기 앞이라는 순서), 버전 목록 파일을 디스크에서 읽어 그대로인지 비교, 클릭 없는 입력란 포커스 확인(창 올리기 → 맨 앞이 아니면 대기 → 클릭 직후 손 떼기 대기 → 포커스 읽기, 이미 맨 앞이면 손 떼기 대기 없음, 손 떼기 장치가 없거나 손을 안 떼면 입력 0 정지, 진짜 참 하나일 때만 통과, 아니면 입력 0 정지)과 Ready 조건(VerifySent 구현과 사람 승인이 둘 다 있어야 열림, 확인 장치와 사람 승인이 둘 다 켜져 있음), 보낸 글 확인에 보낸 시각(지역 시각)이 넘어감, 실제 제공자는 내보내기가 없어 확인하지 않고 던지지도 않으며, 보내기 전·후 목록 비교(키를 보내기 전에 목록을 읽어 두고 보낸 뒤 판정에 그대로 넘김·빈 목록도 빈 목록으로 넘김·AI 도 같음, 읽지 못하거나 읽는 장치가 없거나 받은 것이 메시지 목록이 아니면(아무것도 없음·글자·널 항목) 키 0 으로 종료 코드 2 에 창은 닫고 같은 글은 막지 않음, 키트가 내는 멈춤은 이유 그대로 통과, 실제 제공자는 전 목록과 비교해 정확히 1개가 덧붙었을 때만 확인됨이고 전 목록이 없거나 같은 목록이면 확인되지 않음, 실제 읽기·확인 연결에 가짜 내보내기만 끼운 전체 흐름에서 같은 분의 옛 같은 글이 있어도 전송 실패는 불명·정확히 1개 늘면 확인됨·2개 늘면 불명), 기록 파일을 다른 프로그램이 잠깐 잡아도 다시 해서 저장, 권한 확인 전에 멈추면 입력받은 방 이름을 기록하지 않음, 입력란 확인 질문에 안 보이는 문자가 섞인 `y` 는 아니오, 비대화 모드에서 멈추면 `send.focusRequired`(종료 코드 8)와 미해결 표시 방 한 번 재순환(기준 내보내기 뒤 키트가 연 방의 남은 완료 창일 때만 닫고 다시 열기: 한 번만, 남으면 종료 코드 8·키 0, 사람이 연 방은 닫지 않음, 다시 연 뒤 초안 재확인 실패 시 정지, 닫기 직전 재확인, 닫기 요청 한 번, 숨은 창·목록 읽기 실패·시간 초과는 닫힘이 아님, 재순환 뒤 확인됨 불가, 키 호출 집합 불변, 기록에 제목·방 이름 없음)과 멈춤 기록의 `popupMs`·`end` 보존, 입력란 읽기 자식의 HasExited 를 읽지 못해도 Kill 을 시도하고 끝남을 확인하지 못하면 stuck, 사람이 풀어야 하는 멈춤(방 권한 없음·초안 없음 표시 안 됨·준비 안 됨)의 `needsHuman` 과 저장 전후 안내 |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/18-dev.md",
+      "afterLine": 2261,
+      "remove": [],
+      "add": [
+        "| `ErrorUx.Tests.ps1` | # | 오류 안내(임시 데이터 폴더만 씀, 카카오톡·실제 사용자 폴더 접촉 0): 모든 오류 열쇠의 `--json` 봉투가 표와 같음, 사람이 풀어야 하는 5개 멈춤의 `needsHuman`, 사용법 오류의 `error`·`next` 가 `.\\kakao.cmd help <이름>` 이고 입력을 되풀이하지 않음, 실제 `kakao.cmd` 새 프로세스에서 키트가 PATH 에 있을 때와 없을 때, 모양이 틀린 `--json` 의 JSON 사용법 오류와 방 변경 7, 글자 읽기 실패·초안 없음 표시 문구, 한글·공백·특수문자 데이터 폴더의 UTF-8 한 줄 JSON |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/18-dev.md",
       "afterLine": 2306,
       "remove": [
         "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ],
       "add": [
-        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.18`(2026-12-19)입니다(앞선 `v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.19`(2026-12-19)입니다(앞선 `v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     }
   ],
@@ -889,7 +960,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-19 | `v1.10.19` (pre-release to be published after merge). The numbered menu is easier to read. The first screen is split into the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`, each item has a one-line description, and the top of every screen always shows the current place and what `0` does. Every line is at most 78 columns, the column where descriptions start is aligned, and no colour or box characters are used. The send guidance (`1`) is split into 2 lines and both commands start with `.\\kakao.cmd` (run them in the kit folder). Inconvenience for you: the first screen grows from 10 lines to 16 and item `1` appears in the `[조심해서 쓰는 일]` group (the numbers stay the same, and the group titles and number text tell them apart). **No safety rule changed:** the link between numbers and functions, the `변경` and `--human` confirmation steps, the number of inputs, the consent guard, send approval and its verdict, and the protected values are the same. 7 tests were added, so the declared number of tests changed from 1463 to 1470. |",
+        "| 2026-12-19 | `v1.10.20` (pre-release to be published after merge). Error guidance is easier and matches what an AI reads. In the `--json` result of 5 stops (no permission for a room, a room not marked draft-free, the send lock, KakaoTalk not ready, an unverified AI export) `needsHuman` is now `human`, so `retryable` is `false` (the `retry` value is unchanged), and only 4 stops can have `retryable` as `true`: `error.roomNotFound`, `guard.locked`, `send.lockNotHeld` and `send.tooSoon`. For a usage error of `read`, `search` or `rooms` (`--json`), `error` and `next` point to the help of that command such as `.\\kakao.cmd help read` (run it in the kit folder) and the typed text is not repeated. A wrongly shaped `--json` on `home`, `menu`, `path` or `rooms` is answered with a JSON usage error (exit code 1), while `rooms add`, `rooms remove` and `rooms set` stay 7. The notices for redirected menu output, a wrong menu input, failed on-screen text reading and a room not marked draft-free were rewritten in easier words. Inconvenience for you: an AI hands these 5 stops over to a person instead of trying again by itself, so a person may have to check more often, and the `next` of a usage error runs as written only inside the kit folder. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the exit codes, the `retry` values and the protected values are the same. 17 tests were added, so the declared number of tests changed from 1470 to 1487. |",
+        "| 2026-12-19 | `v1.10.19` (published as a pre-release on 2026-12-19). The numbered menu is easier to read. The first screen is split into the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`, each item has a one-line description, and the top of every screen always shows the current place and what `0` does. Every line is at most 78 columns, the column where descriptions start is aligned, and no colour or box characters are used. The send guidance (`1`) is split into 2 lines and both commands start with `.\\kakao.cmd` (run them in the kit folder). Inconvenience for you: the first screen grows from 10 lines to 16 and item `1` appears in the `[조심해서 쓰는 일]` group (the numbers stay the same, and the group titles and number text tell them apart). **No safety rule changed:** the link between numbers and functions, the `변경` and `--human` confirmation steps, the number of inputs, the consent guard, send approval and its verdict, and the protected values are the same. 7 tests were added, so the declared number of tests changed from 1463 to 1470. |",
         "| 2026-12-19 | `v1.10.18` (pre-release published on 2026-12-19). `1_처음한번_등록.bat` shows the step titles and guidance (why it is done, what to check afterwards, what to do next) in the order [1/3] check, [2/3] usage consent, [3/3] global registration. The consent is saved first, separately from the registration, and one line says it stays even if you cancel or cannot finish the registration. If the registration ends with an exit code other than 0, the guidance the kit printed is left as it is and only one line is added saying that the consent is saved and the registration step is not complete; it does not claim a registration state and prints no success message. It calls the same 2 commands as before and adds no state lookup. Inconvenience for you: the 2 inputs stay as they were for safety, and only the screen is a little longer. **No safety rule changed:** the questions, the confirmation words, the number of inputs, `--human` keyboard-only input, the consent guard, send approval and its verdict, and the protected values are the same. 5 tests were added, so the declared number of tests changed from 1458 to 1463. |",
         "| 2026-12-19 | `v1.10.17` (pre-release published on 2026-12-19). Typing `kakao` alone now shows 6 lines with the current state and the next steps above the getting-started guide. There are 8 screens (4 global registration states times 2 consent values); in every state it points only to `.\\kakao.cmd ...` in this kit folder. It only reads and writes nothing; there is no timer, and what it reads has limits (two global registration values and one settings file, which is read only if it is on a fixed, removable or RAM drive of this PC, its path is 200 characters or fewer, and at most 64 KB plus 1 byte are read from the same open file (over 64 KB skips the lookup)). A network folder, a link, a relative path, a path or file over the limit, or an exception while reading skips the lookup and shows only the old getting-started guide (exit code 0). The consent counts as not given only when the settings file does not exist or holds no consent record (missing or JSON null); anything else counts as unreadable. In every state you must type `.\\kakao.cmd`, which is a little longer, but you are never made to type a wrong command. No path, account, room name or consent time appears. **No safety rule changed:** the consent guard and the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. 25 tests were added, so the declared number of tests changed from 1433 to 1458. |",
         "| 2026-12-19 | `v1.10.16` (pre-release published on 2026-12-19). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly `설치.bat`), `2_메뉴열기.bat` (formerly `시작.bat`), `3_등록취소.bat` (formerly `되돌리기.bat`). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433. |",
@@ -904,7 +976,7 @@
         "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ],
       "add": [
-        "Document date: 2026-12-19 · kit version 1.10.19 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
+        "Document date: 2026-12-19 · kit version 1.10.20 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
         "",
         "**There are 3 double-click files. Open only the one that matches what you want to do now.**",
         "",
@@ -956,7 +1028,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.19"
+        "카카오톡 키트 1.10.20"
       ]
     },
     {
@@ -966,7 +1038,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.19"
+        "카카오톡 키트 1.10.20"
       ]
     },
     {
@@ -1006,7 +1078,7 @@
         "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.13` (2026-12-18) as the latest (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ],
       "add": [
-        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.18` (2026-12-19) as the latest (the earlier `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.19` (2026-12-19) as the latest (the earlier `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ]
     },
     {
@@ -1099,7 +1171,7 @@
         "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ],
       "add": [
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.19` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.19\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.20` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.20\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
@@ -1109,7 +1181,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.19"
+        "카카오톡 키트 1.10.20"
       ]
     },
     {
@@ -1129,7 +1201,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.19: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.20: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -1472,6 +1544,28 @@
       ]
     },
     {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 803,
+      "remove": [
+        "Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Without consent, `kakao menu` returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3."
+      ],
+      "add": [
+        "Extra arguments print `사용법: kakao menu (뒤에 글자를 붙이지 마세요.)` (code 1). Without consent, `kakao menu` returns 5. After consent, it returns 7 if input comes from a pipe or file instead of the keyboard. If Windows reports cancellation or an input error, the menu prints `선택을 취소했거나 입력을 확인할 수 없어 메뉴를 닫았습니다.` and returns 3. The numbered menu is a screen for the keyboard only, so it has no `--json`. `kakao menu --json` does not open the menu and answers with a JSON usage error (exit code 1) before the consent check. A wrong input is not repeated on the screen or in the log."
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 817,
+      "remove": [
+        "출력을 다른 곳으로 보내지 말고 터미널에서 직접 실행하세요.",
+        "입력값과 방의 허용 여부를 확인하세요."
+      ],
+      "add": [
+        "출력을 다른 곳으로 보내면 메뉴를 쓸 수 없습니다. 키트 폴더의 2_메뉴열기.bat 을 열거나 터미널에서 .\\kakao.cmd menu 를 직접 입력하세요.",
+        "입력한 값을 받을 수 없습니다. 종류는 open·self·normal, 권한은 aiRead·aiSend·canSend·noDraft, 켜기·끄기는 on·off 이고, 방은 등록된 이름이어야 합니다."
+      ]
+    },
+    {
       "file": "docs/guide/en/08-commands.md",
       "afterLine": 847,
       "remove": [
@@ -1479,7 +1573,7 @@
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0. A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.19` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.20` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0 (`kakao` alone only reads the global registration state and the consent date for its status line, and writes nothing). A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ]
     },
@@ -1501,6 +1595,16 @@
       ],
       "add": [
         "| `kakao path (status \\| add \\| remove)` | ✅ Available (tested only with test-only fake registry keys; not run on this PC) | `path status [--json]` only reads whether the kit folder is registered in PATH (works without consent; the folder path is not printed). `path add --human` and `path remove --human` add or remove one line of your own account's PATH, and only when a person at the keyboard types `등록` or `해제` exactly (exit code 7 without `--human`; no administrator rights needed). The original value is kept under `HKCU\\Software\\KakaoKit`, and only the line the kit added is removed. `1_처음한번_등록.bat` and `3_등록취소.bat` do the same. | 12 |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/08-commands.md",
+      "afterLine": 886,
+      "remove": [
+        "Without consent the code is 5 (`consent.required`, `needsHuman` is `consent`). Missing permission for a room gives 6 (`permission.denied`). A person-only command with `--json` appended stops with 7 (`human.required`, `needsHuman` is `human`) before the consent check and creates nothing. Wrong arguments return 1 and environment errors 3. This one-line rule is tested on the commands that accept `--json` (`version`, `status`, `rooms list`, `consent` status, `read`, `search`, `open`, `export`, `help`, `uninstall`, `path status`, `home check`, `login`, `update`, `send`). The result of `kakao send` carries `stage`, `attemptId` and `status` in `data`, also when it stops (no room name and no text; see `docs/ai/json-schema.md`)."
+      ],
+      "add": [
+        "Without consent the code is 5 (`consent.required`, `needsHuman` is `consent`). Missing permission for a room gives 6 (`permission.denied`). A person-only command with `--json` appended stops with 7 (`human.required`, `needsHuman` is `human`) before the consent check and creates nothing. Stops that a person must clear (no permission for a room, a room not marked draft-free, the send lock, KakaoTalk not ready, an unverified AI export) also have `needsHuman` as `human`, so `retryable` is `false` (the `retry` value and the exit code are unchanged). Only 4 stops can have `retryable` as `true`: `error.roomNotFound`, `guard.locked`, `send.lockNotHeld` and `send.tooSoon`. Wrong arguments return 1 (for `read`, `search` and `rooms` the `next` is the help of that command such as `.\\kakao.cmd help read`, run in the kit folder, and a wrongly shaped `--json` on `home`, `menu`, `path` and `rooms` also gives 1 in JSON) and environment errors 3. This one-line rule is tested on the commands that accept `--json` (`version`, `status`, `rooms list`, `consent` status, `read`, `search`, `open`, `export`, `help`, `uninstall`, `path status`, `home check`, `login`, `update`, `send`). The result of `kakao send` carries `stage`, `attemptId` and `status` in `data`, also when it stops (no room name and no text; see `docs/ai/json-schema.md`)."
       ]
     },
     {
@@ -1531,7 +1635,7 @@
         "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
       ],
       "add": [
-        "            -> prints \"카카오톡 키트 1.10.19\", exit code 0"
+        "            -> prints \"카카오톡 키트 1.10.20\", exit code 0"
       ]
     },
     {
@@ -1612,6 +1716,16 @@
     },
     {
       "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1812,
+      "remove": [
+        "| `이 방은 \"초안을 남기지 않는 방\"으로 표시되어 있지 않아 AI 는 보낼 수 없습니다. 카카오톡은 방 창을 닫았다 열어도 쓰다 만 글을 남기므로, 그 위에 덧붙어 잘못 전송될 수 있습니다. 사람이 이 방에 초안을 쓰지 않기로 하고 표시해야 합니다(kakao rooms set 방이름 noDraft on --human). 아무것도 보내지 않았습니다.` (This room is not marked as a \"room where no unfinished message is left\", so an AI cannot send to it. KakaoTalk keeps an unfinished message even after the room window is closed and reopened, so new text could be appended to it and sent by mistake. A person must decide not to leave drafts in this room and mark it (kakao rooms set RoomName noDraft on --human). Nothing was sent.) | An AI tried to send but a person has not marked that room as draft-free. A test confirmed that an unfinished message stays after closing and reopening the room window (2026-11-14), and an AI cannot ask a person \"is it empty?\", so it sends only to rooms a person decided on beforehand. | After deciding not to leave unfinished messages in that room, mark it with `kakao rooms set RoomName noDraft on --human`. |"
+      ],
+      "add": [
+        "| `이 방은 \"초안을 남기지 않는 방\"이 아니라서 AI 는 보낼 수 없습니다. 사람이 방에 쓰다 만 글이 없음을 확인한 뒤 kakao rooms set 방이름 noDraft on --human 으로 표시해야 합니다. 아무것도 보내지 않았습니다.` (This room is not a \"room where no unfinished message is left\", so an AI cannot send to it. A person must check that the room holds no unfinished message and then mark it (kakao rooms set RoomName noDraft on --human). Nothing was sent.) | An AI tried to send but a person has not marked that room as draft-free. A test confirmed that an unfinished message stays after closing and reopening the room window (2026-11-14), and an AI cannot ask a person \"is it empty?\", so it sends only to rooms a person decided on beforehand. In the JSON result `needsHuman` is `human`, so an AI does not try again by itself. | After checking that the room holds no unfinished message, mark it with `kakao rooms set RoomName noDraft on --human`. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
       "afterLine": 1861,
       "remove": [
         "| `지금 위치에서는 대화를 내보낼 수 없고 키트 자료도 아직 없습니다. 설치.bat 을 열기 전에, 사람이 윈도우 사용자 환경 변수(윈도우가 내 계정에 기억해 두는 설정값) KAKAO_KIT_HOME 을 영문 폴더(예: C:\\KakaoKitData)로 직접 만들고 새 명령 창을 연 뒤 kakao home check 로 다시 확인하세요.` (Export is not possible from here and there is no data yet) | A new PC whose path contains Korean or similar characters. | A person sets the variable as described in chapter 6, \"environment variables\". |"
@@ -1628,6 +1742,16 @@
       ],
       "add": [
         "| `먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.` | `open`, `export`, `send`, `read`, `search`, `menu` and `rooms add/remove/set` do not run before consent is given. | At the keyboard, type `.\\kakao.cmd consent --human`, read the notice and give consent yourself. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1955,
+      "remove": [
+        "| `화면 글자를 읽지 못했습니다.` | On-screen text reading did not finish within 15 seconds, or it failed. | Check that the KakaoTalk window is visible and run it again. |"
+      ],
+      "add": [
+        "| `화면 글자 읽기(OCR)에 실패했습니다. 원인과 방은 알 수 없으니 카카오톡 화면을 직접 확인하세요.` | On-screen text reading did not finish within 15 seconds, or it failed. The kit does not guess the cause or the room. | Check yourself that the KakaoTalk window is visible and run it again. |"
       ]
     },
     {
@@ -1730,7 +1854,7 @@
         "| `Menu.Tests.ps1` | # | Key positions on three screens, back, exit, cancellation, errors, synthetic chat queries, room changes, consent rechecks, log and path protection, export routing and the unverified version prompt, both send examples and refusal without `--yes`, redirected output before the first screen and end of input (EOF), output redirection after selection, refusing `변경` mixed with invisible characters, the update and login notices and removal links, item 6 \"registration state\" on the More screen |"
       ],
       "add": [
-        "| `Menu.Tests.ps1` | # | The 4 groups and one-line descriptions on the main screen, the current place and the `0` hint, each number shown exactly once with the display order kept apart from the key order, `[사람 확인 필요]` marks matching real confirmation steps, no colour or box characters, every line at most 78 columns, the aligned column where descriptions start, the two `.\\kakao.cmd` send lines of item 1, key positions on three screens, back, exit, cancellation, errors, synthetic chat queries, room changes, consent rechecks, log and path protection, export routing and the unverified version prompt, both send examples and refusal without `--yes`, redirected output before the first screen and end of input (EOF), output redirection after selection, refusing `변경` mixed with invisible characters, the update and login notices and removal links, item 6 \"registration state\" on the More screen |"
+        "| `Menu.Tests.ps1` | # | The 4 groups and one-line descriptions on the main screen, the current place and the `0` hint, each number shown exactly once with the display order kept apart from the key order, `[사람 확인 필요]` marks matching real confirmation steps, no colour or box characters, every line at most 78 columns, the aligned column where descriptions start, the two `.\\kakao.cmd` send lines of item 1, key positions on three screens, back, exit, cancellation, errors, synthetic chat queries, room changes, consent rechecks, log and path protection, export routing and the unverified version prompt, both send examples and refusal without `--yes`, redirected output before the first screen and end of input (EOF), output redirection after selection, refusing `변경` mixed with invisible characters, the update and login notices and removal links, item 6 \"registration state\" on the More screen, a wrong input is not repeated on the screen or in the log |"
       ]
     },
     {
@@ -1745,12 +1869,30 @@
     },
     {
       "file": "docs/guide/en/18-dev.md",
+      "afterLine": 2255,
+      "remove": [
+        "| `Send.Tests.ps1` | # | The safety frame for sending (fake parts only, KakaoTalk is not touched): keys go out only within 25 seconds after the fingerprint and time are written (late before `Ctrl+V`: no key and no same-text block; late after `Ctrl+V`: unknown with a warning and no `Enter`; an unreadable timer: no key; no key even when a 40 second delay and a failed write come together), logging the KakaoTalk version at the start (no body, unknown when it cannot be read, no record when it stops before any input, the real provider has a version reader), refusals before any input (empty text, 1000 characters, invisible characters and control characters, a room that is not allowed, AI permission, an untested version, no confirmation, an already open window, a bad attempt number, an unstated caller, a missing attempt number for an AI, no run lock), the 2-second interval and attempt numbers holding across processes, stopping with zero input when the same text is sent to the same room again within 90 seconds (89 seconds is refused and 90 allowed, another room, another text and an old record file are not blocked, several earlier attempts are remembered, differences in line endings and trailing spaces count as the same text, the record holds only a fingerprint with no text or room name, a damaged record stops it, a refused attempt does not use up its attempt number, and the command line loads the check part before the sending part), stopping on a damaged record or one with only a temporary file left, replacing the record in one step, recording before any input, the confirmed/unknown split with no retry, a stop before any key counting as a failure, the body passed through unchanged, waiting after the paste (also when Enter fails) before the clipboard is restored, no body in the records, no keys other than Ctrl+V and Enter and no clicks in the source, and the real provider's Ready being true after approval (only read, no input is called), confirmation that the input box is empty (an AI only to `noDraft`-marked rooms; a person gets a y/N question; any other answer means zero input), stops when reading the input box shows a draft (read-only, person and AI alike), reading the input box once more right before the paste (new text that appears while waiting gives zero keys for a person and an AI, a box that read as empty at first but cannot be read again gives zero keys, and the order is after the focus check, before the same-text record and before the paste), comparing the version list file read from disk, the click-free input-box focus check (raise the window, wait only if it is not in front, wait for hands-off right after that click and not when it was already in front, no hands-off device or hands not taken off means no input, read the focus; only one real true passes, otherwise it stops with no input) and the Ready conditions (opens only when both VerifySent is built and a person has approved; now both are on), the send time (local) is passed to the sent-message check, the real provider has no exporter so it never confirms and never throws, and the before-and-after list comparison (the list is read before any key and handed unchanged to the check, also an empty list as a real empty list, also for an AI; if it cannot be read, there is no reader, or what comes back is not a list of messages (nothing, text, a null item), zero keys with exit code 2, the window is closed and the same text is not blocked; a kit stop from the reader passes through with its own reason; the real provider confirms only when exactly one message was appended to the earlier list, and not when the earlier list is missing or the list is identical; in the whole flow with the real read/check wiring and only a fake export, a failed send is unknown even with an identical old message in the same minute, exactly one new message is confirmed, and two new messages are unknown); the record is still saved when another program holds the file for a moment, the typed room name is not recorded when it stops before the permission check, a `y` mixed with invisible characters counts as no at the input-box question; a non-interactive stop gives `send.focusRequired` (exit code 8) and keeps the unresolved mark once-only room recycle (close and reopen only a kit-opened room whose leftover completion window blocks the front: at most once, exit code 8 and zero keys when the window stays, a human-opened room is never closed, the stop after a failed draft re-check, the re-check just before the close, one close request, hidden windows / a failed list read / a timeout never count as closed, no confirmed after a recycle, the key-call set unchanged, no titles or room names in the log) and `popupMs` and `end` kept in the stop record, and the input-read child still gets a Kill attempt when HasExited cannot be read (stuck if its end cannot be confirmed) |"
+      ],
+      "add": [
+        "| `Send.Tests.ps1` | # | The safety frame for sending (fake parts only, KakaoTalk is not touched): keys go out only within 25 seconds after the fingerprint and time are written (late before `Ctrl+V`: no key and no same-text block; late after `Ctrl+V`: unknown with a warning and no `Enter`; an unreadable timer: no key; no key even when a 40 second delay and a failed write come together), logging the KakaoTalk version at the start (no body, unknown when it cannot be read, no record when it stops before any input, the real provider has a version reader), refusals before any input (empty text, 1000 characters, invisible characters and control characters, a room that is not allowed, AI permission, an untested version, no confirmation, an already open window, a bad attempt number, an unstated caller, a missing attempt number for an AI, no run lock), the 2-second interval and attempt numbers holding across processes, stopping with zero input when the same text is sent to the same room again within 90 seconds (89 seconds is refused and 90 allowed, another room, another text and an old record file are not blocked, several earlier attempts are remembered, differences in line endings and trailing spaces count as the same text, the record holds only a fingerprint with no text or room name, a damaged record stops it, a refused attempt does not use up its attempt number, and the command line loads the check part before the sending part), stopping on a damaged record or one with only a temporary file left, replacing the record in one step, recording before any input, the confirmed/unknown split with no retry, a stop before any key counting as a failure, the body passed through unchanged, waiting after the paste (also when Enter fails) before the clipboard is restored, no body in the records, no keys other than Ctrl+V and Enter and no clicks in the source, and the real provider's Ready being true after approval (only read, no input is called), confirmation that the input box is empty (an AI only to `noDraft`-marked rooms; a person gets a y/N question; any other answer means zero input), stops when reading the input box shows a draft (read-only, person and AI alike), reading the input box once more right before the paste (new text that appears while waiting gives zero keys for a person and an AI, a box that read as empty at first but cannot be read again gives zero keys, and the order is after the focus check, before the same-text record and before the paste), comparing the version list file read from disk, the click-free input-box focus check (raise the window, wait only if it is not in front, wait for hands-off right after that click and not when it was already in front, no hands-off device or hands not taken off means no input, read the focus; only one real true passes, otherwise it stops with no input) and the Ready conditions (opens only when both VerifySent is built and a person has approved; now both are on), the send time (local) is passed to the sent-message check, the real provider has no exporter so it never confirms and never throws, and the before-and-after list comparison (the list is read before any key and handed unchanged to the check, also an empty list as a real empty list, also for an AI; if it cannot be read, there is no reader, or what comes back is not a list of messages (nothing, text, a null item), zero keys with exit code 2, the window is closed and the same text is not blocked; a kit stop from the reader passes through with its own reason; the real provider confirms only when exactly one message was appended to the earlier list, and not when the earlier list is missing or the list is identical; in the whole flow with the real read/check wiring and only a fake export, a failed send is unknown even with an identical old message in the same minute, exactly one new message is confirmed, and two new messages are unknown); the record is still saved when another program holds the file for a moment, the typed room name is not recorded when it stops before the permission check, a `y` mixed with invisible characters counts as no at the input-box question; a non-interactive stop gives `send.focusRequired` (exit code 8) and keeps the unresolved mark once-only room recycle (close and reopen only a kit-opened room whose leftover completion window blocks the front: at most once, exit code 8 and zero keys when the window stays, a human-opened room is never closed, the stop after a failed draft re-check, the re-check just before the close, one close request, hidden windows / a failed list read / a timeout never count as closed, no confirmed after a recycle, the key-call set unchanged, no titles or room names in the log) and `popupMs` and `end` kept in the stop record, and the input-read child still gets a Kill attempt when HasExited cannot be read (stuck if its end cannot be confirmed), `needsHuman` and the guidance before and after saving for the stops a person must clear (no permission for a room, a room not marked draft-free, not ready) |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/18-dev.md",
+      "afterLine": 2261,
+      "remove": [],
+      "add": [
+        "| `ErrorUx.Tests.ps1` | # | Error guidance (temporary data folder only, no contact with KakaoTalk or the real user folder): the `--json` envelope of every error key equals the table, `needsHuman` of the 5 stops a person must clear, the `error` and `next` of a usage error are `.\\kakao.cmd help <name>` and the input is not repeated, in a new real `kakao.cmd` process with the kit on PATH and not on PATH, a wrongly shaped `--json` gives a JSON usage error while room changes stay 7, the messages for failed on-screen text reading and for a room not marked draft-free, and UTF-8 one-line JSON with a data folder holding Hangul, spaces and special characters |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/18-dev.md",
       "afterLine": 2306,
       "remove": [
         "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ],
       "add": [
-        "- Release: the latest pre-release published now is `v1.10.18` (2026-12-19) (the earlier `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+        "- Release: the latest pre-release published now is `v1.10.19` (2026-12-19) (the earlier `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     }
   ]
