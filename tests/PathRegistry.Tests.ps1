@@ -2238,3 +2238,93 @@ Describe '전역 등록(PATH): 이어 주기 각 층을 따로 확인' {
         }
     }
 }
+
+Describe '전역 등록(PATH): 변경 예정 값을 지울 때 단계 표식을 가장 먼저 지운다' {
+    # 지우는 도중(두 번째 값을 지우는 순간) 실패를 일으키고, 그 순간 단계 표식(PathPendingStage)이 이미 없는지 본다.
+    # 표식을 마지막에 지우도록 바뀌면 그 순간 표식이 남아 있어 이 시험들이 실패한다(R2-5).
+    It '확정(이어 주기 끝, ⑨): 지우는 도중 실패하는 순간 단계 표식은 이미 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $script:stageSeen = 'unset'
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Remove:PathPendingBefore@1') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+            $script:fr.Exit | Should Not Be 0
+        }
+    }
+    It '마무리(⒝, PATH 는 쓰지 않고 기록만 확정): 지우는 도중 실패하는 순간 단계 표식은 이미 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            $after = 'C:\a;' + $s.Folder + ';C:\b'
+            Set-FakePending $s $old $s.Folder $before $after
+            Set-FakePathRaw $s $after
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'b'
+            $script:stageSeen = 'unset'
+            $script:threw = $false
+            Invoke-WithRegistryFaults @('Remove:PathPendingBefore@1') { try { Complete-KitPathContinue -Settings $s } catch { $script:threw = $true } } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+            $script:threw | Should Be $true
+        }
+    }
+    It '정리 ⒜(PATH 가 바꾸기 전 값인 표식을 치우고 이어 주기): 지우는 도중 실패하는 순간 단계 표식은 이미 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'a'
+            $script:stageSeen = 'unset'
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Remove:PathPendingBefore@1') { $script:fr = Invoke-TestPathCommandSafe @('add', '--human') $s -Answers @('등록') } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+            $script:fr.Exit | Should Not Be 0
+        }
+    }
+    It '정리 ⒜(처음 등록하는 흐름에 남은 표식): 지우는 도중 실패하는 순간 단계 표식은 이미 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            Set-FakePath $s 'C:\a;C:\gone;C:\b' 'ExpandString'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s 'C:\gone' $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            (Get-KitPathPendingCase -Settings $s).Case | Should Be 'a'
+            $script:stageSeen = 'unset'
+            $script:threw = $false
+            Invoke-WithRegistryFaults @('Remove:PathPendingBefore@1') { try { [void](Add-KitPathEntry -Settings $s) } catch { $script:threw = $true } } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+            $script:threw | Should Be $true
+        }
+    }
+    It 'remove 정리(표식만 지우기, Clear-KitPathPendingMarker): 지우는 도중 실패하는 순간 단계 표식은 이미 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            $old = New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b'
+            $before = (Get-FakePath $s).Value
+            Set-FakePending $s $old $s.Folder $before ('C:\a;' + $s.Folder + ';C:\b')
+            $pc = Get-KitPathPendingCase -Settings $s
+            $pc.Case | Should Be 'a'
+            $exp = @{ Raw = $pc.Pending.Raw; Path = (Get-FakePath $s) }
+            $script:stageSeen = 'unset'
+            $script:threw = $false
+            Invoke-WithRegistryFaults @('Remove:PathPendingBefore@1') { try { [void](Clear-KitPathPendingMarker -Settings $s -Expected $exp) } catch { $script:threw = $true } } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+            $script:threw | Should Be $true
+        }
+    }
+    It 'remove 정리(키보드 명령 remove --human): 지우는 도중 실패하는 순간 단계 표식은 이미 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](Add-KitPathEntry -Settings $s)
+            $before = (Get-FakePath $s).Value
+            $elsewhere = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) 'kakaokit-elsewhere'
+            Set-FakePending $s $s.Folder $elsewhere $before ($before.Replace($s.Folder, $elsewhere))
+            $script:stageSeen = 'unset'
+            $script:fr = $null
+            Invoke-WithRegistryFaults @('Remove:PathPendingBefore@1') { $script:fr = Invoke-TestPathCommandSafe @('remove', '--human') $s -Answers @('해제') } { $script:stageSeen = (Get-FakeRecord $s 'PathPendingStage').Exists }
+            $script:stageSeen | Should Be $false
+            $script:fr.Exit | Should Not Be 0
+        }
+    }
+}
