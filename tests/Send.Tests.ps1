@@ -3713,7 +3713,7 @@ Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화
         }
     }
 
-    It 'send.draftUnknown(ai 호출): needsHuman human·retry same·retryable 거짓이고, 사람 화면은 3줄 이하이며 noDraft 는 사람이 방에 초안이 없음을 확인한 뒤에만 안내한다' {
+    It 'send.draftUnknown(ai 호출): needsHuman human·retry same·retryable 거짓이고, 사람 화면은 3줄 이하이며 noDraft 는 계속 초안을 남기지 않기로 한 사람만 켜도록 안내한다' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방' $true $true $true $false))
             $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-draft.txt'
@@ -3739,12 +3739,62 @@ Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화
                     $text | Should Match '계속 초안을 남기지 않기로 한 사람만'
                     $text | Should Match '\.\\kakao\.cmd rooms set <방 이름> noDraft on --human'
                     $text | Should Not Match '초안이 없|비어 있'
-                    $text | Should Match '다음: .*rooms list'
+                    @($cap.Lines | Where-Object { $_ -ceq '다음: .\kakao.cmd rooms list' }).Count | Should Be 1
                     $text | Should Match '--dry-run'
                     $text | Should Not Match 'aiRead|canSend'
                 }
                 @(Get-SendInputCalls $f).Count | Should Be 0
             }
+        }
+    }
+
+    It 'send.draftUnknown 사람 화면의 다음 줄은 PATH 에 키트가 있든 없든 .\kakao.cmd rooms list 이고, --json 의 next 는 그대로다(보내기 입력 0, 3줄 이하, 미전송·테스트방 주의 유지)' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true $true $true $false))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b7-draft.txt'
+            [System.IO.File]::WriteAllText($msgFile, '초안모름시험', (New-Object System.Text.UTF8Encoding($false)))
+            $oldPath = $env:PATH
+            $n = 0
+            try {
+                # 키트 폴더 항목 제거는 제품 판정(Test-KitFolderOnPath)과 같은 정규화: 앞뒤 공백·큰따옴표·끝 역슬래시를 없애고 대소문자 무시로 비교한다.
+                $rootNorm = $kitRoot.TrimEnd('\')
+                $parts = @($env:PATH -split ';' | Where-Object { $_ -and -not [string]::Equals($_.Trim().Trim('"').TrimEnd('\'), $rootNorm, [System.StringComparison]::OrdinalIgnoreCase) })
+                $variants = @(
+                    @{ On = $true; Entry = $kitRoot },
+                    @{ On = $true; Entry = ('  "' + $kitRoot.ToUpperInvariant() + '\"  ') },
+                    @{ On = $false; Entry = $null }
+                )
+                foreach ($v in $variants) {
+                    $onPath = $v.On
+                    $env:PATH = if ($onPath) { $v.Entry + ';' + ($parts -join ';') } else { $parts -join ';' }
+                    # 기대값을 보기 전에 제품 함수가 이 PATH 를 어떻게 판정하는지 먼저 단언한다.
+                    (Test-KitFolderOnPath -PathValue $env:PATH -KitRoot $kitRoot) | Should Be $onPath
+                    foreach ($jsonMode in @($false, $true)) {
+                        $n++
+                        $f = New-FakeSendProvider
+                        $f.Now = $f.Now.AddSeconds($n * 20)
+                        $cap = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "b7-draft-$n") -Provider $f.Provider -JsonMode $jsonMode
+                        $cap.Code | Should Be 6
+                        @(Get-SendInputCalls $f).Count | Should Be 0
+                        if ($jsonMode) {
+                            $cap.Json.code | Should BeExactly 'permission.denied'
+                            $cap.Json.retry | Should BeExactly 'same'
+                            $cap.Json.needsHuman | Should BeExactly 'human'
+                            $want = if ($onPath) { 'kakao rooms list' } else { '.\kakao.cmd rooms list' }
+                            $cap.Json.next | Should BeExactly $want
+                        }
+                        else {
+                            @($cap.Lines | Where-Object { $_ -ne '' }).Count | Should BeLessThan 4
+                            @($cap.Lines | Where-Object { $_ -ceq '다음: .\kakao.cmd rooms list' }).Count | Should Be 1
+                            @($cap.Lines | Where-Object { $_ -match '다음: kakao ' }).Count | Should Be 0
+                            ($cap.Lines -join "`n") | Should Match '--dry-run'
+                            ($cap.Lines -join "`n") | Should Match '테스트방'
+                            ($cap.Lines -join "`n") | Should Match '아무것도 보내지 않았습니다'
+                        }
+                    }
+                }
+            }
+            finally { $env:PATH = $oldPath }
         }
     }
 
