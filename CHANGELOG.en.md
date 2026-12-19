@@ -4,9 +4,24 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.25 (2026-12-20, pre-release to be published after merge)
+## v1.10.26 (2026-12-20, pre-release to be published after merge)
 
-This follows `v1.10.24` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.25` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.26`. The declared automated tests number 1646 (`PathRegistry.Tests.ps1` grew by 65, from 132 to 197). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **Making desktop and Start menu shortcuts when registering:** when you register with `path add --human` (or `1_처음한번_등록.bat`), or carry a registration over from another folder, it makes one `카카오톡 키트.lnk` in the desktop folder and one in the Start menu programs folder. It opens only this kit's `2_메뉴열기.bat` and does not send or type anything. The note is part of the same `등록` question, so the number of inputs is the same. The same question also warns that the shortcut contains the kit's full path (including the user name) and may be synced to the cloud if the desktop has been moved to OneDrive.
+- **On an already registered kit:** PATH is not written again, and only when there are still shortcuts to make does it ask a new question (`path.shortcut.confirm`). If the input is not `등록`, no shortcut is made and it ends with exit code 1 (`path.shortcut.cancelled`).
+- **It never overwrites:** if the same name already exists it is skipped, and the reason is shown as one of four (`path.shortcut.skip.exists`, `path.shortcut.skip.otherkit`, `path.shortcut.skip.broken`, `path.shortcut.skip.folder`).
+- **On removal, only what the kit made:** only when `path remove --human` (or `3_등록취소.bat`) has removed PATH normally does it delete shortcuts whose file hash, recorded in the registry when they were made (`ShortcutHashDesktop` and `ShortcutHashStartMenu`), and whose shortcut properties (target, arguments, working folder, description, icon) all match. No path is stored or printed. A shortcut you changed or moved is left as it is.
+- **If it fails in part:** it tells you with `path.shortcut.partial` or `path.shortcut.removefail`, and the PATH result and the exit code stay the same.
+- **What it does not touch:** `path status`, a cancel, clearing only a mark and `kakao uninstall` neither make nor delete shortcuts. Only the `PATH 등록:` note line of `kakao uninstall`, the one-line descriptions of `add` and `remove` in `kakao help path`, and the guidance lines of the two .bat files changed.
+- **Inconvenience for you:** the confirmation question gets longer and one file appears on the desktop and one in the Start menu. What actually happens when the desktop has been moved to OneDrive was not checked. If you delete the kit folder without `3_등록취소.bat`, broken shortcuts stay and you have to delete them yourself.
+- **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and shortcuts are also made only after the same confirmation by a person. There is no new command, confirmation word or JSON value.
+- **Limit:** tested only with temporary folders and test-only fake registry keys; it was never run against this PC's real desktop, Start menu or PATH. The kit does not repair a broken shortcut by itself.
+
+## v1.10.25 (2026-12-20, pre-release published)
+
+This follows `v1.10.24` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.25` = commit `14329ed7fc16718e6479ce3578132e98e4318a2f`). The kit version shown on screen is `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Carrying the old registration over after an update:** if an update changed the kit folder and PATH still holds the old folder, open the `1_처음한번_등록.bat` of the new folder once (or `path add --human`) and type `등록`, and the one kit line in PATH is carried over to the new folder. You do not have to remove it first with the `3_등록취소.bat` of the old folder. Other PATH entries are not changed, and the kit does not move, delete or download any folder.

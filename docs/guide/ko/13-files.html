@@ -46,9 +46,9 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
 ├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
-├─ 1_처음한번_등록.bat                    처음 한 번 쓰는 파일. 내 계정의 PATH 에 키트 폴더 한 줄 더하기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
+├─ 1_처음한번_등록.bat                    처음 한 번 쓰는 파일. 내 계정의 PATH 에 키트 폴더 한 줄 더하기와 바탕화면·시작 메뉴 바로가기 만들기(사람이 직접, 관리자 권한 불필요, 처음엔 사용 동의 한 번)
 ├─ 2_메뉴열기.bat                       평소에 쓰는 파일. 버전 확인 후 번호 메뉴 또는 동의 안내
-├─ 3_등록취소.bat                       등록을 풀 때 쓰는 파일. 1_처음한번_등록.bat 이 더한 PATH 한 줄만 빼기(옮기다 멈춘 표식이 있으면 표식만 지움)
+├─ 3_등록취소.bat                       등록을 풀 때 쓰는 파일. 1_처음한번_등록.bat 이 더한 PATH 한 줄과 키트가 만든 바로가기만 빼기(옮기다 멈춘 표식이 있으면 표식만 지움)
 ├─ 설치.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
 ├─ 시작.bat                           옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
 ├─ 되돌리기.bat                         옛 이름. "이름이 바뀌었습니다" 안내 뒤 새 이름 파일을 대신 부름
@@ -101,7 +101,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td><code>verify\</code></td><td>임시 내보내기 파일 (<strong>대화 내용 포함</strong>, 읽은 뒤 삭제)</td><td><code>kakao export</code> 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음</td></tr>
 <tr><td><code>manifest.json</code></td><td>키트가 새로 만든 것의 분류 이름(<code>config</code>·<code>logs</code>·<code>send-state</code>·<code>send-unresolved</code>·<code>verify</code>·<code>export:</code> 뒤 해시 12자리)과 데이터 폴더를 키트가 만들었는지만 적음. 경로·방 이름 없음. 이 기록이 생기기 전에 있던 것은 적지 않음</td><td>✅ 적습니다. 이 목록은 <code>uninstall</code> 미리보기와 <code>uninstall --human</code> 이 읽습니다</td></tr>
 </tbody></table></div>
-<p><strong>레지스트리(전역 등록을 한 경우에만):</strong> 파일이 아니라 <code>HKCU\Software\KakaoKit</code> 에 <code>PathEntry</code>(더한 폴더), <code>PathRegistrationId</code>(등록마다 새로 만드는 식별자), <code>PathOriginalValue</code>·<code>PathOriginalKind</code>(바꾸기 전 PATH 값과 종류), <code>RegisteredAt</code>, <code>KitVersion</code>, 풀었을 때 <code>PathRemovedAt</code> 를 적습니다. 다른 폴더로 등록을 이어 주는 도중에만 <code>PathPendingOld</code>·<code>PathPendingNew</code>(옛·새 폴더), <code>PathPendingBefore</code>·<code>PathPendingAfter</code>(바꾸기 전·후 PATH 값), <code>PathPendingKind</code>, <code>PathPendingId</code>, <code>PathPendingStage</code>(단계 표식, 마지막에 쓰고 맨 먼저 지움)를 <code>변경 예정</code> 표식으로 임시로 더 적습니다. 내 계정의 <code>HKCU\Environment</code> 의 <code>Path</code> 도 한 줄 늘어납니다. <code>uninstall --human</code> 은 이것을 지우지 않습니다(<code>3_등록취소.bat</code> 사용).</p>
+<p><strong>레지스트리(전역 등록을 한 경우에만):</strong> 파일이 아니라 <code>HKCU\Software\KakaoKit</code> 에 <code>PathEntry</code>(더한 폴더), <code>PathRegistrationId</code>(등록마다 새로 만드는 식별자), <code>PathOriginalValue</code>·<code>PathOriginalKind</code>(바꾸기 전 PATH 값과 종류), <code>RegisteredAt</code>, <code>KitVersion</code>, 풀었을 때 <code>PathRemovedAt</code>, 바로가기를 만들었다면 <code>ShortcutHashDesktop</code>·<code>ShortcutHashStartMenu</code>(키트가 만든 바로가기 파일의 SHA-256 해시, 경로는 적지 않음)를 적습니다. 다른 폴더로 등록을 이어 주는 도중에만 <code>PathPendingOld</code>·<code>PathPendingNew</code>(옛·새 폴더), <code>PathPendingBefore</code>·<code>PathPendingAfter</code>(바꾸기 전·후 PATH 값), <code>PathPendingKind</code>, <code>PathPendingId</code>, <code>PathPendingStage</code>(단계 표식, 마지막에 쓰고 맨 먼저 지움)를 <code>변경 예정</code> 표식으로 임시로 더 적습니다. 내 계정의 <code>HKCU\Environment</code> 의 <code>Path</code> 도 한 줄 늘어납니다. <code>uninstall --human</code> 은 이것을 지우지 않습니다(<code>3_등록취소.bat</code> 사용). 키트 폴더 밖의 바탕화면과 시작 메뉴 프로그램 폴더에도 <code>카카오톡 키트.lnk</code> 가 생길 수 있고, <code>3_등록취소.bat</code> 이 키트가 만든 것만 지웁니다.</p>
 </main>
 </body>
 </html>

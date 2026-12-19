@@ -57,7 +57,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p>윈도우에는 현재 폴더의 프로그램을 이름만으로 찾지 못하게 하는 보안 설정(환경 변수 <code>NoDefaultCurrentDirectoryInExePath</code>)이 있습니다. 이 PC에서는 값이 1로 켜져 있어서 <code>kakao version</code> 만 입력하면 "인식할 수 없다"는 오류가 났습니다. PowerShell은 설정과 상관없이 항상 <code>.\</code> 를 요구합니다. 그래서 <strong>어느 환경에서나 통하는 <code>.\kakao.cmd</code></strong> 를 쓰는 것이 안전합니다.</p>
 <h3>다른 폴더에서 실행하기</h3>
 <p>전체 경로를 쓰면 어느 폴더에서든 실행됩니다. 예: <code>D:\KakaoKit\kakao.cmd version</code>. 경로에 공백이 있으면 따옴표로 감쌉니다.</p>
-<p>전역 등록(7장의 "전역 등록" 단락)을 하면 새로 연 명령 창에서 어느 폴더에서나 <code>kakao version</code> 처럼 이름만 입력해도 됩니다. 등록은 <code>1_처음한번_등록.bat</code> 을 더블클릭해 사람이 직접 하고(관리자 권한 필요 없음, 처음 한 번은 사용 동의에 직접 답해야 함), 풀 때는 <code>3_등록취소.bat</code> 을 씁니다.</p>
+<p>전역 등록(7장의 "전역 등록" 단락)을 하면 새로 연 명령 창에서 어느 폴더에서나 <code>kakao version</code> 처럼 이름만 입력해도 됩니다. 등록은 <code>1_처음한번_등록.bat</code> 을 더블클릭해 사람이 직접 하고(관리자 권한 필요 없음, 처음 한 번은 사용 동의에 직접 답해야 함), 풀 때는 <code>3_등록취소.bat</code> 을 씁니다. 1.10.26 부터는 등록할 때 바탕화면과 시작 메뉴에 <code>2_메뉴열기.bat</code> 을 여는 바로가기도 만들고, <code>3_등록취소.bat</code> 은 키트가 만든 바로가기만 지웁니다.</p>
 <h3>환경 변수 (설정값)</h3>
 <p>환경 변수는 윈도우에 저장된 이름표 붙은 설정값입니다. <strong>키트가 직접 읽는 것은 <code>KAKAO_KIT_HOME</code> 과 <code>KAKAO_NON_INTERACTIVE</code> 둘뿐</strong>이며 모두 선택 사항입니다. 비밀번호나 토큰 같은 비밀 값을 환경 변수나 파일로 받는 기능은 없습니다.</p>
 <div class="table-wrap"><table>

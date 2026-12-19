@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.25` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.25","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.26` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.26","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.25
+카카오톡 키트 1.10.26
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.25: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.26: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -215,8 +215,8 @@ kakao path: kakao 를 어느 폴더에서나 쓰게 등록한 상태를 봅니�
   kakao path remove --human
 하위 명령:
   status  등록 상태를 읽기만 해서 보여 줍니다.
-  add     내 계정의 PATH 에 키트 폴더 한 줄을 더해 어느 폴더에서나 kakao 로 부르게 합니다. 사람만 할 수 있습니다.
-  remove  더했던 PATH 한 줄만 뺍니다. 사람만 할 수 있습니다.
+  add     내 계정의 PATH 에 키트 폴더 한 줄을 더해 어느 폴더에서나 kakao 로 부르게 하고, 바탕화면·시작 메뉴에 메뉴 바로가기도 만듭니다. 사람만 할 수 있습니다.
+  remove  더했던 PATH 한 줄과 키트가 만든 바로가기만 뺍니다. 사람만 할 수 있습니다.
 하위 명령 하나의 사용법은 kakao help path <하위 명령> 으로 봅니다.
 예시:
   kakao path status
@@ -363,7 +363,7 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
   내보내기 임시 폴더 (verify, 대화 내용이 남아 있을 수 있음): 파일 0개
   보관한 대화 (exports, 다른 사람의 대화 포함): 방 폴더 1개, 파일 3개
 남길 파일(목록에 없거나 키트가 쓰는 이름이 아닌 것): 0개
-PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_등록취소.bat 으로 따로 풀어 주세요(상태는 kakao path status).
+PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_등록취소.bat 으로 따로 풀어 주세요(상태는 kakao path status). 바탕화면·시작 메뉴 바로가기도 이 명령은 지우지 않습니다. 3_등록취소.bat 이 PATH 와 함께 키트가 만든 바로가기를 정리합니다.
 이것은 미리보기입니다. 실제로 지우려면 키보드로 직접 kakao uninstall --human 을 실행하세요. 프로그램 폴더와 카카오톡은 지우는 대상이 아닙니다.
 ```
 
@@ -371,7 +371,7 @@ With no data folder it prints `데이터 폴더가 없어 지울 것이 없습�
 
 If the list of created things contains `send-unresolved` (the marker file of a send whose outcome is unknown; `send` writes it from 1.7.0 on), the preview shows one more line, `  보내기 미해결 표시 (state\send-unresolved.json): 파일 <N>개`.
 
-**PATH registration.** The preview and the removal (`uninstall`) neither read nor change PATH; the `PATH 등록:` line on the screen only tells you that. If you registered globally, remove that line separately with `3_등록취소.bat` before deleting the kit folder (the state is shown by `kakao path status`).
+**PATH registration.** The preview and the removal (`uninstall`) neither read nor change PATH; the `PATH 등록:` line on the screen only tells you that. If you registered globally, remove that line separately with `3_등록취소.bat` before deleting the kit folder (the state is shown by `kakao path status`). This command does not delete the desktop and Start menu shortcuts (since 1.10.26) either; `3_등록취소.bat` cleans up only the ones the kit made, together with the PATH line.
 
 **Limits of the preview.** The preview compares paths only as written. It therefore does not detect an overlap through an alias drive (a folder mapped to a drive letter, for example with `subst`) or with a KakaoTalk folder installed somewhere other than the default place. Real removal (`--human`) checks the real location again right before deleting, as described below.
 
@@ -389,7 +389,7 @@ Run `.\kakao.cmd uninstall --human`, or choose `7` then `5` in the number menu. 
   내보내기 임시 폴더 (verify, 대화 내용이 남아 있을 수 있음): 파일 0개
   보관한 대화 (exports, 다른 사람의 대화 포함): 방 폴더 1개, 파일 3개
 남길 파일(목록에 없거나 키트가 쓰는 이름이 아닌 것): 0개
-PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_등록취소.bat 으로 따로 풀어 주세요(상태는 kakao path status).
+PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_등록취소.bat 으로 따로 풀어 주세요(상태는 kakao path status). 바탕화면·시작 메뉴 바로가기도 이 명령은 지우지 않습니다. 3_등록취소.bat 이 PATH 와 함께 키트가 만든 바로가기를 정리합니다.
 위 대상을 지우려면 제거 라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 제거
 보관한 대화 파일 3개도 함께 지울까요? 지우려면 삭제 라고 입력하세요. 그냥 Enter 를 누르면 남깁니다:
 삭제를 마쳤습니다. 지운 파일: 3개
@@ -411,8 +411,9 @@ PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_�
 Until now you had to call `.\kakao.cmd` from inside the kit folder. With global registration, `kakao version` works by name alone in any newly opened command window (cmd or PowerShell), from any folder. It adds one line, the kit folder, to your own account's PATH (the list of folders Windows searches for programs). No administrator rights are needed, and it works **only when a person does it**: double-click `1_처음한번_등록.bat`, or type `.\kakao.cmd path add --human` yourself at the keyboard. To undo it, use `3_등록취소.bat` or `.\kakao.cmd path remove --human`. **The first time, one usage consent is needed** (a command that changes something stops with exit code 5 before consent). `1_처음한번_등록.bat` and `3_등록취소.bat` first open `kakao consent --human` in the same window so that a person answers at the keyboard (it does not ask again if consent is already given); if the consent step does not finish, PATH is left unchanged and the file prints "동의 단계가 끝나지 않아 설치를 마치지 않았어요. PATH 는 바꾸지 않았습니다." ("the consent step did not finish, setup not finished, PATH was not changed") and "바로 위에 표시된 안내를 따르세요. 원인에 따라 안내가 다릅니다." ("follow the guidance shown just above; it differs by cause"), also telling you that if you cancelled the consent you can run `.\kakao.cmd consent --human` yourself at the keyboard in this folder or open 1_처음한번_등록.bat again, and then ends with a non-zero exit code. These files never type the consent answer for you. To do it by hand, first run `.\kakao.cmd consent --human` once. Without `--human` the command prints `이 작업은 사람이 직접 해야 합니다. 자동 실행으로는 할 수 없습니다.` ("This must be done by a person. It cannot be done by automatic execution.") and stops with exit code 7; it also refuses when input or output is redirected. Reading the state (`path status [--json]`, or `7` then `6` in the number menu) only reads and works without consent. Each confirmation first says why a person must confirm it, and `1_처음한번_등록.bat` and `3_등록취소.bat` first show an input hint (`입력 방법: 한/영 키로 한글 상태에서 입력하세요. 붙여넣기도 됩니다.`, meaning: type in Korean input mode with the Han/Eng key; pasting also works) and a note (`'Terminate batch job (Y/N)?' 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐입니다. 화면에 나온 현재 단계와 결과를 확인한 뒤 그 단계 안내를 따르세요.`, meaning: if the Windows question Terminate batch job (Y/N)? appears, N only declines ending the batch; check the current step and result on the screen and follow its guidance). That question is what a Windows batch file asks after Ctrl+C. If the confirmation word differs, only that task is cancelled (`등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 1_처음한번_등록.bat 으로도 다시 할 수 있습니다.` for registering, `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 3_등록취소.bat 으로도 다시 할 수 있습니다.` for removing), and results of an earlier step, such as a consent that was already saved, can remain. Example screen (an excerpt: only the question and the screen after it when you run `path add --human` yourself; when you open it with `1_처음한번_등록.bat`, the input hint and the Terminate note above appear first, two lines before this question; the kit prints Korean):
 
 ```text
-이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
+이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 그리고 바탕화면과 시작 메뉴 프로그램 폴더에 이 키트의 2_메뉴열기.bat 바로가기를 만듭니다(같은 이름이 이미 있으면 건너뛰고 덮어쓰지 않습니다). 바로가기에는 이 키트의 전체 경로(사용자 이름 포함)가 들어 있고, 바탕화면이 OneDrive 로 옮겨져 있으면 클라우드로 동기화될 수 있습니다. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바로가기도 키트 밖에 만들어집니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
 등록했습니다. 이미 열려 있는 명령 창에는 적용되지 않으니 새 명령 창을 열어 kakao version 을 입력해 확인하세요.
+바로가기 2개를 만들었습니다. 바탕화면이나 시작 메뉴에서 열면 메뉴가 열립니다.
 전역 등록: 등록되어 있습니다. 새로 연 명령 창에서 kakao 만 입력해도 실행됩니다.
 ```
 
@@ -429,7 +430,7 @@ If an update changed the kit folder and PATH still holds the old folder, open th
 다른 폴더로 등록되어 있습니다. PATH 의 키트 줄 한 줄만 옛 폴더에서 이 폴더로 바꿉니다. 다른 항목은 바꾸지 않고 키트는 폴더를 옮기거나 지우거나 내려받지 않습니다.
 옛 폴더: <옛 폴더 경로>
 이 폴더: <이 폴더 경로>
-바꾸면 옛 폴더의 키트는 PATH 에서 빠져 더는 kakao 로 열리지 않습니다. 옛 폴더가 필요 없으면 직접 지우세요. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바꾸려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
+바꾸면 옛 폴더의 키트는 PATH 에서 빠져 더는 kakao 로 열리지 않습니다. 옛 폴더가 필요 없으면 직접 지우세요. 그리고 바탕화면과 시작 메뉴 프로그램 폴더에 이 키트의 2_메뉴열기.bat 바로가기를 만듭니다(같은 이름이 이미 있으면 건너뛰고 덮어쓰지 않습니다). 바로가기에는 이 키트의 전체 경로(사용자 이름 포함)가 들어 있고, 바탕화면이 OneDrive 로 옮겨져 있으면 클라우드로 동기화될 수 있습니다. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바로가기도 키트 밖에 만들어집니다. 바꾸려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
 이 폴더로 이어졌습니다. PATH 의 키트 줄이 이 폴더로 바뀌었고 키트 기록도 같습니다. 새로 여는 명령 창부터 적용됩니다. 옛 폴더는 키트가 지우지 않으니 필요 없으면 직접 지우세요.
 ```
 
@@ -441,6 +442,26 @@ If an update changed the kit folder and PATH still holds the old folder, open th
 - **Notes of the two .bat files:** `1_처음한번_등록.bat` shows one more line in its opening note saying it carries a registration to another folder over, and `3_등록취소.bat` shows one more line saying that, if a mark from an interrupted move is there, it clears only the mark and that this is not removing the registration. The commands they call and the number of inputs are the same.
 - **Inconvenience for you, in one line:** after carrying it over, the kit in the old folder no longer opens through PATH, and if it stops halfway a mark may stay so that you have to open it once more in the new folder.
 - **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
+
+**Desktop and Start menu shortcuts (since 1.10.26)**
+
+When you register, the kit makes one shortcut (`카카오톡 키트.lnk`) that opens the kit's `2_메뉴열기.bat`, in the desktop folder and in the Start menu programs folder. The same happens when it carries a registration over from another folder. The note that shortcuts are made is part of the same `등록` question, so the number of inputs is the same. If you open `path add --human` again on a kit that is already registered and there are still shortcuts to make, PATH is not written again and only the question below is asked. An example screen (only the question and the result lines; the case where one shortcut was made on the desktop and one in the Start menu):
+
+```text
+이미 등록되어 있어 PATH 는 다시 쓰지 않습니다. 다만 아직 없는 바로가기가 있습니다: 바탕화면과 시작 메뉴 프로그램 폴더에 이 키트의 2_메뉴열기.bat 바로가기를 만듭니다(같은 이름이 이미 있으면 건너뛰고 덮어쓰지 않습니다). 바로가기에는 이 키트의 전체 경로(사용자 이름 포함)가 들어 있고, 바탕화면이 OneDrive 로 옮겨져 있으면 클라우드로 동기화될 수 있습니다. 사람이 직접 확인해야 하는 단계입니다: 키트 밖의 폴더에 파일을 만들기 때문입니다. 만들려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
+바로가기 2개를 만들었습니다. 바탕화면이나 시작 메뉴에서 열면 메뉴가 열립니다.
+```
+
+- **It only opens the menu:** a shortcut points only to `2_메뉴열기.bat` in this kit folder. It does not send, type or paste, and it does not touch the KakaoTalk window, its input box or the clipboard.
+- **Only after a person confirms:** shortcuts are made only after a person types `등록` with `--human`. The question says that a file is made outside the kit, that the shortcut contains the kit's full path (including the user name), and that it may be synced to the cloud if the desktop has been moved to OneDrive. If the input is not `등록`, no shortcut is made and it ends with exit code 1 (`path.shortcut.cancelled`, when the question is the shortcut-only one on an already registered kit).
+- **It never overwrites:** if the same name already exists, that shortcut is skipped and the existing item is not deleted either. The reason for skipping is shown as one of four: `path.shortcut.skip.exists` (a file with the same name exists), `path.shortcut.skip.otherkit` (the old shortcut points to another folder), `path.shortcut.skip.broken` (it cannot be read or is not a shortcut), `path.shortcut.skip.folder` (the folder cannot be used). The screen texts are in chapter 15.
+- **How the kit recognizes its own:** the kit first writes under a temporary name and then renames it into place, and records the SHA-256 hash of the file it made in `ShortcutHashDesktop` and `ShortcutHashStartMenu` under `HKCU\Software\KakaoKit`. No path is stored or printed. If it stopped while making one and a .lnk file whose name starts with `~kakaokit-` is left, you may delete it yourself (`path.shortcut.leftover`).
+- **On removal, only what the kit made:** only when `path remove --human` (or `3_등록취소.bat`) has removed PATH normally does it delete shortcuts whose recorded hash and shortcut properties (target, arguments, working folder, description, icon) all match. A shortcut you changed or moved, or one it cannot confirm the kit made, is left as it is (`path.shortcut.keep`). If no PATH removal happened but a hash record is still there, it leaves them and tells you (`path.shortcut.keep.manual`).
+- **Commands that do not touch them:** `path status`, a cancel, clearing only a mark and `kakao uninstall` neither make nor delete shortcuts.
+- **A partial failure leaves PATH alone:** if making or deleting fails in part, it tells you with `path.shortcut.partial` or `path.shortcut.removefail`, and the PATH result and the exit code do not change. The kit does not repair a broken shortcut by itself.
+- **Notes of the two .bat files:** `1_처음한번_등록.bat` shows one more line in its opening note saying it also makes shortcuts, and its last `확인 끝` line gained a note about shortcuts; `3_등록취소.bat` shows one more line saying it also deletes the shortcuts the kit made. The commands they call and the number of inputs are the same.
+- **A line about the inconvenience for you:** the confirmation question gets longer and one file appears on the desktop and one in the Start menu. What actually happens when the desktop has been moved to OneDrive was not checked. If you delete the kit folder without `3_등록취소.bat`, broken shortcuts stay and you have to delete them yourself.
+- **Limit:** tested only with temporary folders and test-only fake registry keys; it was never run against this PC's real desktop, Start menu or PATH.
 
 **The [1/3] to [3/3] screens of `1_처음한번_등록.bat` (since 1.10.18)**
 
@@ -456,7 +477,7 @@ When you double-click `1_처음한번_등록.bat`, the one-time job is shown in 
 
   [3/3] 전역 등록: 이 폴더를 내 계정의 PATH 에 한 줄 더하는 단계입니다. 아래 안내에 따라 직접 입력하세요.
 
-  확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
+  확인 끝: 위 안내가 등록 결과입니다(바로가기를 일부만 만들었다면 바로 위에 그렇게 적혀 있습니다). 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요(바탕화면·시작 메뉴 바로가기로도 열 수 있습니다).
 ```
 
 - **The consent may be saved first:** the consent is saved on this PC in [2/3], separately from the registration. So even if you cancel or cannot finish [3/3], the consent stays. If you refuse the consent or it is not finished, [3/3] does not start and PATH is not changed.
