@@ -2525,6 +2525,22 @@ Describe '바로가기: 처음 등록에서 만들기' {
             (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $true
         }
     }
+    It '해시 기록 이름이 자리에 맞는다(두 자리를 서로 다른 키트 폴더로 만들어 파일이 다르게 해도 각 이름의 값이 그 자리 파일의 해시다)' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            $kitB = Join-Path (Split-Path -Parent $d) 'kitB'
+            [void][System.IO.Directory]::CreateDirectory($kitB)
+            [System.IO.File]::WriteAllText((Join-Path $kitB '2_메뉴열기.bat'), '@echo off')
+            $slots = (Get-KitShortcutInfo).Slots
+            (New-KitShortcutOne -Settings $s -Slot $slots[0] -Folder $d -KitFolder $s.Folder).Status | Should BeExactly 'created'
+            (New-KitShortcutOne -Settings $s -Slot $slots[1] -Folder $p -KitFolder $kitB).Status | Should BeExactly 'created'
+            $hd = Get-TestFileHash (Get-TestLnkPath $d)
+            $hp = Get-TestFileHash (Get-TestLnkPath $p)
+            $hd | Should Not Be $hp
+            (Get-FakeRecord $s 'ShortcutHashDesktop').Value | Should BeExactly $hd
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Value | Should BeExactly $hp
+        }
+    }
     It '낱말이 다르면(취소) 바로가기도 PATH 도 만들지 않는다' {
         Use-ShortcutRegistry {
             param($s, $c, $d, $p)
@@ -2722,6 +2738,8 @@ Describe '바로가기: 처음 등록에서 만들기' {
             $r.Text | Should Match 'PATH 등록에는 영향이 없습니다'
             (Get-FakeRecord $s 'ShortcutHashDesktop').Exists | Should Be $false
             [System.IO.File]::ReadAllText($script:swapTarget) | Should BeExactly 'replaced right after move'
+            Test-Path -LiteralPath (Get-TestLnkPath $p) | Should Be $true
+            (Get-FakeRecord $s 'ShortcutHashStartMenu').Exists | Should Be $true
         }
     }
     It '해시 기록을 쓰지 못하면 방금 놓은 파일을 되돌려 지우고(고아 없음) 다른 자리는 만든다' {
@@ -2940,6 +2958,17 @@ Describe '바로가기: 이미 등록되어 있을 때(새 질문)' {
             (Get-KitPathPendingCase -Settings $s).Case | Should Be 'other'
             $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
             $r.Exit | Should Be 1
+            @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
+        }
+    }
+    It '다른 폴더로 등록된 줄을 이어 주는 질문에 낱말이 다르면(취소) PATH 도 바로가기도 그대로다' {
+        Use-ShortcutRegistry {
+            param($s, $c, $d, $p)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $before = Get-FakeAll $s
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('아니오')
+            $r.Exit | Should Be 1
+            Get-FakeAll $s | Should BeExactly $before
             @(Get-ChildItem -LiteralPath $d -Force).Count + @(Get-ChildItem -LiteralPath $p -Force).Count | Should Be 0
         }
     }
