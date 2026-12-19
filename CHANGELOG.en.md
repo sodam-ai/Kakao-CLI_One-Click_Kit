@@ -4,9 +4,22 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.19 (2026-12-19, pre-release to be published after merge)
+## v1.10.20 (2026-12-19, pre-release to be published after merge)
 
-This follows `v1.10.18` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.19`. The declared automated tests number 1470 (7 numbered-menu tests were added). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.19` (published as a pre-release on 2026-12-19). The kit version shown on screen becomes `카카오톡 키트 1.10.20`. The declared automated tests number 1490 (14 tests in the new error-guidance test file `ErrorUx.Tests.ps1`, 5 send tests and 1 menu test were added). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **An AI can tell the stops that a person must clear:** in the `--json` result of 5 stops, `needsHuman` is now `human`: no permission for a room (`room.notAllowed`), a room not marked as draft-free (`send.draftUnknown`), the send lock (`error.sendLocked`), KakaoTalk not ready (`send.notReady`) and an unverified AI export (`export.unverifiedAi`). The `retry` value and the exit code are unchanged, and `retryable` is `false` because a person is needed. Now only 4 stops can have `retryable` as `true`: `error.roomNotFound`, `guard.locked`, `send.lockNotHeld` and `send.tooSoon`.
+- **The next step of a usage error:** when `read`, `search` or `rooms` is written wrongly with `--json`, both `error` and `next` point to the help of that command, such as `.\kakao.cmd help read` (run it in the kit folder). The same holds when `--json` is put before the command or written twice. The typed text is not repeated, and an unknown command still gets the common help guidance.
+- **A wrongly shaped `--json` is answered in JSON too:** a wrongly shaped `--json` on `home`, `menu`, `path` or `rooms` is answered with a JSON usage error (exit code 1) instead of text for people. `menu` has no `--json`, so `menu --json` is the same. `rooms add`, `rooms remove` and `rooms set` still give exit code 7.
+- **Easier messages:** the menu notice for redirected output tells you to open `2_메뉴열기.bat` or type `.\kakao.cmd menu` yourself. The notice for a wrong numbered-menu input does not repeat what you typed and tells you the accepted shape for the input that was wrong (room name, search word, room type, permission, or on and off). The notice for failed on-screen text reading does not guess the cause or the room and asks you to check the KakaoTalk screen yourself. The notice for an AI that cannot send because the room is not marked draft-free says that only a person who has decided to keep leaving no unfinished message in that room turns on `noDraft`, in the kit folder.
+- **Inconvenience for you:** when an AI stops because of a room permission, the draft-free mark, the send lock or KakaoTalk not being ready, it hands over to a person instead of trying again by itself, so a person may have to check more often. The `next` of a usage error runs as written only inside the kit folder.
+- **No safety change:** the consent guard, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are unchanged. The only changes in the code (`src`) are the `needsHuman` column of the error table, the help guidance of usage errors, the handling of a wrongly shaped `--json`, 4 display messages and the kit version number.
+- **Tests:** 20 were added (the envelope of every error key equals the table, usage errors in a new real `kakao.cmd` process with the kit on PATH and not on PATH, a wrongly shaped `--json`, `needsHuman` of the 5 stops a person must clear, the guidance before and after saving in the real send path, and no echo of a wrong menu input).
+
+## v1.10.19 (2026-12-19, pre-release published)
+
+This follows `v1.10.18` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.19` = commit `79830c84ca23e2a8b60d326067c13f8ad5beee8c`). The kit version shown on screen is `카카오톡 키트 1.10.19`. The declared automated tests number 1470 (7 numbered-menu tests were added). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **4 groups:** the first screen of the numbered menu is split into the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The More and Manage rooms screens also show group titles.

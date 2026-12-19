@@ -357,7 +357,7 @@ Describe '번호 메뉴 표시와 선택' {
         $r = Invoke-TestMenu @(8) -RedirectOutput
         $r.Keys | Should BeNullOrEmpty
         $r.Exit | Should Be 7
-        $r.Text | Should Match '터미널에서 직접 실행'
+        $r.Text.Contains('2_메뉴열기.bat 을 열거나 터미널에서 .\kakao.cmd menu 를 직접 입력') | Should Be $true
         $r.Text | Should Not Match '번호 메뉴|숫자 하나|선택한 항목'
     }
 
@@ -427,6 +427,35 @@ Describe '번호 메뉴 명령 연결' {
                 (Invoke-TestMenu @(5,3) @('가상',$answer)).Exit | Should Be 1
             }
             (Get-FileHash (Get-KitPaths).ConfigFile).Hash | Should Be $hash
+        }
+    }
+
+    It '잘못 입력하면 단계마다 맞는 형식만 알려 주고 거절된 입력 값은 화면과 기록에 나오지 않는다 (방·낱말·종류·권한·켜기끄기)' {
+        Use-TempHome {
+            Set-TestConsent
+            $mark = '<가짜입력>%TEMP%$env:PATH\비밀'
+            $cases = @(
+                @{ Step = 'room'; Pos = @(2); Answers = @('--' + $mark) },
+                @{ Step = 'room'; Pos = @(5,2); Answers = @('--' + $mark) },
+                @{ Step = 'word'; Pos = @(3); Answers = @('가상', '--' + $mark) },
+                @{ Step = 'type'; Pos = @(5,2); Answers = @('가상', $mark) },
+                @{ Step = 'permission'; Pos = @(5,4); Answers = @('가상', $mark, 'on') },
+                @{ Step = 'state'; Pos = @(5,4); Answers = @('가상', 'aiRead', $mark) }
+            )
+            foreach ($c in $cases) {
+                $r = Invoke-TestMenu $c.Pos $c.Answers
+                $r.Exit | Should Be 1
+                $r.Text.Contains((Get-Msg -Key ('menu.invalid.' + $c.Step))) | Should Be $true
+                $r.Text | Should Match '다음: '
+                foreach ($part in '<가짜입력>', '%TEMP%', '$env:PATH', '비밀') { $r.Text.Contains($part) | Should Be $false }
+                ((Get-TestLogLines) -join "`n").Contains('가짜입력') | Should Be $false
+            }
+            # 형식 설명은 그 단계에 맞는 것만 담는다(방 추가에 "등록된 이름"을 요구하지 않고, 낱말 오류에 방 형식을 말하지 않는다).
+            (Get-Msg -Key 'menu.invalid.room') | Should Not Match '등록된'
+            (Get-Msg -Key 'menu.invalid.word') | Should Not Match '방 이름|등록된|open|aiRead'
+            (Get-Msg -Key 'menu.invalid.type') | Should Match 'open, self, normal'
+            (Get-Msg -Key 'menu.invalid.permission') | Should Match 'aiRead, aiSend, canSend, noDraft'
+            (Get-Msg -Key 'menu.invalid.state') | Should Match 'on 또는 off'
         }
     }
 
@@ -505,7 +534,7 @@ Describe '번호 메뉴 명령 연결' {
             foreach ($r in (Invoke-TestMenu @(5,2) @('가상','open','변경') -RedirectAfterChoice), (Invoke-TestMenu @(5,1) -RedirectAfterChoice)) {
                 $r.Keys | Should Be '12345670,12340'
                 $r.Exit | Should Be 7
-                $r.Text | Should Match '출력을 다른 곳으로 보내지 말고'
+                $r.Text | Should Match '출력을 다른 곳으로 보내면 메뉴를 쓸 수 없습니다'
             }
             @(Get-ConfigRooms (Get-KitConfig)).Count | Should Be 0
         }

@@ -84,21 +84,34 @@ function Write-KitFailure {
 }
 
 # 예외 문구에는 경로와 방 이름이 들어갈 수 있어 고정 문구만 다시 만든다.
+# 사용법 오류에서 알려 줄 "그 명령의 도움말" 호출. 도움말 표(Find-KitHelpCommand)가 아는 정식 이름일 때만 `.\kakao.cmd help <정식 이름>` 을 돌려주고(입력한 글자는 되풀이하지 않는다),
+# 모르는 이름이면 $null 이라 부르는 쪽이 지금처럼 공용 help 를 쓴다. PATH 등록과 관계없이 `.\kakao.cmd` 로 고정한다(키트 폴더에서 실행).
+function Get-KitUsageHelpCall {
+    param([AllowNull()][string]$Name)
+    if ([string]::IsNullOrEmpty($Name) -or -not (Get-Command -Name 'Find-KitHelpCommand' -CommandType Function -ErrorAction SilentlyContinue)) { return $null }
+    $c = Find-KitHelpCommand -Name $Name
+    if ($null -eq $c) { return $null }
+    return ('.\kakao.cmd help ' + [string]$c.Name)
+}
+
 function Write-InfoJsonError {
     param([string]$Name, $Exception)
     $code = [int]$Exception.ExitCode
     # 사용 동의 전(5)·사람 전용(7)으로 막힌 명령은 기록도 폴더도 만들지 않는다(W15/A7).
     if ($code -notin 5, 7) { Write-KitLog -Level 'warn' -Command $Name -Result ('stopped exit=' + $code) }
     $reason = [string]$Exception.Data['kitReason']
+    $helpCall = if ($reason -ceq 'cmd.argInvalid') { Get-KitUsageHelpCall -Name $Name } else { $null }
     $notice = switch ($reason) {
-        'cmd.argInvalid' { Get-Msg -Key $reason -FormatArgs @('kakao help') }
+        'cmd.argInvalid' { if ($null -ne $helpCall) { Get-Msg -Key $reason -FormatArgs @($helpCall + ' (키트 폴더에서 실행)') } else { Get-Msg -Key $reason -FormatArgs @('kakao help') } }
         { $_ -in 'error.humanNeedsConsole', 'error.consentRequired', 'search.keywordEmpty', 'search.limitInvalid' } { Get-Msg -Key $reason }
         { $_ -in 'export.notAllowed', 'export.noExport', 'error.configCorrupt', 'parse.fileNotFound', 'parse.notExport' } {
             Get-Msg -Key $reason -FormatArgs @('비공개')
         }
         default { Get-Msg -Key 'error.unexpectedInfo' }
     }
-    return (Write-KitFailure -Key $reason -Json -Message $notice -Exit $code -Warnings @(Get-KitWarnings) -AfterAttempt:([bool]$Exception.Data['kitAfterAttempt']))
+    $failure = @{ Key = $reason; Json = $true; Message = $notice; Exit = $code; Warnings = @(Get-KitWarnings); AfterAttempt = [bool]$Exception.Data['kitAfterAttempt'] }
+    if ($null -ne $helpCall) { $failure.Next = $helpCall }
+    return (Write-KitFailure @failure)
 }
 
 # 라우터가 아는 명령 이름인가(아래 switch 와 같은 대소문자 규칙: rooms·read·search·status 는 소문자만).
@@ -260,6 +273,13 @@ function Invoke-KakaoCommand {
     }
     if ($json -and $Argv[0] -ieq 'send') { $script:KitFailureData = [ordered]@{ stage = 'beforeAttempt'; attemptId = $null; status = $null } }
     # 다른 명령의 인자를 바꾸지 않는다. 조회 형식은 명령 뒤에 소문자 --json 하나만 받는다(이것도 명령 모양이라 동의 확인보다 먼저 본다).
+    # 조회 형식(--json)을 받지 않는 명령(menu)이나 모양이 틀려 조회로 인정되지 않은 호출(home·path·rooms)에도 --json 이 붙어 있으면
+    # 사람용 글이 아니라 JSON 사용법 오류(종료 1)로 답한다(AI 가 JSON 만 읽기 때문이다). 방 변경(add·remove·set)은 위에서 이미 사람 전용 7 로 막혔다.
+    $usageJson = $json -or ($Argv -ccontains '--json')
+    if (-not $json -and $Argv[0] -ieq 'menu' -and $Argv -ccontains '--json') {
+        # menu 는 키보드로만 쓰는 화면이라 --json 이 없다: 동의 확인·메뉴 열기보다 먼저 사용법 오류를 낸다.
+        return (Write-KitFailure -Key 'menu.usage' -Json)
+    }
     if ($json) {
         $simple = $Argv[0] -in 'version', 'status', 'uninstall'
         $pathJson = $Argv[0] -ieq 'path'
@@ -271,17 +291,20 @@ function Invoke-KakaoCommand {
         # consent 는 `consent --json` 과 `consent status --json` 만 조회다.
         if (-not '--json'.Equals($Argv[-1]) -or @($Argv -ceq '--json').Count -ne 1 -or ($simple -and $Argv.Count -ne 2) -or ($pathJson -and $Argv.Count -ne 3) -or ($homeJson -and $Argv.Count -ne 3)) {
             $usage = if ($Argv[0] -eq 'uninstall') { 'kakao uninstall [--json] | kakao uninstall --human' } elseif ($pathJson) { 'kakao path status [--json]' } elseif ($homeJson) { 'kakao home check [--json]' } elseif ($simple) { 'kakao version --json / kakao status --json' } else { 'kakao <명령> <인자> --json' }
+            # read·search·rooms 는 순서가 틀린 --json(앞에 놓기)·중복도 명령별 고정 도움말로 안내한다(동의 전 모양 검사와 같은 문구).
+            $helpCall = if ($Argv[0] -cin 'read', 'search', 'rooms') { Get-KitUsageHelpCall -Name ([string]$Argv[0]) } else { $null }
+            if ($null -ne $helpCall) { return (Write-KitFailure -Key 'cmd.argInvalid' -Json -Message (Get-Msg -Key 'cmd.argInvalid' -FormatArgs @($helpCall + ' (키트 폴더에서 실행)')) -Next $helpCall) }
             return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @($usage) -Json)
         }
         $Argv = $Argv[0..($Argv.Count - 2)]
     }
     # path 의 모양도 동의 확인보다 먼저 본다(없는 하위 명령·남는 인자는 사용법 오류 1. 파일·레지스트리는 열지 않는다).
     if ($Argv[0] -ieq 'path' -and -not (Get-PathArgShape -Argv $Argv).Valid) {
-        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json:$json)
+        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @((Get-HumanShapeUsage -Argv $Argv)) -Json:$usageJson)
     }
     # home 은 `home check` 하나뿐이다(없는 하위 명령·남는 인자는 사용법 오류 1. 아무 파일도 보지 않는다).
     if ($Argv[0] -ieq 'home' -and -not ($Argv.Count -eq 2 -and ([string]$Argv[1]) -ceq 'check')) {
-        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao home check [--json]') -Json:$json)
+        return (Write-KitFailure -Key 'cmd.argInvalid' -FormatArgs @('kakao home check [--json]') -Json:$usageJson)
     }
     # uninstall 도 같다: --human 이 붙은 제거 실행은 동의가 필요하므로 모양이 틀린 호출(uninstall --human --bogus)은 동의 확인보다 먼저 1 이다.
     if ($Argv[0] -ieq 'uninstall' -and -not (Test-HumanFlagShape -Argv $Argv)) {
@@ -303,8 +326,10 @@ function Invoke-KakaoCommand {
         $shape = Get-CommandShapeFailure -Argv $Argv
         if ($null -ne $shape) {
             $reason = [string]$shape.Data['kitReason']
-            if (-not $json) { return (Write-KitFailure -Key $reason -Message $shape.Message -Exit 1) }
-            $notice = if ($reason -ceq 'cmd.argInvalid') { Get-Msg -Key $reason -FormatArgs @('kakao help') } else { Get-Msg -Key $reason }
+            if (-not $usageJson) { return (Write-KitFailure -Key $reason -Message $shape.Message -Exit 1) }
+            $helpCall = if ($reason -ceq 'cmd.argInvalid') { Get-KitUsageHelpCall -Name ([string]$Argv[0]) } else { $null }
+            $notice = if ($reason -ceq 'cmd.argInvalid') { if ($null -ne $helpCall) { Get-Msg -Key $reason -FormatArgs @($helpCall + ' (키트 폴더에서 실행)') } else { Get-Msg -Key $reason -FormatArgs @('kakao help') } } else { Get-Msg -Key $reason }
+            if ($null -ne $helpCall) { return (Write-KitFailure -Key $reason -Json -Message $notice -Exit 1 -Next $helpCall) }
             return (Write-KitFailure -Key $reason -Json -Message $notice -Exit 1)
         }
         $gate = Invoke-ConsentGate -ForMenu:($Argv[0] -eq 'menu') -Json:$json
