@@ -46,15 +46,15 @@ $script:KitErrorRows = @(
     'send.attemptInvalid|send.attemptInvalid|1|never|-|kakao help'
     'send.textInvalid|send.textInvalid|1|never|-|kakao help'
     'send.confirmRequired|send.confirmRequired|1|same|approval|kakao help send'
-    'send.draftUnknown|permission.denied|6|same|-|kakao rooms list'
-    'room.notAllowed|permission.denied|6|same|-|kakao rooms list'
+    'send.draftUnknown|permission.denied|6|same|human|kakao rooms list'
+    'room.notAllowed|permission.denied|6|same|human|kakao rooms list'
     'export.notAllowed|permission.denied|6|never|-|kakao rooms list'
     'error.consentRequired|consent.required|5|same|consent|kakao consent --human'
     'error.humanOnly|human.required|7|never|human|kakao help'
     'error.humanNeedsConsole|human.needsKeyboard|7|never|human|kakao help'
-    'error.sendLocked|send.versionLocked|4|same|-|kakao status'
-    'export.unverifiedAi|export.unverifiedAi|4|never|-|kakao status'
-    'send.notReady|send.notReady|3|same|-|kakao status'
+    'error.sendLocked|send.versionLocked|4|same|human|kakao status'
+    'export.unverifiedAi|export.unverifiedAi|4|never|human|kakao status'
+    'send.notReady|send.notReady|3|same|human|kakao status'
     'error.configBusy|config.busy|3|never|-|-'
     'error.configCorrupt|config.corrupt|3|never|-|kakao status'
     'error.configSaveFailed|config.saveFailed|3|never|-|kakao status'
@@ -220,7 +220,7 @@ function Get-KitTailKeys {
     $info = Get-KitErrorInfo -Key $Key
     if ($null -eq $info) { return @() }
     $tails = @()
-    if ($Key -cin 'room.notAllowed', 'export.notAllowed', 'send.draftUnknown', 'error.permissionInvalid') { $tails += 'tail.permission' }
+    if ($Key -cin 'room.notAllowed', 'export.notAllowed', 'error.permissionInvalid') { $tails += 'tail.permission' }
     $isSend = $Key.StartsWith('send.', [System.StringComparison]::Ordinal) -or $Key -ceq 'error.sendLocked'
     $checkOnly = $info.Next -ceq $script:KitErrorTable['send.unknownResult'].Next -or $info.Next -ceq $script:KitErrorTable['send.unresolvedAttempt'].Next
     if ($isSend -and -not $checkOnly -and -not $Key.StartsWith('send.resolve', [System.StringComparison]::Ordinal)) { $tails += 'tail.sendDryRun' }

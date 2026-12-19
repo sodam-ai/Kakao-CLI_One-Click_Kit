@@ -249,7 +249,7 @@ Describe 'ErrorCodes: retry 와 next 규칙' {
             if ($row.Exit -in 5, 7) { ($null -ne $row.Human) | Should Be $true }
         }
         $retryableKeys = @($script:KitErrorTable.Values | Where-Object { $_.Retry -ceq 'same' -and $null -eq $_.Human } | ForEach-Object { $_.Key } | Sort-Object)
-        ($retryableKeys -join ',') | Should BeExactly 'error.roomNotFound,error.sendLocked,guard.locked,room.notAllowed,send.draftUnknown,send.lockNotHeld,send.notReady,send.tooSoon'
+        ($retryableKeys -join ',') | Should BeExactly 'error.roomNotFound,guard.locked,send.lockNotHeld,send.tooSoon'
     }
 
     It 'next is one short line that never holds a send command, --yes, an attempt option, a path or a room name' {
@@ -303,7 +303,9 @@ Describe 'ErrorCodes: 모든 멈춤에는 다음 명령이나 면제 이유가 �
     It 'a permission stop explains the four permission words and a guard stop says how to try again (not after input may have gone out)' {
         $words = Get-Msg -Key 'tail.permission'
         foreach ($w in 'aiRead', 'aiSend', 'canSend', 'noDraft', 'kakao rooms set') { $words.Contains($w) | Should Be $true }
-        foreach ($k in 'room.notAllowed', 'export.notAllowed', 'send.draftUnknown', 'error.permissionInvalid') { (@(Get-KitTailKeys -Key $k) -ccontains 'tail.permission') | Should Be $true }
+        foreach ($k in 'room.notAllowed', 'export.notAllowed', 'error.permissionInvalid') { (@(Get-KitTailKeys -Key $k) -ccontains 'tail.permission') | Should Be $true }
+        # send.draftUnknown 은 본문이 noDraft 설명을 이미 담아 권한 낱말 꼬리를 붙이지 않는다(보내기 주의 꼬리만).
+        @(Get-KitTailKeys -Key 'send.draftUnknown') -join ',' | Should BeExactly 'tail.sendDryRun'
         foreach ($k in 'guard.userBusy', 'guard.userInterference', 'export.stopped', 'clip.busy') { (@(Get-KitTailKeys -Key $k) -ccontains 'tail.retry') | Should Be $true }
         @(Get-KitTailKeys -Key 'guard.sendFailed').Count | Should Be 0
         @(Get-KitTailKeys -Key 'guard.locked').Count | Should Be 0
@@ -454,7 +456,8 @@ Describe 'ErrorCodes: 단계별 retry (보낼 시도 번호를 저장한 뒤는 
         $before = Get-StageEnvelope { Write-KitFailure -Key 'room.notAllowed' -FormatArgs @('x') -Json }
         $before.exitCode | Should Be 6
         $before.retry | Should BeExactly 'same'
-        $before.retryable | Should Be $true
+        $before.needsHuman | Should BeExactly 'human'
+        $before.retryable | Should Be $false
         $after = Get-StageEnvelope { Write-KitFailure -Key 'room.notAllowed' -FormatArgs @('x') -Json -AfterAttempt }
         $after.exitCode | Should Be 6
         $after.code | Should BeExactly 'permission.denied'

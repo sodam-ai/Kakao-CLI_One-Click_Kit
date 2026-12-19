@@ -3638,3 +3638,124 @@ Describe 'Send: 방 한 번 재순환 (기준 내보내기가 남긴 완료 창,
         $body | Should Match '\$Provider\.OpenRoom'
     }
 }
+
+Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화면이 같고 저장 전후 다음 할 일이 다르다 (K-117 묶음 6)' {
+    . (Join-Path $kitRoot 'src\kakao.ps1')
+    . (Join-Path $kitLibDir 'ErrorCodes.ps1')
+    . (Join-Path $kitLibDir 'InfoCommands.ps1')
+    . (Join-Path $kitLibDir 'SendCommand.ps1')
+
+    function Invoke-B6Send([string[]]$Argv, [hashtable]$Provider, [bool]$JsonMode) {
+        if (-not $JsonMode) {
+            $all = @(Invoke-SendCommand -Argv $Argv -Provider $Provider 6>&1)
+            $lines = @($all | Select-Object -First ($all.Count - 1) | ForEach-Object { [string]$_ })
+            return [pscustomobject]@{ Code = [int]$all[-1]; Lines = $lines; Json = $null }
+        }
+        $oldOut = [Console]::Out
+        $sw = New-Object System.IO.StringWriter
+        try {
+            [Console]::SetOut($sw)
+            $all = @(Invoke-SendCommand -Argv $Argv -Provider $Provider -Json)
+        }
+        finally { [Console]::SetOut($oldOut) }
+        $raw = $sw.ToString().Trim()
+        return [pscustomobject]@{ Code = [int]$all[-1]; Lines = @($raw); Json = ($raw | ConvertFrom-Json) }
+    }
+
+    It 'room.notAllowed: 번호 저장 전은 방 추가·권한 변경 안내, 저장 후는 send resolve 전체 문장이고, 둘 다 사람 몫(needsHuman human)이라 retryable 이 거짓이다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-msg.txt'
+            [System.IO.File]::WriteAllText($msgFile, '여섯묶음시험', (New-Object System.Text.UTF8Encoding($false)))
+            $resolveNext = (Get-KitErrorInfo -Key 'send.unresolvedAttempt').Next
+            $n = 0
+            foreach ($jsonMode in @($false, $true)) {
+                $n++
+                # 저장 전: 등록되지 않은 방
+                $f = New-FakeSendProvider
+                $f.Now = $f.Now.AddSeconds($n * 20)
+                $cap = Invoke-B6Send -Argv @('--room', '없는방', '--file', $msgFile, '--yes', '--attempt-id', "b6-before-$jsonMode") -Provider $f.Provider -JsonMode $jsonMode
+                $cap.Code | Should Be 6
+                if ($jsonMode) {
+                    $cap.Json.data.stage | Should BeExactly 'beforeAttempt'
+                    $cap.Json.retry | Should BeExactly 'same'
+                    $cap.Json.needsHuman | Should BeExactly 'human'
+                    $cap.Json.retryable | Should Be $false
+                    [string]$cap.Json.next | Should Match 'rooms add .*--human'
+                    [string]$cap.Json.next | Should Match 'rooms set .*--human'
+                }
+                else {
+                    ($cap.Lines -join "`n") | Should Match '다음: .*rooms add .*--human'
+                }
+                @(Get-SendInputCalls $f).Count | Should Be 0
+                # 저장 후: 방을 여는 단계에서 권한이 바뀐 것으로 거절
+                $g = New-FakeSendProvider
+                $g.Now = $f.Now.AddSeconds(200)
+                $g.OpenThrows = (New-KitError -Key 'room.notAllowed' -FormatArgs @('테스트방') -ExitCode 6)
+                $cap2 = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "b6-after-$jsonMode") -Provider $g.Provider -JsonMode $jsonMode
+                $cap2.Code | Should Be 6
+                if ($jsonMode) {
+                    $cap2.Json.data.stage | Should BeExactly 'attempt'
+                    $cap2.Json.retry | Should BeExactly 'never'
+                    $cap2.Json.needsHuman | Should BeExactly 'human'
+                    $cap2.Json.retryable | Should Be $false
+                    [string]$cap2.Json.next | Should BeExactly (Convert-KitCallText -Text $resolveNext)
+                }
+                else {
+                    ($cap2.Lines -join "`n") | Should Match ([regex]::Escape('다음: ' + (Convert-KitCallText -Text $resolveNext)))
+                }
+                Save-SendUnresolved -Entries @()
+            }
+        }
+    }
+
+    It 'send.draftUnknown(ai 호출): needsHuman human·retry same·retryable 거짓이고, 사람 화면은 3줄 이하이며 noDraft 는 사람이 방에 초안이 없음을 확인한 뒤에만 안내한다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true $true $true $false))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-draft.txt'
+            [System.IO.File]::WriteAllText($msgFile, '초안모름시험', (New-Object System.Text.UTF8Encoding($false)))
+            $n = 0
+            foreach ($jsonMode in @($false, $true)) {
+                $n++
+                $f = New-FakeSendProvider
+                $f.Now = $f.Now.AddSeconds($n * 20)
+                $cap = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "b6-draft-$jsonMode") -Provider $f.Provider -JsonMode $jsonMode
+                $cap.Code | Should Be 6
+                if ($jsonMode) {
+                    $cap.Json.data.stage | Should BeExactly 'beforeAttempt'
+                    $cap.Json.retry | Should BeExactly 'same'
+                    $cap.Json.needsHuman | Should BeExactly 'human'
+                    $cap.Json.retryable | Should Be $false
+                }
+                else {
+                    @($cap.Lines | Where-Object { $_ -ne '' }).Count | Should BeLessThan 4
+                    $text = $cap.Lines -join "`n"
+                    $text | Should Match '아무것도 보내지 않았습니다'
+                    $text | Should Match '초안이 없음을 확인한 뒤|쓰다 만 글이 없음을 확인한 뒤'
+                    $text | Should Match '--human'
+                    $text | Should Match '다음: .*rooms list'
+                    $text | Should Match '--dry-run'
+                    $text | Should Not Match 'aiRead|canSend'
+                }
+                @(Get-SendInputCalls $f).Count | Should Be 0
+            }
+        }
+    }
+
+    It 'send.notReady: 사람이 카카오톡 준비를 마쳐야 하므로 needsHuman human 이고, 보낸 입력은 0 이다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방' $true))
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-ready.txt'
+            [System.IO.File]::WriteAllText($msgFile, '준비안됨시험', (New-Object System.Text.UTF8Encoding($false)))
+            $f = New-FakeSendProvider
+            $f.Ready = $false
+            $cap = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', 'b6-ready') -Provider $f.Provider -JsonMode $true
+            $cap.Code | Should Be 3
+            $cap.Json.code | Should BeExactly 'send.notReady'
+            $cap.Json.data.stage | Should BeExactly 'beforeAttempt'
+            $cap.Json.needsHuman | Should BeExactly 'human'
+            $cap.Json.retryable | Should Be $false
+            @(Get-SendInputCalls $f).Count | Should Be 0
+        }
+    }
+}
