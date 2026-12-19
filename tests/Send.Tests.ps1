@@ -3713,7 +3713,7 @@ Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화
         }
     }
 
-    It 'send.draftUnknown(ai 호출): needsHuman human·retry same·retryable 거짓이고, 사람 화면은 3줄 이하이며 noDraft 는 사람이 방에 초안이 없음을 확인한 뒤에만 안내한다' {
+    It 'send.draftUnknown(ai 호출): needsHuman human·retry same·retryable 거짓이고, 사람 화면은 3줄 이하이며 noDraft 는 계속 초안을 남기지 않기로 한 사람만 켜도록 안내한다' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방' $true $true $true $false))
             $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-draft.txt'
@@ -3756,9 +3756,19 @@ Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화
             $oldPath = $env:PATH
             $n = 0
             try {
-                foreach ($onPath in @($true, $false)) {
-                    $parts = @($env:PATH -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $kitRoot.TrimEnd('\')) })
-                    $env:PATH = if ($onPath) { $kitRoot + ';' + ($parts -join ';') } else { $parts -join ';' }
+                # 키트 폴더 항목 제거는 제품 판정(Test-KitFolderOnPath)과 같은 정규화: 앞뒤 공백·큰따옴표·끝 역슬래시를 없애고 대소문자 무시로 비교한다.
+                $rootNorm = $kitRoot.TrimEnd('\')
+                $parts = @($env:PATH -split ';' | Where-Object { $_ -and -not [string]::Equals($_.Trim().Trim('"').TrimEnd('\'), $rootNorm, [System.StringComparison]::OrdinalIgnoreCase) })
+                $variants = @(
+                    @{ On = $true; Entry = $kitRoot },
+                    @{ On = $true; Entry = ('  "' + $kitRoot.ToUpperInvariant() + '\"  ') },
+                    @{ On = $false; Entry = $null }
+                )
+                foreach ($v in $variants) {
+                    $onPath = $v.On
+                    $env:PATH = if ($onPath) { $v.Entry + ';' + ($parts -join ';') } else { $parts -join ';' }
+                    # 기대값을 보기 전에 제품 함수가 이 PATH 를 어떻게 판정하는지 먼저 단언한다.
+                    (Test-KitFolderOnPath -PathValue $env:PATH -KitRoot $kitRoot) | Should Be $onPath
                     foreach ($jsonMode in @($false, $true)) {
                         $n++
                         $f = New-FakeSendProvider
