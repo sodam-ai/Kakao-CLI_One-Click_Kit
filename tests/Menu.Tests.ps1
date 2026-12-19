@@ -354,11 +354,18 @@ Describe '번호 메뉴 표시와 선택' {
     }
 
     It '출력이 전환되면 첫 화면을 쓰거나 키를 기다리기 전에 거절한다' {
-        $r = Invoke-TestMenu @(8) -RedirectOutput
-        $r.Keys | Should BeNullOrEmpty
-        $r.Exit | Should Be 7
-        $r.Text.Contains('2_메뉴열기.bat 을 열거나 터미널에서 .\kakao.cmd menu 를 직접 입력') | Should Be $true
-        $r.Text | Should Not Match '번호 메뉴|숫자 하나|선택한 항목'
+        # 메뉴 안 경로(Invoke-MenuCommand)의 다음 줄은 PATH 에 키트가 있든 없든 본문과 같은 .\kakao.cmd help 한 가지여야 한다.
+        function Get-CallName { return $callNameFixture }
+        foreach ($callNameFixture in 'kakao','.\kakao.cmd') {
+            $r = Invoke-TestMenu @(8) -RedirectOutput
+            $r.Keys | Should BeNullOrEmpty
+            $r.Exit | Should Be 7
+            $r.Text.Contains('2_메뉴열기.bat 을 열거나 터미널에서 .\kakao.cmd menu 를 직접 입력') | Should Be $true
+            $r.Text | Should Not Match '번호 메뉴|숫자 하나|선택한 항목'
+            $lines = @($r.Text -split '\r?\n')
+            @($lines | Where-Object { $_ -ceq '다음: .\kakao.cmd help' }).Count | Should Be 1
+            $r.Text.Contains('다음: kakao ') | Should Be $false
+        }
     }
 
     It '메뉴는 카카오톡 조작이나 직접 설정 쓰기, 배치 문자열 실행 경로를 갖지 않는다' {
