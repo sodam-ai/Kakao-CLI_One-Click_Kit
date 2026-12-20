@@ -2390,6 +2390,33 @@ Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한
         }
     }
 
+    It '묻는 사이에 다른 창이 다른 폴더로 등록해 stale 이 되면 stale 안내만 나오고 수동 안내는 나오지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $other = Join-Path $s.Folder 'moved'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -OnPrompt {
+                Set-FakePath $s ('C:\a;' + $other)
+                Write-KitRegistryValue -Key $s.RecordKey -Name 'PathEntry' -Value $other
+            }
+            $r.Exit | Should Be 1
+            $r.Text.Contains((Get-Msg -Key 'path.state.stale')) | Should Be $true
+            (Get-ManualGuideCount $r.Text) | Should Be 0
+            (Get-FakePath $s).Value | Should Be ('C:\a;' + $other)
+        }
+    }
+
+    It '이어 주기를 확인한 뒤 결과가 이어짐이 아니면(묻는 사이 다른 창이 먼저 이어 줌) 수동 안내는 나오지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -OnPrompt { $p = Get-KitPathContinuePlan -Settings $s; [void](Add-KitPathEntry -Settings $s -Expected @{ Old = [string]$p.Old; New = [string]$p.New; Id = [string]$p.Id; Path = $p.Current }) }
+            $r.Exit | Should Be 1
+            $r.Text.Contains((Get-Msg -Key 'path.state.stale.manual')) | Should Be $true
+            (Get-ManualGuideCount $r.Text) | Should Be 0
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+        }
+    }
+
     It '이어 주기 취소·사람이 없는 창·상태만 보기에서도 수동 안내가 나오지 않는다' {
         Use-FakePathRegistry {
             param($s)

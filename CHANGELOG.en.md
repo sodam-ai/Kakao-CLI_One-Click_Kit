@@ -4,9 +4,9 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.26 (2026-12-20, pre-release to be published after merge)
+## v1.10.26 (2026-12-20, pre-release published)
 
-This follows `v1.10.25` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.26`. The declared automated tests number 1590 (`PathRegistry.Tests.ps1` grew by 8, from 132 to 140, and `Bootstrap.Tests.ps1` grew by 1, from 61 to 62). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.25` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.26` = commit `a8a5ef2f65cd6896286ef848fe23edf17a7145ea`). The kit version shown on screen is `카카오톡 키트 1.10.26`. At the tag, the declared automated tests numbered 1590 (`PathRegistry.Tests.ps1` 140, `Bootstrap.Tests.ps1` 62). After that, a follow-up that changed only tests brings the declared automated tests to 1592 now (`PathRegistry.Tests.ps1` 142). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **A note on how to make a desktop shortcut yourself was added to the success screen of a registration:** it shows one line (`path.shortcut.manual`) when a first registration succeeds, when a registration from another folder is carried over, and when a carry-over is finished. `1_처음한번_등록.bat` just shows that output and has no note line of its own. The kit does not touch the desktop or the Start menu and does not make a shortcut for you. The line is not shown when the kit is already registered, when you cancel, on removal or on the status screen.
