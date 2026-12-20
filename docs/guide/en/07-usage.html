@@ -443,7 +443,7 @@ PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_�
 <li><strong>Limit:</strong> tested only with test-only fake registry keys; it was never run against this PC's real PATH.
 </li></ul>
 <p><strong>You make the desktop shortcut yourself (since 1.10.26)</strong></p>
-<p>The kit does not touch the desktop or the Start menu and does not make a shortcut for you. Instead, when a registration succeeds (a first registration, carrying a registration over from another folder, and finishing that carrying over), it shows one line at the end of the screen on how to make it yourself (<code>path.shortcut.manual</code>; the text is in chapter 15). It is not shown when the kit is already registered, when you cancel, on removal or on the status screen. <code>1_처음한번_등록.bat</code> also shows the same one line under its <code>확인 끝</code> line, and the commands it calls and the number of inputs are the same. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says.</p>
+<p>The kit does not touch the desktop or the Start menu and does not make a shortcut for you. Instead, when a registration succeeds (a first registration, carrying a registration over from another folder, and finishing that carrying over), it shows one line at the end of the screen on how to make it yourself (<code>path.shortcut.manual</code>; the text is in chapter 15). It is not shown when the kit is already registered, when you cancel, on a failure, on removal or on the status screen. The note is the last line of the <code>kakao path add</code> output, right under the <code>등록했습니다</code> or <code>이 폴더로 이어졌습니다</code> text, and it appears only once. <code>1_처음한번_등록.bat</code> just shows that output and has no note line of its own, and the commands it calls and the number of inputs are the same. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says.</p>
 <p><strong>The [1/3] to [3/3] screens of <code>1_처음한번_등록.bat</code> (since 1.10.18)</strong></p>
 <p>When you double-click <code>1_처음한번_등록.bat</code>, the one-time job is shown in 3 steps. The questions and the confirmation words (<code>동의합니다</code>, <code>등록</code>), the number of inputs (2) and the real-keyboard <code>--human</code> input are the same as before; only the step titles and the guidance sentences are new. The file calls only two commands, <code>.\kakao.cmd consent --human</code> and <code>.\kakao.cmd path add --human</code>, and makes no call that reads the state beforehand. When everything goes well, the lines on the screen are as follows (the questions and input lines of the two commands appear in between, unchanged):</p>
 <pre><code class="language-text">  [1/3] 준비 확인: 이 폴더에서 실행할 수 있는지 파일이 있는지만 확인합니다. 설정은 건드리지 않습니다.
@@ -455,8 +455,7 @@ PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_�
 
   [3/3] 전역 등록: 이 폴더를 내 계정의 PATH 에 한 줄 더하는 단계입니다. 아래 안내에 따라 직접 입력하세요.
 
-  확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
-  바탕화면에 바로가기가 필요하면 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.</code></pre>
+  확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.</code></pre>
 <ul>
 <li><strong>The consent may be saved first:</strong> the consent is saved on this PC in [2/3], separately from the registration. So even if you cancel or cannot finish [3/3], the consent stays. If you refuse the consent or it is not finished, [3/3] does not start and PATH is not changed.
 </li>

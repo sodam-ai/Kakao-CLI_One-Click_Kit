@@ -446,7 +446,7 @@ If an update changed the kit folder and PATH still holds the old folder, open th
 
 **You make the desktop shortcut yourself (since 1.10.26)**
 
-The kit does not touch the desktop or the Start menu and does not make a shortcut for you. Instead, when a registration succeeds (a first registration, carrying a registration over from another folder, and finishing that carrying over), it shows one line at the end of the screen on how to make it yourself (`path.shortcut.manual`; the text is in chapter 15). It is not shown when the kit is already registered, when you cancel, on removal or on the status screen. `1_처음한번_등록.bat` also shows the same one line under its `확인 끝` line, and the commands it calls and the number of inputs are the same. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says.
+The kit does not touch the desktop or the Start menu and does not make a shortcut for you. Instead, when a registration succeeds (a first registration, carrying a registration over from another folder, and finishing that carrying over), it shows one line at the end of the screen on how to make it yourself (`path.shortcut.manual`; the text is in chapter 15). It is not shown when the kit is already registered, when you cancel, on a failure, on removal or on the status screen. The note is the last line of the `kakao path add` output, right under the `등록했습니다` or `이 폴더로 이어졌습니다` text, and it appears only once. `1_처음한번_등록.bat` just shows that output and has no note line of its own, and the commands it calls and the number of inputs are the same. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says.
 
 **The [1/3] to [3/3] screens of `1_처음한번_등록.bat` (since 1.10.18)**
 
@@ -463,7 +463,6 @@ When you double-click `1_처음한번_등록.bat`, the one-time job is shown in 
   [3/3] 전역 등록: 이 폴더를 내 계정의 PATH 에 한 줄 더하는 단계입니다. 아래 안내에 따라 직접 입력하세요.
 
   확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
-  바탕화면에 바로가기가 필요하면 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.
 ```
 
 - **The consent may be saved first:** the consent is saved on this PC in [2/3], separately from the registration. So even if you cancel or cannot finish [3/3], the consent stays. If you refuse the consent or it is not finished, [3/3] does not start and PATH is not changed.
