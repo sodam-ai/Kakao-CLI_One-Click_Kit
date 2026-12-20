@@ -28,7 +28,7 @@ Windows has a security setting (the environment variable `NoDefaultCurrentDirect
 
 Using the full path works from any folder. Example: `D:\KakaoKit\kakao.cmd version`. If the path contains spaces, wrap it in quotation marks.
 
-With global registration (the "Global registration" paragraph in Chapter 7), you can type just `kakao version` in any newly opened command window, from any folder. A person registers it by double-clicking `1_처음한번_등록.bat` (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with `3_등록취소.bat`. Since 1.10.26, registering also makes a shortcut that opens `2_메뉴열기.bat` on the desktop and in the Start menu, and `3_등록취소.bat` deletes only the shortcuts the kit made.
+With global registration (the "Global registration" paragraph in Chapter 7), you can type just `kakao version` in any newly opened command window, from any folder. A person registers it by double-clicking `1_처음한번_등록.bat` (no administrator rights needed; the first time, the person must answer the usage-consent question) and undoes it with `3_등록취소.bat`.
 
 ### Environment variables (settings)
 
