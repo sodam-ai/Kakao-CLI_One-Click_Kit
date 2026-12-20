@@ -46,6 +46,279 @@ The steps where you must type a word (`동의합니다`, `등록`, etc.) are a *
 | The biggest risk | Kakao's terms and operating policies may forbid automating the screen, so the chance that use of your KakaoTalk account is restricted (permanent restriction included) cannot be ruled out (Chapter 17). |
 | License | Apache License 2.0 (copyright holder SoDam AI Studio). The repository is a public GitHub repository. |
 
+<a id="download-address"></a>
+## Official download address
+
+Get the kit only from the public GitHub repository. The address below is the official one. A file from anywhere else may not be this kit, so do not use it.
+
+| Item | Details |
+|---|---|
+| Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
+| Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.10.27 has no file uploaded by the kit and only the source ZIP that GitHub makes. The attachments of other pre-releases were not checked |
+| After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
+
+**The kit itself and what you need to use it are different.**
+
+| Part | What is needed |
+|---|---|
+| The kit itself | Free. No installer, no kit sign-up and no administrator rights are needed, and the kit code has no part that connects to the internet. The internet is used only to download |
+| KakaoTalk | Opening a room, saving a chat and sending need the KakaoTalk PC app to be **installed and signed in**. The KakaoTalk app itself uses the internet ([Chapter 3](docs/guide/en/03-prereq.md#prereq)) |
+
+- The address is not a clickable link here because the document safety test blocks outside addresses that are not on its allow list. Please copy it.
+- The detailed steps are in [Chapter 4](docs/guide/en/04-download.md#download).
+
+<a id="setup-where"></a>
+## Where is the setup?
+
+The setup is written in **one place only**. See [First-time setup](#quickstart) in Chapter 5 below. Consent (`consent --human`), adding an allowed room (`rooms add`) and checking it (`rooms list`) are all there.
+
+- If you must change the data folder (for example when your Windows user folder name is not in English), see the `KAKAO_KIT_HOME` explanation in [Chapter 6](docs/guide/en/06-run.md#run).
+- AI read and send permissions are all off at first, and a person turns them on room by room with `rooms set` ([Chapter 7](docs/guide/en/07-usage.md#usage)).
+
+<a id="license-summary"></a>
+## License and copyright at a glance
+
+| Item | Details |
+|---|---|
+| License | Apache License 2.0 (full text in `LICENSE` of the repository) |
+| Copyright holder | SoDam AI Studio 2026 |
+| Scope | The code and documents of this repository. Outside materials are listed separately in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
+| Outside materials | According to the project documents, no images, fonts, icons or AI model files were added. Whether outside code is mixed in has not been confirmed (see kakaocli below, needs the owner's confirmation) |
+| Trademarks | KakaoTalk and Kakao are names of Kakao Corp. This kit is an unofficial tool unrelated to Kakao. Whether a right is needed to use those names is **to be confirmed** (legal review needed) |
+| To be confirmed | Whether combining Kakao's terms with this kit is lawful **needs legal review** (risks are explained in [Chapter 17](docs/guide/en/17-legal.md)) |
+
+<a id="diagrams"></a>
+## Seeing it in pictures
+
+The six diagrams below show what this kit does, in order. They are written in a format called Mermaid. The authors have not yet checked whether GitHub shows them as pictures (unverified). Places that do not convert them show plain code text. The table and text under each diagram were written so that they tell the same thing even if the picture does not show.
+
+### Diagram 1. Order of first use
+
+The first time, consent and room registration are two separate steps. After you consent, open `2_메뉴열기.bat` again.
+
+```mermaid
+flowchart TD
+    A1["Open the kit folder (extract it if it is a zip)"] --> A2["Double-click 2_메뉴열기.bat"]
+    A2 --> C1{"Is there a consent?"}
+    C1 -- "No" --> C2["Give consent in PowerShell with consent --human"]
+    C2 --> A2
+    C1 -- "Yes" --> R0{"Did you add an allowed room?"}
+    R0 -- "No" --> R1["Add your own test room with rooms add"]
+    R0 -- "Yes" --> M1["Use the numbered menu"]
+    R1 --> M1
+```
+
+| Step | What happens |
+|---|---|
+| A1-A2 | You open the folder and then `2_메뉴열기.bat` |
+| C1-C2 | Without consent, only a guide appears and it stops. A person types the consent on the keyboard, and then opens `2_메뉴열기.bat` again |
+| R0-R1 | Consent and room registration are separate. If you consented but did not add a room, add one (`--human`) before you can use the commands that need a room. All AI permissions are off at first |
+
+### Diagram 2. What 2_메뉴열기.bat does
+
+This file first checks that the kit is in place, and then opens the numbered menu.
+
+```mermaid
+flowchart TD
+    B1["Run 2_메뉴열기.bat"] --> B2["Run kakao.cmd version"]
+    B2 --> B3{"Is the exit code 0?"}
+    B3 -- "No" --> B4["Message that it could not run"]
+    B3 -- "Yes" --> B5["Run kakao.cmd menu"]
+    B5 --> B6{"Did the menu open?"}
+    B6 -- "Yes" --> B7["Numbered menu"]
+    B6 -- "No" --> B8["Stop message (for example no consent)"]
+    B4 --> B9["Press any key to close"]
+    B7 --> B9
+    B8 --> B9
+```
+
+- B3: the file does not look at whether a version text appeared. It checks **only that the exit code is 0**. If it fails, you are told to check that you extracted everything and that the folder has `kakao.cmd` and `src` (B4).
+- B6: the menu can stop for reasons other than missing consent. When it stops, its exit code becomes the exit code of `2_메뉴열기.bat` (B8).
+- On every branch, "press any key to close" is shown before the window closes (B9).
+
+### Diagram 3. The checks a send command passes
+
+`kakao send` passes the gates below in order. The text is read with `--file <file>`, or an AI passes it with `--stdin` (`--stdin` cannot be used together with `--human`). If it stops before the paste, that text is not sent.
+
+```mermaid
+flowchart TD
+    S0["kakao send --room room name"] --> S1["Check consent and options, read the text from a file or stdin"]
+    S1 --> S2{"Did the caller and text checks pass?"}
+    S2 -- "No" --> X1["Stop (nothing is sent)"]
+    S2 -- "Yes" --> S3{"Are the human-approval lock and the KakaoTalk version lock open?"}
+    S3 -- "No" --> X2["Stop (nothing is sent)"]
+    S3 -- "Yes" --> S4{"Is it an allowed room with permission?"}
+    S4 -- "No" --> X3["Stop (nothing is sent)"]
+    S4 -- "Yes" --> S5{"Is it --dry-run?"}
+    S5 -- "Yes" --> D1["Ends here (preview, nothing is sent)"]
+    S5 -- "No" --> S6{"Is --yes given, and for an AI also --attempt-id?"}
+    S6 -- "No" --> X4["Stop (nothing is sent)"]
+    S6 -- "Yes" --> S7["Unresolved mark, interval and duplicate checks, open the room, check the input box is empty"]
+    S7 --> S8["Paste and press Enter"]
+    S8 --> S9{"Was it confirmed as sent?"}
+    S9 -- "Yes" --> S10["Confirmed: the unresolved mark is cleared"]
+    S9 -- "No" --> U1["Result unknown: do not send again, check the room yourself"]
+    U1 --> U2["A person clears the mark with kakao send resolve --room room name --human"]
+```
+
+| Gate | Explanation |
+|---|---|
+| S1 | The text is read with `--file` or received with `--stdin`. It may be up to 1000 characters and no control characters |
+| S2 | A caller-check stop is exit code 1 |
+| S3 | The human-approval lock (opened by the approval of 2026-12-15) and the lock that allows only tested KakaoTalk versions. A version-lock stop is exit code 4 |
+| S4 | An AI can send only to rooms with the "no draft" mark |
+| S5-S6 | `--dry-run` ends after the checks. To really send you need `--yes`, and an AI also needs `--attempt-id` (an attempt number). `--yes` alone is not enough |
+| S7 | After the duplicate-text and interval checks the room is opened. If unfinished text is in the input box, it stops. When a person sends, the person confirms by eye that the input box is empty |
+| S8-S9 | There is a 25-second limit and a clipboard restore. **After Enter**, it may not be possible to confirm that it was sent |
+| U1-U2 | If the result is unknown, the text may have been sent or may still be in the input box. Do not send again before you check. A person must look at the room and clear the unresolved mark with `kakao send resolve --room "<room name>" --human`. An AI cannot send to a room that still has an unresolved mark |
+
+**Caution:** Even when it stops before the paste, key input to open the room may already have happened. Sending to the real KakaoTalk with this command has never been checked ([Chapter 2](docs/guide/en/02-status.md#status)).
+
+### Diagram 4. How reading works
+
+`kakao read` does not read the KakaoTalk screen. It reads the chat file that was saved earlier with `export`.
+
+```mermaid
+flowchart TD
+    Q0["kakao read --room room name"] --> Q1["Check consent and options"]
+    Q1 --> Q2{"Is it an allowed room with read permission? (an AI needs aiRead)"}
+    Q2 -- "No" --> Y1["Stop"]
+    Q2 -- "Yes" --> Q3{"Is there a saved chat file?"}
+    Q3 -- "No" --> Y2["Exit code 3, run kakao export first"]
+    Q3 -- "Yes" --> Q4["Parse and filter, print without control characters"]
+    Q4 --> Q5["In a normal run the log keeps the room name and the count"]
+```
+
+- Q1-Q2: it stops if there is no consent, if the room is not on the allowed list, or if an AI reads a room whose `aiRead` is off.
+- Q3: if there is no saved chat file, it stops with exit code 3 and tells you to run `kakao export` first.
+- Q4-Q5: control characters are removed from the printed text. The log keeps the room name and the count **only in a normal command run**. Reading with `--json` or from the menu leaves no such log. The log has no chat text.
+
+### Diagram 5. How the kit is built
+
+People and AI come in by the same door, and the command router separates the commands that need consent from those that do not.
+
+```mermaid
+flowchart LR
+    subgraph USERS["Who uses it"]
+        P1["Person"]
+        P2["AI tool"]
+    end
+    subgraph KIT["The kit"]
+        E1["kakao.cmd / 2_메뉴열기.bat"]
+        E2["kakao.ps1 router in src"]
+        E6["Commands without consent: version, help, status, consent, login, update, rooms list, path status, home check"]
+        E3["Reading: read, search (consent needed)"]
+        E7["Changing room settings: rooms add, remove, set (consent needed)"]
+        E8["Changing registration: path add, remove (consent needed)"]
+        E4["Operating KakaoTalk: open, export (consent needed)"]
+        E5["send (consent needed)"]
+    end
+    REG["Windows user registry (HKCU)"]
+    DATA["Data folder (default %LOCALAPPDATA%\KakaoKit, can be changed with KAKAO_KIT_HOME)"]
+    KT["KakaoTalk PC app"]
+    P1 --> E1
+    P2 --> E1
+    E1 --> E2
+    E2 --> E6
+    E2 --> E3
+    E2 --> E7
+    E2 --> E8
+    E2 --> E4
+    E2 --> E5
+    E3 --> DATA
+    E7 --> DATA
+    E8 --> REG
+    E4 --> KT
+    E4 --> DATA
+    E5 --> KT
+    E5 --> DATA
+```
+
+| Part | What it does |
+|---|---|
+| E2 | It sorts every command by a fixed list of whether consent is needed. A new command defaults to "consent needed" |
+| E6 | Commands that work without consent (mostly lookups and guides) |
+| E3 | They read or search the saved chats |
+| E7 | They change room settings such as allowed rooms. The settings file is in the data folder. A person does it with `--human` |
+| E8 | Registering (`path add`) and unregistering (`path remove`) the `kakao` name. They write to the Windows user registry (HKCU), not to the data folder. A person does it with `--human` |
+| E4-E5 | They operate the KakaoTalk window with keyboard input. `export` puts the saved chat in the data folder. `send` leaves the unresolved mark and the log in the data folder |
+| DATA | The folder with the settings, log and saved chats. The default place is `%LOCALAPPDATA%\KakaoKit`, and if `KAKAO_KIT_HOME` is set, that folder is used |
+
+### Diagram 6. Where the data goes
+
+The kit code has no part that sends data over the internet. The KakaoTalk app itself, however, talks to Kakao's servers.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant K as Kit
+    participant T as KakaoTalk PC app
+    participant S as Kakao server
+    participant D as Data folder
+    U->>K: Consent and allowed rooms by command (--human)
+    K->>D: Save the settings
+    K->>T: Open a room and export the chat by key input
+    T->>S: Communication of the KakaoTalk app itself (not the kit)
+    T-->>K: Exported chat file
+    K->>D: Save the stored chat
+    K->>D: Save the log (no chat text)
+    K-->>U: Print the result on screen
+```
+
+- **The path in the diagram:** (1) the user sets things by command and they are saved in the data folder → (2) the kit opens the room in KakaoTalk by key input and exports the chat → (3) the exported chat is kept in the data folder on your own computer (the log has no chat text), and the result is printed on the screen. The kit has no path that sends data over the internet.
+- The user does not edit a file but sets things with commands (`consent --human`, `rooms add --human` and so on).
+- The communication between the KakaoTalk app and Kakao's servers is done by KakaoTalk itself, not by the kit.
+- If an AI tool reads the chat printed on screen, the content may go to that AI service. This risk is in [Chapter 12](docs/guide/en/12-security.md).
+- The log has no chat text.
+
+<a id="file-tree"></a>
+## File layout
+
+These are the main files of the kit folder. Details are in [Chapter 13](docs/guide/en/13-files.md).
+
+```text
+(kit folder)
+├─ README.md, README.en.md          guides (Korean, English)
+├─ CHANGELOG.md, CHANGELOG.en.md    what changed in each version
+├─ LICENSE                          full Apache License 2.0 text
+├─ THIRD_PARTY_NOTICES.md           list of outside materials and notices
+├─ AGENTS.md                        rules for AI workers
+├─ 1_처음한번_등록.bat                first time only: consent and PATH registration
+├─ 2_메뉴열기.bat                    the numbered menu for everyday use
+├─ 3_등록취소.bat                    undo the registration
+├─ kakao.cmd                        command-line entry point
+├─ src                              kakao.ps1 router and the lib parts
+├─ config                           list of tested KakaoTalk versions
+├─ docs                             user guide (guide) and design material
+├─ tests                            automatic tests
+├─ tools                            test runner and other development tools
+└─ tasks                            work records (kept for history)
+```
+
+<a id="history"></a>
+## What changed (update history)
+
+Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). The two versions below are pre-releases published on 2026-12-20 according to the CHANGELOG.
+
+<details>
+<summary>v1.10.27 (2026-12-20): easier wording for the shortcut note</summary>
+
+The one-line note about making a desktop shortcut, shown after a successful registration, now uses easier words. No safety rule changed.
+</details>
+
+<details>
+<summary>v1.10.26 (2026-12-20): shortcut note added to the registration success screen</summary>
+
+After a successful registration, one line tells you how to make a desktop shortcut yourself. No safety rule changed.
+</details>
+
+<a id="external"></a>
+## Outside materials used for reference
+
+- Whether outside source code is mixed into this kit has not been confirmed. The programs the kit uses (KakaoTalk PC, Windows PowerShell 5.1) and the development tools are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- **kakaocli** (`silver-flight-group/kakaocli`, MIT license, for macOS): the project documents say that only its design was used for reference and no code was used. Whether any code was actually copied has not been confirmed, so it **needs the owner's confirmation**.
+
 <a id="toc"></a>
 ## Table of contents
 
@@ -149,7 +422,7 @@ You can check that the kit runs with KakaoTalk closed.
 4. To **copy and paste** a command: drag the mouse over the text in this document, press `Ctrl+C`, click the black window and press `Ctrl+V` (if that does not work, click the right mouse button).
 5. If a **room name contains spaces**, wrap it in double quotes. Example: `"my test room"`. The room name must be **identical to the last character** to what KakaoTalk shows.
 
-You **cannot run** this kit on a smartphone or tablet. Reading the guide (`README.html`) may be possible if you move the file there, but this was not checked on a real phone.
+You **cannot run** this kit on a smartphone or tablet. It was never tried on a real phone.
 
 ### First-time setup (safe range, nothing is sent)
 
