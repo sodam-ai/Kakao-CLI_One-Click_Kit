@@ -6,7 +6,7 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.10.26 (2026-12-20, pre-release to be published after merge)
 
-This follows `v1.10.25` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.26`. The declared automated tests number 1590 (`PathRegistry.Tests.ps1` grew by 8, from 132 to 140, and `Bootstrap.Tests.ps1` grew by 1, from 61 to 62). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.25` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.26`. The declared automated tests number 1592 (`PathRegistry.Tests.ps1` grew by 10, from 132 to 142, and `Bootstrap.Tests.ps1` grew by 1, from 61 to 62). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **A note on how to make a desktop shortcut yourself was added to the success screen of a registration:** it shows one line (`path.shortcut.manual`) when a first registration succeeds, when a registration from another folder is carried over, and when a carry-over is finished. `1_처음한번_등록.bat` just shows that output and has no note line of its own. The kit does not touch the desktop or the Start menu and does not make a shortcut for you. The line is not shown when the kit is already registered, when you cancel, on removal or on the status screen.
