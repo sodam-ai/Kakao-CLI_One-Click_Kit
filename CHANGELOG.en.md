@@ -4,9 +4,9 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.27 (2026-12-20, pre-release to be published after merge)
+## v1.10.27 (2026-12-20, pre-release published)
 
-This follows `v1.10.26` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.27`. The declared automated tests number 1598 (`PathRegistry.Tests.ps1` grew by 1, from 142 to 143). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.26` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.27` = commit `729ac90e93ccb617c6adff25781889474f673e59`). The kit version shown on screen is `카카오톡 키트 1.10.27`. At the tag, the declared automated tests number 1598 (`PathRegistry.Tests.ps1` grew by 1, from 142 to 143). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **The wording of the desktop shortcut note is easier now:** the one line (`path.shortcut.manual`) at the end of the `kakao path add` output after a successful registration now tells you in order to right-click `2_메뉴열기.bat` in the kit folder and then, in the send menu, choose the desktop (create shortcut) item. When the line is shown and when it is not, and the fact that the kit does not make the shortcut for you, are the same.
