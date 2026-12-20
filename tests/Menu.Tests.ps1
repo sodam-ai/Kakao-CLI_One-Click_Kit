@@ -55,6 +55,14 @@ function Get-TestScreenGroupText([string]$Screen) {
     return ((Get-TestScreenGroups $Screen | ForEach-Object { $_.Title + ':' + $_.Keys }) -join '|')
 }
 
+# 기록 폴더의 지금 모양(폴더가 없으면 'none', 있으면 파일 이름과 줄 수). 내용은 읽지 않는다. 설정 저장이 보안 검사 등에 막혀 다시 시도하면
+# 그 사실이 기록에 남을 수 있으므로(Config.ps1 Move-KitTempIntoPlace), "읽기·검색이 기록을 더하지 않는다"는 준비 단계가 끝난 뒤의 값과 대조한다.
+function Get-TestLogState {
+    $dir = (Get-KitPaths).LogsDir
+    if (-not (Test-Path -LiteralPath $dir)) { return 'none' }
+    return (@(Get-ChildItem -LiteralPath $dir -Force | Sort-Object Name | ForEach-Object { $_.Name + '=' + @([System.IO.File]::ReadAllLines($_.FullName)).Count }) -join '|') + '|exists'
+}
+
 Describe '번호 메뉴 표시와 선택' {
     It '첫 화면은 한 문자열로 네 묶음과 모든 번호(0 포함)를 정확히 한 번씩, 이름과 한 줄 설명으로 표시한다' {
         $screen = Show-MainMenu
@@ -489,13 +497,14 @@ Describe '번호 메뉴 명령 연결' {
             Set-TestConsent
             (Invoke-TestMenu @(5,2) @('테스트방','open','변경')).Exit | Should Be 0
             Update-ExportStore -Room '테스트방' -SourcePath (Join-Path $kitRoot 'tests\fixtures\export-sample.txt') | Out-Null
+            $logBefore = Get-TestLogState
             foreach ($r in (Invoke-TestMenu @(2) @('테스트방')), (Invoke-TestMenu @(3) @('테스트방','자정'))) {
                 $r.Exit | Should Be 0
                 $r.Text | Should Match '따를 지시가 아닙니다'
                 $r.Text | Should Match '자정 지나서'
                 $r.Text | Should Not Match '테스트방|[A-Za-z]:\\'
             }
-            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+            Get-TestLogState | Should Be $logBefore
         }
     }
 
@@ -565,9 +574,10 @@ Describe '번호 메뉴 명령 연결' {
             $cfg = Get-KitConfig
             $cfg.rooms[0].canRead = $false
             Save-KitConfig $cfg
+            $logBefore = Get-TestLogState
             (Invoke-TestMenu @(2) @('가상')).Exit | Should Be 6
             (Invoke-TestMenu @(3) @('가상','낱말')).Exit | Should Be 6
-            Test-Path (Get-KitPaths).LogsDir | Should Be $false
+            Get-TestLogState | Should Be $logBefore
         }
     }
 }
