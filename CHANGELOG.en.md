@@ -4,9 +4,20 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
+## v1.10.27 (2026-12-20, pre-release to be published after merge)
+
+This follows `v1.10.26` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.27`. The declared automated tests number 1598 (`PathRegistry.Tests.ps1` grew by 1, from 142 to 143). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **The wording of the desktop shortcut note is easier now:** the one line (`path.shortcut.manual`) at the end of the `kakao path add` output after a successful registration now tells you in order to right-click `2_메뉴열기.bat` in the kit folder and then, in the send menu, choose the desktop (create shortcut) item. When the line is shown and when it is not, and the fact that the kit does not make the shortcut for you, are the same.
+- **1 test was added:** it checks that the note appears as the one fixed sentence, exactly once, on a successful output, and not when you cancel.
+- **Inconvenience for you:** if you want a shortcut, you have to make it yourself as the line says. If `보내기` does not show directly in the right-click menu, you may have to click `추가 옵션 표시` first (this is how Windows 11 usually looks; it was not checked on this PC's real Korean screen).
+- **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the `retry` values and the send lock are the same, and there is no new command, confirmation word or JSON value.
+- **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH or the real Korean right-click menu.
+
 ## v1.10.26 (2026-12-20, pre-release published)
 
-This follows `v1.10.25` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.26` = commit `a8a5ef2f65cd6896286ef848fe23edf17a7145ea`). The kit version shown on screen is `카카오톡 키트 1.10.26`. At the tag, the declared automated tests numbered 1590 (`PathRegistry.Tests.ps1` 140, `Bootstrap.Tests.ps1` 62). After that, a follow-up that changed only tests brings the declared automated tests to 1597 now (`PathRegistry.Tests.ps1` 142, `Cli.Tests.ps1` 34). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.25` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.26` = commit `a8a5ef2f65cd6896286ef848fe23edf17a7145ea`). The kit version shown on screen is `카카오톡 키트 1.10.26`. At the tag, the declared automated tests numbered 1590 (`PathRegistry.Tests.ps1` 140, `Bootstrap.Tests.ps1` 62). After that, a follow-up that changed only tests brought the declared automated tests to 1597 (`PathRegistry.Tests.ps1` 142, `Cli.Tests.ps1` 34). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **A note on how to make a desktop shortcut yourself was added to the success screen of a registration:** it shows one line (`path.shortcut.manual`) when a first registration succeeds, when a registration from another folder is carried over, and when a carry-over is finished. `1_처음한번_등록.bat` just shows that output and has no note line of its own. The kit does not touch the desktop or the Start menu and does not make a shortcut for you. The line is not shown when the kit is already registered, when you cancel, on removal or on the status screen.

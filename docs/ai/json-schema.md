@@ -49,7 +49,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.10.26","updateCheck":"manual"}
+{"kitVersion":"1.10.27","updateCheck":"manual"}
 ```
 
 ### status
@@ -73,7 +73,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.10.26","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.10.27","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -198,7 +198,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 `kakao help --brief [--json]` 는 같은 목록을 짧게 줄여 항상 JSON 한 줄로 냅니다(약 5 KB). 주제 없이 한 번만 쓰고, 어기면 종료 코드 1입니다. `data` 에는 `kitVersion`, `brief`(항상 `true`), `commands` 만 있고, `commands` 의 각 칸은 `path`·`name`·`aliases`·`summary`·`subcommands`(하위 명령마다 `path`·`name`·`aliases`·`summary`)입니다. 위 표의 전체 출력과 `help <명령> --json` 의 모양은 그대로입니다.
 
 ```json
-{"kitVersion":"1.10.26","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.10.27","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall
