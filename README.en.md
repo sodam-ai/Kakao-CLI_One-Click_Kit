@@ -159,7 +159,7 @@ flowchart TD
     S8 --> S9{"Was it confirmed as sent?"}
     S9 -- "Yes" --> S10["Confirmed: the unresolved mark is cleared"]
     S9 -- "No" --> U1["Result unknown: do not send again, check the room yourself"]
-    U1 --> U2["A person clears the mark with send resolve --human"]
+    U1 --> U2["A person clears the mark with kakao send resolve --room room name --human"]
 ```
 
 | Gate | Explanation |
@@ -171,7 +171,7 @@ flowchart TD
 | S5-S6 | `--dry-run` ends after the checks. To really send you need `--yes`, and an AI also needs `--attempt-id` (an attempt number). `--yes` alone is not enough |
 | S7 | After the duplicate-text and interval checks the room is opened. If unfinished text is in the input box, it stops. When a person sends, the person confirms by eye that the input box is empty |
 | S8-S9 | There is a 25-second limit and a clipboard restore. **After Enter**, it may not be possible to confirm that it was sent |
-| U1-U2 | If the result is unknown, the text may have been sent or may still be in the input box. Do not send again before you check. A person must look at the room and clear the unresolved mark with `send resolve --human`. An AI cannot send to a room that still has an unresolved mark |
+| U1-U2 | If the result is unknown, the text may have been sent or may still be in the input box. Do not send again before you check. A person must look at the room and clear the unresolved mark with `kakao send resolve --room "<room name>" --human`. An AI cannot send to a room that still has an unresolved mark |
 
 **Caution:** Even when it stops before the paste, key input to open the room may already have happened. Sending to the real KakaoTalk with this command has never been checked ([Chapter 2](docs/guide/en/02-status.md#status)).
 
@@ -209,10 +209,12 @@ flowchart LR
         E2["kakao.ps1 router in src"]
         E6["Commands without consent: version, help, status, consent, login, update, rooms list, path status, home check"]
         E3["Reading: read, search (consent needed)"]
-        E7["Changing settings: rooms add, remove, set, path add, remove (consent needed)"]
+        E7["Changing room settings: rooms add, remove, set (consent needed)"]
+        E8["Changing registration: path add, remove (consent needed)"]
         E4["Operating KakaoTalk: open, export (consent needed)"]
         E5["send (consent needed)"]
     end
+    REG["Windows user registry (HKCU)"]
     DATA["Data folder (default %LOCALAPPDATA%\KakaoKit, can be changed with KAKAO_KIT_HOME)"]
     KT["KakaoTalk PC app"]
     P1 --> E1
@@ -221,10 +223,12 @@ flowchart LR
     E2 --> E6
     E2 --> E3
     E2 --> E7
+    E2 --> E8
     E2 --> E4
     E2 --> E5
     E3 --> DATA
     E7 --> DATA
+    E8 --> REG
     E4 --> KT
     E4 --> DATA
     E5 --> KT
@@ -236,9 +240,10 @@ flowchart LR
 | E2 | It sorts every command by a fixed list of whether consent is needed. A new command defaults to "consent needed" |
 | E6 | Commands that work without consent (mostly lookups and guides) |
 | E3 | They read or search the saved chats |
-| E7 | They change settings such as allowed rooms and registration. A person does it with `--human` |
+| E7 | They change room settings such as allowed rooms. The settings file is in the data folder. A person does it with `--human` |
+| E8 | Registering (`path add`) and unregistering (`path remove`) the `kakao` name. They write to the Windows user registry (HKCU), not to the data folder. A person does it with `--human` |
 | E4-E5 | They operate the KakaoTalk window with keyboard input. `export` puts the saved chat in the data folder. `send` leaves the unresolved mark and the log in the data folder |
-| DATA | The folder with the settings, log and saved chats. Its place can be changed with `KAKAO_KIT_HOME` |
+| DATA | The folder with the settings, log and saved chats. The default place is `%LOCALAPPDATA%\KakaoKit`, and if `KAKAO_KIT_HOME` is set, that folder is used |
 
 ### Diagram 6. Where the data goes
 
@@ -261,6 +266,7 @@ sequenceDiagram
     K-->>U: Print the result on screen
 ```
 
+- **The path in the diagram:** (1) the user sets things by command and they are saved in the data folder → (2) the kit opens the room in KakaoTalk by key input and exports the chat → (3) the exported chat is kept in the data folder on your own computer (the log has no chat text), and the result is printed on the screen. The kit has no path that sends data over the internet.
 - The user does not edit a file but sets things with commands (`consent --human`, `rooms add --human` and so on).
 - The communication between the KakaoTalk app and Kakao's servers is done by KakaoTalk itself, not by the kit.
 - If an AI tool reads the chat printed on screen, the content may go to that AI service. This risk is in [Chapter 12](docs/guide/en/12-security.md).
