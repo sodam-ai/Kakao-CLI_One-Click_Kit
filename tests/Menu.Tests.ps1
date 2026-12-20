@@ -55,7 +55,7 @@ function Get-TestScreenGroupText([string]$Screen) {
     return ((Get-TestScreenGroups $Screen | ForEach-Object { $_.Title + ':' + $_.Keys }) -join '|')
 }
 
-# 기록 폴더의 지금 모양(폴더가 없으면 'none', 있으면 파일 이름과 줄 수). 내용은 읽지 않는다. 설정 저장이 보안 검사 등에 막혀 다시 시도하면
+# 기록 폴더의 지금 모양(폴더가 없으면 'none', 있으면 파일 이름과 줄 수). 내용은 출력하거나 비교하지 않고 줄 수만 센다. 설정 저장이 보안 검사 등에 막혀 다시 시도하면
 # 그 사실이 기록에 남을 수 있으므로(Config.ps1 Move-KitTempIntoPlace), "읽기·검색이 기록을 더하지 않는다"는 준비 단계가 끝난 뒤의 값과 대조한다.
 function Get-TestLogState {
     $dir = (Get-KitPaths).LogsDir
