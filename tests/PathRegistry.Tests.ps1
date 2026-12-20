@@ -152,6 +152,9 @@ function Invoke-TestPathCommand([string[]]$Argv, [hashtable]$Settings, [string[]
     return @{ Exit = $codes[0]; Text = (($result | Where-Object { $_ -isnot [int] }) -join "`n"); Prompts = $script:prompts }
 }
 
+# 등장 횟수를 센다(안내가 화면에 정확히 몇 번 나오는지 확인할 때).
+function Get-ManualGuideCount([string]$Text) { return ([regex]::Matches($Text, [regex]::Escape((Get-Msg -Key 'path.shortcut.manual')))).Count }
+
 Describe '전역 등록(PATH): 실제 위치와 안전 규칙' {
     It '실제 레지스트리 위치(HKCU Environment, HKCU Software KakaoKit)는 Get-KitPathRegistryDefaults 한 곳에만 적혀 있다' {
         $hits = @()
@@ -1817,6 +1820,7 @@ Describe '전역 등록(PATH): 이어 주기가 중간에 멈춘 표식' {
             Invoke-WithRegistryFaults @('After:Path') { $script:fr = Invoke-TestPathCommand @('add', '--human') $s } { $script:writeCount++ }
             $script:fr.Exit | Should Be 0
             $script:fr.Prompts | Should Be 0
+            (Get-ManualGuideCount $script:fr.Text) | Should Be 1
             $script:writeCount | Should Be 0
             (Get-FakePath $s).Value | Should BeExactly $after
             (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
@@ -2330,14 +2334,6 @@ Describe '전역 등록(PATH): 변경 예정 값을 지울 때 단계 표식을 
 }
 
 # 바탕화면 바로가기는 키트가 만들지 않는다. 등록이 성공했을 때만 직접 만드는 방법을 한 단락 알려 준다(경로·사용자 이름 없음).
-function Get-ShortcutPlaceState {
-    $names = @()
-    foreach ($folder in @([Environment]::GetFolderPath('DesktopDirectory'), [Environment]::GetFolderPath('Programs'))) {
-        $names += $(if ([string]::IsNullOrEmpty($folder)) { 'none' } else { [string](Test-Path -LiteralPath (Join-Path $folder '카카오톡 키트.lnk')) })
-    }
-    return ($names -join ',')
-}
-
 Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한다' {
     It '새로 등록이 성공하면 등록 완료 문구 뒤에 고정 수동 안내가 보이고 안내에 경로·사용자 이름이 없다' {
         Use-FakePathRegistry {
@@ -2346,6 +2342,7 @@ Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한
             $r.Exit | Should Be 0
             $r.Prompts | Should Be 1
             $r.Text.EndsWith((Get-Msg -Key 'path.shortcut.manual')) | Should Be $true
+            (Get-ManualGuideCount $r.Text) | Should Be 1
             $manual = Get-Msg -Key 'path.shortcut.manual'
             $manual | Should Match '2_메뉴열기\.bat'
             $manual.Contains($s.Folder) | Should Be $false
@@ -2362,6 +2359,7 @@ Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한
             $r.Exit | Should Be 0
             $r.Prompts | Should Be 1
             $r.Text.EndsWith((Get-Msg -Key 'path.shortcut.manual')) | Should Be $true
+            (Get-ManualGuideCount $r.Text) | Should Be 1
         }
     }
 
@@ -2402,24 +2400,25 @@ Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한
             $r.Text.Contains($manual) | Should Be $false
             $r = Invoke-TestPathCommand @('status') $s
             $r.Text.Contains($manual) | Should Be $false
-            $r = $null
-            try { $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -Console $false } catch { $r = @{ Exit = 3; Text = '' } }
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -Console $false
+            $r.Exit | Should Be 7
+            $r.Prompts | Should Be 0
+            $r.Text.Contains((Get-Msg -Key 'error.humanNeedsConsole')) | Should Be $true
             $r.Text.Contains($manual) | Should Be $false
         }
     }
 
-    It '등록·해제를 거쳐도 바탕화면·시작 메뉴의 키트 바로가기 이름은 생기거나 사라지지 않고 시험 폴더에는 파일이 하나도 늘지 않는다' {
+    It '등록·해제를 거쳐도 시험 폴더(임시)에는 파일이 하나도 늘지 않고 등록·해제 결과만 바뀐다 (진짜 바탕화면·시작 메뉴는 조회하지 않는다)' {
         Use-FakePathRegistry {
             param($s)
-            $before = Get-ShortcutPlaceState
-            $files = @(Get-ChildItem -LiteralPath $s.Folder -Force).Count
+            $files = @(Get-ChildItem -LiteralPath $s.Folder -Force | ForEach-Object Name) -join '|'
             [void](Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록'))
-            Get-ShortcutPlaceState | Should Be $before
-            @(Get-ChildItem -LiteralPath $s.Folder -Force).Count | Should Be $files
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            (@(Get-ChildItem -LiteralPath $s.Folder -Force | ForEach-Object Name) -join '|') | Should Be $files
             [void](Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제'))
-            Get-ShortcutPlaceState | Should Be $before
-            @(Get-ChildItem -LiteralPath $s.Folder -Force).Count | Should Be $files
+            (@(Get-ChildItem -LiteralPath $s.Folder -Force | ForEach-Object Name) -join '|') | Should Be $files
             (Get-FakeRecord $s 'PathEntry').Exists | Should Be $false
+            $s.Folder.StartsWith([System.IO.Path]::GetTempPath().TrimEnd('\')) | Should Be $true
         }
     }
 

@@ -42,7 +42,6 @@ popd
 if not "%kitExit%"=="0" goto :addIncomplete
 echo.
 echo   확인 끝: 위 안내가 등록 결과입니다. 다음 할 일: 이 키트 폴더의 2_메뉴열기.bat 을 여세요.
-echo   바탕화면에 바로가기가 필요하면 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.
 goto :done
 
 :addIncomplete
