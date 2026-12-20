@@ -705,13 +705,16 @@ Describe 'CLI 시험 도우미: 보내기 잠금 충돌 재시도' {
 Describe 'CLI 화면 글귀: kakao <명령> 은 모두 지금 부르는 이름으로 바뀌어 나간다' {
     $words = 'version|status|rooms|open|export|read|search|send|consent|menu|uninstall|path|home|login|update|help|--version|--help'
     $bare = '(?<![\w.\\-])kakao (?=(?:' + $words + ')(?![\w-])|<명령>|\{0\})'
+    # 진입점 kakao.cmd 를 실제로 부른다. 자식 PATH 에서는 제품과 같은 판정(Test-KitFolderOnPath)으로 키트 폴더 항목을 모두 빼서 호출 이름이 .\kakao.cmd 가 되게 한다.
+    # 시간이 넘으면 이 시험이 시작한 그 자식(과 그 아래 프로세스)만 끝내고 끝났는지 확인한 뒤 실패로 알린다.
     function Invoke-CliText([string]$Words) {
+        $parts = @($env:PATH -split ';' | Where-Object { $_ -and -not (Test-KitFolderOnPath -PathValue $_ -KitRoot $kitRoot) })
         $psi = New-Object Diagnostics.ProcessStartInfo
-        $psi.FileName = 'powershell.exe'
-        $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $kitRoot 'src\kakao.ps1') + '" ' + $Words
+        $psi.FileName = $env:ComSpec
+        $psi.Arguments = '/d /c ""' + (Join-Path $kitRoot 'kakao.cmd') + '" ' + $Words + '"'
+        $psi.WorkingDirectory = $kitRoot
         $psi.UseShellExecute = $false
-        # 시험 프로세스 PATH 에는 키트 폴더가 들어 있다(_Load.ps1). 이 자식에게서만 빼서 호출 이름이 .\kakao.cmd 가 되게 한다.
-        $psi.EnvironmentVariables['PATH'] = (@($env:PATH -split ';' | Where-Object { $_.Trim().Trim('"').TrimEnd('\') -ne $kitRoot.TrimEnd('\') }) -join ';')
+        $psi.EnvironmentVariables['PATH'] = ($parts -join ';')
         $psi.CreateNoWindow = $true
         $psi.RedirectStandardInput = $psi.RedirectStandardOutput = $psi.RedirectStandardError = $true
         $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
@@ -720,41 +723,76 @@ Describe 'CLI 화면 글귀: kakao <명령> 은 모두 지금 부르는 이름�
             $proc.StandardInput.Close()
             $out = $proc.StandardOutput.ReadToEndAsync()
             $err = $proc.StandardError.ReadToEndAsync()
-            if (-not $proc.WaitForExit(30000)) { throw 'kakao timed out' }
-            return @{ Words = $Words; Exit = $proc.ExitCode; Text = ($out.Result + "`n" + $err.Result) }
+            if (-not $proc.WaitForExit(30000)) {
+                & taskkill.exe /T /F /PID $proc.Id 2>&1 | Out-Null
+                $ended = $proc.WaitForExit(10000)
+                throw ('kakao 가 30초 안에 끝나지 않아 시험이 시작한 자식을 끝냈다(끝남 확인: ' + $ended + ')')
+            }
+            $proc.WaitForExit()
+            return @{ Words = $Words; Exit = $proc.ExitCode; Out = $out.Result.Trim(); Err = $err.Result }
         }
         finally { $proc.Dispose() }
     }
     # 안 바꾸고 그대로 두는 화면 글은 두 개뿐이다(첫 줄 사용법 제목과 등록 완료 문구, 본문이 이미 두 이름을 같이 적는다). 더 늘면 이 시험이 알려 준다.
     It 'Get-Msg 가 바꾸지 않고 두는 키는 help.title 과 path.add.done 두 개뿐이다' {
         $src = [IO.File]::ReadAllText((Join-Path $kitLibDir 'Messages.ko.ps1'), [Text.Encoding]::UTF8)
-        $m = [regex]::Match($src, "\$Key -cnotin ([^\r\n]+?) -and \(Test-Path -Path Function:\\Convert-KitCallText\)")
+        $m = [regex]::Match($src, '\$Key -cnotin ([^\r\n]+?) -and \(Test-Path -Path Function:\\Convert-KitCallText\)')
         $m.Success | Should Be $true
         (($m.Groups[1].Value -split ',' | ForEach-Object { $_.Trim().Trim("'") }) -join '|') | Should BeExactly 'help.title|path.add.done'
     }
-    It '동의 전과 동의 후, 사람 글과 --json 모두 바뀌지 않은 kakao <명령> 이 한 줄도 없다' {
-        $before = @('rooms list', 'rooms list --json', 'read nosuchroom', 'read nosuchroom --json', 'open nosuchroom', 'export nosuchroom', 'search aaa', 'send --room nosuchroom --dry-run', 'uninstall', 'path status --json', 'consent bogus')
-        $after = @('help rooms', 'help send', 'help path --json', 'rooms --json', 'rooms bogus', 'rooms add x --type normal', 'rooms set x aiRead on', 'open', 'open --json', 'read', 'search', 'search --limit 0 aaa', 'export', 'send', 'send resolve --room nosuchroom', 'consent bogus', 'menu bogus', 'uninstall bogus', 'path add', 'path remove', 'path bogus', 'home bogus', 'login bogus', 'update bogus', 'zzz', 'zzz --json', 'status', 'status --json')
-        $acc = @{ Converted = 0; Total = 0; Bad = @() }   # Use-TempHome 안(자식 범위)에서도 세어지게 해시에 둔다
+    # 사례마다: 종료 코드, 출력 모양(사람 글은 비어 있지 않은 화면 글, --json 은 한 줄 봉투)을 확인하고, 바뀌지 않은 kakao <명령> 이 없음을 본다.
+    # Next 가 참이면 그 화면(JSON 은 next 칸)에 바뀐 이름(.\kakao.cmd )이 실제로 나와야 한다.
+    # 실제 설치 정보(레지스트리)·카카오톡 프로세스를 읽는 status 는 여기서 돌리지 않는다(안내 글귀는 ErrorUx.Tests 와 위 전수 검사가 본다).
+    function Assert-CliTextCase($Case) {
+        $r = Invoke-CliText $Case.W
+        $label = $Case.W + ' (종료 ' + $r.Exit + ')'
+        if ($r.Exit -ne $Case.E) { return $label + ': 종료 코드가 ' + $Case.E + ' 이어야 한다' }
+        if ($r.Err -match $bare) { return $label + ': 오류 출력에 바뀌지 않은 kakao <명령>' }
+        if ($Case.Json) {
+            if ($r.Out.Contains("`n") -or $r.Err.Trim().Length -gt 0) { return $label + ': 한 줄 봉투가 아니다' }
+            try { $o = $r.Out | ConvertFrom-Json } catch { return $label + ': JSON 이 아니다' }
+            if ([int]$o.exitCode -ne $Case.E) { return $label + ': 봉투 exitCode 불일치' }
+            if ([bool]$o.ok -ne ($Case.E -eq 0)) { return $label + ': 봉투 ok 불일치' }
+            $texts = @([string]$o.next, [string]$o.error)
+            foreach ($t in $texts) { if ($t -match $bare) { return $label + ': JSON 칸에 바뀌지 않은 kakao <명령>' } }
+            if ($Case.Next -and -not ([string]$o.next).Contains('.\kakao.cmd ')) { return $label + ': next 칸에 .\kakao.cmd 가 없다' }
+        }
+        else {
+            if ($r.Out.Length -eq 0 -and $r.Err.Trim().Length -eq 0) { return $label + ': 화면 글이 비어 있다' }
+            if ($r.Out -match $bare) { return $label + ': 화면에 바뀌지 않은 kakao <명령>' }
+            if ($Case.Next -and -not (($r.Out + "`n" + $r.Err).Contains('.\kakao.cmd '))) { return $label + ': 화면에 .\kakao.cmd 가 없다' }
+        }
+        return $null
+    }
+    It '동의 전과 동의 후, 사람 글과 --json 모두 종료 코드·출력 모양이 맞고 바뀌지 않은 kakao <명령> 이 없다' {
+        $before = @(
+            @{ W = 'rooms list'; E = 0 }, @{ W = 'rooms list --json'; E = 0; Json = $true }
+            @{ W = 'read nosuchroom'; E = 5; Next = $true }, @{ W = 'read nosuchroom --json'; E = 5; Json = $true; Next = $true }
+            @{ W = 'open nosuchroom'; E = 1 }, @{ W = 'export nosuchroom'; E = 5; Next = $true }
+            @{ W = 'search aaa'; E = 5 }, @{ W = 'send --room nosuchroom --dry-run'; E = 1 }
+            @{ W = 'uninstall'; E = 0 }, @{ W = 'consent bogus'; E = 1 }
+        )
+        $after = @(
+            @{ W = 'help rooms'; E = 0 }, @{ W = 'help send'; E = 0 }, @{ W = 'help path --json'; E = 0; Json = $true }
+            @{ W = 'rooms --json'; E = 1; Json = $true; Next = $true }, @{ W = 'rooms bogus'; E = 1; Next = $true }
+            @{ W = 'rooms add x --type normal'; E = 7 }, @{ W = 'rooms set x aiRead on'; E = 7 }
+            @{ W = 'open'; E = 1; Next = $true }, @{ W = 'open --json'; E = 1; Json = $true; Next = $true }
+            @{ W = 'read'; E = 1; Next = $true }, @{ W = 'search'; E = 1; Next = $true }, @{ W = 'search --limit 0 aaa'; E = 1 }
+            @{ W = 'export'; E = 1; Next = $true }, @{ W = 'send'; E = 1; Next = $true }
+            @{ W = 'send resolve --room nosuchroom'; E = 7 }, @{ W = 'consent bogus'; E = 1; Next = $true }
+            @{ W = 'menu bogus'; E = 1 }, @{ W = 'uninstall bogus'; E = 1 }, @{ W = 'path add'; E = 7 }, @{ W = 'path remove'; E = 7 }
+            @{ W = 'path bogus'; E = 1 }, @{ W = 'home bogus'; E = 1 }, @{ W = 'login bogus'; E = 1 }, @{ W = 'update bogus'; E = 1 }
+            @{ W = 'zzz'; E = 1; Next = $true }, @{ W = 'zzz --json'; E = 1; Json = $true; Next = $true }
+        )
+        $acc = @{ Bad = @(); Total = 0 }   # Use-TempHome 안(자식 범위)에서도 모이게 해시에 둔다
         Use-TempHome {
-            foreach ($w in $before) {
-                if ($w -like 'path status*') { continue }   # 실제 레지스트리를 읽는 호출은 쓰지 않는다
-                $r = Invoke-CliText $w; $acc.Total++
-                if ($r.Text -match $bare) { $acc.Bad += $r.Words }
-                if ($r.Text.Contains('.\kakao.cmd ')) { $acc.Converted++ }
-            }
+            foreach ($c in $before) { $acc.Total++; $m = Assert-CliTextCase $c; if ($m) { $acc.Bad += $m } }
         }
         Use-TempHome {
             Set-TestConsent
-            foreach ($w in $after) {
-                $r = Invoke-CliText $w; $acc.Total++
-                if ($r.Text -match $bare) { $acc.Bad += $r.Words }
-                if ($r.Text.Contains('.\kakao.cmd ')) { $acc.Converted++ }
-            }
+            foreach ($c in $after) { $acc.Total++; $m = Assert-CliTextCase $c; if ($m) { $acc.Bad += $m } }
         }
         ($acc.Bad -join ' / ') | Should BeNullOrEmpty
-        # 빈 통과를 막는다: 호출이 여러 개 돌았고, 바꾼 이름(.\kakao.cmd)이 실제로 여러 화면에 나왔다.
-        $acc.Total | Should BeGreaterThan 30
-        $acc.Converted | Should BeGreaterThan 15
+        $acc.Total | Should Be ($before.Count + $after.Count)
     }
 }
