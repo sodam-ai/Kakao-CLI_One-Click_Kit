@@ -2351,6 +2351,27 @@ Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한
         }
     }
 
+    It '수동 안내는 정해 둔 한 문장 그대로 성공 출력에 정확히 한 줄만 나오고 성공이 아닐 때는 나오지 않는다' {
+        # 기대 문장은 Get-Msg 가 아니라 여기에 따로 적는다(문구가 바뀌면 의도한 변경인지 눈에 띄게).
+        $expected = '바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 누른 뒤, 보내기 메뉴에서 ''바탕 화면(바로 가기 만들기)''를 고르세요. 키트가 대신 만들지는 않습니다.'
+        Use-FakePathRegistry {
+            param($s)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $lines = @($r.Text -split "`r?`n")
+            @($lines | Where-Object { $_ -ceq $expected }).Count | Should Be 1
+            $lines[-1] | Should BeExactly $expected
+            $r.Text.Contains($expected) | Should Be $true
+        }
+        # 성공이 아닌 경우(취소)는 새 가짜 설정에서 따로 본다. 이미 등록된 뒤에는 취소 경로가 되지 않는다.
+        Use-FakePathRegistry {
+            param($s)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('y')
+            $r.Exit | Should Be 1
+            @($r.Text -split "`r?`n" | Where-Object { $_ -ceq $expected }).Count | Should Be 0
+        }
+    }
+
     It '다른 폴더 등록을 이어 주는 데 성공해도 같은 안내가 보이고 입력 횟수는 1 이다' {
         Use-FakePathRegistry {
             param($s)
