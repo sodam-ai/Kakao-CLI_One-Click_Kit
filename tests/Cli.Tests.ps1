@@ -62,6 +62,29 @@ function Assert-CliStopped($Result) {
 function Get-CliLines($Result) { return (@($Result.Out -split "`r?`n") -join '|') }
 function Get-CliStopLines([string]$Call = 'kakao', [string]$Notice = '예상하지 못한 오류로 멈췄습니다.') { return ($Notice + '|다음: ' + $Call + ' status') }
 
+# 자식 프로세스로 부르는 send 는 작업 전체를 감싸는 실행 잠금(Local\KakaoKit.InputLock, 같은 로그인 세션에서 공유)을 권한 판정보다 먼저 잡는다.
+# 같은 PC 에서 다른 키트 시험이 동시에 돌면 그 잠금이 겹쳐 종료 2(guard.locked)로 끝나 시험이 엉뚱하게 실패한다.
+# 그래서 "종료 2 이고 출력에 잠금 문구가 있을 때"만 잠깐 기다렸다 다시 부른다(최대 5번). 다른 종료 코드·다른 문구는 다시 부르지 않아 단언은 그대로 엄격하다.
+# 다시 부른 횟수는 결과의 LockRetries 와 시험 출력(경고 한 줄)에 남겨, 잠금 충돌이 조용히 가려지지 않게 한다. 잠금 동작 자체를 보는 시험은 이 도우미를 쓰지 않는다.
+$script:CliLockRetryTotal = 0
+function Test-CliLockBusy($Result) {
+    return ([int]$Result.Exit -eq 2 -and ([string]$Result.Out).Contains((Get-Msg -Key 'guard.locked')))
+}
+function Invoke-CliSendWithLockRetry([scriptblock]$Call, [int]$MaxRetries = 5, [int]$DelayMs = 600, [scriptblock]$Sleep = { param($ms) Start-Sleep -Milliseconds $ms }) {
+    $retries = 0
+    while ($true) {
+        $r = @(& $Call)[-1]   # 호출이 앞에 다른 출력을 흘려도 마지막 결과(해시)만 쓴다
+        if (-not (Test-CliLockBusy $r) -or $retries -ge $MaxRetries) {
+            $r.LockRetries = $retries
+            return $r
+        }
+        $retries++
+        $script:CliLockRetryTotal++
+        Write-Warning ('실행 잠금이 다른 키트 작업과 겹쳐 send 를 다시 부릅니다 ({0}/{1}, 이 시험 파일 합계 {2})' -f $retries, $MaxRetries, $script:CliLockRetryTotal)
+        & $Sleep $DelayMs
+    }
+}
+
 Describe 'CLI 표준입력과 보내기 가드' {
     # 별도 프로세스에 합성 바이트만 보낸다. 승인 뒤에도 미리보기 요청만 보내며, 허용 목록에 없는 방은 가드가 입력 전에 멈춘다.
     function Invoke-StdinCli([byte[]]$Bytes, [switch]$KeepOpen, [switch]$Direct) {
@@ -118,7 +141,9 @@ Describe 'CLI 표준입력과 보내기 가드' {
         Use-TempHome {
             Set-TestConsent
             foreach ($direct in $false,$true) {
-                $r = Invoke-StdinCli ([Text.Encoding]::UTF8.GetBytes("K36_body 한글 😀`n")) -Direct:$direct
+                # 종료 4/6 가드 경로를 기대하는 이 호출만, 다른 시험과 실행 잠금이 겹친 경우(종료 2 + 잠금 문구)에 한해 다시 부른다.
+                $bytes = [Text.Encoding]::UTF8.GetBytes("K36_body 한글 😀`n")
+                $r = Invoke-CliSendWithLockRetry { Invoke-StdinCli $bytes -Direct:$direct }
                 (@(4, 6) -contains $r.Exit) | Should Be $true
                 $r.Out | Should Not Match '아직 열리지 않았습니다'
                 [IO.File]::ReadAllText($r.Log) | Should Match 'send .+stopped exit=(4|6)'
@@ -594,13 +619,13 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
                 $env:PATH = if ($callCase.OnPath) { (@($rootNorm) + $others) -join ';' } else { $others -join ';' }
                 $call = [regex]::Escape($callCase.Call)
                 $sentence = '사람만 직접 입력합니다: ' + $call + ' rooms add <방> --type <open\|self\|normal> --human, 그 뒤 ' + $call + ' rooms set <방> <권한> <on\|off> --human'
-                $outPlain = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_01 --dry-run 2>&1
-                $LASTEXITCODE | Should Be 6
-                ($outPlain -join "`n") | Should Match $sentence
+                $outPlain = Invoke-CliSendWithLockRetry { $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_01 --dry-run 2>&1; @{ Exit = $LASTEXITCODE; Out = ($o -join "`n") } }
+                $outPlain.Exit | Should Be 6
+                $outPlain.Out | Should Match $sentence
 
-                $outJson = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_02 --dry-run --json 2>&1
-                $LASTEXITCODE | Should Be 6
-                $doc = (($outJson -join "`n").Trim() | ConvertFrom-Json)
+                $outJson = Invoke-CliSendWithLockRetry { $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_02 --dry-run --json 2>&1; @{ Exit = $LASTEXITCODE; Out = ($o -join "`n") } }
+                $outJson.Exit | Should Be 6
+                $doc = ($outJson.Out.Trim() | ConvertFrom-Json)
                 $doc.ok | Should Be $false
                 $doc.exitCode | Should Be 6
                 $doc.code | Should BeExactly 'permission.denied'
@@ -621,5 +646,56 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
             if ($null -eq $oldHome) { Remove-Item Env:KAKAO_KIT_HOME -ErrorAction SilentlyContinue } else { $env:KAKAO_KIT_HOME = $oldHome }
             Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
         }
+    }
+}
+
+# 위 도우미 자체의 시험: 가짜 호출과 가짜 기다림만 쓰므로 실제 잠금·자식 프로세스·시간이 필요 없다.
+Describe 'CLI 시험 도우미: 보내기 잠금 충돌 재시도' {
+    $locked = Get-Msg -Key 'guard.locked'
+    $noWait = { param($ms) }
+
+    It '종료 6 은 다시 부르지 않고 그대로 돌려준다' {
+        $script:calls = 0
+        $r = Invoke-CliSendWithLockRetry { $script:calls++; @{ Exit = 6; Out = '거절' } } -Sleep $noWait
+        $r.Exit | Should Be 6
+        $r.LockRetries | Should Be 0
+        $script:calls | Should Be 1
+    }
+
+    It '종료 2 와 잠금 문구가 두 번 나온 뒤 6 이 나오면 두 번만 다시 부르고 횟수를 남긴다' {
+        $script:calls = 0
+        $before = $script:CliLockRetryTotal
+        $r = Invoke-CliSendWithLockRetry { $script:calls++; if ($script:calls -le 2) { @{ Exit = 2; Out = $locked } } else { @{ Exit = 6; Out = '거절' } } } -Sleep $noWait 3>$null
+        $r.Exit | Should Be 6
+        $r.LockRetries | Should Be 2
+        $script:calls | Should Be 3
+        ($script:CliLockRetryTotal - $before) | Should Be 2
+    }
+
+    It '잠금이 끝내 안 풀리면 다시 부르기는 5번에서 멈추고 종료 2 를 그대로 돌려줘 시험이 실패하게 둔다' {
+        $script:calls = 0
+        $r = Invoke-CliSendWithLockRetry { $script:calls++; @{ Exit = 2; Out = $locked } } -Sleep $noWait 3>$null
+        $r.Exit | Should Be 2
+        $r.LockRetries | Should Be 5
+        $script:calls | Should Be 6
+    }
+
+    It '종료 2 라도 잠금 문구가 아니면, 다른 종료 코드는 문구가 있어도 다시 부르지 않는다' {
+        foreach ($case in @{ Exit = 2; Out = '다른 이유로 종료 2' }, @{ Exit = 3; Out = $locked }, @{ Exit = 4; Out = $locked }, @{ Exit = 7; Out = $locked }, @{ Exit = 0; Out = $locked }) {
+            $script:calls = 0
+            $c = $case
+            $r = Invoke-CliSendWithLockRetry { $script:calls++; $c.Clone() } -Sleep $noWait
+            $r.Exit | Should Be $case.Exit
+            $r.LockRetries | Should Be 0
+            $script:calls | Should Be 1
+        }
+    }
+
+    It '기다림 간격과 횟수를 정한 값 그대로 쓴다(5번, 번마다 같은 간격)' {
+        $script:waits = @()
+        $r = Invoke-CliSendWithLockRetry { @{ Exit = 2; Out = $locked } } -Sleep { param($ms) $script:waits += $ms } 3>$null
+        $script:waits.Count | Should Be 5
+        (@($script:waits | Select-Object -Unique)).Count | Should Be 1
+        ([int]$script:waits[0] -ge 100 -and [int]$script:waits[0] -le 1000) | Should Be $true
     }
 }
