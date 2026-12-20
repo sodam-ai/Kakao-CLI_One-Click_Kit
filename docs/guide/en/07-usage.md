@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.25` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.25","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.10.26` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.10.26","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.10.25
+카카오톡 키트 1.10.26
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.10.25: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.10.26: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -413,6 +413,7 @@ Until now you had to call `.\kakao.cmd` from inside the kit folder. With global 
 ```text
 이 키트 폴더를 내 계정의 PATH 에 한 줄 더합니다. 다른 항목은 바꾸지 않고 원래 값은 따로 보관합니다. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 등록하려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
 등록했습니다. 이미 열려 있는 명령 창에는 적용되지 않으니 새 명령 창을 열어 kakao version 을 입력해 확인하세요.
+바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.
 전역 등록: 등록되어 있습니다. 새로 연 명령 창에서 kakao 만 입력해도 실행됩니다.
 ```
 
@@ -431,6 +432,7 @@ If an update changed the kit folder and PATH still holds the old folder, open th
 이 폴더: <이 폴더 경로>
 바꾸면 옛 폴더의 키트는 PATH 에서 빠져 더는 kakao 로 열리지 않습니다. 옛 폴더가 필요 없으면 직접 지우세요. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바꾸려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록
 이 폴더로 이어졌습니다. PATH 의 키트 줄이 이 폴더로 바뀌었고 키트 기록도 같습니다. 새로 여는 명령 창부터 적용됩니다. 옛 폴더는 키트가 지우지 않으니 필요 없으면 직접 지우세요.
+바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.
 ```
 
 - **The old folder leaves PATH:** once carried over, the old folder's line in PATH becomes this folder, so the kit in the old folder no longer opens as `kakao` through PATH. The kit does not delete the old folder; a person does that by hand.
@@ -441,6 +443,10 @@ If an update changed the kit folder and PATH still holds the old folder, open th
 - **Notes of the two .bat files:** `1_처음한번_등록.bat` shows one more line in its opening note saying it carries a registration to another folder over, and `3_등록취소.bat` shows one more line saying that, if a mark from an interrupted move is there, it clears only the mark and that this is not removing the registration. The commands they call and the number of inputs are the same.
 - **Inconvenience for you, in one line:** after carrying it over, the kit in the old folder no longer opens through PATH, and if it stops halfway a mark may stay so that you have to open it once more in the new folder.
 - **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
+
+**You make the desktop shortcut yourself (since 1.10.26)**
+
+The kit does not touch the desktop or the Start menu and does not make a shortcut for you. Instead, when a registration succeeds (a first registration, carrying a registration over from another folder, and finishing that carrying over), it shows one line at the end of the screen on how to make it yourself (`path.shortcut.manual`; the text is in chapter 15). It is not shown when the kit is already registered, when you cancel, on a failure, on removal or on the status screen. The note is the last line of the `kakao path add` output, right under the `등록했습니다` or `이 폴더로 이어졌습니다` text, and it appears only once. `1_처음한번_등록.bat` just shows that output and has no note line of its own, and the commands it calls and the number of inputs are the same. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says.
 
 **The [1/3] to [3/3] screens of `1_처음한번_등록.bat` (since 1.10.18)**
 

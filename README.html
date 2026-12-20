@@ -49,12 +49,12 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <li><strong>비공식 도구입니다.</strong> 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 <a href="docs/guide/ko/17-legal.html#legal">17장 법률·저작권·라이선스</a>를 읽어 주세요.
 </li></ul>
 </blockquote>
-<p>문서 기준일: 2026-12-20 · 키트 버전 1.10.25(시험판 병합 뒤 게시 예정, <a href="CHANGELOG.md">바뀐 점</a>) · 선언된 자동 시험 1581개(실제 카카오톡에 보낸 확인과 <code>Ctrl+S</code> 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 <a href="docs/guide/ko/18-dev.html#dev">18장</a>) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
+<p>문서 기준일: 2026-12-20 · 키트 버전 1.10.26(시험판 병합 뒤 게시 예정, <a href="CHANGELOG.md">바뀐 점</a>) · 선언된 자동 시험 1590개(실제 카카오톡에 보낸 확인과 <code>Ctrl+S</code> 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 <a href="docs/guide/ko/18-dev.html#dev">18장</a>) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 <a href="#quickstart">5장</a>의 "컴퓨터가 처음이라면" 부터 읽으세요.</p>
 <p><strong>더블클릭 파일은 3개입니다. 지금 하려는 일에 맞는 것 하나만 여세요.</strong></p>
 <div class="table-wrap"><table>
 <thead><tr><th>하려는 일</th><th>여는 파일</th><th>하는 일</th></tr></thead>
 <tbody>
-<tr><td>처음 한 번, 어느 폴더에서나 <code>kakao</code> 만 쳐서 쓰고 싶다</td><td><code>1_처음한번_등록.bat</code></td><td>사용 동의를 받고 <code>kakao</code> 이름을 윈도우에 등록합니다(프로그램을 따로 깔지 않습니다). 이미 등록했다면 할 일이 없습니다. 업데이트로 폴더가 바뀌었다면 새 폴더에서 이 파일을 한 번 열면 옛 등록을 이 폴더로 이어 줍니다.</td></tr>
+<tr><td>처음 한 번, 어느 폴더에서나 <code>kakao</code> 만 쳐서 쓰고 싶다</td><td><code>1_처음한번_등록.bat</code></td><td>사용 동의를 받고 <code>kakao</code> 이름을 윈도우에 등록합니다(프로그램을 따로 깔지 않습니다). 이미 등록했다면 할 일이 없습니다. 업데이트로 폴더가 바뀌었다면 새 폴더에서 이 파일을 한 번 열면 옛 등록을 이 폴더로 이어 줍니다. 등록에 성공하면 바탕화면 바로가기를 직접 만드는 방법을 화면에 한 줄 알려 줍니다(키트가 대신 만들지는 않습니다).</td></tr>
 <tr><td>매일 번호로 골라 쓰고 싶다</td><td><code>2_메뉴열기.bat</code></td><td>번호 메뉴를 엽니다. 등록하지 않아도 됩니다.</td></tr>
 <tr><td>등록을 취소하고 싶다(폴더를 지우기 전)</td><td><code>3_등록취소.bat</code></td><td>등록한 한 줄만 뺍니다. 다른 PATH 항목과 보관한 대화는 건드리지 않습니다. 아직 동의하지 않았다면 동의 질문이 먼저 나오고, 동의하시면 동의 기록이 먼저 저장될 수 있습니다. 등록을 옮기다 멈춘 표식이 남아 있으면 PATH 는 그대로 두고 표식만 지웁니다(등록 해제가 아니니, 풀려면 한 번 더 여세요).</td></tr>
 </tbody></table></div>
@@ -167,7 +167,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <pre><code class="language-text">  카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.25
+카카오톡 키트 1.10.26
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.</code></pre>
@@ -185,7 +185,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li></ol>
 <pre><code class="language-powershell">.\kakao.cmd version</code></pre>
 <p><strong>화면 예시</strong>입니다. 이 줄은 입력하지 마세요. 끝의 숫자는 설치한 키트의 버전입니다.</p>
-<pre><code class="language-text">카카오톡 키트 1.10.25</code></pre>
+<pre><code class="language-text">카카오톡 키트 1.10.26</code></pre>
 <p><strong>자주 막히는 곳</strong>은 화면에서 본 말로 찾으세요.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>화면에서 본 말</th><th>조치</th></tr></thead>

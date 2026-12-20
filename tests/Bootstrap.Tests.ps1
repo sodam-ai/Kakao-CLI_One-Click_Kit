@@ -90,9 +90,9 @@ Describe 'Bootstrap: 한글 문구와 경로' {
         Get-Msg -Key 'version.banner' -FormatArgs @('9.8.7') | Should Be '카카오톡 키트 9.8.7'
     }
 
-    It 'Get-KitVersion is pinned to 1.10.25 here: the only test that writes the number (all other tests derive it)' {
-        Get-KitVersion | Should BeExactly '1.10.25'
-        (Get-KitVersionPattern) | Should BeExactly '1\.10\.25'
+    It 'Get-KitVersion is pinned to 1.10.26 here: the only test that writes the number (all other tests derive it)' {
+        Get-KitVersion | Should BeExactly '1.10.26'
+        (Get-KitVersionPattern) | Should BeExactly '1\.10\.26'
     }
 
     It 'Get-Msg throws for an unknown key' {
@@ -552,6 +552,17 @@ Describe 'Bootstrap: 종료 신호는 부모 환경의 errorlevel 변수에 가�
         ([regex]::Matches($r.Out, 'stub=')).Count | Should Be 2
         $r.Out | Should Not Match '완료되지 않았습니다'
         $r.Out | Should Not Match '(?<!\.\\)kakao (consent|path|status|rooms|menu)\b[^\r\n]*--human'
+    }
+    It '1_처음한번_등록.bat 은 바로가기 수동 안내를 따로 찍지 않는다: 등록 성공 때 kakao 가 찍은 안내는 한 번만 보이고, kakao 가 안내를 찍지 않은(이미 등록 등) 종료 0 에서는 한 번도 안 보인다' {
+        $manualLine = 'MANUAL-GUIDE-MARKER'
+        $ok = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' '' '0' '0' $manualLine
+        $ok.ExitCode | Should Be 0
+        ([regex]::Matches($ok.Out, [regex]::Escape($manualLine))).Count | Should Be 1
+        $ok.Out | Should Not Match '바로 가기 만들기|바로가기가 필요하면'
+        $already = Invoke-WrapperWithStub '1_처음한번_등록.bat' '0' ''
+        $already.ExitCode | Should Be 0
+        ([regex]::Matches($already.Out, [regex]::Escape($manualLine))).Count | Should Be 0
+        $already.Out | Should Not Match '바로 가기 만들기|바로가기가 필요하면'
     }
     It '1_처음한번_등록.bat 은 동의 뒤 등록이 0 이 아니면(취소·실패·path.partial 부분 실패) 종료 코드를 그대로 돌리고, 엔진 안내를 보존한 채 등록 상태를 단정하지 않으며 성공 안내를 찍지 않는다' {
         foreach ($code in '1', '3', '4', '7') {

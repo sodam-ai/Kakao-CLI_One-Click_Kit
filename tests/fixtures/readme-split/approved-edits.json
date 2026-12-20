@@ -7,7 +7,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | 설명서만 고침(코드·키트 버전 1.10.13 그대로, 선언된 시험 수는 1392개에서 1410개로): 설명서를 장별 파일로 나눴습니다(`docs\\guide\\ko`·`docs\\guide\\en`). `README.md` 와 `README.en.md` 에는 목차·빠른 시작·장별 링크만 남기고, 영문 바뀐 점 `CHANGELOG.en.md` 를 더했습니다. |",
-        "| 2026-12-20 | `v1.10.25`(병합 뒤 시험판 게시 예정). 업데이트로 키트 폴더가 바뀌었을 때 새 폴더의 `1_처음한번_등록.bat`(또는 `path add --human`)을 열어 `등록` 이라고 한 번 입력하면 PATH 의 키트 줄 한 줄이 옛 폴더에서 새 폴더로 이어집니다(옛 폴더의 `3_등록취소.bat` 으로 먼저 풀 필요 없음). 이어 주면 옛 폴더의 키트는 PATH 로 더는 열리지 않고, 옛 폴더를 지우는 일은 사람이 합니다. 중간에 멈추면 `변경 예정` 표식이 남을 수 있고, 새 폴더에서 다시 열면 이어 마무리하거나 이유를 알려 줍니다. `path remove --human`(`3_등록취소.bat`)은 표식이 있으면 PATH 와 등록 기록은 그대로 두고 표식만 지웁니다(별도 질문 `해제`, 종료 코드 1, 등록 해제 아님). 이어 줄 수 없으면 아무것도 바꾸지 않고 직접 푸는 길을 안내합니다. 쓰는 사람 불편: 이어 준 뒤 옛 폴더의 키트는 PATH 로 열리지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 보호 값, `retry` 값은 그대로이고 새 상태 이름·JSON 값·명령·낱말은 없습니다. 선언된 시험 수는 1517개에서 1581개로 바뀌었습니다. |",
+        "| 2026-12-20 | `v1.10.26`(병합 뒤 시험판 게시 예정). 등록에 성공했을 때(처음 등록, 다른 폴더 등록 이어 주기와 그 마무리)에 `kakao path add` 출력의 마지막 줄로 바탕화면 바로가기를 직접 만드는 방법을 한 줄 알려 줍니다. 키트는 바탕화면이나 시작 메뉴를 건드리거나 바로가기를 만들어 주지 않고, 이미 등록돼 있을 때·취소·해제·상태 화면에서는 나오지 않습니다. 쓰는 사람 불편: 바로가기가 필요하면 안내대로 직접 만들어야 합니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 보호 값, `retry` 값은 그대로이고 새 명령·낱말·JSON 값은 없습니다. 선언된 시험 수는 1581개에서 1590개로 바뀌었습니다. |",
+        "| 2026-12-20 | `v1.10.25`(2026-12-20 시험판 게시됨). 업데이트로 키트 폴더가 바뀌었을 때 새 폴더의 `1_처음한번_등록.bat`(또는 `path add --human`)을 열어 `등록` 이라고 한 번 입력하면 PATH 의 키트 줄 한 줄이 옛 폴더에서 새 폴더로 이어집니다(옛 폴더의 `3_등록취소.bat` 으로 먼저 풀 필요 없음). 이어 주면 옛 폴더의 키트는 PATH 로 더는 열리지 않고, 옛 폴더를 지우는 일은 사람이 합니다. 중간에 멈추면 `변경 예정` 표식이 남을 수 있고, 새 폴더에서 다시 열면 이어 마무리하거나 이유를 알려 줍니다. `path remove --human`(`3_등록취소.bat`)은 표식이 있으면 PATH 와 등록 기록은 그대로 두고 표식만 지웁니다(별도 질문 `해제`, 종료 코드 1, 등록 해제 아님). 이어 줄 수 없으면 아무것도 바꾸지 않고 직접 푸는 길을 안내합니다. 쓰는 사람 불편: 이어 준 뒤 옛 폴더의 키트는 PATH 로 열리지 않습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 보호 값, `retry` 값은 그대로이고 새 상태 이름·JSON 값·명령·낱말은 없습니다. 선언된 시험 수는 1517개에서 1581개로 바뀌었습니다. |",
         "| 2026-12-20 | `v1.10.24`(2026-12-20 시험판 게시됨). 제품 동작은 그대로입니다. `Clip.ps1` 이 쓰는 윈도우 클립보드 호출 8개를 얇은 접점 한 곳으로 모으고, 시험에서만 그 접점을 가짜로 바꿔 실제 클립보드를 건드리지 않고 보존·복원·재시도·실패 안내를 확인합니다. `Test-All.ps1` 은 건너뜀이 있으면 `경고: 건너뜀 N: 통과로 세지 않음` 한 줄을 더 보여 줍니다(종료 코드는 그대로). 쓰는 사람 불편: 없습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 종료 코드, `retry` 값, 보호 값은 그대로입니다. 선언된 시험 수는 1492개에서 1517개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.23`(2026-12-19 시험판 게시됨). 사람이 보는 화면 문구는 그대로이고, 어디에서도 쓰지 않던 번호 메뉴 제목 문구 3개를 지웠습니다. 키트 폴더가 PATH 에 없을 때 안내에 PATH 를 따르는 `kakao <명령>` 표기가 남지 않는지 보는 시험 1개를 더했습니다. 설명서의 번호 메뉴 묶음 설명(첫 화면·더 보기 4개, 내 방 관리 3개, `0` 번 설명 없음)을 실제 화면에 맞췄습니다. 쓰는 사람 불편: 없습니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 종료 코드, `retry` 값, 보호 값은 그대로입니다. 선언된 시험 수는 1491개에서 1492개로 바뀌었습니다. |",
         "| 2026-12-19 | `v1.10.22`(2026-12-19 시험판 게시됨). 출력을 다른 곳으로 보내 메뉴를 쓸 수 없을 때(종료 코드 7) 안내 아래의 `다음:` 줄이 전역 등록과 관계없이 항상 `.\\kakao.cmd help` 입니다(이전에는 PATH 에 키트가 있으면 `kakao help` 로 나왔습니다). 쓰는 사람 불편: 이 줄은 키트 폴더에서만 그대로 실행되므로 다른 폴더에서는 `kakao help` 로 바꿔 입력해야 합니다. **안전 규칙은 바뀌지 않았습니다:** 동의 가드, 확인 낱말, `--human` 키보드 입력, 허용 키, 보내기 승인·판정, 종료 코드(7), `retry` 값, 보호 값은 그대로입니다. 시험 1개를 고쳤고 선언된 시험 수는 1491개로 그대로입니다. |",
@@ -28,13 +29,13 @@
         "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ],
       "add": [
-        "문서 기준일: 2026-12-20 · 키트 버전 1.10.25(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
+        "문서 기준일: 2026-12-20 · 키트 버전 1.10.26(시험판 병합 뒤 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
         "",
         "**더블클릭 파일은 3개입니다. 지금 하려는 일에 맞는 것 하나만 여세요.**",
         "",
         "| 하려는 일 | 여는 파일 | 하는 일 |",
         "| --- | --- | --- |",
-        "| 처음 한 번, 어느 폴더에서나 `kakao` 만 쳐서 쓰고 싶다 | `1_처음한번_등록.bat` | 사용 동의를 받고 `kakao` 이름을 윈도우에 등록합니다(프로그램을 따로 깔지 않습니다). 이미 등록했다면 할 일이 없습니다. 업데이트로 폴더가 바뀌었다면 새 폴더에서 이 파일을 한 번 열면 옛 등록을 이 폴더로 이어 줍니다. |",
+        "| 처음 한 번, 어느 폴더에서나 `kakao` 만 쳐서 쓰고 싶다 | `1_처음한번_등록.bat` | 사용 동의를 받고 `kakao` 이름을 윈도우에 등록합니다(프로그램을 따로 깔지 않습니다). 이미 등록했다면 할 일이 없습니다. 업데이트로 폴더가 바뀌었다면 새 폴더에서 이 파일을 한 번 열면 옛 등록을 이 폴더로 이어 줍니다. 등록에 성공하면 바탕화면 바로가기를 직접 만드는 방법을 화면에 한 줄 알려 줍니다(키트가 대신 만들지는 않습니다). |",
         "| 매일 번호로 골라 쓰고 싶다 | `2_메뉴열기.bat` | 번호 메뉴를 엽니다. 등록하지 않아도 됩니다. |",
         "| 등록을 취소하고 싶다(폴더를 지우기 전) | `3_등록취소.bat` | 등록한 한 줄만 뺍니다. 다른 PATH 항목과 보관한 대화는 건드리지 않습니다. 아직 동의하지 않았다면 동의 질문이 먼저 나오고, 동의하시면 동의 기록이 먼저 저장될 수 있습니다. 등록을 옮기다 멈춘 표식이 남아 있으면 PATH 는 그대로 두고 표식만 지웁니다(등록 해제가 아니니, 풀려면 한 번 더 여세요). |",
         "",
@@ -80,7 +81,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.25"
+        "카카오톡 키트 1.10.26"
       ]
     },
     {
@@ -90,7 +91,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.25"
+        "카카오톡 키트 1.10.26"
       ]
     },
     {
@@ -130,7 +131,7 @@
         "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.13`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ],
       "add": [
-        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.24`(2026-12-20)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.25`(2026-12-20)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
     },
     {
@@ -223,7 +224,7 @@
         "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ],
       "add": [
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.25` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.25\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.26` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.26\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -233,7 +234,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.25"
+        "카카오톡 키트 1.10.26"
       ]
     },
     {
@@ -253,7 +254,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.25: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.26: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -407,6 +408,14 @@
     },
     {
       "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 730,
+      "remove": [],
+      "add": [
+        "바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
       "afterLine": 734,
       "remove": [
         "- **원래 값 보관:** 바꾸기 전의 PATH 값과 종류, 등록한 때, 키트 버전, 더한 폴더, 등록마다 새로 만드는 식별자(무작위 GUID)를 `HKCU\\Software\\KakaoKit` 에 적어 둡니다(방 이름·대화 내용은 없음). 풀 때 지우는 줄은 기록에 적힌 글자가 아니라 키트가 지금 계산한 자기 폴더와 글자 그대로 같은 한 줄 한 건뿐이고, 기록(더한 폴더·식별자·원래 값)은 확인용입니다. 같은 폴더의 다른 표기(`%변수%`·대소문자·끝 역슬래시)나 나중에 사람이 넣은 줄은 그대로 둡니다. 기록이 손상됐거나, 기록의 더한 폴더가 지금 키트 폴더와 다르거나(기록을 사람이 고쳤거나 키트 폴더를 옮긴 경우), 원래 값 보관에 이 폴더가 이미 들어 있거나(등록할 때와 같은 비교라 대소문자·끝 역슬래시·따옴표·`%변수%` 표기만 달라도 같은 폴더로 봅니다), 똑같은 줄이 둘 이상이거나, 닮은 줄만 있어 키트 것을 가려낼 수 없으면 아무것도 바꾸지 않고 멈춥니다. 기록 필드끼리 앞뒤가 안 맞는 경우(원래 PATH 가 없었다고 적혀 있는데 보관한 원래 값은 비어 있지 않음)도 믿지 않습니다(옮기기 전 폴더의 `되돌리기.bat` 으로 먼저 풀어 주세요).",
@@ -429,6 +438,7 @@
         "이 폴더: <이 폴더 경로>",
         "바꾸면 옛 폴더의 키트는 PATH 에서 빠져 더는 kakao 로 열리지 않습니다. 옛 폴더가 필요 없으면 직접 지우세요. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바꾸려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록",
         "이 폴더로 이어졌습니다. PATH 의 키트 줄이 이 폴더로 바뀌었고 키트 기록도 같습니다. 새로 여는 명령 창부터 적용됩니다. 옛 폴더는 키트가 지우지 않으니 필요 없으면 직접 지우세요.",
+        "바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.",
         "```",
         "",
         "- **옛 폴더는 PATH 에서 빠집니다:** 이어 주면 PATH 의 옛 폴더 줄이 이 폴더로 바뀌므로, 옛 폴더의 키트는 PATH 로 더는 `kakao` 로 열리지 않습니다. 옛 폴더를 지우는 일은 키트가 하지 않고 사람이 직접 합니다.",
@@ -439,6 +449,10 @@
         "- **두 .bat 파일의 안내:** `1_처음한번_등록.bat` 은 시작 안내에 다른 폴더 등록을 이어 준다는 줄이 하나 늘었고, `3_등록취소.bat` 은 멈춘 표식이 있으면 표식만 지우며 그것은 등록 해제가 아니라는 줄이 하나 늘었습니다. 부르는 명령과 입력 횟수는 그대로입니다.",
         "- **쓰는 사람 불편 한 줄:** 이어 준 뒤에는 옛 폴더의 키트가 PATH 로 열리지 않고, 중간에 멈추면 표식이 남아 새 폴더에서 한 번 더 열어야 할 수 있습니다.",
         "- **한계:** 시험 전용 가짜 레지스트리 키로만 시험했고, 이 PC 의 실제 PATH 에서는 실행해 보지 않았습니다.",
+        "",
+        "**바탕화면 바로가기는 직접 만듭니다(1.10.26 부터)**",
+        "",
+        "키트는 바탕화면이나 시작 메뉴를 건드리지 않고 바로가기를 대신 만들어 주지도 않습니다. 대신 등록에 성공했을 때(처음 등록, 다른 폴더 등록 이어 주기, 이어 주기 마무리) 화면 끝에 직접 만드는 방법을 한 줄 알려 줍니다(`path.shortcut.manual`, 문구는 15장). 이미 등록돼 있을 때, 취소, 실패, 해제, 상태 화면에서는 나오지 않습니다. 안내는 `kakao path add` 출력의 마지막 줄(`등록했습니다`·`이 폴더로 이어졌습니다` 문구 바로 아래)에 한 번만 나옵니다. `1_처음한번_등록.bat` 은 그 출력을 그대로 보여 줄 뿐 자기 안내 줄은 따로 없고, 부르는 명령과 입력 횟수는 그대로입니다. 쓰는 사람 불편: 바로가기가 필요하면 안내대로 직접 만들어야 합니다.",
         "",
         "**`1_처음한번_등록.bat` 의 [1/3]~[3/3] 화면(1.10.18 부터)**",
         "",
@@ -657,7 +671,7 @@
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다. 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.25` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.10.26` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다(`kakao` 단독은 상태 줄을 위해 전역 등록 상태와 동의 날짜를 읽기만 하고 아무것도 쓰지 않습니다). 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ]
     },
@@ -729,7 +743,7 @@
         "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
       ],
       "add": [
-        "            -> \"카카오톡 키트 1.10.25\" 출력, 종료 코드 0"
+        "            -> \"카카오톡 키트 1.10.26\" 출력, 종료 코드 0"
       ]
     },
     {
@@ -898,7 +912,8 @@
         "| `취소했습니다. 아무것도 바꾸지 않았습니다.` | `등록`·`해제` 가 아닌 입력을 해서 취소했습니다(종료 코드 1). | 다시 하려면 명령을 다시 실행해 정확히 입력하세요. |"
       ],
       "add": [
-        "| `등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 1_처음한번_등록.bat 으로도 다시 할 수 있습니다.` 또는 `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 3_등록취소.bat 으로도 다시 할 수 있습니다.` | `등록` 이나 `해제` 가 아닌 입력을 해서 그 작업만 취소했습니다(종료 코드 1). | 한/영 키로 한글 상태인지 보고 다시 입력하세요. 붙여넣기도 됩니다. `'Terminate batch job (Y/N)?'` 가 보이면 N 은 종료를 거부하는 선택일 뿐이니 화면의 현재 단계와 결과를 확인한 뒤 그 안내를 따르세요. 1_처음한번_등록.bat 이나 3_등록취소.bat 을 다시 열어도 됩니다. |"
+        "| `등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 1_처음한번_등록.bat 으로도 다시 할 수 있습니다.` 또는 `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 3_등록취소.bat 으로도 다시 할 수 있습니다.` | `등록` 이나 `해제` 가 아닌 입력을 해서 그 작업만 취소했습니다(종료 코드 1). | 한/영 키로 한글 상태인지 보고 다시 입력하세요. 붙여넣기도 됩니다. `'Terminate batch job (Y/N)?'` 가 보이면 N 은 종료를 거부하는 선택일 뿐이니 화면의 현재 단계와 결과를 확인한 뒤 그 안내를 따르세요. 1_처음한번_등록.bat 이나 3_등록취소.bat 을 다시 열어도 됩니다. |",
+        "| `바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.` | 등록이나 이어 주기에 성공했을 때 화면 끝에 나오는 안내입니다(7장). 키트는 바로가기를 대신 만들지 않습니다. | 바로가기가 필요하면 안내대로 직접 만드세요. 만들지 않아도 키트 사용에는 영향이 없습니다. |"
       ]
     },
     {
@@ -1024,7 +1039,7 @@
         "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ],
       "add": [
-        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.24`(2026-12-20)입니다(앞선 `v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+        "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.25`(2026-12-20)입니다(앞선 `v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     }
   ],
@@ -1035,7 +1050,8 @@
       "remove": [],
       "add": [
         "| 2026-12-18 | Guide only (code and kit version 1.10.13 unchanged, and the declared number of tests goes from 1392 to 1410): the guide was split into one file per chapter (`docs\\guide\\ko` and `docs\\guide\\en`). `README.md` and `README.en.md` keep only the table of contents, the quick start and the links to chapters, and the English changelog `CHANGELOG.en.md` was added. |",
-        "| 2026-12-20 | `v1.10.25` (pre-release to be published after merge). When an update changed the kit folder, opening the `1_처음한번_등록.bat` of the new folder (or `path add --human`) and typing `등록` once carries the one kit line in PATH over from the old folder to the new one (no need to remove it first with the `3_등록취소.bat` of the old folder). Once carried over, the kit in the old folder no longer opens through PATH, and deleting the old folder is up to a person. If it stops halfway, a `변경 예정` mark may stay, and opening it again in the new folder finishes it or tells you why not. If the mark is there, `path remove --human` (`3_등록취소.bat`) leaves PATH and the registration record as they are and clears only the mark (a separate question `해제`, exit code 1, not removing the registration). If it cannot carry over, nothing is changed and the way to remove it by hand is shown. Inconvenience for you: after carrying over, the kit in the old folder no longer opens through PATH. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and there is no new state name, JSON value, command or word. The declared number of tests changed from 1517 to 1581. |",
+        "| 2026-12-20 | `v1.10.26` (pre-release to be published after merge). When a registration succeeds (a first registration, carrying a registration over from another folder and finishing that), it shows one line as the last line of the `kakao path add` output on how to make a desktop shortcut yourself. The kit does not touch the desktop or the Start menu and does not make a shortcut for you, and the line is not shown when the kit is already registered, on a cancel, on removal or on the status screen. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and there is no new command, word or JSON value. The declared number of tests changed from 1581 to 1590. |",
+        "| 2026-12-20 | `v1.10.25` (published as a pre-release on 2026-12-20). When an update changed the kit folder, opening the `1_처음한번_등록.bat` of the new folder (or `path add --human`) and typing `등록` once carries the one kit line in PATH over from the old folder to the new one (no need to remove it first with the `3_등록취소.bat` of the old folder). Once carried over, the kit in the old folder no longer opens through PATH, and deleting the old folder is up to a person. If it stops halfway, a `변경 예정` mark may stay, and opening it again in the new folder finishes it or tells you why not. If the mark is there, `path remove --human` (`3_등록취소.bat`) leaves PATH and the registration record as they are and clears only the mark (a separate question `해제`, exit code 1, not removing the registration). If it cannot carry over, nothing is changed and the way to remove it by hand is shown. Inconvenience for you: after carrying over, the kit in the old folder no longer opens through PATH. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and there is no new state name, JSON value, command or word. The declared number of tests changed from 1517 to 1581. |",
         "| 2026-12-20 | `v1.10.24` (published as a pre-release on 2026-12-20). The product behaves the same. The 8 Windows clipboard calls that `Clip.ps1` uses were gathered into one thin seam, and only in tests that seam is replaced by a fake one, so keeping, restoring, retrying and the failure notices are checked without touching the real clipboard. When tests were skipped, `Test-All.ps1` shows one more line `경고: 건너뜀 N: 통과로 세지 않음` (the exit code is unchanged). Inconvenience for you: none. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the exit codes, the `retry` values and the protected values are the same. The declared number of tests changed from 1492 to 1517. |",
         "| 2026-12-19 | `v1.10.23` (published as a pre-release on 2026-12-19). No text a person reads changed, and 3 title messages of the number menu that nothing used were removed. 1 test was added that checks that no `kakao <명령>` form that follows the PATH is left in the guidance when the kit folder is not on the PATH. The description of the number menu groups in the documents (4 on the main screen and More, 3 on Manage rooms, no description for item `0`) was corrected to match the real screens. Inconvenience for you: none. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the exit codes, the `retry` values and the protected values are the same. The declared number of tests changed from 1491 to 1492. |",
         "| 2026-12-19 | `v1.10.22` (published as a pre-release on 2026-12-19). When the menu cannot be used because the output is redirected (exit code 7), the `다음:` (\"next\") line under the notice is now always `.\\kakao.cmd help`, whether or not the kit is registered globally (before, it showed `kakao help` when the kit was on the PATH). Inconvenience for you: this line runs as written only in the kit folder, so in another folder you have to change it to `kakao help` yourself. **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the exit code (7), the `retry` values and the protected values are the same. 1 test was changed and the declared number of tests stays at 1491. |",
@@ -1056,13 +1072,13 @@
         "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ],
       "add": [
-        "Document date: 2026-12-20 · kit version 1.10.25 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
+        "Document date: 2026-12-20 · kit version 1.10.26 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
         "",
         "**There are 3 double-click files. Open only the one that matches what you want to do now.**",
         "",
         "| What you want | File to open | What it does |",
         "| --- | --- | --- |",
-        "| Set up once so you can type just `kakao` in any folder | `1_처음한번_등록.bat` | Asks for your consent, then registers the `kakao` name with Windows (it does not install a program). Nothing to do if already registered. If an update changed the folder, opening this file once in the new folder carries the old registration over to it. |",
+        "| Set up once so you can type just `kakao` in any folder | `1_처음한번_등록.bat` | Asks for your consent, then registers the `kakao` name with Windows (it does not install a program). Nothing to do if already registered. If an update changed the folder, opening this file once in the new folder carries the old registration over to it. When a registration succeeds, it shows one line on how to make a desktop shortcut yourself (the kit does not make it for you). |",
         "| Pick tasks by number every day | `2_메뉴열기.bat` | Opens the numbered menu. Registration is not required. |",
         "| Undo the registration (before deleting the folder) | `3_등록취소.bat` | Removes only the one registered line. Other PATH entries and your kept chats are not touched. If you have not consented yet, the consent question comes first, and if you consent, the consent record may be saved first. If a mark left by a registration move that stopped halfway is still there, it leaves PATH as it is and only clears that mark (this is not removing the registration, so open it once more to remove it). |",
         "",
@@ -1108,7 +1124,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.25"
+        "카카오톡 키트 1.10.26"
       ]
     },
     {
@@ -1118,7 +1134,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.25"
+        "카카오톡 키트 1.10.26"
       ]
     },
     {
@@ -1158,7 +1174,7 @@
         "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.13` (2026-12-18) as the latest (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ],
       "add": [
-        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.24` (2026-12-20) as the latest (the earlier `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.25` (2026-12-20) as the latest (the earlier `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ]
     },
     {
@@ -1251,7 +1267,7 @@
         "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ],
       "add": [
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.25` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.25\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.26` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.26\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
@@ -1261,7 +1277,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.10.25"
+        "카카오톡 키트 1.10.26"
       ]
     },
     {
@@ -1281,7 +1297,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.10.25: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.10.26: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -1435,6 +1451,14 @@
     },
     {
       "file": "docs/guide/en/07-usage.md",
+      "afterLine": 730,
+      "remove": [],
+      "add": [
+        "바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다."
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
       "afterLine": 734,
       "remove": [
         "- **The original value is kept:** before changing anything, the kit writes the previous PATH value and its type, the time, the kit version, the added folder and a new identifier made at each registration (a random GUID) under `HKCU\\Software\\KakaoKit` (no room names or chat content). Removing takes out only the one line that is exactly the folder the kit works out now, not whatever the record says; the record (added folder, identifier, original value) is only a check. Other spellings of the same folder (`%variables%`, different case, a trailing backslash) and lines a person added later are left as they are. If the record is damaged, the folder in the record differs from the kit's current folder (the record was edited or the kit folder was moved), the saved original value already contains this folder (checked with the same comparison as registering, so a different case, trailing backslash, quotes or `%variables%` spelling counts as the same folder), the identical line appears more than once, or only look-alike lines exist so the kit's own line cannot be told apart, it stops and changes nothing. Fields of the record that contradict each other (it says PATH did not exist originally, yet the saved original value is not empty) are not trusted either (after a move, first remove it with `되돌리기.bat` of the old folder).",
@@ -1457,6 +1481,7 @@
         "이 폴더: <이 폴더 경로>",
         "바꾸면 옛 폴더의 키트는 PATH 에서 빠져 더는 kakao 로 열리지 않습니다. 옛 폴더가 필요 없으면 직접 지우세요. 사람이 직접 확인해야 하는 단계입니다: 내 계정의 PATH 를 바꾸기 때문입니다. 바꾸려면 등록 이라고 입력하세요. 그 밖의 입력은 모두 취소됩니다: 등록",
         "이 폴더로 이어졌습니다. PATH 의 키트 줄이 이 폴더로 바뀌었고 키트 기록도 같습니다. 새로 여는 명령 창부터 적용됩니다. 옛 폴더는 키트가 지우지 않으니 필요 없으면 직접 지우세요.",
+        "바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.",
         "```",
         "",
         "- **The old folder leaves PATH:** once carried over, the old folder's line in PATH becomes this folder, so the kit in the old folder no longer opens as `kakao` through PATH. The kit does not delete the old folder; a person does that by hand.",
@@ -1467,6 +1492,10 @@
         "- **Notes of the two .bat files:** `1_처음한번_등록.bat` shows one more line in its opening note saying it carries a registration to another folder over, and `3_등록취소.bat` shows one more line saying that, if a mark from an interrupted move is there, it clears only the mark and that this is not removing the registration. The commands they call and the number of inputs are the same.",
         "- **Inconvenience for you, in one line:** after carrying it over, the kit in the old folder no longer opens through PATH, and if it stops halfway a mark may stay so that you have to open it once more in the new folder.",
         "- **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.",
+        "",
+        "**You make the desktop shortcut yourself (since 1.10.26)**",
+        "",
+        "The kit does not touch the desktop or the Start menu and does not make a shortcut for you. Instead, when a registration succeeds (a first registration, carrying a registration over from another folder, and finishing that carrying over), it shows one line at the end of the screen on how to make it yourself (`path.shortcut.manual`; the text is in chapter 15). It is not shown when the kit is already registered, when you cancel, on a failure, on removal or on the status screen. The note is the last line of the `kakao path add` output, right under the `등록했습니다` or `이 폴더로 이어졌습니다` text, and it appears only once. `1_처음한번_등록.bat` just shows that output and has no note line of its own, and the commands it calls and the number of inputs are the same. Inconvenience for you: if you want a shortcut, you have to make it yourself as the line says.",
         "",
         "**The [1/3] to [3/3] screens of `1_처음한번_등록.bat` (since 1.10.18)**",
         "",
@@ -1685,7 +1714,7 @@
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0. A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.25` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.10.26` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0 (`kakao` alone only reads the global registration state and the consent date for its status line, and writes nothing). A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ]
     },
@@ -1757,7 +1786,7 @@
         "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
       ],
       "add": [
-        "            -> prints \"카카오톡 키트 1.10.25\", exit code 0"
+        "            -> prints \"카카오톡 키트 1.10.26\", exit code 0"
       ]
     },
     {
@@ -1916,7 +1945,8 @@
         "| `취소했습니다. 아무것도 바꾸지 않았습니다.` | You typed something other than `등록` or `해제`, so it was cancelled (exit code 1). | To try again, run the command again and type it exactly. |"
       ],
       "add": [
-        "| `등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 1_처음한번_등록.bat 으로도 다시 할 수 있습니다.` or `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 3_등록취소.bat 으로도 다시 할 수 있습니다.` | You typed something other than `등록` or `해제`, so only that task was cancelled (exit code 1). | Check that the Korean input mode is on (Han/Eng key) and type it again; pasting works too. If `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch, so check the current step and result on the screen and follow its guidance. You can also open 1_처음한번_등록.bat or 3_등록취소.bat again. |"
+        "| `등록하지 않았습니다: 입력이 등록 이라는 낱말과 같지 않았습니다. 이 작업(PATH 등록)은 하지 않았고 PATH 는 그대로입니다. 1_처음한번_등록.bat 으로도 다시 할 수 있습니다.` or `해제하지 않았습니다: 입력이 해제 라는 낱말과 같지 않았습니다. 이 작업(PATH 해제)은 하지 않았고 등록은 그대로입니다. 3_등록취소.bat 으로도 다시 할 수 있습니다.` | You typed something other than `등록` or `해제`, so only that task was cancelled (exit code 1). | Check that the Korean input mode is on (Han/Eng key) and type it again; pasting works too. If `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch, so check the current step and result on the screen and follow its guidance. You can also open 1_처음한번_등록.bat or 3_등록취소.bat again. |",
+        "| `바탕화면에 바로가기가 필요하면 이 키트 폴더의 2_메뉴열기.bat 을 마우스 오른쪽 단추로 눌러 보내기, 바탕 화면(바로 가기 만들기)을 고르세요. 키트가 대신 만들지는 않습니다.` | A note shown at the end of the screen when a registration or a carry-over succeeds (chapter 7). The kit does not make the shortcut for you. | If you want a shortcut, make it yourself as the note says. Not making one does not affect using the kit. |"
       ]
     },
     {
@@ -2042,7 +2072,7 @@
         "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ],
       "add": [
-        "- Release: the latest pre-release published now is `v1.10.24` (2026-12-20) (the earlier `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+        "- Release: the latest pre-release published now is `v1.10.25` (2026-12-20) (the earlier `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     }
   ]

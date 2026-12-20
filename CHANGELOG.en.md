@@ -4,9 +4,19 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.25 (2026-12-20, pre-release to be published after merge)
+## v1.10.26 (2026-12-20, pre-release to be published after merge)
 
-This follows `v1.10.24` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.25` (published as a pre-release on 2026-12-20). The kit version shown on screen becomes `카카오톡 키트 1.10.26`. The declared automated tests number 1590 (`PathRegistry.Tests.ps1` grew by 8, from 132 to 140, and `Bootstrap.Tests.ps1` grew by 1, from 61 to 62). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **A note on how to make a desktop shortcut yourself was added to the success screen of a registration:** it shows one line (`path.shortcut.manual`) when a first registration succeeds, when a registration from another folder is carried over, and when a carry-over is finished. `1_처음한번_등록.bat` just shows that output and has no note line of its own. The kit does not touch the desktop or the Start menu and does not make a shortcut for you. The line is not shown when the kit is already registered, when you cancel, on removal or on the status screen.
+- **Inconvenience for you:** if you want a shortcut, you have to make it yourself as the line says.
+- **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and there is no new command, confirmation word or JSON value.
+- **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
+
+## v1.10.25 (2026-12-20, pre-release published)
+
+This follows `v1.10.24` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.25` = commit `14329ed7fc16718e6479ce3578132e98e4318a2f`). The kit version shown on screen is `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Carrying the old registration over after an update:** if an update changed the kit folder and PATH still holds the old folder, open the `1_처음한번_등록.bat` of the new folder once (or `path add --human`) and type `등록`, and the one kit line in PATH is carried over to the new folder. You do not have to remove it first with the `3_등록취소.bat` of the old folder. Other PATH entries are not changed, and the kit does not move, delete or download any folder.

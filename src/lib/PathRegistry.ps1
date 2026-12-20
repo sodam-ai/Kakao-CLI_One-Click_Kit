@@ -711,6 +711,7 @@ function Invoke-PathCommand {
                 Write-Host (Get-Msg -Key 'path.continue.finalizing')
                 [void](Complete-KitPathContinue -Settings $Settings)
                 Write-Host (Get-Msg -Key 'path.continue.done')
+                Write-Host (Get-Msg -Key 'path.shortcut.manual')
                 return 0
             }
             $state = (Get-KitPathState -Settings $Settings -Raw).State
@@ -741,6 +742,7 @@ function Invoke-PathCommand {
                 $continued = Add-KitPathEntry -Settings $Settings -Expected @{ Old = [string]$plan.Old; New = [string]$plan.New; Id = [string]$plan.Id; Path = $plan.Current }
                 if ($continued -ceq 'continued') {
                     Write-Host (Get-Msg -Key 'path.continue.done')
+                    Write-Host (Get-Msg -Key 'path.shortcut.manual')
                     return 0
                 }
                 $stopKey = if ($continued -ceq 'pending') { 'path.pending.stuck' } else { 'path.state.stale.manual' }
@@ -756,6 +758,7 @@ function Invoke-PathCommand {
             $result = Add-KitPathEntry -Settings $Settings
             Write-Host (Get-Msg -Key $(if ($result -eq 'added') { 'path.add.done' } elseif ($result -eq 'stale') { 'path.state.stale' } else { 'path.add.already' }))
             if ($result -eq 'stale') { Write-KitNextHint -Key 'path.state.stale' }
+            if ($result -eq 'added') { Write-Host (Get-Msg -Key 'path.shortcut.manual') }
             return $(if ($result -eq 'stale') { 1 } else { 0 })
         }
         # 변경 예정 표식이 있으면 기록 검사보다 먼저 표식부터 다룬다. 표식이 없으면 이 갈래를 건너뛰어 아래 해제 흐름은 그대로다.

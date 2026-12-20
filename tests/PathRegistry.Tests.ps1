@@ -152,6 +152,9 @@ function Invoke-TestPathCommand([string[]]$Argv, [hashtable]$Settings, [string[]
     return @{ Exit = $codes[0]; Text = (($result | Where-Object { $_ -isnot [int] }) -join "`n"); Prompts = $script:prompts }
 }
 
+# 등장 횟수를 센다(안내가 화면에 정확히 몇 번 나오는지 확인할 때).
+function Get-ManualGuideCount([string]$Text) { return ([regex]::Matches($Text, [regex]::Escape((Get-Msg -Key 'path.shortcut.manual')))).Count }
+
 Describe '전역 등록(PATH): 실제 위치와 안전 규칙' {
     It '실제 레지스트리 위치(HKCU Environment, HKCU Software KakaoKit)는 Get-KitPathRegistryDefaults 한 곳에만 적혀 있다' {
         $hits = @()
@@ -1172,7 +1175,7 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
             param($s)
             $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
             $r.Exit | Should Be 0
-            $r.Text | Should Be (Get-Msg -Key 'path.add.done')
+            $r.Text | Should Be ((Get-Msg -Key 'path.add.done') + "`n" + (Get-Msg -Key 'path.shortcut.manual'))
             $r.Prompts | Should Be 1
             (Get-KitPathState -Settings $s).State | Should Be 'registered'
             $r.Text.Contains($s.Folder) | Should Be $false
@@ -1817,6 +1820,7 @@ Describe '전역 등록(PATH): 이어 주기가 중간에 멈춘 표식' {
             Invoke-WithRegistryFaults @('After:Path') { $script:fr = Invoke-TestPathCommand @('add', '--human') $s } { $script:writeCount++ }
             $script:fr.Exit | Should Be 0
             $script:fr.Prompts | Should Be 0
+            (Get-ManualGuideCount $script:fr.Text) | Should Be 1
             $script:writeCount | Should Be 0
             (Get-FakePath $s).Value | Should BeExactly $after
             (Get-FakeRecord $s 'PathEntry').Value | Should BeExactly $s.Folder
@@ -2326,5 +2330,117 @@ Describe '전역 등록(PATH): 변경 예정 값을 지울 때 단계 표식을 
             $script:stageSeen | Should Be $false
             $script:fr.Exit | Should Not Be 0
         }
+    }
+}
+
+# 바탕화면 바로가기는 키트가 만들지 않는다. 등록이 성공했을 때만 직접 만드는 방법을 한 단락 알려 준다(경로·사용자 이름 없음).
+Describe '전역 등록(PATH): 바로가기는 직접 만들도록 안내만 한다' {
+    It '새로 등록이 성공하면 등록 완료 문구 뒤에 고정 수동 안내가 보이고 안내에 경로·사용자 이름이 없다' {
+        Use-FakePathRegistry {
+            param($s)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 1
+            $r.Text.EndsWith((Get-Msg -Key 'path.shortcut.manual')) | Should Be $true
+            (Get-ManualGuideCount $r.Text) | Should Be 1
+            $manual = Get-Msg -Key 'path.shortcut.manual'
+            $manual | Should Match '2_메뉴열기\.bat'
+            $manual.Contains($s.Folder) | Should Be $false
+            $manual.Contains($env:USERNAME) | Should Be $false
+            $manual.Contains($env:USERPROFILE) | Should Be $false
+        }
+    }
+
+    It '다른 폴더 등록을 이어 주는 데 성공해도 같은 안내가 보이고 입력 횟수는 1 이다' {
+        Use-FakePathRegistry {
+            param($s)
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>;C:\b')
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Exit | Should Be 0
+            $r.Prompts | Should Be 1
+            $r.Text.EndsWith((Get-Msg -Key 'path.shortcut.manual')) | Should Be $true
+            (Get-ManualGuideCount $r.Text) | Should Be 1
+        }
+    }
+
+    It '등록 취소·이미 등록됨·해제 화면에는 수동 안내가 나오지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $manual = Get-Msg -Key 'path.shortcut.manual'
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('y')
+            $r.Exit | Should Be 1
+            $r.Text.Contains($manual) | Should Be $false
+            [void](Add-KitPathEntry -Settings $s)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록')
+            $r.Text | Should Be (Get-Msg -Key 'path.add.already')
+            $r.Text.Contains($manual) | Should Be $false
+            $r = Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제')
+            $r.Exit | Should Be 0
+            $r.Text.Contains($manual) | Should Be $false
+        }
+    }
+
+    It '묻는 사이에 다른 창이 먼저 등록해 바꾼 것이 없을 때도 수동 안내는 나오지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -OnPrompt { [void](Add-KitPathEntry -Settings $s) }
+            $r.Exit | Should Be 0
+            $r.Text | Should Be (Get-Msg -Key 'path.add.already')
+            $r.Text.Contains((Get-Msg -Key 'path.shortcut.manual')) | Should Be $false
+        }
+    }
+
+    It '이어 주기 취소·사람이 없는 창·상태만 보기에서도 수동 안내가 나오지 않는다' {
+        Use-FakePathRegistry {
+            param($s)
+            $manual = Get-Msg -Key 'path.shortcut.manual'
+            [void](New-FakeStaleSetup $s 'C:\a;<OLD>')
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('')
+            $r.Exit | Should Be 1
+            $r.Text.Contains($manual) | Should Be $false
+            $r = Invoke-TestPathCommand @('status') $s
+            $r.Text.Contains($manual) | Should Be $false
+            $r = Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록') -Console $false
+            $r.Exit | Should Be 7
+            $r.Prompts | Should Be 0
+            $r.Text.Contains((Get-Msg -Key 'error.humanNeedsConsole')) | Should Be $true
+            $r.Text.Contains($manual) | Should Be $false
+        }
+    }
+
+    It '등록·해제를 거쳐도 시험 폴더(임시)에는 파일이 하나도 늘지 않고 등록·해제 결과만 바뀐다 (진짜 바탕화면·시작 메뉴는 조회하지 않는다)' {
+        Use-FakePathRegistry {
+            param($s)
+            $files = @(Get-ChildItem -LiteralPath $s.Folder -Force | ForEach-Object Name) -join '|'
+            [void](Invoke-TestPathCommand @('add', '--human') $s -Answers @('등록'))
+            (Get-KitPathState -Settings $s).State | Should Be 'registered'
+            (@(Get-ChildItem -LiteralPath $s.Folder -Force | ForEach-Object Name) -join '|') | Should Be $files
+            [void](Invoke-TestPathCommand @('remove', '--human') $s -Answers @('해제'))
+            (@(Get-ChildItem -LiteralPath $s.Folder -Force | ForEach-Object Name) -join '|') | Should Be $files
+            (Get-FakeRecord $s 'PathEntry').Exists | Should Be $false
+            $s.Folder.StartsWith([System.IO.Path]::GetTempPath().TrimEnd('\')) | Should Be $true
+        }
+    }
+
+    It '코드 어디에도 바로가기 자동 생성·삭제 부품(COM 개체·CreateShortcut·.lnk·바탕화면/시작 메뉴 폴더 조회)이 없다' {
+        $files = @(Get-ChildItem -LiteralPath $kitLibDir -Filter '*.ps1') + @(Get-Item -LiteralPath (Join-Path $kitRoot 'src\kakao.ps1')) + @(Get-ChildItem -LiteralPath $kitRoot -File | Where-Object { $_.Extension -in '.bat', '.cmd' })
+        $files.Count | Should BeGreaterThan 5
+        $hits = @()
+        foreach ($f in $files) {
+            $text = [System.IO.File]::ReadAllText($f.FullName)
+            foreach ($needle in 'WScript.Shell', 'CreateShortcut', '-ComObject', 'New-Object -Com', '.lnk', 'DesktopDirectory', 'SpecialFolder', 'Get-KitShortcut', 'Invoke-KitShortcut') {
+                if ($text.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hits += ($f.Name + ' ' + $needle) }
+            }
+        }
+        ($hits -join ';') | Should Be ''
+    }
+
+    It '수동 안내 문구는 오류표·이어 주기 확인 질문에 끼어들지 않고 등록 확인 질문 글자도 바뀌지 않았다' {
+        (Get-Msg -Key 'path.add.confirm') | Should Match '등록하려면 등록 이라고 입력하세요'
+        (Get-Msg -Key 'path.add.confirm').Contains('바탕화면') | Should Be $false
+        (Get-Msg -Key 'path.continue.confirm' -FormatArgs @('a', 'b', "`n")).Contains('바탕화면') | Should Be $false
+        (Get-Msg -Key 'path.remove.confirm').Contains('바로가기') | Should Be $false
+        $table = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'ErrorCodes.ps1'))
+        $table.Contains('path.shortcut') | Should Be $false
     }
 }
