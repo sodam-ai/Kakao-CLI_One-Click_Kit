@@ -711,6 +711,7 @@ function Invoke-PathCommand {
                 Write-Host (Get-Msg -Key 'path.continue.finalizing')
                 [void](Complete-KitPathContinue -Settings $Settings)
                 Write-Host (Get-Msg -Key 'path.continue.done')
+                Write-Host (Get-Msg -Key 'path.shortcut.manual')
                 return 0
             }
             $state = (Get-KitPathState -Settings $Settings -Raw).State
@@ -721,16 +722,6 @@ function Invoke-PathCommand {
                     return 1
                 }
                 if ($pc.Case -eq 'partial') { [void](Add-KitPathEntry -Settings $Settings) }
-                elseif ($pc.Case -eq 'none' -and (Get-KitShortcutFreeCount -Settings $Settings) -gt 0) {
-                    # 이미 등록되어 있어도 만들 수 있는 바로가기가 있으면 PATH 는 다시 쓰지 않고 바로가기만 새 질문(등록 낱말)을 거쳐 보충한다.
-                    if (-not (Test-KitTypedWord (Read-Host ((Get-Msg -Key 'path.shortcut.confirm') + [Environment]::NewLine + (Get-Msg -Key 'input.help') + [Environment]::NewLine + (Get-Msg -Key 'batch.terminateNote'))) '등록')) {
-                        Write-Host (Get-Msg -Key 'path.shortcut.cancelled')
-                        Write-KitNextHint -Key 'path.shortcut.cancelled'
-                        return 1
-                    }
-                    [void](Invoke-KitShortcutCreate -Settings $Settings)
-                    return 0
-                }
                 Write-Host (Get-Msg -Key 'path.add.already')
                 return 0
             }
@@ -751,7 +742,7 @@ function Invoke-PathCommand {
                 $continued = Add-KitPathEntry -Settings $Settings -Expected @{ Old = [string]$plan.Old; New = [string]$plan.New; Id = [string]$plan.Id; Path = $plan.Current }
                 if ($continued -ceq 'continued') {
                     Write-Host (Get-Msg -Key 'path.continue.done')
-                    [void](Invoke-KitShortcutCreate -Settings $Settings)
+                    Write-Host (Get-Msg -Key 'path.shortcut.manual')
                     return 0
                 }
                 $stopKey = if ($continued -ceq 'pending') { 'path.pending.stuck' } else { 'path.state.stale.manual' }
@@ -767,7 +758,7 @@ function Invoke-PathCommand {
             $result = Add-KitPathEntry -Settings $Settings
             Write-Host (Get-Msg -Key $(if ($result -eq 'added') { 'path.add.done' } elseif ($result -eq 'stale') { 'path.state.stale' } else { 'path.add.already' }))
             if ($result -eq 'stale') { Write-KitNextHint -Key 'path.state.stale' }
-            elseif ($result -eq 'added') { [void](Invoke-KitShortcutCreate -Settings $Settings) }
+            if ($result -eq 'added') { Write-Host (Get-Msg -Key 'path.shortcut.manual') }
             return $(if ($result -eq 'stale') { 1 } else { 0 })
         }
         # 변경 예정 표식이 있으면 기록 검사보다 먼저 표식부터 다룬다. 표식이 없으면 이 갈래를 건너뛰어 아래 해제 흐름은 그대로다.
@@ -793,7 +784,6 @@ function Invoke-PathCommand {
         $record = Read-KitPathRecord -Settings $Settings
         if ($record.Status -eq 'none') {
             Write-Host (Get-Msg -Key 'path.remove.none')
-            Write-KitShortcutKeepNote -Settings $Settings
             return 0
         }
         if ($record.Status -ne 'valid') {
@@ -809,9 +799,6 @@ function Invoke-PathCommand {
         }
         $result = Remove-KitPathEntry -Settings $Settings -Expected $expected
         Write-Host (Get-Msg -Key $(if ($result -eq 'removed') { 'path.remove.done' } else { 'path.remove.none' }))
-        # PATH 해제가 확정된 뒤에만 우리가 만든 바로가기를 정리한다(바로가기가 실패해도 PATH 결과·종료 코드는 그대로다).
-        if ($result -eq 'removed') { [void](Invoke-KitShortcutRemove -Settings $Settings) }
-        else { Write-KitShortcutKeepNote -Settings $Settings }
         return 0
     }
     catch {
@@ -822,394 +809,4 @@ function Invoke-PathCommand {
         Write-KitNextHint -Key $key
         return 3
     }
-}
-
-# ====================================================================================================================
-# 바탕화면·시작 메뉴 바로가기(.lnk). 키트의 2_메뉴열기.bat 하나만 가리키는 바로가기를 사람이 확인한 뒤에만 만들고, 해제 때 '우리가 만든 것'만 지운다.
-# - 호출은 Invoke-PathCommand 의 사람 확인(낱말 입력) 뒤 지점뿐이다. status·취소·표식만 정리·이어 줄 수 없는 갈래·kakao uninstall 은 바로가기를 만지지 않는다.
-# - 두 폴더(바탕화면·시작 메뉴 프로그램)는 Get-KitShortcutFolders 한 곳에서만 얻는다. 시험은 설정(ShortcutFolders)으로 임시 폴더를 넣고,
-#   시험 전용 기록 키와 임시 폴더 접두(kakaokit-test-)가 맞지 않으면 진짜 폴더로 되돌아가지 않고 던진다.
-# - 같은 이름이 무엇이든 있으면 건너뛰고 덮어쓰지 않는다: 같은 폴더에 임시 .lnk 를 만들고 File.Move(이미 있으면 IOException)로 놓는다.
-# - '우리 것' 증명: 만든 직후 파일의 SHA-256 을 기록 키(ShortcutHashDesktop·ShortcutHashStartMenu)에 적는다. 지울 때는 지금 파일의 해시와 속성(대상·인자·작업 폴더·설명·아이콘)이
-#   모두 맞을 때만 지우고, 하나라도 다르면 그대로 둔다. 기록된 경로는 믿지 않고 지금의 폴더를 다시 얻는다. 경로·파일 이름은 화면·기록·로그에 내지 않는다.
-# ====================================================================================================================
-function Get-KitShortcutInfo {
-    return @{
-        FileName    = '카카오톡 키트.lnk'
-        MenuFile    = '2_메뉴열기.bat'
-        TempPrefix  = '~kakaokit-'
-        Description = '카카오톡 키트 메뉴 열기 (kakaokit-menu-v1)'
-        Slots       = @(
-            @{ Slot = 'Desktop'; Hash = 'ShortcutHashDesktop' },
-            @{ Slot = 'StartMenu'; Hash = 'ShortcutHashStartMenu' }
-        )
-    }
-}
-
-# 바탕화면·시작 메뉴 프로그램 폴더. 이 함수 한 곳에서만 운영체제에 묻는다. 시험이 넣은 폴더(ShortcutFolders)는 시험 전용 기록 키 + 임시 폴더 접두일 때만 받는다.
-function Get-KitShortcutFolders {
-    param([Parameter(Mandatory)][hashtable]$Settings)
-    $ErrorActionPreference = 'Stop'
-    $fake = ([string]$Settings.RecordKey) -cmatch '\AHKCU:\\Software\\KakaoKitTest-[0-9a-f]{32}\\Record\z'
-    if ($Settings.ContainsKey('ShortcutFolders')) {
-        $given = $Settings.ShortcutFolders
-        if (-not $fake -or $given -isnot [hashtable]) { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
-        $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
-        $out = @{}
-        foreach ($name in 'Desktop', 'StartMenu') {
-            $text = [string]$given[$name]
-            if ([string]::IsNullOrWhiteSpace($text)) { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
-            $full = [System.IO.Path]::GetFullPath($text)
-            if (-not $full.StartsWith($tempRoot, [System.StringComparison]::OrdinalIgnoreCase)) { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
-            $first = $full.Substring($tempRoot.Length).Split('\')[0]
-            if (-not $first.StartsWith('kakaokit-test-', [System.StringComparison]::OrdinalIgnoreCase)) { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
-            $out[$name] = $full
-        }
-        return $out
-    }
-    # 시험 전용 기록 키인데 폴더를 넣지 않았다: 진짜 바탕화면·시작 메뉴로 되돌아가지 않는다.
-    if ($fake) { throw (New-KitError -Key 'path.failed' -ExitCode 3) }
-    $desktop = ''
-    $programs = ''
-    try { $desktop = [string][Environment]::GetFolderPath('Desktop') } catch { $desktop = '' }
-    try { $programs = [string][Environment]::GetFolderPath('Programs') } catch { $programs = '' }
-    return @{ Desktop = $desktop; StartMenu = $programs }
-}
-
-# 경로 하나의 속성(링크 자체, 따라가지 않는다). 없으면 Exists=$false, 그 밖의 읽기 실패는 '있는 것으로' 본다(건너뛰는 쪽이 안전하다).
-function Get-KitShortcutAttr {
-    param([string]$Path)
-    try { return @{ Exists = $true; Unknown = $false; Attr = [System.IO.File]::GetAttributes($Path) } }
-    catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return @{ Exists = $false; Unknown = $false; Attr = [System.IO.FileAttributes]0 } }
-    catch { return @{ Exists = $true; Unknown = $true; Attr = [System.IO.FileAttributes]0 } }
-}
-
-# 일반 파일(폴더·재해석 지점이 아님)인가.
-function Test-KitShortcutRegularFile {
-    param($Info)
-    if (-not $Info.Exists -or $Info.Unknown) { return $false }
-    $bad = [System.IO.FileAttributes]::Directory -bor [System.IO.FileAttributes]::ReparsePoint
-    return (($Info.Attr -band $bad) -eq 0)
-}
-
-# 바로가기를 둘 수 있는 폴더인가: 내 PC 의 고정 드라이브 글자 경로, 있는 폴더, 폴더 자신이 재해석 지점(링크)이 아님. 상위 폴더는 보지 않는다. 폴더는 만들지 않는다.
-function Test-KitShortcutFolder {
-    param([AllowNull()][AllowEmptyString()][string]$Folder)
-    if ([string]::IsNullOrWhiteSpace($Folder) -or $Folder -cnotmatch '\A[A-Za-z]:\\') { return $false }
-    try {
-        $drive = New-Object System.IO.DriveInfo ($Folder.Substring(0, 1))
-        if ($drive.DriveType -ne [System.IO.DriveType]::Fixed) { return $false }
-        $attr = [System.IO.File]::GetAttributes($Folder)
-    }
-    catch { return $false }
-    if (($attr -band [System.IO.FileAttributes]::Directory) -eq 0) { return $false }
-    if (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
-    return $true
-}
-
-# 경로 비교용 글자: 전체 경로로 고치고(.NET 이 8.3 짧은 이름도 풀어 준다) 끝 \ 를 떼고 대소문자를 가리지 않는다. 단순 글자 비교를 쓰지 않는다.
-function ConvertTo-KitShortcutPathKey {
-    param([AllowNull()][AllowEmptyString()][string]$Path)
-    if ([string]::IsNullOrWhiteSpace($Path)) { return '' }
-    try { return [System.IO.Path]::GetFullPath($Path.Trim()).TrimEnd('\').ToUpperInvariant() }
-    catch { return '' }
-}
-
-# 셸 개체를 만드는 곳(시험이 막힌 환경을 흉내 낼 때 바꿔 끼운다). 윈도우에 설치 없이 들어 있는 WScript.Shell 만 쓴다.
-function New-KitShellObject {
-    return (New-Object -ComObject WScript.Shell)
-}
-
-function Remove-KitComObject {
-    param($Object)
-    if ($null -eq $Object) { return }
-    try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($Object) } catch { }
-}
-
-# 바로가기 파일의 속성을 읽는다. 읽지 못하면 $null.
-function Read-KitShortcutProps {
-    param([Parameter(Mandatory)][string]$Path)
-    $shell = $null
-    $link = $null
-    try {
-        $shell = New-KitShellObject
-        $link = $shell.CreateShortcut($Path)
-        return @{
-            Target  = [string]$link.TargetPath
-            Args    = [string]$link.Arguments
-            WorkDir = [string]$link.WorkingDirectory
-            Desc    = [string]$link.Description
-            Icon    = [string]$link.IconLocation
-        }
-    }
-    catch { return $null }
-    finally { Remove-KitComObject $link; Remove-KitComObject $shell }
-}
-
-# 속성이 이 키트의 메뉴 바로가기와 맞는가: 'ours'(모두 맞음) | 'otherkit'(우리 표식·인자 없음, 대상이 다른 폴더의 메뉴 파일) | 'bad'.
-function Get-KitShortcutVerdict {
-    param($Props, [Parameter(Mandatory)][string]$KitFolder)
-    if ($null -eq $Props) { return 'bad' }
-    $info = Get-KitShortcutInfo
-    if (-not [string]::Equals([string]$Props.Desc, $info.Description, [System.StringComparison]::Ordinal)) { return 'bad' }
-    if ($Props.Args -ne '') { return 'bad' }
-    if ($Props.Icon -notin ',0', '') { return 'bad' }
-    $menuKey = ConvertTo-KitShortcutPathKey ([System.IO.Path]::Combine($KitFolder, $info.MenuFile))
-    $targetKey = ConvertTo-KitShortcutPathKey $Props.Target
-    $workKey = ConvertTo-KitShortcutPathKey $Props.WorkDir
-    if ($targetKey -ne '' -and $targetKey -ceq $menuKey -and $workKey -ceq (ConvertTo-KitShortcutPathKey $KitFolder)) { return 'ours' }
-    if ($targetKey -ne '' -and [string]::Equals([System.IO.Path]::GetFileName($targetKey), $info.MenuFile.ToUpperInvariant(), [System.StringComparison]::Ordinal)) { return 'otherkit' }
-    return 'bad'
-}
-
-# 바이트의 SHA-256(소문자 16진수).
-function Get-KitBytesHash {
-    param([byte[]]$Bytes)
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try { return ([System.BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-', '').ToLowerInvariant() }
-    finally { $sha.Dispose() }
-}
-
-# 파일을 읽기 공유로 열어 바이트를 읽는다(쓰는 쪽을 막지 않는다). 읽지 못하면 $null.
-function Read-KitShortcutBytes {
-    param([string]$Path)
-    $stream = $null
-    try {
-        $stream = New-Object System.IO.FileStream ($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
-        $buffer = New-Object byte[] ([int]$stream.Length)
-        $read = 0
-        while ($read -lt $buffer.Length) {
-            $n = $stream.Read($buffer, $read, $buffer.Length - $read)
-            if ($n -le 0) { break }
-            $read += $n
-        }
-        if ($read -ne $buffer.Length) { return $null }
-        return , $buffer
-    }
-    catch { return $null }
-    finally { if ($null -ne $stream) { $stream.Dispose() } }
-}
-
-function Invoke-KitShortcutHook {
-    param([hashtable]$Settings, [string]$Point)
-    if ($Settings.ContainsKey('ShortcutHook') -and $Settings.ShortcutHook -is [scriptblock]) { & $Settings.ShortcutHook $Point }
-}
-
-# 한 자리(바탕화면 또는 시작 메뉴)의 지금 모습: 'folder'(둘 수 없는 폴더) | 'free'(만들 수 있음) | 'exists'(같은 이름이 있음, 우리 것인지 확인 못 함)
-# | 'otherkit'(우리 것인데 다른 폴더의 키트를 가리킴) | 'broken'(읽을 수 없음·폴더·링크 등).
-function Get-KitShortcutSlotState {
-    param([hashtable]$Settings, [hashtable]$Slot, [string]$Folder, [string]$KitFolder)
-    if (-not (Test-KitShortcutFolder -Folder $Folder)) { return 'folder' }
-    $info = Get-KitShortcutInfo
-    $final = [System.IO.Path]::Combine($Folder, $info.FileName)
-    $attr = Get-KitShortcutAttr -Path $final
-    if (-not $attr.Exists) { return 'free' }
-    if (-not (Test-KitShortcutRegularFile -Info $attr)) { return 'broken' }
-    $props = Read-KitShortcutProps -Path $final
-    if ($null -eq $props) { return 'broken' }
-    $verdict = Get-KitShortcutVerdict -Props $props -KitFolder $KitFolder
-    if ($verdict -ceq 'otherkit') {
-        $recorded = Read-KitRegistryValue -Key $Settings.RecordKey -Name $Slot.Hash
-        $bytes = Read-KitShortcutBytes -Path $final
-        if ($recorded.Exists -and $recorded.Value -is [string] -and $null -ne $bytes -and [string]::Equals([string]$recorded.Value, (Get-KitBytesHash -Bytes $bytes), [System.StringComparison]::OrdinalIgnoreCase)) { return 'otherkit' }
-    }
-    if ($props.Target -eq '' -and $props.Desc -eq '') { return 'broken' }
-    return 'exists'
-}
-
-# 지금 만들 수 있는 자리 수(이름 속성만 읽는다). 등록되어 있는 사람에게 새 질문을 할지 정하는 데만 쓴다.
-function Get-KitShortcutFreeCount {
-    param([hashtable]$Settings)
-    $folders = Get-KitShortcutFolders -Settings $Settings
-    $info = Get-KitShortcutInfo
-    $count = 0
-    foreach ($slot in $info.Slots) {
-        if ((Get-KitShortcutSlotState -Settings $Settings -Slot $slot -Folder ([string]$folders[$slot.Slot]) -KitFolder ([string]$Settings.Folder)) -ceq 'free') { $count++ }
-    }
-    return $count
-}
-
-# 방금 우리가 만든 임시 파일만 지운다: 이름 규칙 + 일반 파일 + 방금 쓴 바이트와 같음(해시) + 설명 표식. 하나라도 어긋나면 그대로 둔다.
-function Remove-KitShortcutTemp {
-    param([string]$Path, [string]$WrittenHash)
-    $info = Get-KitShortcutInfo
-    $attr = Get-KitShortcutAttr -Path $Path
-    if (-not $attr.Exists) { return $true }
-    if ([string]::IsNullOrEmpty($WrittenHash)) { return $false }
-    if (-not [System.IO.Path]::GetFileName($Path).StartsWith($info.TempPrefix, [System.StringComparison]::Ordinal)) { return $false }
-    if (-not (Test-KitShortcutRegularFile -Info $attr)) { return $false }
-    $bytes = Read-KitShortcutBytes -Path $Path
-    if ($null -eq $bytes -or -not [string]::Equals((Get-KitBytesHash -Bytes $bytes), $WrittenHash, [System.StringComparison]::Ordinal)) { return $false }
-    $props = Read-KitShortcutProps -Path $Path
-    if ($null -eq $props -or -not [string]::Equals([string]$props.Desc, $info.Description, [System.StringComparison]::Ordinal)) { return $false }
-    try { [System.IO.File]::Delete($Path) } catch { return $false }
-    return (-not (Get-KitShortcutAttr -Path $Path).Exists)
-}
-
-# 한 자리에 바로가기를 만든다. 돌려주는 값: @{ Status = created | exists | otherkit | broken | folder | fail; Leftover = 임시 파일이 남았는가 }
-function New-KitShortcutOne {
-    param([hashtable]$Settings, [hashtable]$Slot, [string]$Folder, [string]$KitFolder)
-    $info = Get-KitShortcutInfo
-    $state = Get-KitShortcutSlotState -Settings $Settings -Slot $Slot -Folder $Folder -KitFolder $KitFolder
-    if ($state -cne 'free') { return @{ Status = $state; Leftover = $false } }
-    $menu = [System.IO.Path]::Combine($KitFolder, $info.MenuFile)
-    if (-not [System.IO.File]::Exists($menu)) { return @{ Status = 'fail'; Leftover = $false } }
-    $final = [System.IO.Path]::Combine($Folder, $info.FileName)
-    $temp = [System.IO.Path]::Combine($Folder, $info.TempPrefix + [guid]::NewGuid().ToString('N') + '.lnk')
-    $written = ''
-    $status = 'fail'
-    try {
-        $shell = $null
-        $link = $null
-        try {
-            $shell = New-KitShellObject
-            $link = $shell.CreateShortcut($temp)
-            $link.TargetPath = $menu
-            $link.WorkingDirectory = $KitFolder
-            $link.Description = $info.Description
-            $link.Save()
-        }
-        finally { Remove-KitComObject $link; Remove-KitComObject $shell }
-        $bytes = Read-KitShortcutBytes -Path $temp
-        if ($null -eq $bytes) { return @{ Status = 'fail'; Leftover = $true } }
-        $written = Get-KitBytesHash -Bytes $bytes
-        # 쓴 것을 다시 읽어 확인한다(한글·공백·특수 글자 폴더에서 대상이 깨질 수 있다). 맞지 않으면 만들지 않는다.
-        if ((Get-KitShortcutVerdict -Props (Read-KitShortcutProps -Path $temp) -KitFolder $KitFolder) -cne 'ours') { return @{ Status = 'fail'; Leftover = $false } }
-        Invoke-KitShortcutHook -Settings $Settings -Point 'beforeMove'
-        try {
-            [System.IO.File]::Move($temp, $final)
-        }
-        catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return @{ Status = 'fail'; Leftover = $false } }
-        catch [System.IO.IOException] {
-            # 존재 검사 뒤 Move 앞에 같은 이름이 생겼다: 덮어쓰지 않고 건너뛴다(그 밖의 실패와 구분한다).
-            if ((Get-KitShortcutAttr -Path $final).Exists) {
-                $now = Get-KitShortcutSlotState -Settings $Settings -Slot $Slot -Folder $Folder -KitFolder $KitFolder
-                return @{ Status = $(if ($now -ceq 'free' -or $now -ceq 'folder') { 'exists' } else { $now }); Leftover = $false }
-            }
-            return @{ Status = 'fail'; Leftover = $false }
-        }
-        catch { return @{ Status = 'fail'; Leftover = $false } }
-        Invoke-KitShortcutHook -Settings $Settings -Point 'afterMove'
-        # 놓은 뒤 최종 파일의 해시를 다시 비교한다. 같을 때만 기록한다(다르면 기록하지도 지우지도 않는다).
-        $placed = Read-KitShortcutBytes -Path $final
-        if ($null -eq $placed -or -not [string]::Equals((Get-KitBytesHash -Bytes $placed), $written, [System.StringComparison]::Ordinal)) { return @{ Status = 'fail'; Leftover = $false } }
-        try { Write-KitRegistryValue -Key $Settings.RecordKey -Name $Slot.Hash -Value $written }
-        catch {
-            # 기록하지 못했다: 방금 놓은 것이 그대로일 때만 되돌려 지운다(고아 파일을 남기지 않는다).
-            $again = Read-KitShortcutBytes -Path $final
-            if ($null -ne $again -and [string]::Equals((Get-KitBytesHash -Bytes $again), $written, [System.StringComparison]::Ordinal)) { try { [System.IO.File]::Delete($final) } catch { } }
-            return @{ Status = 'fail'; Leftover = $false }
-        }
-        $status = 'created'
-        return @{ Status = 'created'; Leftover = $false }
-    }
-    catch { return @{ Status = 'fail'; Leftover = $false } }
-    finally {
-        $left = $false
-        if ((Get-KitShortcutAttr -Path $temp).Exists) { $left = -not (Remove-KitShortcutTemp -Path $temp -WrittenHash $written) }
-        if ($left) { $script:KitShortcutLeftover = $true }
-    }
-}
-
-function Write-KitShortcutCreateResult {
-    param([hashtable]$Result)
-    if ($Result.Created -gt 0) { Write-Host (Get-Msg -Key 'path.shortcut.created' -FormatArgs @([string]$Result.Created)) }
-    foreach ($kind in 'exists', 'otherkit', 'broken', 'folder') {
-        if ([int]$Result[$kind] -gt 0) { Write-Host (Get-Msg -Key ('path.shortcut.skip.' + $kind)) }
-    }
-    if ($Result.fail -gt 0) { Write-Host (Get-Msg -Key 'path.shortcut.partial') }
-    if ($Result.Leftover) { Write-Host (Get-Msg -Key 'path.shortcut.leftover') }
-}
-
-# 두 자리에 바로가기를 만들고(기존 PATH 잠금 안) 결과를 한 줄씩 보인다. 바로가기가 실패해도 던지지 않는다(PATH 결과는 그대로이고 종료 코드도 그대로다).
-function Invoke-KitShortcutCreate {
-    param([Parameter(Mandatory)][hashtable]$Settings)
-    $folders = Get-KitShortcutFolders -Settings $Settings
-    $info = Get-KitShortcutInfo
-    $result = @{ Created = 0; exists = 0; otherkit = 0; broken = 0; folder = 0; fail = 0; Leftover = $false }
-    $script:KitShortcutLeftover = $false
-    try {
-        Invoke-KitPathLocked -Settings $Settings -Action {
-            foreach ($slot in $info.Slots) {
-                $one = New-KitShortcutOne -Settings $Settings -Slot $slot -Folder ([string]$folders[$slot.Slot]) -KitFolder ([string]$Settings.Folder)
-                if ($one.Status -ceq 'created') { $result.Created++ } else { $result[[string]$one.Status]++ }
-            }
-        } | Out-Null
-    }
-    catch {
-        # 잠금을 얻지 못했거나 예기치 못한 오류: 아직 시도하지 못한 자리는 실패로 센다.
-        $done = $result.Created + $result.exists + $result.otherkit + $result.broken + $result.folder + $result.fail
-        $result.fail += [Math]::Max(0, $info.Slots.Count - $done)
-    }
-    $result.Leftover = [bool]$script:KitShortcutLeftover
-    Write-KitShortcutCreateResult -Result $result
-    return $result
-}
-
-# 한 자리의 바로가기를 지운다. 'removed' | 'none'(지울 것이 없음) | 'left'(우리 것임을 증명하지 못해 그대로 둠) | 'failed'(지우거나 기록을 지우지 못함).
-function Remove-KitShortcutOne {
-    param([hashtable]$Settings, [hashtable]$Slot, [string]$Folder, [string]$KitFolder)
-    $info = Get-KitShortcutInfo
-    $recorded = Read-KitRegistryValue -Key $Settings.RecordKey -Name $Slot.Hash
-    $valid = $recorded.Exists -and $recorded.Value -is [string] -and ([string]$recorded.Value) -cmatch '\A[0-9a-f]{64}\z'
-    if (-not (Test-KitShortcutFolder -Folder $Folder)) { return $(if ($recorded.Exists) { 'left' } else { 'none' }) }
-    $final = [System.IO.Path]::Combine($Folder, $info.FileName)
-    $attr = Get-KitShortcutAttr -Path $final
-    if (-not $attr.Exists) {
-        # 이미 없다: 남은 해시 기록만 정리한다.
-        if ($recorded.Exists) {
-            try { Remove-KitRegistryValue -Key $Settings.RecordKey -Name $Slot.Hash } catch { return 'failed' }
-        }
-        return 'none'
-    }
-    if (-not $valid) { return 'left' }
-    if (-not (Test-KitShortcutRegularFile -Info $attr)) { return 'left' }
-    $bytes = Read-KitShortcutBytes -Path $final
-    if ($null -eq $bytes -or -not [string]::Equals((Get-KitBytesHash -Bytes $bytes), [string]$recorded.Value, [System.StringComparison]::Ordinal)) { return 'left' }
-    if ((Get-KitShortcutVerdict -Props (Read-KitShortcutProps -Path $final) -KitFolder $KitFolder) -cne 'ours') { return 'left' }
-    Invoke-KitShortcutHook -Settings $Settings -Point 'beforeDelete'
-    # 판정과 지우기 사이에 바뀌지 않았는지 지우기 직전에 한 번 더 확인한다(남는 틈은 아주 짧다. 지우기 직전 해시가 다르면 지우지 않는다).
-    $last = Read-KitShortcutBytes -Path $final
-    if ($null -eq $last -or -not [string]::Equals((Get-KitBytesHash -Bytes $last), [string]$recorded.Value, [System.StringComparison]::Ordinal)) { return 'left' }
-    if (-not (Test-KitShortcutRegularFile -Info (Get-KitShortcutAttr -Path $final))) { return 'left' }
-    try { [System.IO.File]::Delete($final) } catch { return 'failed' }
-    if ((Get-KitShortcutAttr -Path $final).Exists) { return 'failed' }
-    # 해시 값은 지우기에 성공했을 때만 지운다.
-    try { Remove-KitRegistryValue -Key $Settings.RecordKey -Name $Slot.Hash } catch { return 'failed' }
-    return 'removed'
-}
-
-# PATH 해제가 일어나지 않은 갈래(이미 PATH 에서 빠져 있음 등)에서는 바로가기를 만지지 않는다. 우리가 만든 바로가기 기록이 있으면 그대로 둔다고만 알린다(레지스트리 값만 읽는다).
-function Write-KitShortcutKeepNote {
-    param([hashtable]$Settings)
-    try {
-        foreach ($slot in (Get-KitShortcutInfo).Slots) {
-            if ((Read-KitRegistryValue -Key $Settings.RecordKey -Name $slot.Hash).Exists) { Write-Host (Get-Msg -Key 'path.shortcut.keep.manual'); return }
-        }
-    }
-    catch { }
-}
-
-# 정상 해제(PATH 해제가 확정된 뒤)에서 우리가 만든 바로가기만 지운다. 잠금을 다시 잡고 기록·파일을 읽는다. 던지지 않는다.
-function Invoke-KitShortcutRemove {
-    param([Parameter(Mandatory)][hashtable]$Settings)
-    $folders = Get-KitShortcutFolders -Settings $Settings
-    $info = Get-KitShortcutInfo
-    $result = @{ removed = 0; none = 0; left = 0; failed = 0 }
-    try {
-        Invoke-KitPathLocked -Settings $Settings -Action {
-            foreach ($slot in $info.Slots) {
-                $one = Remove-KitShortcutOne -Settings $Settings -Slot $slot -Folder ([string]$folders[$slot.Slot]) -KitFolder ([string]$Settings.Folder)
-                $result[$one]++
-            }
-        } | Out-Null
-    }
-    catch {
-        $done = $result.removed + $result.none + $result.left + $result.failed
-        $result.failed += [Math]::Max(0, $info.Slots.Count - $done)
-    }
-    if ($result.removed -gt 0) { Write-Host (Get-Msg -Key 'path.shortcut.removed' -FormatArgs @([string]$result.removed)) }
-    if ($result.left -gt 0) { Write-Host (Get-Msg -Key 'path.shortcut.keep') }
-    if ($result.failed -gt 0) { Write-Host (Get-Msg -Key 'path.shortcut.removefail') }
-    return $result
 }
