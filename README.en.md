@@ -84,7 +84,7 @@ The setup is written in **one place only**. See [First-time setup](#quickstart) 
 | License | Apache License 2.0 (full text in `LICENSE` of the repository) |
 | Copyright holder | SoDam AI Studio 2026 |
 | Scope | The code and documents of this repository. Outside materials are listed separately in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) |
-| Outside materials | According to the project documents, no images, fonts, icons or AI model files were added. Whether outside code is mixed in has not been confirmed (see kakaocli below, needs the owner's confirmation) |
+| Outside materials | According to the project documents, no images, fonts, icons or AI model files were added. Whether outside code is mixed in has not been confirmed (kakaocli was used for reference only and no code was copied; the owner confirmed this on 12-20) |
 | Trademarks | KakaoTalk and Kakao are names of Kakao Corp. This kit is an unofficial tool unrelated to Kakao. Whether a right is needed to use those names is **to be confirmed** (legal review needed) |
 | To be confirmed | Whether combining Kakao's terms with this kit is lawful **needs legal review** (risks are explained in [Chapter 17](docs/guide/en/17-legal.md)) |
 
@@ -317,7 +317,7 @@ After a successful registration, one line tells you how to make a desktop shortc
 ## Outside materials used for reference
 
 - Whether outside source code is mixed into this kit has not been confirmed. The programs the kit uses (KakaoTalk PC, Windows PowerShell 5.1) and the development tools are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-- **kakaocli** (`silver-flight-group/kakaocli`, MIT license, for macOS): the project documents say that only its design was used for reference and no code was used. Whether any code was actually copied has not been confirmed, so it **needs the owner's confirmation**.
+- **kakaocli** (`silver-flight-group/kakaocli`, MIT license, for macOS): only its design was used for reference and no code was copied (the owner confirmed this on 12-20).
 
 <a id="toc"></a>
 ## Table of contents
