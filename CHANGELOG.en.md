@@ -8,7 +8,7 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 **2026-12-21 · changes after tag `v1.10.28` · documents cleaned up**
 
-The file tree of tag `v1.10.28` contains the root `README.html` and `README.en.html`. This change deletes those two files. The guide sources `README.md` and `README.en.md` are unchanged. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them. Two guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59 and the declared automated tests number 1620. This change is not published yet and there is no new Release.
+The file tree of tag `v1.10.28` contains the root `README.html` and `README.en.html`. This change deletes those two files. The guide sources `README.md` and `README.en.md` have no content change; only the declared test count in the header line was updated. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them. Two guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59 and the declared automated tests number 1620. This change is not published yet and there is no new Release.
 
 ## v1.10.28 (2026-12-21, pre-release published)
 
