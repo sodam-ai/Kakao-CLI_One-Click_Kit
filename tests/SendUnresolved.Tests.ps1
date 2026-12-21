@@ -346,6 +346,9 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
             $psi = New-Object Diagnostics.ProcessStartInfo 'powershell', ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Out "{1}"' -f $child, $result)
             $psi.UseShellExecute = $false
             $psi.RedirectStandardOutput = $true
+            # 자식이 C# 부품을 컴파일할 수 있으니 임시 파일 자리를 격리 폴더로 지정한다(부모 환경은 그대로).
+            $psi.EnvironmentVariables['TEMP'] = $work
+            $psi.EnvironmentVariables['TMP'] = $work
             $p = [Diagnostics.Process]::Start($psi)
             if ($close) { $p.StandardOutput.Close() } else { [void]$p.StandardOutput.ReadToEnd() }
             $p.WaitForExit()
