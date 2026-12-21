@@ -10,13 +10,16 @@ $script:FakeSecret = 'k132secretpath'
 # 자식 프로세스(새 PowerShell)에서 라우터를 돌린다. 컴파일형 Add-Type 만 실패하게 가로채고 -AssemblyName 형은 그대로 보낸다.
 # 키트 폴더(KitRoot)는 진짜 저장소이거나 일부 부품을 바꾼 임시 사본이다. 데이터 폴더는 이 프로세스의 임시 KAKAO_KIT_HOME 을 물려받는다.
 function Invoke-CompileCli {
-    param([string]$KitRoot, [string]$Words, [switch]$FailCompile, [string]$Stdin = 'K132_body', [string]$LocalAppData)
+    param([string]$KitRoot, [string]$Words, [switch]$FailCompile, [string]$Stdin = 'K132_body', [string]$LocalAppData, [switch]$NoopCompile)
     $work = Split-Path -Parent $env:KAKAO_KIT_HOME
     $entry = Join-Path $KitRoot 'src\kakao.ps1'
     $harness = Join-Path $work 'harness.ps1'
     $lines = @()
     if ($FailCompile) {
         $lines += ('function global:Add-Type { if ($args -contains ''-AssemblyName'') { Microsoft.PowerShell.Utility\Add-Type @args } else { throw (New-Object System.InvalidOperationException (''fake compile failure at C:\' + $script:FakeSecret + '\x'')) } }')
+    }
+    if ($NoopCompile) {
+        $lines += 'function global:Add-Type { if ($args -contains ''-AssemblyName'') { Microsoft.PowerShell.Utility\Add-Type @args } }'
     }
     $lines += ('& ''' + $entry + ''' @args')
     $lines += 'exit $LASTEXITCODE'
@@ -112,7 +115,7 @@ Describe 'CompileHint: 도우미 Add-KitCompiledType' {
 }
 
 Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 흉내)' {
-    It 'send --json: 종료 3·code·retry·stage·error 는 그대로이고 next 만 임시 폴더 안내이며, 기록에는 고정 낱말만 남는다' {
+    It 'send --json: 종료 3·code·retry·stage 는 그대로이고 error 는 시도 전 안내, next 는 임시 폴더 안내이며, 기록에는 고정 낱말만 남는다' {
         Use-IsolatedHome {
             Set-TestConsent
             $r = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendJson -FailCompile
@@ -140,7 +143,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
             $log[0] | Should Not Match ($script:FakeSecret + '|fake compile')
         }
     }
-    It '같은 자리의 컴파일이 아닌 멈춤의 --json 은 위와 next 만 다르고 기록에 stage 가 없다(안내가 일반 멈춤에 새지 않는다)' {
+    It '같은 자리의 컴파일이 아닌 멈춤의 --json 은 위와 error·next 만 다르고 기록에 stage 가 없다(안내가 일반 멈춤에 새지 않는다)' {
         Use-IsolatedHome {
             Set-TestConsent
             $compile = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendJson -FailCompile
@@ -378,6 +381,39 @@ Describe 'CompileHint: 폴더 전체 점검과 문구' {
     }
 }
 
+# 늦은 실패 시험의 제공자: 부품 컴파일(Add-Type)만 가짜로 성공시키고, 실제 보내기 명령(Send-KakaoMessage)과 결과 출력 경로를 그대로 탄다.
+# 가짜 제공자는 키트 사본의 SendCommand.ps1 끝에 덧붙여 Get-DefaultSendProvider 를 덮어쓴다(제품 코드에 시험용 틈은 없다). 실제 카카오톡·클립보드·레지스트리에 닿지 않는다.
+# 부른 일은 자식 TEMP 의 calls.txt 에 적어서, 명령 안쪽(방 열기·붙여넣기)까지 실제로 갔는지 확인한다.
+function New-LateSendKit {
+    param([ValidateSet('open', 'paste', 'unknown', 'output')][string]$Scenario)
+    $mark = '$e = New-Object System.InvalidOperationException ''late failure''; $e.Data[''kitCompileStage''] = ''SendCommand''; throw $e'
+    $openExtra = if ($Scenario -ceq 'open') { $mark } else { '' }
+    $pasteExtra = if ($Scenario -ceq 'paste') { '$progress.KeysSent = $true; ' + $mark } else { '$progress.KeysSent = $true' }
+    $verify = if ($Scenario -ceq 'unknown') { '$false' } else { '$true' }
+    $log = 'Add-Content -LiteralPath (Join-Path $env:TEMP ''calls.txt'') -Value '
+    $t = "`nfunction Get-DefaultSendProvider {`n    return @{`n"
+    $t += '        Ready = { $true }' + "`n" + '        Mode = { ''full'' }' + "`n" + '        Now = { [datetime]::UtcNow }' + "`n"
+    $t += '        LockHeld = { $null -ne $script:KitLockMutex }' + "`n"
+    $t += '        OpenRoom = { param($name, $caller) ' + $log + '''Open''; ' + $openExtra + '; [pscustomobject]@{ Hwnd = 20; Title = $name; OpenedByKit = $true } }' + "`n"
+    $t += '        ConfirmInputEmpty = { param($title) $true }' + "`n" + '        WaitIdle = { }' + "`n"
+    $t += '        FocusInput = { param($hwnd, $title) ' + $log + '''Focus'' }' + "`n"
+    $t += '        PasteEnter = { param($hwnd, $text, $title, $progress) ' + $log + '''PasteEnter''; ' + $pasteExtra + ' }' + "`n"
+    $t += '        ReadBaseline = { param($room) @() }' + "`n"
+    $t += '        VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline) ' + $verify + ' }' + "`n"
+    $t += '        CloseRoom = { param($opened) ' + $log + '''Close'' }' + "`n    }`n}`n"
+    # 출력 단계: 보내기가 끝난 뒤 결과를 내보내는 데 쓰는 두 함수(--json 은 경고 모으기, 사람 화면은 경고 쓰기)가 컴파일 표시 예외를 던진다.
+    if ($Scenario -ceq 'output') { $t += 'function Get-SendAfterAttemptWarnings { ' + $mark + ' }' + "`n" + 'function Write-SendWarnings { param([switch]$AfterAttempt) ' + $mark + ' }' + "`n" }
+    $real = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\SendCommand.ps1'), [System.Text.Encoding]::UTF8)
+    return (New-KitCopy -Replace @{ 'SendCommand.ps1' = ($real + $t) })
+}
+# 격리 폴더 설정에 시험 방(AI 보내기 허용, 쓰다 만 글 없음 표시)을 넣는다.
+function Set-LateRoom {
+    Set-TestConsent
+    $p = (Get-KitPaths).ConfigFile
+    $json = '{"version":1,"consentAcceptedAt":"2026-11-20T09:00:00","lastRoom":null,"rooms":[{"name":"R1","type":"open","verified":true,"canRead":true,"canSend":true,"selfOnly":true,"aiRead":false,"aiSend":true,"noDraft":true}]}'
+    [System.IO.File]::WriteAllText($p, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 # 보내기 전에 부품(C#) 컴파일이 멈추면 "시도 전 멈춤" 안내를 보인다. 확실할 때만 쓰고, 조금이라도 불확실하면 기존 문구를 쓴다.
 # 시험은 자식 프로세스의 맨 위 처리를 그대로 거치며, 실제 TEMP·레지스트리·데스크톱·카카오톡에 닿지 않는다(가짜 Add-Type, 격리 폴더).
 $script:NewText = Get-Msg -Key 'error.unexpectedBeforeAttempt'
@@ -522,6 +558,61 @@ Describe 'CompileHint: 시도 전 멈춤 안내(보내기)' {
             $h = Invoke-CompileCli -KitRoot $copy -Words $script:SendHuman
             $h.Out | Should Not Match ([regex]::Escape($script:NewText))
             $h.Out | Should Match ([regex]::Escape($script:OldText))
+        }
+    }
+    It '늦은 실패(실제 명령 안쪽): 시도 저장 뒤 방 열기·붙여넣기 뒤·결과 불명·출력 단계 멈춤은 새 문구를 쓰지 않는다(--json·사람 화면)' {
+        foreach ($scenario in @('open', 'paste', 'unknown', 'output')) {
+            foreach ($mode in @('json', 'human')) {
+                Use-IsolatedHome {
+                    Set-LateRoom
+                    $copy = New-LateSendKit -Scenario $scenario
+                    $words = 'send --room R1 --stdin --yes --attempt-id late1' + $(if ($mode -ceq 'json') { ' --json' } else { '' })
+                    $r = Invoke-CompileCli -KitRoot $copy -Words $words -NoopCompile
+                    $work = Split-Path -Parent $env:KAKAO_KIT_HOME
+                    $calls = @(Get-Content -LiteralPath (Join-Path $work 'calls.txt') -ErrorAction SilentlyContinue)
+                    # 명령 안쪽(방 열기)까지 실제로 갔다.
+                    ($calls -contains 'Open') | Should Be $true
+                    if ($scenario -ceq 'paste' -or $scenario -ceq 'unknown' -or $scenario -ceq 'output') { ($calls -contains 'PasteEnter') | Should Be $true }
+                    $r.Out | Should Not Match ([regex]::Escape($script:NewText))
+                    $r.Err | Should Not Match ([regex]::Escape($script:NewText))
+                    if ($scenario -ceq 'open') { $r.Code | Should Be 3 } elseif ($scenario -ceq 'output') { $r.Code | Should Be 3 } else { $r.Code | Should Be 2 }
+                    if ($mode -ceq 'json') {
+                        $o = $r.Out | ConvertFrom-Json
+                        if ($scenario -ceq 'open' -or $scenario -ceq 'paste') { $o.data.stage | Should BeExactly 'attempt' }
+                    }
+                    # 시도 기록은 남아 있다(새 문구의 "아무것도 보내지 않았다"가 거짓이 되는 자리).
+                    (@(Get-TestHomeFiles) | Where-Object { $_ -match 'unresolved' }).Count | Should BeGreaterThan 0
+                }
+            }
+        }
+    }
+    It '도움말·-h·버전의 맨 처음 부품 로드가 컴파일 표시로 멈춰도 새 문구를 쓰지 않는다(깃발이 아직 없다)' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $bad = "`$e = New-Object System.InvalidOperationException 'initial load'; `$e.Data['kitCompileStage'] = 'Win32'; throw `$e"
+            $copy = New-KitCopy -Replace @{ 'Help.ps1' = $bad }
+            foreach ($w in @('send --help', 'send -h', 'help send', '--version')) {
+                $r = Invoke-CompileCli -KitRoot $copy -Words $w
+                $r.Code | Should Be 3
+                $r.Out | Should Not Match ([regex]::Escape($script:NewText))
+                $r.Out | Should Match ([regex]::Escape($script:Hint))
+            }
+        }
+    }
+    It '이전 호출이 남긴 참 값은 다음 라우터 호출이 처음에 지운다(도움말·버전·처음 로드)' {
+        $ps = Join-Path $kitRoot 'src\kakao.ps1'
+        . $ps
+        Use-IsolatedHome {
+            Set-TestConsent
+            foreach ($argv in @(@('--version'), @('help'), @('send', '--help'), @('send', '-h'), @('help', 'send'))) {
+                $script:KitSendLoading = $true
+                [void](@(Invoke-KakaoCommand -Argv $argv 6>&1))
+                $script:KitSendLoading | Should BeNullOrEmpty
+            }
+            # 처음 로드 직후(send 분기에 못 들어간 호출)에는 깃발을 켜지 않는다.
+            $script:KitSendLoading = $true
+            [void](@(Invoke-KakaoCommand -Argv @('--version') 6>&1))
+            (Test-KitBeforeAttemptSure -Exception (New-Object System.InvalidOperationException 'x') -CompileStage 'Win32' -CliArgs @('send') -Json $false) | Should Be $false
         }
     }
     It '판정 함수: 깃발이 없음·false·문자열·다른 형식이면 기존 문구, --json 에서 stage 가 attempt 여도 기존 문구, 모두 맞을 때만 새 문구' {
