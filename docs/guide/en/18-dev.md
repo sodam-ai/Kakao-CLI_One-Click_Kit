@@ -86,7 +86,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check
 ```
 
-The first line rebuilds the two html files, and the second only checks that they are up to date without building (exit code 1 if they differ).
+The first line rebuilds the 36 chapter html files under `docs\guide` (18 each for Korean and English), and the second only checks that they are up to date without building (exit code 1 if they differ). No html is made for the root `README.md` and `README.en.md` (the root `README.html` and `README.en.html` were removed, and the second line reports them if they are left over).
 
 ### How to build
 

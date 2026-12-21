@@ -15,7 +15,7 @@ No. At no step does it ask for administrator rights.
 
 **Q4. Do I need the internet?**
 
-The kit does not use the internet. README.html also does not fetch fonts or scripts from the internet, so it opens without an internet connection.
+The kit does not use the internet. The guide html also does not fetch fonts or scripts from the internet, so it opens without an internet connection.
 
 **Q5. Does it store my KakaoTalk password?**
 
@@ -71,7 +71,7 @@ The license is the open-source Apache License 2.0 (owner: SoDam AI Studio). The 
 
 **Q18. Can I read this document without the internet?**
 
-Yes. `README.html` is a document that works as a single file; just open it in a browser.
+Yes. Each per-chapter `.html` under `docs\guide` is a document that works as a single file; just open it in a browser. `README.md` and the chapter `.md` files can also be read in Notepad.
 
 **Q19. Why is reading a chat built before sending a message?**
 

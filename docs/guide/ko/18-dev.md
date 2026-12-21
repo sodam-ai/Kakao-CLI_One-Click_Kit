@@ -86,7 +86,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check
 ```
 
-첫 줄은 html 두 개를 다시 만들고, 둘째 줄은 만들지 않고 최신인지만 확인합니다(다르면 종료 코드 1).
+첫 줄은 `docs\guide` 아래 장별 html 36개(한·영 각 18개)를 다시 만들고, 둘째 줄은 만들지 않고 최신인지만 확인합니다(다르면 종료 코드 1). 루트의 `README.md` 와 `README.en.md` 는 html 을 만들지 않습니다(루트 `README.html`·`README.en.html` 은 없앴고, 남아 있으면 둘째 줄이 알려 줍니다).
 
 ### 빌드 방법
 

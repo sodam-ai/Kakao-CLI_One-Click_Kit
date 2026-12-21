@@ -5,8 +5,8 @@
 
 ```text
 (kit folder)
-├─ README.md / README.html          Korean guide
-├─ README.en.md / README.en.html    English guide (this document)
+├─ README.md                        Korean guide
+├─ README.en.md                     English guide (this document)
 ├─ CHANGELOG.md                     What changed in each version, in plain words (in Korean)
 ├─ AGENTS.md                        Safety, testing and commit rules for AI agents
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
@@ -27,7 +27,7 @@
 ├─ tools
 │  ├─ Test-All.ps1                  test runner
 │  ├─ Write-Bom.ps1                 file encoding fixer
-│  ├─ Build-Readme.ps1              tool that makes the html of the README
+│  ├─ Build-Readme.ps1              tool that makes the html of the guide chapters in docs\guide
 │  ├─ Precheck-Export.ps1           read-only check, run by hand before the first export, that says whether it is safe to run now
 │  └─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
 ├─ docs                             design document, plan, research notes, check-round procedures, start-file rules (mostly "preserved records" since 2026-12-11)
@@ -40,8 +40,8 @@
 
 | Document | Location | Content |
 |---|---|---|
-| Guide (Korean) | [README.md](../../../README.md) | The Korean guide. Its html version is README.html in the same folder. |
-| Guide (English, this document) | [README.en.md](../../../README.en.md) | The English guide. The html with the same content is README.en.html. |
+| Guide (Korean) | [README.md](../../../README.md) | The Korean guide. The chapters (md and html) are in `docs/guide/ko`. |
+| Guide (English, this document) | [README.en.md](../../../README.en.md) | The English guide. The chapters (md and html) are in `docs/guide/en`. |
 | Change record | [CHANGELOG.md](../../../CHANGELOG.en.md) | What changed in each version, in plain words (in Korean, newest first). A shorter summary than Chapter 14 of this guide. |
 | AI agent instructions | [AGENTS.md](../../../AGENTS.md) | Safety rules and testing and commit procedures for AI agents to read before editing the kit (in Korean). |
 | License | [LICENSE](../../../LICENSE) | Full text of the Apache License 2.0 (owner: SoDam AI Studio) |

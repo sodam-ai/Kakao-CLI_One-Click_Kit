@@ -7,7 +7,7 @@
 - One kit folder: already extracted if it came as a compressed file (.zip)
 - To use `kakao open`, KakaoTalk PC must be installed and logged in. `version`, `help`, `status`, `consent`, `rooms`, `login` and `update` run even without KakaoTalk.
 - (When testing) a room where only I am present, for example "Chat with myself". Testing is only ever done in a room where you are alone.
-- (Optional) A web browser: needed to view `README.html`. `README.md` can also be read in Notepad.
+- (Optional) A web browser: needed to view the per-chapter `.html` guides under `docs\guide`. `README.md` and the chapter `.md` files can also be read in Notepad.
 
 ### Required programs (nothing extra to install)
 

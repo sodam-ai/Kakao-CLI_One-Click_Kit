@@ -40,8 +40,8 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h2>13. Where files and documents are</h2>
 <h3>Folder structure</h3>
 <pre><code class="language-text">(kit folder)
-├─ README.md / README.html          Korean guide
-├─ README.en.md / README.en.html    English guide (this document)
+├─ README.md                        Korean guide
+├─ README.en.md                     English guide (this document)
 ├─ CHANGELOG.md                     What changed in each version, in plain words (in Korean)
 ├─ AGENTS.md                        Safety, testing and commit rules for AI agents
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
@@ -62,7 +62,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ tools
 │  ├─ Test-All.ps1                  test runner
 │  ├─ Write-Bom.ps1                 file encoding fixer
-│  ├─ Build-Readme.ps1              tool that makes the html of the README
+│  ├─ Build-Readme.ps1              tool that makes the html of the guide chapters in docs\guide
 │  ├─ Precheck-Export.ps1           read-only check, run by hand before the first export, that says whether it is safe to run now
 │  └─ Probe-SaveDialog.ps1          read-only check of which window owns a save window (opened by hand)
 ├─ docs                             design document, plan, research notes, check-round procedures, start-file rules (mostly "preserved records" since 2026-12-11)
@@ -73,8 +73,8 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>Document</th><th>Location</th><th>Content</th></tr></thead>
 <tbody>
-<tr><td>Guide (Korean)</td><td><a href="../../../README.md">README.md</a></td><td>The Korean guide. Its html version is README.html in the same folder.</td></tr>
-<tr><td>Guide (English, this document)</td><td><a href="../../../README.en.md">README.en.md</a></td><td>The English guide. The html with the same content is README.en.html.</td></tr>
+<tr><td>Guide (Korean)</td><td><a href="../../../README.md">README.md</a></td><td>The Korean guide. The chapters (md and html) are in <code>docs/guide/ko</code>.</td></tr>
+<tr><td>Guide (English, this document)</td><td><a href="../../../README.en.md">README.en.md</a></td><td>The English guide. The chapters (md and html) are in <code>docs/guide/en</code>.</td></tr>
 <tr><td>Change record</td><td><a href="../../../CHANGELOG.en.md">CHANGELOG.md</a></td><td>What changed in each version, in plain words (in Korean, newest first). A shorter summary than Chapter 14 of this guide.</td></tr>
 <tr><td>AI agent instructions</td><td><a href="../../../AGENTS.md">AGENTS.md</a></td><td>Safety rules and testing and commit procedures for AI agents to read before editing the kit (in Korean).</td></tr>
 <tr><td>License</td><td><a href="../../../LICENSE">LICENSE</a></td><td>Full text of the Apache License 2.0 (owner: SoDam AI Studio)</td></tr>

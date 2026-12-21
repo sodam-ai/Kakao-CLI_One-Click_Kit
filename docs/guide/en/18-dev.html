@@ -111,7 +111,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 <p>The sources of the guide are <code>README.md</code> and <code>README.en.md</code>. The html is made with the tool below and must not be edited by hand.</p>
 <pre><code class="language-text">powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check</code></pre>
-<p>The first line rebuilds the two html files, and the second only checks that they are up to date without building (exit code 1 if they differ).</p>
+<p>The first line rebuilds the 36 chapter html files under <code>docs\guide</code> (18 each for Korean and English), and the second only checks that they are up to date without building (exit code 1 if they differ). No html is made for the root <code>README.md</code> and <code>README.en.md</code> (the root <code>README.html</code> and <code>README.en.html</code> were removed, and the second line reports them if they are left over).</p>
 <h3>How to build</h3>
 <p>There is <strong>no</strong> build step that compiles or bundles. The script files are run as they are, and the C# snippets are compiled automatically while running. Only the html of the guide is made, with <code>tools\Build-Readme.ps1</code> above.</p>
 <h3>Deployment and running the repository (GitHub)</h3>

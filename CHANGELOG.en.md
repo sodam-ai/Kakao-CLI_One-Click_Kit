@@ -17,6 +17,12 @@ This follows `v1.10.27` (published as a pre-release on 2026-12-20) and was publi
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the `retry` values and the send lock are the same, and there is no new command, confirmation word or JSON value.
 - **Limit:** tested only with fake parts and temporary folders; it was never run on a PC whose TEMP is really unusable.
 
+### Removal of the root HTML README
+
+**2026-12-21 · same number (1.10.28) · documents cleaned up**
+
+The root `README.html` and `README.en.html` were deleted. The guide sources `README.md` and `README.en.md` are unchanged. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them. No new Release was made.
+
 ## v1.10.27 (2026-12-20, pre-release published)
 
 This follows `v1.10.26` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.27` = commit `729ac90e93ccb617c6adff25781889474f673e59`). The kit version shown on screen is `카카오톡 키트 1.10.27`. At the tag, the declared automated tests number 1598 (`PathRegistry.Tests.ps1` grew by 1, from 142 to 143). Sending to the real KakaoTalk has still not been checked.
