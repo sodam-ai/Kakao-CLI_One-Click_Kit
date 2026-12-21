@@ -4,9 +4,9 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## v1.10.28 (2026-12-21, pre-release to be published after merge)
+## v1.10.28 (2026-12-21, pre-release published)
 
-This follows `v1.10.27` (published as a pre-release on 2026-12-20). The kit version shown on screen will be `카카오톡 키트 1.10.28`. The declared automated tests number 1618 (`CompileHint.Tests.ps1` adds 17 new ones, and `SendUnresolved.Tests.ps1` grew by 1, from 37 to 38). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.27` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-21 (tag `v1.10.28` = commit `090b548ab06e55e64c850a05042827b9a4afbfbe`). The kit version shown on screen is `카카오톡 키트 1.10.28`. At the tag, the declared automated tests number 1618 (`CompileHint.Tests.ps1` adds 17 new ones, and `SendUnresolved.Tests.ps1` grew by 1, from 37 to 38). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **Where you are told to check TEMP when a program part cannot be built:** the kit builds the small program parts it needs in 5 places (made with `Add-Type`). When an ordinary command stops because of this (exit code 3), the `다음:` line for people and `next` of `--json` carry a hint (`error.compileHint`): the usual cause is a temporary folder (TEMP) this window cannot use, so set TEMP and TMP to your user temporary folder and run again. `kakao home check`, when it cannot tell the location because the location-check part could not be built, ends with exit code 0 and shows the same sentence (`home.advice.compile`) as its advice (when data already exists, the "leave it as it is" advice comes first). `code`, `retry` and `stage` are the same.
