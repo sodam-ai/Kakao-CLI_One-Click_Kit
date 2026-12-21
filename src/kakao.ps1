@@ -238,6 +238,9 @@ function Get-CommandShapeFailure {
 function Invoke-KakaoCommand {
     param([string[]]$Argv = @())
 
+    # 이번 호출의 "send 부품 로드 중" 표시: 시작마다 비운다(낡은 값·다른 호출의 값이 최상위 catch 에 남지 않게). 아래 send 분기에서만 참이 된다.
+    $script:KitSendLoading = $null
+
     # `kakao` 만: 입문 안내(종료 0, 파일·기록 0, 동의 면제). 도움말 요청(help·--help·-h·<명령> --help)은 동의 확인·사람 전용 확인·저장 위치 확인보다 먼저 처리한다(보기만 하므로 면제).
     if ($Argv.Count -eq 0) { return (Write-KitIntro) }
     $helpRequest = Get-HelpRequest -Argv $Argv
@@ -396,9 +399,14 @@ function Invoke-KakaoCommand {
         }
         'send' {
             # 보내기에 필요한 부품은 이 명령일 때만 불러온다(version 등 다른 명령은 카카오톡 관련 부품을 건드리지 않는다).
+            # 이 반복문이 도는 동안만 "이번 호출의 send 부품 로드 중" 표시를 참으로 둔다(최상위 catch 가 "보내기를 시도하기 전에 멈췄다"고 말해도 되는지 보는 근거).
+            # send resolve(이전 시도 결과를 확인하는 호출)는 표시를 두지 않는다: 그 호출의 "아무것도 보내지 않았다"가 과거 시도의 결과로 읽힐 수 있다.
+            $script:KitSendLoading = -not ($Argv.Count -gt 1 -and ([string]$Argv[1]) -ieq 'resolve')
             foreach ($name in 'Errors', 'Win32', 'Guard', 'Config', 'Log', 'Clip', 'Status', 'Room', 'InputProbe', 'Foreground', 'Verify', 'Parse', 'Exporter', 'Send', 'SendCommand') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
+            # 부품 로드가 끝났다. 여기서부터는 시도 기록·입력이 일어날 수 있으므로 표시를 내린다.
+            $script:KitSendLoading = $false
             return (Invoke-SendCommand -Json:$json -Argv @($Argv | Select-Object -Skip 1))
         }
         { $_ -cin 'rooms', 'read', 'search', 'status' } {
@@ -479,6 +487,36 @@ function Write-KitTopStop {
     Write-Host $line
 }
 
+# 최상위 catch 용: "이번 명령은 보내기를 시도하기 전에 멈췄다"고 말해도 되는지. 다섯 조건이 모두 확실할 때만 $true, 하나라도 어긋나거나 확인 중 오류가 나면 $false(기존 문구 유지).
+# ①명령이 send ②부품 컴파일 실패 표시가 있음 ③이번 호출의 send 부품 로드 중 표시가 정확히 [bool]$true ④예외·안쪽 예외·집계 예외 어디에도 kitAfterAttempt 가 없음 ⑤JSON 이면 data.stage 가 beforeAttempt.
+function Test-KitBeforeAttemptSure {
+    param($Exception, $CompileStage, [string[]]$CliArgs, [bool]$Json)
+    try {
+        if ($null -eq $Exception -or $null -eq $CompileStage) { return $false }
+        if ($null -eq $CliArgs -or $CliArgs.Count -lt 1 -or [string]$CliArgs[0] -ne 'send') { return $false }
+        $flag = Get-Variable -Name KitSendLoading -Scope Script -ValueOnly -ErrorAction Stop
+        if ($flag -isnot [bool] -or -not $flag) { return $false }
+        if ($Json) {
+            $d = Get-Variable -Name KitFailureData -Scope Script -ValueOnly -ErrorAction Stop
+            if ($d -isnot [System.Collections.IDictionary] -or [string]$d['stage'] -cne 'beforeAttempt') { return $false }
+        }
+        $queue = New-Object 'System.Collections.Generic.Queue[object]'
+        $queue.Enqueue($Exception)
+        $seen = 0
+        while ($queue.Count -gt 0) {
+            $e = $queue.Dequeue()
+            if ($null -eq $e) { continue }
+            $seen++
+            if ($seen -gt 32) { return $false }
+            if ($e.Data.Contains('kitAfterAttempt')) { return $false }
+            if ($null -ne $e.InnerException) { $queue.Enqueue($e.InnerException) }
+            if ($e -is [System.AggregateException]) { foreach ($x in $e.InnerExceptions) { $queue.Enqueue($x) } }
+        }
+        return $true
+    }
+    catch { return $false }
+}
+
 # 점(.)으로 불러온 쪽은 오류를 직접 처리한다. 직접 실행할 때만 부품 로드와 명령 실행을 함께 보호한다.
 try {
     foreach ($name in 'Paths.ps1', 'Messages.ko.ps1', 'ErrorCodes.ps1', 'Consent.ps1', 'Help.ps1') {
@@ -494,6 +532,8 @@ catch {
     $compileHint = $null
     try { $compileStage = Get-KitCompileStage -Exception $_.Exception } catch { }
     if ($null -ne $compileStage) { try { $compileHint = Get-Msg -Key 'error.compileHint' } catch { } }
+    $beforeAttemptSure = $false
+    try { $beforeAttemptSure = Test-KitBeforeAttemptSure -Exception $_.Exception -CompileStage $compileStage -CliArgs @($args | ForEach-Object { [string]$_ }) -Json ([bool](Test-InfoJsonRequest -Argv $args)) } catch { }
     $hintArg = @{}
     $stopArg = @{}
     if ($null -ne $compileHint) { $hintArg.Next = $compileHint; $stopArg.Hint = $compileHint }
@@ -517,7 +557,7 @@ catch {
         exit 3
     }
     try {
-        if ($args[0] -eq 'send') { $notice = Get-Msg -Key 'error.unexpected' }
+        if ($args[0] -eq 'send') { $notice = Get-Msg -Key $(if ($beforeAttemptSure) { 'error.unexpectedBeforeAttempt' } else { 'error.unexpected' }) }
         else { $notice = Get-Msg -Key 'error.unexpectedInfo' }
     } catch { }
     if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo' @hintArg) }
