@@ -176,9 +176,12 @@ Describe 'Readme 변환기: 문법' {
     }
 
     It 'rewrites links to guide chapters to html, but keeps links to the root README as md (there is no root README html); other links stay' {
-        $html = ConvertFrom-KitMarkdown '[영문](README.en.md) [앵커](README.md#top) [장](docs/guide/ko/01-about.md#about) [문서](docs/spike-notes.md) [쪽](#a)'
+        $html = ConvertFrom-KitMarkdown '[영문](README.en.md) [맨위](README.md#top) [영맨위](../../../README.en.md#top) [앵커](README.md#intro) [장](docs/guide/ko/01-about.md#about) [문서](docs/spike-notes.md) [쪽](#a)'
         $html.Contains('href="README.en.md"') | Should Be $true
-        $html.Contains('href="README.md#top"') | Should Be $true
+        $html.Contains('href="README.md#top"') | Should Be $false
+        $html.Contains('href="README.md#intro"') | Should Be $true
+        $html.Contains('href="#top"') | Should Be $true
+        $html.Contains('README.en.md#top') | Should Be $false
         $html.Contains('href="docs/guide/ko/01-about.html#about"') | Should Be $true
         $html.Contains('README.html') | Should Be $false
         $html.Contains('href="docs/spike-notes.md"') | Should Be $true
@@ -221,9 +224,32 @@ Describe 'README: 파일과 최신 상태' {
             Write-SplitTemp $root 'README.md' "<a id=`"top`"></a>`n# t`n"
             Write-SplitTemp $root 'README.en.md' "<a id=`"top`"></a>`n# t`n"
             Write-SplitTemp $root 'README.html' '<html></html>'
-            (@(Get-ReadmeGuideProblems -Root $root) -join "`n") | Should Match 'README\.html'
+            Write-SplitTemp $root 'README.en.html' '<html></html>'
+            $found = (@(Get-ReadmeGuideProblems -Root $root) -join "`n")
+            $found | Should Match 'README\.html'
+            $found | Should Match 'README\.en\.html'
         }
         finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'README: 맨 위로 링크' {
+    It 'every guide html has its own top anchor, and no guide html links to a README md with a fragment (a raw md file has no anchor to jump to)' {
+        $problems = @()
+        foreach ($t in @($allTargets | Where-Object { $_.Html })) {
+            if (-not (Test-Path -LiteralPath $t.Html)) { $problems += ('html 없음: ' + $t.Html); continue }
+            $html = Read-Utf8 $t.Html
+            if (-not $html.Contains('<a id="top"></a>')) { $problems += ('맨 위 앵커 없음: ' + $t.Html) }
+            if ([regex]::IsMatch($html, 'href="(?:\.\./)*README(?:\.en)?\.md#')) { $problems += ('README md 의 앵커로 가는 링크: ' + $t.Html) }
+        }
+        Assert-NoProblems $problems
+    }
+
+    It 'the glossary "back to top" link in both languages goes to the top of its own html page' {
+        foreach ($lang in @('ko', 'en')) {
+            $html = Read-Utf8 (Join-Path $kitRoot ('docs\guide\' + $lang + '\19-glossary.html'))
+            $html.Contains('<p><a href="#top">') | Should Be $true
+        }
     }
 }
 

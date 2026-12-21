@@ -36,10 +36,12 @@ function ConvertFrom-InlineMarkdown {
         })
     $work = ConvertTo-HtmlText $work
     # 이 도구가 html 로 만드는 문서(docs/guide 의 장 파일 NN-이름.md)로 가는 링크는 html 쪽에서 .html 로 이어지게 한다.
-    # 그 밖의 문서(README.md·README.en.md 는 html 이 없다, docs/spike-notes.md, CHANGELOG.md 등)는 그대로 둔다.
+    # 그 밖의 문서(README.md·README.en.md 는 html 이 없다; README…md#top 은 html 쪽 #top 으로, docs/spike-notes.md, CHANGELOG.md 등)는 그대로 둔다.
     $work = [regex]::Replace($work, '\[([^\]]+)\]\(([^)\s]+)\)', [System.Text.RegularExpressions.MatchEvaluator] {
             param($m)
             $href = [regex]::Replace($m.Groups[2].Value, '^((?:\.{1,2}/)*)((?:docs/guide/(?:ko|en)/)?\d{2}-[A-Za-z0-9-]+)\.md(#.*)?$', '$1$2.html$3')
+            # 루트 README 는 html 이 없어 md 로 가면 원문 파일이 열릴 뿐 앵커 이동이 안 된다: "맨 위로"(README…md#top)는 이 html 쪽 맨 위(#top)로 보낸다.
+            $href = [regex]::Replace($href, '^(?:\.{1,2}/)*README(?:\.en)?\.md#top$', '#top')
             return ('<a href="' + $href + '">' + $m.Groups[1].Value + '</a>')
         })
     $work = [regex]::Replace($work, '\*\*(.+?)\*\*', '<strong>$1</strong>')
@@ -259,6 +261,7 @@ function New-ReadmePage {
         '</style>',
         '</head>',
         '<body>',
+        '<a id="top"></a>',
         '<main>',
         $body,
         '</main>',
