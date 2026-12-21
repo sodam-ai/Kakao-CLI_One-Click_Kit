@@ -306,34 +306,6 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
         }
     }
 
-    It 'the delivery probe cannot compile: both output paths (screen and --json) keep the mark, print no TEMP guidance, and never throw' {
-        Use-IsolatedHome {
-            Set-URooms
-            ('KakaoKit.StdoutProbe' -as [type]) | Should Be $null
-            $calls = @{ n = 0 }
-            function Add-Type { if ($args -contains '-AssemblyName') { Microsoft.PowerShell.Utility\Add-Type @args } else { $calls.n++; throw (New-Object System.InvalidOperationException 'fake compile failure') } }
-            $file = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'body.txt'
-            [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
-            $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
-            $s.Exit | Should Be 0
-            $afterScreen = $calls.n
-            ($afterScreen -ge 1) | Should Be $true
-            $s.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
-            @(Get-URoomMarks $Room).Count | Should Be 1
-            # 첫 방의 표시가 남아 있으면 같은 방은 막히므로(위 시험), --json 은 다른 방으로 본다.
-            $j = Invoke-UJson @('--room', $Other, '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
-            $j.Exit | Should Be 0
-            # --json 경로도 탐침을 스스로 시도한다(사람 화면 호출 수와 별개로 늘어나야 한다).
-            ($calls.n -gt $afterScreen) | Should Be $true
-            $j.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
-            $j.Json.next | Should BeNullOrEmpty
-            $j.Json.code | Should BeExactly 'ok'
-            @(Get-URoomMarks $Other).Count | Should Be 1
-            @(Get-URoomMarks $Room).Count | Should Be 1
-            (Get-ULog) | Should Not Match 'kind=compile|stage='
-        }
-    }
-
     It 'the delivery check is true for a redirected stdout and false once the reader has closed the pipe' {
         Use-IsolatedHome {
         $work = Split-Path -Parent $env:KAKAO_KIT_HOME
@@ -781,6 +753,41 @@ Describe 'SendUnresolved: 번호를 저장한 뒤의 멈춤은 다시 실행하�
             $s.Text | Should Match ([regex]::Escape((Get-Msg -Key 'tail.retry')))
             $s.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
             @(Get-URoomMarks $Room).Count | Should Be 0
+        }
+    }
+}
+
+Describe 'SendUnresolved: delivery probe compile failure' {
+    It 'the delivery probe cannot compile: both output paths (screen and --json) keep the mark, print no TEMP guidance, and never throw' {
+        # 앞선 시험이 같은 세션에서 전달 확인 형식을 이미 올려 두었으면(내릴 수 없다) 새 세션에서 이 Describe 를 다시 돌려 확인한다.
+        if ('KakaoKit.StdoutProbe' -as [type]) {
+            $fresh = Invoke-DescribeInFreshSession -TestFile (Join-Path $here 'SendUnresolved.Tests.ps1') -DescribeName 'SendUnresolved: delivery probe compile failure'
+            ($fresh.Total.ToString() + ' ' + $fresh.Failed.ToString()) | Should BeExactly '1 0'
+            return
+        }
+        Use-IsolatedHome {
+            Set-URooms
+            $calls = @{ n = 0 }
+            function Add-Type { if ($args -contains '-AssemblyName') { Microsoft.PowerShell.Utility\Add-Type @args } else { $calls.n++; throw (New-Object System.InvalidOperationException 'fake compile failure') } }
+            $file = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'body.txt'
+            [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
+            $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
+            $s.Exit | Should Be 0
+            $afterScreen = $calls.n
+            ($afterScreen -ge 1) | Should Be $true
+            $s.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            # 첫 방의 표시가 남아 있으면 같은 방은 막히므로(위 시험), --json 은 다른 방으로 본다.
+            $j = Invoke-UJson @('--room', $Other, '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
+            $j.Exit | Should Be 0
+            # --json 경로도 탐침을 스스로 시도한다(사람 화면 호출 수와 별개로 늘어나야 한다).
+            ($calls.n -gt $afterScreen) | Should Be $true
+            $j.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
+            $j.Json.next | Should BeNullOrEmpty
+            $j.Json.code | Should BeExactly 'ok'
+            @(Get-URoomMarks $Other).Count | Should Be 1
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            (Get-ULog) | Should Not Match 'kind=compile|stage='
         }
     }
 }

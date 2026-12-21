@@ -212,9 +212,17 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
     }
 }
 
+# home 점검의 형식(KakaoKitHomeDrive)은 세션 안에서 내릴 수 없다. 앞선 시험이 이미 올려 두었으면 이 Describe 를 새 세션에서 다시 돌려 확인한다.
+$script:FreshHome = $null
+function Confirm-HomeInFreshSession {
+    if ($null -eq $script:FreshHome) { $script:FreshHome = Invoke-DescribeInFreshSession -TestFile (Join-Path $here 'CompileHint.Tests.ps1') -DescribeName 'CompileHint: home check' }
+    $script:FreshHome.Failed | Should Be 0
+    ($script:FreshHome.Total -ge 5) | Should Be $true
+}
+
 Describe 'CompileHint: home check' {
-    BeforeEach { ('KakaoKitHomeDrive' -as [type]) | Should Be $null }
     It '컴파일이 실패하면 값은 모두 확인 불가로 남고 안내만 임시 폴더 안내가 된다(데이터가 있는지 모르므로 keep 도 fine 도 아니다)' {
+        if ('KakaoKitHomeDrive' -as [type]) { Confirm-HomeInFreshSession; return }
         Use-IsolatedHome {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             $calls = @{ n = 0 }
@@ -230,6 +238,7 @@ Describe 'CompileHint: home check' {
         }
     }
     It '컴파일 실패 뒤 정상 호출·일반 실패 호출에는 안내가 새지 않는다(연속 호출)' {
+        if ('KakaoKitHomeDrive' -as [type]) { Confirm-HomeInFreshSession; return }
         Use-IsolatedHome {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             $failing = {
@@ -252,6 +261,7 @@ Describe 'CompileHint: home check' {
         }
     }
     It '이미 자료가 있다고 확인된 위치는 컴파일 실패 안내가 아니라 keep 안내가 우선이다' {
+        if ('KakaoKitHomeDrive' -as [type]) { Confirm-HomeInFreshSession; return }
         Use-IsolatedHome {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             function Get-HomeDriveTarget { return '\Device\HarddiskVolume3' }

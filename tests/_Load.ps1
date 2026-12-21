@@ -125,3 +125,35 @@ function Get-ThrownError([scriptblock]$Body) {
 function Test-E2EEnabled {
     return [string]::Equals($env:KAKAO_E2E, '1', [System.StringComparison]::Ordinal)
 }
+
+# 같은 세션에서 앞선 시험이 C# 형식을 이미 올려 두었을 때(형식은 세션 안에서 내릴 수 없다), "형식이 아직 없다"를 전제로 하는 Describe 하나를
+# 새 PowerShell 세션에서 다시 돌려 결과 수를 돌려준다. TEMP/TMP 는 자식 시작 설정에서만 격리 폴더로 바꾼다. 자식 안에서 다시 부르면 실패로 돌려준다(무한 반복 방지).
+function Invoke-DescribeInFreshSession {
+    param([string]$TestFile, [string]$DescribeName)
+    $fail = @{ Total = 0; Passed = 0; Failed = 1 }
+    if ($env:KAKAO_KIT_TEST_FRESH -eq '1') { return $fail }
+    $work = New-TestHomeParent -Roots @([Environment]::GetFolderPath('CommonDocuments'), $PSScriptRoot)
+    try {
+        $runner = Join-Path $work 'run.ps1'
+        $text = "param([string]`$File, [string]`$Name)`r`nImport-Module Pester -RequiredVersion 3.4.0`r`n`$r = Invoke-Pester -Path `$File -TestName `$Name -PassThru -Quiet`r`n'RESULT ' + `$r.TotalCount + ' ' + `$r.PassedCount + ' ' + `$r.FailedCount"
+        [System.IO.File]::WriteAllText($runner, $text, (New-Object System.Text.UTF8Encoding($true)))
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'powershell.exe'
+        $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $runner + '" "' + $TestFile + '" "' + $DescribeName + '"'
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        $psi.EnvironmentVariables['TEMP'] = $work; $psi.EnvironmentVariables['TMP'] = $work
+        $psi.EnvironmentVariables['KAKAO_KIT_TEST_FRESH'] = '1'
+        $proc = [Diagnostics.Process]::Start($psi)
+        try {
+            $out = $proc.StandardOutput.ReadToEndAsync(); $err = $proc.StandardError.ReadToEndAsync()
+            if (-not $proc.WaitForExit(300000)) { try { $proc.Kill() } catch { }; return $fail }
+            $line = @($out.Result -split "\r?\n" | Where-Object { $_ -match '^RESULT \d+ \d+ \d+$' } | Select-Object -Last 1)
+            if ($line.Count -eq 0) { return $fail }
+            $n = @($line[0] -split ' ')
+            return @{ Total = [int]$n[1]; Passed = [int]$n[2]; Failed = [int]$n[3] }
+        }
+        finally { $proc.Dispose() }
+    }
+    finally { try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop } catch { } }
+}
