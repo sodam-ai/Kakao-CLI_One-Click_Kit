@@ -4,6 +4,18 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
+## v1.10.28 (2026-12-21, pre-release to be published after merge)
+
+This follows `v1.10.27` (published as a pre-release on 2026-12-20). The kit version shown on screen will be `카카오톡 키트 1.10.28`. The declared automated tests number 1617 (`CompileHint.Tests.ps1` adds 16 new ones, and `SendUnresolved.Tests.ps1` grew by 1, from 37 to 38). Sending to the real KakaoTalk has still not been checked.
+
+### What is in this number
+- **When a program part cannot be built, you are told to check TEMP:** when the kit cannot build a small program part it needs (the 5 places made with `Add-Type`), the `다음:` line for people and `next` of `--json` carry a hint (`error.compileHint`): the usual cause is a temporary folder (TEMP) this window cannot use, so set TEMP and TMP to your user temporary folder and run again. `kakao home check` uses the same sentence (`home.advice.compile`) when it cannot tell the location because of such a failure. The exit code 3, `code`, `retry` and `stage` are the same.
+- **The log keeps only the type and a stage word:** one of `Win32`, `HomeCheck`, `SendCommand` or `UninstallRun`, plus the type; no room name, text or path is written.
+- **17 tests were added:** 16 in `CompileHint.Tests.ps1` (4 helper, 5 top-level in a new process, 4 `home check`, 3 whole-folder) and 1 in `SendUnresolved.Tests.ps1`.
+- **Inconvenience for you:** a part-preparation failure during uninstall is handled inside the kit and shows no hint. A failure of the output-reader part during a send is left as an uncertain send result without the hint. The hint does not change TEMP for you.
+- **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the `retry` values and the send lock are the same, and there is no new command, confirmation word or JSON value.
+- **Limit:** tested only with fake parts and temporary folders; it was never run on a PC whose TEMP is really unusable.
+
 ## v1.10.27 (2026-12-20, pre-release published)
 
 This follows `v1.10.26` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.27` = commit `729ac90e93ccb617c6adff25781889474f673e59`). The kit version shown on screen is `카카오톡 키트 1.10.27`. At the tag, the declared automated tests number 1598 (`PathRegistry.Tests.ps1` grew by 1, from 142 to 143). Sending to the real KakaoTalk has still not been checked.
