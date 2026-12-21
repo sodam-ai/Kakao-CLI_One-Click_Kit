@@ -4,6 +4,12 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
+## Changes after tag v1.10.28 (unpublished, no new Release)
+
+**2026-12-21 · changes after tag `v1.10.28` · documents cleaned up**
+
+The file tree of tag `v1.10.28` contains the root `README.html` and `README.en.html`. This change deletes those two files. The guide sources `README.md` and `README.en.md` are unchanged. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them. Two guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59 and the declared automated tests number 1620. This change is not published yet and there is no new Release.
+
 ## v1.10.28 (2026-12-21, pre-release published)
 
 This follows `v1.10.27` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-21 (tag `v1.10.28` = commit `090b548ab06e55e64c850a05042827b9a4afbfbe`). The kit version shown on screen is `카카오톡 키트 1.10.28`. At the tag, the declared automated tests number 1618 (`CompileHint.Tests.ps1` adds 17 new ones, and `SendUnresolved.Tests.ps1` grew by 1, from 37 to 38). Sending to the real KakaoTalk has still not been checked.
@@ -16,12 +22,6 @@ This follows `v1.10.27` (published as a pre-release on 2026-12-20) and was publi
 - **Inconvenience for you:** the hint does not change TEMP for you.
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the `retry` values and the send lock are the same, and there is no new command, confirmation word or JSON value.
 - **Limit:** tested only with fake parts and temporary folders; it was never run on a PC whose TEMP is really unusable.
-
-### Removal of the root HTML README
-
-**2026-12-21 · same number (1.10.28) · documents cleaned up**
-
-The root `README.html` and `README.en.html` were deleted. The guide sources `README.md` and `README.en.md` are unchanged. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them. No new Release was made.
 
 ## v1.10.27 (2026-12-20, pre-release published)
 
