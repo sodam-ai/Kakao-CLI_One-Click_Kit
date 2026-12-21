@@ -125,3 +125,40 @@ function Get-ThrownError([scriptblock]$Body) {
 function Test-E2EEnabled {
     return [string]::Equals($env:KAKAO_E2E, '1', [System.StringComparison]::Ordinal)
 }
+
+# 같은 세션에서 앞선 시험이 C# 형식을 이미 올려 두었을 때(형식은 세션 안에서 내릴 수 없다), "형식이 아직 없다"를 전제로 하는 Describe 하나를
+# 새 PowerShell 세션에서 다시 돌려 결과 수를 돌려준다. TEMP/TMP 는 자식 시작 설정에서만 격리 폴더로 바꾼다. 자식 안에서 다시 부르면 실패로 돌려준다(무한 반복 방지).
+# 돌려주는 값을 한 줄로 만든다: "전체 통과 실패 건너뜀 보류 결론없음 종료코드". 부르는 쪽은 정확한 수(예: '5 5 0 0 0 0 0')와 견준다.
+function Get-FreshSessionSummary($Result) {
+    return (@($Result.Total, $Result.Passed, $Result.Failed, $Result.Skipped, $Result.Pending, $Result.Inconclusive, $Result.ExitCode) -join ' ')
+}
+function Invoke-DescribeInFreshSession {
+    param([string]$TestFile, [string]$DescribeName)
+    $fail = @{ Total = 0; Passed = 0; Failed = 1; Skipped = 0; Pending = 0; Inconclusive = 0; ExitCode = 1; Summary = 'no result' }
+    if ($env:KAKAO_KIT_TEST_FRESH -eq '1') { return $fail }
+    $work = New-TestHomeParent -Roots @([Environment]::GetFolderPath('CommonDocuments'), $PSScriptRoot)
+    try {
+        $runner = Join-Path $work 'run.ps1'
+        $text = "param([string]`$File, [string]`$Name)`r`nImport-Module Pester -RequiredVersion 3.4.0`r`n`$r = Invoke-Pester -Path `$File -TestName `$Name -PassThru -Quiet`r`n`$inc = @(`$r.TestResult | Where-Object { `$_.Result -eq 'Inconclusive' }).Count`r`n'RESULT ' + (@(`$r.TotalCount, `$r.PassedCount, `$r.FailedCount, `$r.SkippedCount, `$r.PendingCount, `$inc) -join ' ')`r`nif (`$r.FailedCount -gt 0 -or `$r.PassedCount -ne `$r.TotalCount) { exit 1 }`r`nexit 0"
+        [System.IO.File]::WriteAllText($runner, $text, (New-Object System.Text.UTF8Encoding($true)))
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'powershell.exe'
+        $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $runner + '" "' + $TestFile + '" "' + $DescribeName + '"'
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+        $psi.EnvironmentVariables['TEMP'] = $work; $psi.EnvironmentVariables['TMP'] = $work
+        $psi.EnvironmentVariables['KAKAO_KIT_TEST_FRESH'] = '1'
+        $proc = [Diagnostics.Process]::Start($psi)
+        try {
+            $out = $proc.StandardOutput.ReadToEndAsync(); $err = $proc.StandardError.ReadToEndAsync()
+            if (-not $proc.WaitForExit(300000)) { try { $proc.Kill() } catch { }; return $fail }
+            $line = @($out.Result -split "\r?\n" | Where-Object { $_ -match '^RESULT( \d+){6}$' } | Select-Object -Last 1)
+            if ($line.Count -eq 0) { return $fail }
+            $n = @($line[0] -split ' ')
+            # 건너뜀·보류·결론 없음도 센다: 자식이 시험을 돌리지 않고 지나가도 통과로 보지 않게, 부르는 쪽이 정확한 수를 고정한다.
+            return @{ Total = [int]$n[1]; Passed = [int]$n[2]; Failed = [int]$n[3]; Skipped = [int]$n[4]; Pending = [int]$n[5]; Inconclusive = [int]$n[6]; ExitCode = $proc.ExitCode; Summary = ($n[1..6] -join ' ') }
+        }
+        finally { $proc.Dispose() }
+    }
+    finally { try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop } catch { } }
+}

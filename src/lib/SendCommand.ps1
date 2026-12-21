@@ -145,10 +145,10 @@ function Test-KitStdoutDelivered {
     try {
         [Console]::Out.Flush()
         if (-not ('KakaoKit.StdoutProbe' -as [type])) {
-            Add-Type -Namespace KakaoKit -Name StdoutProbe -MemberDefinition @'
+            Add-KitCompiledType -Stage 'SendCommand' -Definition @{ Namespace = 'KakaoKit'; Name = 'StdoutProbe'; MemberDefinition = @'
 [DllImport("kernel32.dll", SetLastError = true)] public static extern System.IntPtr GetStdHandle(int which);
 [DllImport("kernel32.dll", SetLastError = true)] public static extern bool WriteFile(System.IntPtr handle, byte[] buffer, int length, out int written, System.IntPtr overlapped);
-'@
+'@ }
         }
         $written = 0
         return [bool][KakaoKit.StdoutProbe]::WriteFile([KakaoKit.StdoutProbe]::GetStdHandle(-11), (New-Object byte[] 1), 0, [ref]$written, [System.IntPtr]::Zero)

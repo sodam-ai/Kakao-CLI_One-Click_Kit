@@ -331,8 +331,26 @@ Describe 'Ocr: 배율이 다른 모니터(같은 창을 배율로 나눠 판정)
 
     It 'Enable-KitDpiAwareness makes the main thread of a fresh process per-monitor aware (the DPI fix depends on it)' {
         $win32 = Join-Path $kitLibDir 'Win32.ps1'
-        $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '$win32'; Enable-KitDpiAwareness; [KakaoWin32]::ThreadDpiAwareness()"
-        ([string]($out | Select-Object -Last 1)).Trim() | Should Be '2'
+        $paths = Join-Path $kitLibDir 'Paths.ps1'
+        # 자식은 실제로 C# 부품을 컴파일하므로 임시 파일 자리(TEMP/TMP)를 격리 폴더로 지정한다(부모 환경은 그대로, 자식 시작 설정에만).
+        Use-TempHome -Roots @([Environment]::GetFolderPath('CommonDocuments'), $here) -Body {
+            $work = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = 'powershell.exe'
+            $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -Command "' + (". '$paths'; . '$win32'; Enable-KitDpiAwareness; [KakaoWin32]::ThreadDpiAwareness()").Replace('"', '\"') + '"'
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.EnvironmentVariables['TEMP'] = $work
+            $psi.EnvironmentVariables['TMP'] = $work
+            $proc = [Diagnostics.Process]::Start($psi)
+            try {
+                $text = $proc.StandardOutput.ReadToEnd()
+                [void]$proc.WaitForExit(60000)
+            }
+            finally { $proc.Dispose() }
+            ([string](@($text -split "\r?\n" | Where-Object { $_ -ne '' }) | Select-Object -Last 1)).Trim() | Should Be '2'
+        }
     }
 
     It 'Get-KitWindowScale hands the real thread awareness to Select-KitDpi' {

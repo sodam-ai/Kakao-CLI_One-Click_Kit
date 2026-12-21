@@ -43,6 +43,11 @@ function Add-UMark([string]$Id, [string]$To) {
 }
 function Get-URoomMarks([string]$To) { $k = Get-SendRoomKey -Room $To; return @(@(Read-SendUnresolved) | Where-Object { $_.Room -ceq $k } | ForEach-Object { $_.Mark }) }
 function Get-ULog { return ((Get-TestLogLines) -join "`n") }
+# 이번 변경 시험은 실제 TMP/TEMP(와 TestDrive)를 쓰지 않는다: 폴더·본문·상태 파일은 공용 문서 폴더(안 되면 tests 폴더) 아래에만 만든다.
+function Use-IsolatedHome {
+    param([scriptblock]$Body)
+    Use-TempHome -Body $Body -Roots @([Environment]::GetFolderPath('CommonDocuments'), $here)
+}
 function New-UBodyFile {
     $file = Join-Path $TestDrive 'body.txt'
     [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
@@ -302,20 +307,25 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
     }
 
     It 'the delivery check is true for a redirected stdout and false once the reader has closed the pipe' {
-        $work = Join-Path $TestDrive ('probe-' + [guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $work | Out-Null
+        Use-IsolatedHome {
+        $work = Split-Path -Parent $env:KAKAO_KIT_HOME
         $child = Join-Path $work 'child.ps1'
         $lib = Join-Path $kitRoot 'src\lib\SendCommand.ps1'
-        [System.IO.File]::WriteAllText($child, "param([string]`$Out)`r`n. '$lib'`r`nStart-Sleep -Milliseconds 1500`r`n[Console]::Out.WriteLine('x')`r`n[System.IO.File]::WriteAllText(`$Out, [string](Test-KitStdoutDelivered))`r`n", (New-Object System.Text.UTF8Encoding($true)))
+        $paths = Join-Path $kitRoot 'src\lib\Paths.ps1'
+        [System.IO.File]::WriteAllText($child, "param([string]`$Out)`r`n. '$paths'`r`n. '$lib'`r`nStart-Sleep -Milliseconds 1500`r`n[Console]::Out.WriteLine('x')`r`n[System.IO.File]::WriteAllText(`$Out, [string](Test-KitStdoutDelivered))`r`n", (New-Object System.Text.UTF8Encoding($true)))
         foreach ($close in $false, $true) {
             $result = Join-Path $work ('r-' + $close + '.txt')
             $psi = New-Object Diagnostics.ProcessStartInfo 'powershell', ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Out "{1}"' -f $child, $result)
             $psi.UseShellExecute = $false
             $psi.RedirectStandardOutput = $true
+            # 자식이 C# 부품을 컴파일할 수 있으니 임시 파일 자리를 격리 폴더로 지정한다(부모 환경은 그대로).
+            $psi.EnvironmentVariables['TEMP'] = $work
+            $psi.EnvironmentVariables['TMP'] = $work
             $p = [Diagnostics.Process]::Start($psi)
             if ($close) { $p.StandardOutput.Close() } else { [void]$p.StandardOutput.ReadToEnd() }
             $p.WaitForExit()
             [System.IO.File]::ReadAllText($result) | Should Be ([string](-not $close))
+        }
         }
     }
 
@@ -743,6 +753,41 @@ Describe 'SendUnresolved: 번호를 저장한 뒤의 멈춤은 다시 실행하�
             $s.Text | Should Match ([regex]::Escape((Get-Msg -Key 'tail.retry')))
             $s.Text | Should Not Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
             @(Get-URoomMarks $Room).Count | Should Be 0
+        }
+    }
+}
+
+Describe 'SendUnresolved: delivery probe compile failure' {
+    It 'the delivery probe cannot compile: both output paths (screen and --json) keep the mark, print no TEMP guidance, and never throw' {
+        # 앞선 시험이 같은 세션에서 전달 확인 형식을 이미 올려 두었으면(내릴 수 없다) 새 세션에서 이 Describe 를 다시 돌려 확인한다.
+        if ('KakaoKit.StdoutProbe' -as [type]) {
+            $fresh = Invoke-DescribeInFreshSession -TestFile (Join-Path $here 'SendUnresolved.Tests.ps1') -DescribeName 'SendUnresolved: delivery probe compile failure'
+            (Get-FreshSessionSummary $fresh) | Should BeExactly '1 1 0 0 0 0 0'
+            return
+        }
+        Use-IsolatedHome {
+            Set-URooms
+            $calls = @{ n = 0 }
+            function Add-Type { if ($args -contains '-AssemblyName') { Microsoft.PowerShell.Utility\Add-Type @args } else { $calls.n++; throw (New-Object System.InvalidOperationException 'fake compile failure') } }
+            $file = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'body.txt'
+            [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
+            $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
+            $s.Exit | Should Be 0
+            $afterScreen = $calls.n
+            ($afterScreen -ge 1) | Should Be $true
+            $s.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            # 첫 방의 표시가 남아 있으면 같은 방은 막히므로(위 시험), --json 은 다른 방으로 본다.
+            $j = Invoke-UJson @('--room', $Other, '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
+            $j.Exit | Should Be 0
+            # --json 경로도 탐침을 스스로 시도한다(사람 화면 호출 수와 별개로 늘어나야 한다).
+            ($calls.n -gt $afterScreen) | Should Be $true
+            $j.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
+            $j.Json.next | Should BeNullOrEmpty
+            $j.Json.code | Should BeExactly 'ok'
+            @(Get-URoomMarks $Other).Count | Should Be 1
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            (Get-ULog) | Should Not Match 'kind=compile|stage='
         }
     }
 }

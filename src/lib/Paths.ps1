@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.10.27' }
+function Get-KitVersion { '1.10.28' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {
@@ -34,6 +34,38 @@ function Convert-KitCallText {
     if ([string]::IsNullOrEmpty($Text) -or $CallName -ceq 'kakao') { return $Text }
     $pattern = '(?<![\w.\\-])kakao (?=(?:' + $script:KitCallCommandWords + ')(?![\w-])|<명령>|\{0\})'
     return [regex]::Replace($Text, $pattern, ($CallName + ' ').Replace('$', '$$'))
+}
+
+# C# 를 컴파일하는 Add-Type(-TypeDefinition·-MemberDefinition)은 모두 이 도우미를 거친다(시험이 폴더 전체에서 강제한다). 컴파일은 한 번만 하고, 재시도·임시 폴더(TEMP/TMP) 변경·임시 파일 쓰기·자식 프로세스는 없다.
+# 실패하면 첫 예외를 그대로 다시 던지고, 예외의 Data 에 어디서 컴파일에 실패했는지(고정 낱말)만 덧붙인다. 경로·원문은 덧붙이지 않는다.
+# 부르는 쪽(맨 위 catch, home 점검)이 이 표시를 보고 "임시 폴더를 쓸 수 없는 경우가 흔합니다" 안내만 더한다.
+$script:KitCompileStages = @('Win32', 'HomeCheck', 'SendCommand', 'UninstallRun')
+function Add-KitCompiledType {
+    param([Parameter(Mandatory)][string]$Stage, [Parameter(Mandatory)][hashtable]$Definition)
+    $ErrorActionPreference = 'Stop'
+    $name = if ($script:KitCompileStages -ccontains $Stage) { $Stage } else { '-' }
+    try { Add-Type @Definition }
+    catch {
+        try { $_.Exception.Data['kitCompileStage'] = $name } catch { }
+        throw
+    }
+}
+
+# 예외(또는 그 안쪽 예외)가 컴파일 실패 표시를 달고 있으면 고정 낱말(Win32·HomeCheck·SendCommand·UninstallRun, 모르면 '-')을, 아니면 $null 을 돌려준다.
+function Get-KitCompileStage {
+    param($Exception)
+    $e = $Exception
+    for ($depth = 0; $depth -lt 4 -and $null -ne $e; $depth++) {
+        try {
+            if ($e.Data.Contains('kitCompileStage')) {
+                $stage = [string]$e.Data['kitCompileStage']
+                if ($script:KitCompileStages -ccontains $stage) { return $stage }
+                return '-'
+            }
+        } catch { }
+        $e = $e.InnerException
+    }
+    return $null
 }
 
 # 사람이 확인하려고 친 답이 정해진 낱말과 글자 번호까지 같은가. 확인 낱말은 모두 이 함수로 본다:

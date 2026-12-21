@@ -13,7 +13,7 @@ function Get-HomePathAttribute {
 function Get-HomeDriveTarget {
     param([string]$Drive)
     if (-not ('KakaoKitHomeDrive' -as [type])) {
-        Add-Type -TypeDefinition @'
+        Add-KitCompiledType -Stage 'HomeCheck' -Definition @{ TypeDefinition = @'
 using System;
 using System.Runtime.InteropServices;
 public static class KakaoKitHomeDrive {
@@ -25,7 +25,7 @@ public static class KakaoKitHomeDrive {
         return new string(buffer).Split('\0')[0];
     }
 }
-'@
+'@ }
     }
     return [KakaoKitHomeDrive]::Target($Drive)
 }
@@ -43,7 +43,11 @@ function Test-HomeDriveDirect {
         $target = @(Get-HomeDriveTarget -Drive $drive)
         $direct = ($target.Count -eq 1 -and $target[0] -is [string] -and $target[0] -cmatch '\A\\Device\\HarddiskVolume[0-9]+\z')
     }
-    catch { $direct = $false }
+    catch {
+        $direct = $false
+        # 확인을 못 한 까닭이 C# 부품 컴파일 실패면 이 점검의 $Refused 에만 적는다(전역 상태 없음: 다음 호출로 새지 않는다).
+        if ($null -ne (Get-KitCompileStage -Exception $_.Exception)) { $Refused['compile'] = $true }
+    }
     if (-not $direct) { $Refused[$drive] = $true }
     return $direct
 }
@@ -115,7 +119,7 @@ function Get-HomeCheckData {
     $currentHas = Test-HomeKitData -Dir $CurrentDir @look
     $defaultHas = Test-HomeKitData -Dir $DefaultDir @look
     # 확인 불가가 하나라도 있으면(내보낼 수 있는지 모르는 것 포함) KAKAO_KIT_HOME 을 지정하라고 하지 않는다.
-    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { 'home.advice.unknown' } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
+    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { if ($refused.ContainsKey('compile')) { 'home.advice.compile' } else { 'home.advice.unknown' } } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
     return [ordered]@{
         dataDir = if ($Custom) { 'KAKAO_KIT_HOME 지정' } else { '%LOCALAPPDATA%\KakaoKit' }
         dataDirCustom = $Custom
@@ -132,10 +136,15 @@ function Invoke-HomeCheckCommand {
     $ErrorActionPreference = 'Stop'
     try { $data = Get-HomeCheckData @Source }
     catch {
-        # 시스템 오류 원문에는 경로가 들어갈 수 있어 고정 문구만 보여 준다.
-        if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3) }
+        # 시스템 오류 원문에는 경로가 들어갈 수 있어 고정 문구만 보여 준다. 컴파일 실패 표시가 있을 때만 "다음" 줄이 임시 폴더 안내로 바뀐다.
+        $hint = if ($null -ne (Get-KitCompileStage -Exception $_.Exception)) { Get-Msg -Key 'error.compileHint' } else { $null }
+        if ($Json) {
+            if ($null -ne $hint) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3 -Next $hint) }
+            return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3)
+        }
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
-        Write-KitNextHint -Key 'error.unexpectedInfo'
+        if ($null -ne $hint) { Write-KitNextHint -Key 'error.unexpectedInfo' -Next $hint }
+        else { Write-KitNextHint -Key 'error.unexpectedInfo' }
         return 3
     }
     if ($Json) { return (Write-InfoJson -Code 0 -Data $data) }

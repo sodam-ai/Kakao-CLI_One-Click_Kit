@@ -463,10 +463,14 @@ function Invoke-KakaoCommand {
 
 # 최상위 catch 의 사람용 중단 문구: 문구 + "다음:" 한 줄(--json 의 next 와 같은 값). 부품이 고장 나 표·사전을 못 쓰면 같은 뜻의 고정 줄을 낸다.
 function Write-KitTopStop {
-    param([string]$Notice)
+    param([string]$Notice, [AllowNull()][string]$Hint)
     Write-Host $Notice
     $line = $null
     try { $line = Get-KitNextLine -Key 'error.unexpectedInfo' } catch { }
+    # 부품 컴파일 실패로 멈춘 것이면 "다음" 줄이 임시 폴더 안내로 바뀐다(--json 의 next 와 같은 글).
+    if (-not [string]::IsNullOrEmpty($Hint)) {
+        try { $line = Get-Msg -Key 'error.next' -FormatArgs @($Hint) } catch { $line = '다음: ' + $Hint }
+    }
     if (-not $line) {
         $call = '.\kakao.cmd'
         try { $call = Get-CallName } catch { }
@@ -485,6 +489,14 @@ try {
 catch {
     if ($MyInvocation.InvocationName -eq '.') { throw }
     $errorType = $_.Exception.GetType().Name
+    # 부품(C#) 컴파일 실패 표시: 있으면 안내 한 줄을 바꾸고, 기록에는 고정 낱말만 덧붙인다(경로·원문 없음). 없거나 확인할 수 없으면 아래 동작은 그대로다.
+    $compileStage = $null
+    $compileHint = $null
+    try { $compileStage = Get-KitCompileStage -Exception $_.Exception } catch { }
+    if ($null -ne $compileStage) { try { $compileHint = Get-Msg -Key 'error.compileHint' } catch { } }
+    $hintArg = @{}
+    $stopArg = @{}
+    if ($null -ne $compileHint) { $hintArg.Next = $compileHint; $stopArg.Hint = $compileHint }
     # 문구 사전이나 기록 부품 자체가 고장 나도 원래 오류·인자·경로는 출력하지 않는다.
     $notice = '예상하지 못한 오류로 멈췄습니다.'
     # 도움말·메뉴·로그인 안내·업데이트 안내는 초기 로드에 실패해도 기록을 만들거나 교체하지 않고, 기록 확인도 안내하지 않는다.
@@ -494,27 +506,29 @@ catch {
     foreach ($a in $args) { if (([string]$a) -ceq '--help' -or ([string]$a) -ceq '-h') { $helpFlag = $true } }
     if ($viewOnly -or $helpFlag) {
         $viewJson = ($args -ccontains '--json') -and ($helpFlag -or $args[0] -in 'help', '--version', 'login', 'update')
-        if ($viewJson) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
-        else { Write-KitTopStop -Notice $notice }
+        if ($viewJson) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo' @hintArg) }
+        else { Write-KitTopStop -Notice $notice @stopArg }
         exit 3
     }
     # 제거 미리보기·전역 등록(path)·저장 위치 점검(home)도 기록을 남기지 않는다(데이터 폴더를 바꾸지 않는다).
     if ($args[0] -in 'uninstall', 'path', 'home') {
-        if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
-        else { Write-KitTopStop -Notice $notice }
+        if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo' @hintArg) }
+        else { Write-KitTopStop -Notice $notice @stopArg }
         exit 3
     }
     try {
         if ($args[0] -eq 'send') { $notice = Get-Msg -Key 'error.unexpected' }
         else { $notice = Get-Msg -Key 'error.unexpectedInfo' }
     } catch { }
-    if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo') }
-    else { Write-KitTopStop -Notice $notice }
+    if (Test-InfoJsonRequest -Argv $args) { [void](Write-InfoJson -Code 3 -Notice $notice -Key 'error.unexpectedInfo' @hintArg) }
+    else { Write-KitTopStop -Notice $notice @stopArg }
+    $logResult = 'type=' + $errorType
+    if ($null -ne $compileStage) { $logResult += ' stage=' + $compileStage + ' kind=compile' }
     try {
         # 내보내기 경로가 거절되거나 확인되지 않으면 초기 로드 오류도 그곳에 쓰지 않는다.
         if ($args[0] -ne 'export' -or (Test-ExportDataDirLocal -Path (Get-KitPaths).DataDir)) {
             . (Join-Path $PSScriptRoot 'lib\Log.ps1')
-            Write-KitLog -Level 'error' -Command 'cli' -Result ('type=' + $errorType)
+            Write-KitLog -Level 'error' -Command 'cli' -Result $logResult
         }
     } catch { }
     exit 3
