@@ -762,7 +762,7 @@ Describe 'SendUnresolved: delivery probe compile failure' {
         # 앞선 시험이 같은 세션에서 전달 확인 형식을 이미 올려 두었으면(내릴 수 없다) 새 세션에서 이 Describe 를 다시 돌려 확인한다.
         if ('KakaoKit.StdoutProbe' -as [type]) {
             $fresh = Invoke-DescribeInFreshSession -TestFile (Join-Path $here 'SendUnresolved.Tests.ps1') -DescribeName 'SendUnresolved: delivery probe compile failure'
-            ($fresh.Total.ToString() + ' ' + $fresh.Failed.ToString()) | Should BeExactly '1 0'
+            (Get-FreshSessionSummary $fresh) | Should BeExactly '1 1 0 0 0 0 0'
             return
         }
         Use-IsolatedHome {

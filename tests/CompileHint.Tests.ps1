@@ -216,8 +216,8 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
 $script:FreshHome = $null
 function Confirm-HomeInFreshSession {
     if ($null -eq $script:FreshHome) { $script:FreshHome = Invoke-DescribeInFreshSession -TestFile (Join-Path $here 'CompileHint.Tests.ps1') -DescribeName 'CompileHint: home check' }
-    $script:FreshHome.Failed | Should Be 0
-    ($script:FreshHome.Total -ge 5) | Should Be $true
+    # 자식이 이 Describe 의 시험 5개를 모두 실제로 돌려 통과해야 한다(건너뜀·보류·결론 없음·실패 0, 종료 코드 0).
+    (Get-FreshSessionSummary $script:FreshHome) | Should BeExactly '5 5 0 0 0 0 0'
 }
 
 Describe 'CompileHint: home check' {
