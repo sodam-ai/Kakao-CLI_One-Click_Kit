@@ -2,7 +2,7 @@
 # 입력(SendCombo, ClickAt)은 C# 안에서 "대상 창 확인 -> 입력"을 한 번의 호출로 끝낸다. PowerShell에서 확인하고 따로 입력하면 그 사이에 창·마우스가 바뀔 수 있기 때문이다.
 # 가드(Guard.ps1)를 거치지 않고 이 함수들을 직접 부르지 않는다.
 if (-not ('KakaoWin32' -as [type])) {
-    Add-Type -TypeDefinition @"
+    Add-KitCompiledType -Stage 'Win32' -Definition @{ TypeDefinition = @"
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -269,7 +269,7 @@ public static class KakaoWin32 {
         return sent == (uint)list.Count ? 0 : 9;
     }
 }
-"@
+"@ }
 }
 
 # 가드가 쓰는 "제공자": 창 정보·입력·대기를 함수 묶음 하나로 모은다. 시험은 이 묶음을 가짜로 바꿔 끼운다.
@@ -413,7 +413,7 @@ function Get-KakaoWindowHandlesStrict {
 # 전역 등록(PATH)을 바꾼 뒤 "환경 변수가 바뀌었다"고 열려 있는 창(탐색기 등)에 한 번 알린다. 키·클릭·입력은 보내지 않는다.
 # PathRegistry.ps1 의 등록·해제 한 곳에서만 부른다. 알림이 실패해도 등록은 되돌리지 않는다(새 명령 창부터는 바뀐 값을 읽는다).
 if (-not ('KakaoKitEnvBroadcast' -as [type])) {
-    Add-Type -TypeDefinition @"
+    Add-KitCompiledType -Stage 'Win32' -Definition @{ TypeDefinition = @"
 using System;
 using System.Runtime.InteropServices;
 
@@ -426,7 +426,7 @@ public static class KakaoKitEnvBroadcast {
         return SendMessageTimeoutW(new IntPtr(0xFFFF), 0x001A, UIntPtr.Zero, "Environment", 2, 2000, out result) != IntPtr.Zero;
     }
 }
-"@
+"@ }
 }
 
 function Send-KitEnvironmentChange { return [KakaoKitEnvBroadcast]::Notify() }

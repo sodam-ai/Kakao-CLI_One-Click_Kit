@@ -9,7 +9,7 @@ function Test-KitUninstallConsole {
 
 function Initialize-KitRealPathType {
     if ('KakaoKitRealPath' -as [type]) { return }
-    Add-Type -TypeDefinition @'
+    Add-KitCompiledType -Stage 'UninstallRun' -Definition @{ TypeDefinition = @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -38,7 +38,7 @@ public static class KakaoKitRealPath {
         }
     }
 }
-'@
+'@ }
 }
 
 # 연결 지점·심볼릭 링크·subst·별칭 드라이브를 모두 풀어낸 실제 경로(볼륨 번호 형식, 끝에 \). 확인하지 못하면 $null.

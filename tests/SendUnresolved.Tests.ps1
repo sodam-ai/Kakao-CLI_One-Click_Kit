@@ -301,12 +301,37 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
         }
     }
 
+    It 'the delivery probe cannot compile: both output paths (screen and --json) keep the mark, print no TEMP guidance, and never throw' {
+        Use-TempHome {
+            Set-URooms
+            ('KakaoKit.StdoutProbe' -as [type]) | Should Be $null
+            $calls = @{ n = 0 }
+            function Add-Type { if ($args -contains '-AssemblyName') { Microsoft.PowerShell.Utility\Add-Type @args } else { $calls.n++; throw (New-Object System.InvalidOperationException 'fake compile failure') } }
+            $file = New-UBodyFile
+            $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
+            $s.Exit | Should Be 0
+            ($calls.n -ge 1) | Should Be $true
+            $s.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            # 첫 방의 표시가 남아 있으면 같은 방은 막히므로(위 시험), --json 은 다른 방으로 본다.
+            $j = Invoke-UJson @('--room', $Other, '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
+            $j.Exit | Should Be 0
+            $j.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
+            $j.Json.next | Should BeNullOrEmpty
+            $j.Json.code | Should BeExactly 'ok'
+            @(Get-URoomMarks $Other).Count | Should Be 1
+            @(Get-URoomMarks $Room).Count | Should Be 1
+            (Get-ULog) | Should Not Match 'kind=compile|stage='
+        }
+    }
+
     It 'the delivery check is true for a redirected stdout and false once the reader has closed the pipe' {
         $work = Join-Path $TestDrive ('probe-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $work | Out-Null
         $child = Join-Path $work 'child.ps1'
         $lib = Join-Path $kitRoot 'src\lib\SendCommand.ps1'
-        [System.IO.File]::WriteAllText($child, "param([string]`$Out)`r`n. '$lib'`r`nStart-Sleep -Milliseconds 1500`r`n[Console]::Out.WriteLine('x')`r`n[System.IO.File]::WriteAllText(`$Out, [string](Test-KitStdoutDelivered))`r`n", (New-Object System.Text.UTF8Encoding($true)))
+        $paths = Join-Path $kitRoot 'src\lib\Paths.ps1'
+        [System.IO.File]::WriteAllText($child, "param([string]`$Out)`r`n. '$paths'`r`n. '$lib'`r`nStart-Sleep -Milliseconds 1500`r`n[Console]::Out.WriteLine('x')`r`n[System.IO.File]::WriteAllText(`$Out, [string](Test-KitStdoutDelivered))`r`n", (New-Object System.Text.UTF8Encoding($true)))
         foreach ($close in $false, $true) {
             $result = Join-Path $work ('r-' + $close + '.txt')
             $psi = New-Object Diagnostics.ProcessStartInfo 'powershell', ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Out "{1}"' -f $child, $result)

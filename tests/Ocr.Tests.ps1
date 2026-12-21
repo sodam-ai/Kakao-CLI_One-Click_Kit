@@ -331,7 +331,8 @@ Describe 'Ocr: 배율이 다른 모니터(같은 창을 배율로 나눠 판정)
 
     It 'Enable-KitDpiAwareness makes the main thread of a fresh process per-monitor aware (the DPI fix depends on it)' {
         $win32 = Join-Path $kitLibDir 'Win32.ps1'
-        $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '$win32'; Enable-KitDpiAwareness; [KakaoWin32]::ThreadDpiAwareness()"
+        $paths = Join-Path $kitLibDir 'Paths.ps1'
+        $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ". '$paths'; . '$win32'; Enable-KitDpiAwareness; [KakaoWin32]::ThreadDpiAwareness()"
         ([string]($out | Select-Object -Last 1)).Trim() | Should Be '2'
     }
 

@@ -36,6 +36,38 @@ function Convert-KitCallText {
     return [regex]::Replace($Text, $pattern, ($CallName + ' ').Replace('$', '$$'))
 }
 
+# C# 를 컴파일하는 Add-Type(-TypeDefinition·-MemberDefinition)은 모두 이 도우미를 거친다(시험이 폴더 전체에서 강제한다). 컴파일은 한 번만 하고, 재시도·임시 폴더(TEMP/TMP) 변경·임시 파일 쓰기·자식 프로세스는 없다.
+# 실패하면 첫 예외를 그대로 다시 던지고, 예외의 Data 에 어디서 컴파일에 실패했는지(고정 낱말)만 덧붙인다. 경로·원문은 덧붙이지 않는다.
+# 부르는 쪽(맨 위 catch, home 점검)이 이 표시를 보고 "임시 폴더를 쓸 수 없는 경우가 흔합니다" 안내만 더한다.
+$script:KitCompileStages = @('Win32', 'HomeCheck', 'SendCommand', 'UninstallRun')
+function Add-KitCompiledType {
+    param([Parameter(Mandatory)][string]$Stage, [Parameter(Mandatory)][hashtable]$Definition)
+    $ErrorActionPreference = 'Stop'
+    $name = if ($script:KitCompileStages -ccontains $Stage) { $Stage } else { '-' }
+    try { Add-Type @Definition }
+    catch {
+        try { $_.Exception.Data['kitCompileStage'] = $name } catch { }
+        throw
+    }
+}
+
+# 예외(또는 그 안쪽 예외)가 컴파일 실패 표시를 달고 있으면 고정 낱말(Win32·HomeCheck·SendCommand·UninstallRun, 모르면 '-')을, 아니면 $null 을 돌려준다.
+function Get-KitCompileStage {
+    param($Exception)
+    $e = $Exception
+    for ($depth = 0; $depth -lt 4 -and $null -ne $e; $depth++) {
+        try {
+            if ($e.Data.Contains('kitCompileStage')) {
+                $stage = [string]$e.Data['kitCompileStage']
+                if ($script:KitCompileStages -ccontains $stage) { return $stage }
+                return '-'
+            }
+        } catch { }
+        $e = $e.InnerException
+    }
+    return $null
+}
+
 # 사람이 확인하려고 친 답이 정해진 낱말과 글자 번호까지 같은가. 확인 낱말은 모두 이 함수로 본다:
 # -ceq 는 소프트 하이픈·0폭 비연결자(U+200C)처럼 안 보이는 글자를 무시한다. 글자가 아닌 값($null 등)은 아니오다.
 function Test-KitTypedWord {
