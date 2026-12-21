@@ -310,12 +310,15 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
             $file = New-UBodyFile
             $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
             $s.Exit | Should Be 0
-            ($calls.n -ge 1) | Should Be $true
+            $afterScreen = $calls.n
+            ($afterScreen -ge 1) | Should Be $true
             $s.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
             @(Get-URoomMarks $Room).Count | Should Be 1
             # 첫 방의 표시가 남아 있으면 같은 방은 막히므로(위 시험), --json 은 다른 방으로 본다.
             $j = Invoke-UJson @('--room', $Other, '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
             $j.Exit | Should Be 0
+            # --json 경로도 탐침을 스스로 시도한다(사람 화면 호출 수와 별개로 늘어나야 한다).
+            ($calls.n -gt $afterScreen) | Should Be $true
             $j.Out | Should Not Match '\bTEMP\b|\bTMP\b|프로그램 부품'
             $j.Json.next | Should BeNullOrEmpty
             $j.Json.code | Should BeExactly 'ok'

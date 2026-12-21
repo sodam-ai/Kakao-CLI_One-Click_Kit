@@ -29,6 +29,7 @@ function Invoke-CompileCli {
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $psi.EnvironmentVariables['TEMP'] = $work; $psi.EnvironmentVariables['TMP'] = $work
     if ($LocalAppData) { $psi.EnvironmentVariables['LOCALAPPDATA'] = $LocalAppData }
     $proc = [Diagnostics.Process]::Start($psi)
     try {
@@ -53,6 +54,13 @@ function New-KitCopy {
     if ($PlainWin32Failure) { [System.IO.File]::WriteAllText((Join-Path $dir 'src\lib\Win32.ps1'), "throw 'plain failure C:\$script:FakeSecret'", (New-Object System.Text.UTF8Encoding($true))) }
     foreach ($name in $Replace.Keys) { [System.IO.File]::WriteAllText((Join-Path $dir ('src\lib\' + $name)), $Replace[$name], (New-Object System.Text.UTF8Encoding($true))) }
     return $dir
+}
+
+# 이 파일의 시험은 실제 TMP/TEMP(이 PC 의 시스템 임시 폴더일 수 있다)를 쓰지 않는다: 폴더·자식 스크립트·키트 사본은 모두 명시한 시험 뿌리(공용 문서 폴더, 안 되면 tests 폴더) 아래에만 만든다.
+# 자식 프로세스에도 그 폴더를 TEMP/TMP 로 준다(Invoke-CompileCli).
+function Use-IsolatedHome {
+    param([scriptblock]$Body)
+    Use-TempHome -Body $Body -Roots @([Environment]::GetFolderPath('CommonDocuments'), $here)
 }
 
 $script:Hint = Get-Msg -Key 'error.compileHint'
@@ -105,7 +113,7 @@ Describe 'CompileHint: 도우미 Add-KitCompiledType' {
 
 Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 흉내)' {
     It 'send --json: 종료 3·code·retry·stage·error 는 그대로이고 next 만 임시 폴더 안내이며, 기록에는 고정 낱말만 남는다' {
-        Use-TempHome {
+        Use-IsolatedHome {
             Set-TestConsent
             $r = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendJson -FailCompile
             $r.Code | Should Be 3
@@ -133,7 +141,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
         }
     }
     It '같은 자리의 컴파일이 아닌 멈춤의 --json 은 위와 next 만 다르고 기록에 stage 가 없다(안내가 일반 멈춤에 새지 않는다)' {
-        Use-TempHome {
+        Use-IsolatedHome {
             Set-TestConsent
             $compile = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendJson -FailCompile
             $copy = New-KitCopy -PlainWin32Failure
@@ -154,7 +162,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
         }
     }
     It 'send 사람 화면: 멈춤 문구 뒤 "다음" 줄이 임시 폴더 안내 하나뿐이고 경로·원문이 없다' {
-        Use-TempHome {
+        Use-IsolatedHome {
             Set-TestConsent
             $r = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendHuman -FailCompile
             $r.Code | Should Be 3
@@ -170,7 +178,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
         }
     }
     It '컴파일이 아닌 멈춤의 사람 화면은 기존 그대로 status 안내이고 임시 폴더 안내가 없다' {
-        Use-TempHome {
+        Use-IsolatedHome {
             Set-TestConsent
             $copy = New-KitCopy -PlainWin32Failure
             $r = Invoke-CompileCli -KitRoot $copy -Words $script:SendHuman
@@ -180,7 +188,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
         }
     }
     It '기록하지 않는 분기(home 이 부품을 불러오다 멈춘 경우)는 안내만 바뀌고 기록·데이터 폴더를 만들지 않는다(--json·사람 화면)' {
-        Use-TempHome {
+        Use-IsolatedHome {
             Set-TestConsent
             $before = Get-TestHomeSnapshot
             # home 의 부품이 불러오는 중에 컴파일하다 멈추는 모양: 컴파일은 도우미를 거치고 실패는 맨 위 catch 로 올라온다.
@@ -207,7 +215,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
 Describe 'CompileHint: home check' {
     BeforeEach { ('KakaoKitHomeDrive' -as [type]) | Should Be $null }
     It '컴파일이 실패하면 값은 모두 확인 불가로 남고 안내만 임시 폴더 안내가 된다(데이터가 있는지 모르므로 keep 도 fine 도 아니다)' {
-        Use-TempHome {
+        Use-IsolatedHome {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             $calls = @{ n = 0 }
             function Add-Type { $calls.n++; throw (New-Object System.InvalidOperationException ('fake C:\' + $script:FakeSecret)) }
@@ -222,7 +230,7 @@ Describe 'CompileHint: home check' {
         }
     }
     It '컴파일 실패 뒤 정상 호출·일반 실패 호출에는 안내가 새지 않는다(연속 호출)' {
-        Use-TempHome {
+        Use-IsolatedHome {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             $failing = {
                 function Add-Type { throw (New-Object System.InvalidOperationException 'fake') }
@@ -244,7 +252,7 @@ Describe 'CompileHint: home check' {
         }
     }
     It '이미 자료가 있다고 확인된 위치는 컴파일 실패 안내가 아니라 keep 안내가 우선이다' {
-        Use-TempHome {
+        Use-IsolatedHome {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             function Get-HomeDriveTarget { return '\Device\HarddiskVolume3' }
             New-Item -ItemType Directory -Path (Join-Path $default 'state') -Force | Out-Null
@@ -253,7 +261,7 @@ Describe 'CompileHint: home check' {
         }
     }
     It 'home check --json·사람 화면(새 프로세스, 컴파일 실패 흉내): 종료 0·data.next 와 "다음" 줄만 임시 폴더 안내, 기록 없음' {
-        Use-TempHome {
+        Use-IsolatedHome {
             $local = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local'
             New-Item -ItemType Directory -Path $local -Force | Out-Null
             $before = Get-TestHomeSnapshot
@@ -270,14 +278,57 @@ Describe 'CompileHint: home check' {
             (Get-TestHomeSnapshot) | Should BeExactly $before
         }
     }
+    It '명령 안쪽 catch(Get-HomeCheckData 가 던짐): 컴파일 예외와 일반 예외의 사람 화면·--json 전체가 next(다음 줄)만 다르고 종료값 3 은 같다' {
+        . (Join-Path $kitRoot 'src\kakao.ps1')
+        $compileEx = New-Object System.InvalidOperationException ('fake compile C:\' + $script:FakeSecret)
+        $compileEx.Data['kitCompileStage'] = 'HomeCheck'
+        $plainEx = New-Object System.IO.IOException ('plain C:\' + $script:FakeSecret)
+        $run = {
+            param($ex)
+            function Get-HomeCheckData { throw $ex }
+            $human = @(Invoke-HomeCheckCommand -Source @{} 6>&1 | ForEach-Object { $_ })
+            $old = [Console]::Out
+            $out = New-Object IO.StringWriter
+            $code = $null
+            try { [Console]::SetOut($out); $code = @(Invoke-HomeCheckCommand -Json -Source @{} 6>$null)[-1] }
+            finally { [Console]::SetOut($old) }
+            return @{ HumanExit = $human[-1]; Human = @($human | Select-Object -SkipLast 1 | ForEach-Object { [string]$_ }); JsonExit = $code; Json = $out.ToString().Trim() }
+        }
+        $c = & $run $compileEx
+        $p = & $run $plainEx
+        $c.HumanExit | Should Be 3
+        $p.HumanExit | Should Be 3
+        $c.JsonExit | Should Be 3
+        $p.JsonExit | Should Be 3
+        $c.Human.Count | Should Be 2
+        $p.Human.Count | Should Be 2
+        $c.Human[0] | Should BeExactly (Get-Msg -Key 'error.unexpectedInfo')
+        $c.Human[0] | Should BeExactly $p.Human[0]
+        $c.Human[1] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @($script:Hint))
+        $p.Human[1] | Should Not BeExactly $c.Human[1]
+        $p.Human[1] | Should Not Match 'TEMP'
+        ($c.Human + $p.Human + $c.Json + $p.Json) -join "`n" | Should Not Match ($script:FakeSecret + '|fake|plain C')
+        $cj = $c.Json | ConvertFrom-Json
+        $pj = $p.Json | ConvertFrom-Json
+        (@($cj.PSObject.Properties.Name) -join ',') | Should BeExactly $script:EnvelopeFields
+        $cj.next | Should BeExactly $script:Hint
+        $pj.next | Should Not BeExactly $script:Hint
+        $cj.code | Should BeExactly 'internal.unexpected'
+        $cj.exitCode | Should Be 3
+        $cj.retry | Should BeExactly 'never'
+        $cj.error | Should BeExactly (Get-Msg -Key 'error.unexpectedInfo')
+        $cj.next = $null; $pj.next = $null
+        ($cj | ConvertTo-Json -Depth 6 -Compress) | Should BeExactly ($pj | ConvertTo-Json -Depth 6 -Compress)
+    }
 }
 
 Describe 'CompileHint: 폴더 전체 점검과 문구' {
     It '컴파일형 Add-Type 은 도우미 한 곳에만 있고, 어셈블리 로드형 11곳은 그대로이며, 도우미 호출 5곳은 고정 낱말을 쓴다' {
         $code = @{}
-        foreach ($f in Get-ChildItem -LiteralPath (Join-Path $kitRoot 'src') -Recurse -Filter '*.ps1' -File) {
+        $srcRoot = (Join-Path $kitRoot 'src')
+        foreach ($f in Get-ChildItem -LiteralPath $srcRoot -Recurse -Filter '*.ps1' -File) {
             $lines = @([System.IO.File]::ReadAllLines($f.FullName, [System.Text.Encoding]::UTF8) | Where-Object { $_.TrimStart() -notmatch '^#' })
-            $code[$f.Name] = $lines
+            $code[$f.FullName.Substring($srcRoot.Length + 1)] = $lines
         }
         $compile = @(); $assembly = @(); $helperCalls = @()
         foreach ($name in $code.Keys) {
@@ -289,10 +340,10 @@ Describe 'CompileHint: 폴더 전체 점검과 문구' {
             }
         }
         $compile.Count | Should Be 1
-        $compile[0] | Should Be 'Paths.ps1: try { Add-Type @Definition }'
+        $compile[0] | Should Be 'lib\Paths.ps1: try { Add-Type @Definition }'
         $assembly.Count | Should Be 11
-        (@($assembly | Group-Object | Sort-Object Name | ForEach-Object { $_.Name + ':' + $_.Count }) -join ',') | Should BeExactly 'Clip.ps1:1,Exporter.ps1:2,InputProbe.ps1:6,Ocr.ps1:2'
-        (@($helperCalls | Sort-Object) -join ',') | Should BeExactly 'HomeCheck.ps1=HomeCheck,SendCommand.ps1=SendCommand,UninstallRun.ps1=UninstallRun,Win32.ps1=Win32,Win32.ps1=Win32'
+        (@($assembly | Group-Object | Sort-Object Name | ForEach-Object { $_.Name + ':' + $_.Count }) -join ',') | Should BeExactly 'lib\Clip.ps1:1,lib\Exporter.ps1:2,lib\InputProbe.ps1:6,lib\Ocr.ps1:2'
+        (@($helperCalls | Sort-Object) -join ',') | Should BeExactly 'lib\HomeCheck.ps1=HomeCheck,lib\SendCommand.ps1=SendCommand,lib\UninstallRun.ps1=UninstallRun,lib\Win32.ps1=Win32,lib\Win32.ps1=Win32'
     }
     It '도우미는 재시도·TEMP/TMP 변경·임시 파일·자식 프로세스·레지스트리를 쓰지 않는다(원문 점검)' {
         $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Paths.ps1'), [System.Text.Encoding]::UTF8)
