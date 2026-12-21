@@ -4,11 +4,14 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but the user has not yet sent anything to the real KakaoTalk to check it.
 
-## Changes after tag v1.10.28 (unpublished, no new Release)
+## v1.10.29 (2026-12-21, pre-release to be published after merge)
 
-**2026-12-21 · changes after tag `v1.10.28` · documents cleaned up**
+This follows `v1.10.28` (published as a pre-release on 2026-12-21). The version shown on screen becomes `카카오톡 키트 1.10.29`. The declared automated tests number 1633 (`CompileHint.Tests.ps1` grew from 17 to 30, and 2 guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59). Sending to the real KakaoTalk has still not been checked.
 
-The file tree of tag `v1.10.28` contains the root `README.html` and `README.en.html`. This change deletes those two files. The guide sources `README.md` and `README.en.md` have no content change; only the declared test count in the header line was updated. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them. Two guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59 and the declared automated tests number 1620. This change is not published yet and there is no new Release.
+### What is in this number
+- **A precise notice only when it is certain that it stopped before trying to send:** when `send` stops while preparing the send parts (exit code 3), the same sentence (`error.unexpectedBeforeAttempt`) appears on the screen for people and in `error.message` of `--json`. It starts with `이번 명령은 보내기를 시도하기 전에 멈췄습니다.` and says that this command sent nothing and that messages sent earlier may stay as they were, whatever this notice says. It is used only when all five hold: the command is `send` (not `send resolve`), the part-preparation failure mark is present, this call was loading the send parts, there is no after-attempt mark (`kitAfterAttempt`), and with `--json` the `stage` is `beforeAttempt`. If any one is not so, or cannot be checked, the existing sentence `error.unexpected` is used unchanged. The exit code 3, `code`, `retry`, `stage`, `next` and the log are the same.
+- **The root `README.html` and `README.en.html` are deleted:** the file tree of tag `v1.10.28` contains these two files. The guide sources `README.md` and `README.en.md` have no content change because of this deletion. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them.
+- **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the send lock are the same, and there is no new command, confirmation word or JSON value.
 
 ## v1.10.28 (2026-12-21, pre-release published)
 
