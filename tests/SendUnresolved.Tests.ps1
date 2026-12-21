@@ -43,6 +43,11 @@ function Add-UMark([string]$Id, [string]$To) {
 }
 function Get-URoomMarks([string]$To) { $k = Get-SendRoomKey -Room $To; return @(@(Read-SendUnresolved) | Where-Object { $_.Room -ceq $k } | ForEach-Object { $_.Mark }) }
 function Get-ULog { return ((Get-TestLogLines) -join "`n") }
+# 이번 변경 시험은 실제 TMP/TEMP(와 TestDrive)를 쓰지 않는다: 폴더·본문·상태 파일은 공용 문서 폴더(안 되면 tests 폴더) 아래에만 만든다.
+function Use-IsolatedHome {
+    param([scriptblock]$Body)
+    Use-TempHome -Body $Body -Roots @([Environment]::GetFolderPath('CommonDocuments'), $here)
+}
 function New-UBodyFile {
     $file = Join-Path $TestDrive 'body.txt'
     [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
@@ -302,12 +307,13 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
     }
 
     It 'the delivery probe cannot compile: both output paths (screen and --json) keep the mark, print no TEMP guidance, and never throw' {
-        Use-TempHome {
+        Use-IsolatedHome {
             Set-URooms
             ('KakaoKit.StdoutProbe' -as [type]) | Should Be $null
             $calls = @{ n = 0 }
             function Add-Type { if ($args -contains '-AssemblyName') { Microsoft.PowerShell.Utility\Add-Type @args } else { $calls.n++; throw (New-Object System.InvalidOperationException 'fake compile failure') } }
-            $file = New-UBodyFile
+            $file = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'body.txt'
+            [System.IO.File]::WriteAllText($file, $UText, (New-Object System.Text.UTF8Encoding($false)))
             $s = Invoke-UScreen @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') (New-UFake 0).Provider
             $s.Exit | Should Be 0
             $afterScreen = $calls.n
@@ -329,8 +335,8 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
     }
 
     It 'the delivery check is true for a redirected stdout and false once the reader has closed the pipe' {
-        $work = Join-Path $TestDrive ('probe-' + [guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $work | Out-Null
+        Use-IsolatedHome {
+        $work = Split-Path -Parent $env:KAKAO_KIT_HOME
         $child = Join-Path $work 'child.ps1'
         $lib = Join-Path $kitRoot 'src\lib\SendCommand.ps1'
         $paths = Join-Path $kitRoot 'src\lib\Paths.ps1'
@@ -344,6 +350,7 @@ Describe 'SendUnresolved: 확인됨 결과가 나간 뒤에만 지운다' {
             if ($close) { $p.StandardOutput.Close() } else { [void]$p.StandardOutput.ReadToEnd() }
             $p.WaitForExit()
             [System.IO.File]::ReadAllText($result) | Should Be ([string](-not $close))
+        }
         }
     }
 
