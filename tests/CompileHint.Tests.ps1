@@ -129,7 +129,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
             $o.retry | Should BeExactly 'never'
             $o.retryable | Should Be $false
             $o.needsHuman | Should BeNullOrEmpty
-            $o.error | Should BeExactly (Get-Msg -Key 'error.unexpected')
+            $o.error | Should BeExactly (Get-Msg -Key 'error.unexpectedBeforeAttempt')
             (@($o.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
             $o.data.stage | Should BeExactly 'beforeAttempt'
             @($o.warnings).Count | Should Be 0
@@ -151,10 +151,12 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
             $a = $compile.Out | ConvertFrom-Json
             $b = $plain.Out | ConvertFrom-Json
             foreach ($name in $a.PSObject.Properties.Name) {
-                if ($name -ceq 'next') { continue }
+                if ($name -ceq 'next' -or $name -ceq 'error') { continue }
                 ($a.$name | ConvertTo-Json -Compress -Depth 5) | Should BeExactly ($b.$name | ConvertTo-Json -Compress -Depth 5)
             }
             $b.next | Should Not Be $script:Hint
+            $b.error | Should BeExactly (Get-Msg -Key 'error.unexpected')
+            $a.error | Should BeExactly (Get-Msg -Key 'error.unexpectedBeforeAttempt')
             $b.next | Should Match 'status$'
             $log = @(Get-TestLogLines | Where-Object { $_ -match ' cli ' })
             $log.Count | Should Be 2
@@ -170,7 +172,7 @@ Describe 'CompileHint: 맨 위 오류 처리(새 프로세스, 컴파일 실패 
             $r.Out | Should Not Match ($script:FakeSecret + '|\.ps1|fake compile')
             $lines = @($r.Out -split "\r?\n")
             $lines.Count | Should Be 2
-            $lines[0] | Should BeExactly (Get-Msg -Key 'error.unexpected')
+            $lines[0] | Should BeExactly (Get-Msg -Key 'error.unexpectedBeforeAttempt')
             $lines[1] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @($script:Hint))
             $log = @(Get-TestLogLines | Where-Object { $_ -match ' cli ' })
             $log.Count | Should Be 1
@@ -373,5 +375,174 @@ Describe 'CompileHint: 폴더 전체 점검과 문구' {
         (Get-KitErrorInfo -Key 'home.advice.compile') | Should Be $null
         $table = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'ErrorCodes.ps1'), [System.Text.Encoding]::UTF8)
         $table | Should Not Match 'compile'
+    }
+}
+
+# 보내기 전에 부품(C#) 컴파일이 멈추면 "시도 전 멈춤" 안내를 보인다. 확실할 때만 쓰고, 조금이라도 불확실하면 기존 문구를 쓴다.
+# 시험은 자식 프로세스의 맨 위 처리를 그대로 거치며, 실제 TEMP·레지스트리·데스크톱·카카오톡에 닿지 않는다(가짜 Add-Type, 격리 폴더).
+$script:NewText = Get-Msg -Key 'error.unexpectedBeforeAttempt'
+$script:OldText = Get-Msg -Key 'error.unexpected'
+
+# 데이터 폴더 안의 파일을 상대 경로로 나열한다(시도·상태·미해결 기록이 없음을 확인하는 데 쓴다).
+function Get-TestHomeFiles {
+    if (-not (Test-Path -LiteralPath $env:KAKAO_KIT_HOME)) { return @() }
+    $root = (Get-Item -LiteralPath $env:KAKAO_KIT_HOME).FullName
+    @(Get-ChildItem -LiteralPath $root -Recurse -Force -File | ForEach-Object { $_.FullName.Substring($root.Length).TrimStart('\') } | Sort-Object)
+}
+# 부품 하나가 던질 예외 코드(컴파일 표시와 시도 뒤 표시를 골라 붙인다). Where: self(예외 자신) / inner(안쪽) / aggregate(집계 안쪽).
+function New-ThrowLib([bool]$Compile, [string]$Where) {
+    $t = '$e = New-Object System.InvalidOperationException ''lib failure C:\' + $script:FakeSecret + '''' + "`n"
+    if ($Where -eq 'self') {
+        if ($Compile) { $t += '$e.Data[''kitCompileStage''] = ''Win32''' + "`n" }
+        $t += '$e.Data[''kitAfterAttempt''] = $true' + "`n" + 'throw $e' + "`n"
+    }
+    elseif ($Where -eq 'inner') {
+        $t += '$e.Data[''kitAfterAttempt''] = $true' + "`n" + '$o = New-Object System.Exception ''outer'', $e' + "`n"
+        if ($Compile) { $t += '$o.Data[''kitCompileStage''] = ''Win32''' + "`n" }
+        $t += 'throw $o' + "`n"
+    }
+    elseif ($Where -eq 'aggregate') {
+        $t += '$e.Data[''kitAfterAttempt''] = $true' + "`n" + '$p = New-Object System.InvalidOperationException ''plain first''' + "`n" + '$o = New-Object System.AggregateException ''agg'', ([System.Exception[]]@($p, $e))' + "`n"
+        if ($Compile) { $t += '$o.Data[''kitCompileStage''] = ''Win32''' + "`n" }
+        $t += 'throw $o' + "`n"
+    }
+    else {
+        if ($Compile) { $t += '$e.Data[''kitCompileStage''] = ''Win32''' + "`n" }
+        $t += 'throw $e' + "`n"
+    }
+    return $t
+}
+
+Describe 'CompileHint: 시도 전 멈춤 안내(보내기)' {
+    It '새 문구는 고정 문장이고 경로·개인 정보·내부 번호가 없다' {
+        $script:NewText | Should BeExactly '이번 명령은 보내기를 시도하기 전에 멈췄습니다. 이번 명령으로는 아무것도 보내지 않았습니다. 이전에 보낸 글은 이 안내와 상관없이 그대로일 수 있습니다.'
+        $script:NewText | Should Not Match 'K-\d|C:\\'
+    }
+    It 'send --json 부품 로드 컴파일 실패: 새 문구·종료 3·한 줄 JSON, error 와 next 외 필드는 일반 멈춤과 같고 시도·상태·미해결 기록은 없다' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $filesBefore = @(Get-TestHomeFiles)
+            $r = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendJson -FailCompile
+            $r.Code | Should Be 3
+            $r.Out | Should Match '^\{[^\r\n]+\}$'
+            $o = $r.Out | ConvertFrom-Json
+            $o.error | Should BeExactly $script:NewText
+            $o.code | Should BeExactly 'internal.unexpected'
+            $o.retry | Should BeExactly 'never'
+            $o.data.stage | Should BeExactly 'beforeAttempt'
+            $o.next | Should BeExactly $script:Hint
+            $newFiles = @(Get-TestHomeFiles | Where-Object { $filesBefore -notcontains $_ })
+            ($newFiles -join ',') | Should BeExactly 'logs\kakao.log,manifest.json'
+            $copy = New-KitCopy -PlainWin32Failure
+            $b = (Invoke-CompileCli -KitRoot $copy -Words $script:SendJson).Out | ConvertFrom-Json
+            $b.error | Should BeExactly $script:OldText
+            foreach ($name in $o.PSObject.Properties.Name) {
+                if ($name -ceq 'next' -or $name -ceq 'error') { continue }
+                ($o.$name | ConvertTo-Json -Compress -Depth 5) | Should BeExactly ($b.$name | ConvertTo-Json -Compress -Depth 5)
+            }
+            @(Get-TestLogLines | Where-Object { $_ -match ' cli ' }).Count | Should Be 2
+        }
+    }
+    It 'send 사람 화면: 새 문구 한 줄과 다음 줄, 기존 최상위 오류 기록 한 줄은 그대로 남는다' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $filesBefore = @(Get-TestHomeFiles)
+            $r = Invoke-CompileCli -KitRoot $kitRoot -Words $script:SendHuman -FailCompile
+            $r.Code | Should Be 3
+            $lines = @($r.Out -split "\r?\n")
+            $lines[0] | Should BeExactly $script:NewText
+            $lines.Count | Should Be 2
+            ((@(Get-TestHomeFiles | Where-Object { $filesBefore -notcontains $_ })) -join ',') | Should BeExactly 'logs\kakao.log,manifest.json'
+            $log = @(Get-TestLogLines | Where-Object { $_ -match ' cli ' })
+            $log.Count | Should Be 1
+            $log[0] | Should Match 'type=InvalidOperationException stage=Win32 kind=compile$'
+        }
+    }
+    It 'send resolve 는 컴파일 실패에서도 기존 문구를 쓰고, 대소문자만 다른 resolve 는 새 문구를 쓰지 않는다' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $r = Invoke-CompileCli -KitRoot $kitRoot -Words 'send resolve --room R1' -FailCompile
+            $r.Code | Should Be 3
+            $r.Out | Should Not Match ([regex]::Escape($script:NewText))
+            $r.Out | Should Match ([regex]::Escape($script:OldText))
+            foreach ($w in @('send RESOLVE --room R1', 'send Resolve --room R1')) {
+                $v = Invoke-CompileCli -KitRoot $kitRoot -Words $w -FailCompile
+                $v.Out | Should Not Match ([regex]::Escape($script:NewText))
+            }
+        }
+    }
+    It '도움말·버전은 새 문구 없이 정상 끝난다(부품을 불러오지 않는다)' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            foreach ($w in @('send --help', 'help send', '--version')) {
+                $r = Invoke-CompileCli -KitRoot $kitRoot -Words $w -FailCompile
+                $r.Code | Should Be 0
+                $r.Out | Should Not Match ([regex]::Escape($script:NewText))
+            }
+        }
+    }
+    It '컴파일 실패가 아닌 부품 로드 실패는 기존 문구를 쓴다(--json·사람 화면)' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $copy = New-KitCopy -PlainWin32Failure
+            (Invoke-CompileCli -KitRoot $copy -Words $script:SendJson).Out | Should Match ([regex]::Escape($script:OldText))
+            (Invoke-CompileCli -KitRoot $copy -Words $script:SendHuman).Out | Should Not Match ([regex]::Escape($script:NewText))
+        }
+    }
+    It '시도 뒤 표시(kitAfterAttempt)가 예외 자신·안쪽·집계 안에 있으면 컴파일 표시가 있어도 기존 문구를 쓴다' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            foreach ($where in @('self', 'inner', 'aggregate')) {
+                $copy = New-KitCopy -Replace @{ 'Win32.ps1' = (New-ThrowLib -Compile $true -Where $where) }
+                $r = Invoke-CompileCli -KitRoot $copy -Words $script:SendJson
+                $r.Code | Should Be 3
+                ($r.Out | ConvertFrom-Json).error | Should BeExactly $script:OldText
+            }
+        }
+    }
+    It '컴파일 표시가 없으면 기존 문구, 컴파일 표시만 있으면 새 문구를 쓴다' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $c1 = New-KitCopy -Replace @{ 'Win32.ps1' = (New-ThrowLib -Compile $false -Where 'none') }
+            ((Invoke-CompileCli -KitRoot $c1 -Words $script:SendJson).Out | ConvertFrom-Json).error | Should BeExactly $script:OldText
+            $c2 = New-KitCopy -Replace @{ 'Win32.ps1' = (New-ThrowLib -Compile $true -Where 'none') }
+            ((Invoke-CompileCli -KitRoot $c2 -Words $script:SendJson).Out | ConvertFrom-Json).error | Should BeExactly $script:NewText
+        }
+    }
+    It '늦은 실패: Invoke-SendCommand 가 불린 뒤의 컴파일 표시 예외는 새 문구를 쓰지 않는다(--json·사람 화면)' {
+        Use-IsolatedHome {
+            Set-TestConsent
+            $late = "function Invoke-SendCommand { param(`$Argv) `$e = New-Object System.InvalidOperationException 'late'; `$e.Data['kitCompileStage'] = 'SendCommand'; throw `$e }"
+            $real = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\SendCommand.ps1'), [System.Text.Encoding]::UTF8)
+            $copy = New-KitCopy -Replace @{ 'SendCommand.ps1' = ($real + "`n" + $late) }
+            $j = Invoke-CompileCli -KitRoot $copy -Words $script:SendJson
+            $j.Code | Should Be 3
+            ($j.Out | ConvertFrom-Json).error | Should BeExactly $script:OldText
+            ($j.Out | ConvertFrom-Json).next | Should BeExactly $script:Hint
+            $h = Invoke-CompileCli -KitRoot $copy -Words $script:SendHuman
+            $h.Out | Should Not Match ([regex]::Escape($script:NewText))
+            $h.Out | Should Match ([regex]::Escape($script:OldText))
+        }
+    }
+    It '판정 함수: 깃발이 없음·false·문자열·다른 형식이면 기존 문구, --json 에서 stage 가 attempt 여도 기존 문구, 모두 맞을 때만 새 문구' {
+        $ps = Join-Path $kitRoot 'src\kakao.ps1'
+        . $ps
+        function Test-Case($flag, [bool]$setFlag, [bool]$json, $data, [string[]]$argv) {
+            Remove-Variable -Name KitSendLoading -Scope Script -ErrorAction SilentlyContinue
+            if ($setFlag) { $script:KitSendLoading = $flag }
+            $script:KitFailureData = $data
+            Test-KitBeforeAttemptSure -Exception (New-Object System.InvalidOperationException 'x') -CompileStage 'Win32' -CliArgs $argv -Json $json
+        }
+        (Test-Case $true $true $false $null @('send')) | Should Be $true
+        (Test-Case $true $true $true @{ stage = 'beforeAttempt' } @('send')) | Should Be $true
+        (Test-Case $null $false $false $null @('send')) | Should Be $false
+        (Test-Case $null $true $false $null @('send')) | Should Be $false
+        (Test-Case $false $true $false $null @('send')) | Should Be $false
+        (Test-Case 'True' $true $false $null @('send')) | Should Be $false
+        (Test-Case 1 $true $false $null @('send')) | Should Be $false
+        (Test-Case $true $true $true @{ stage = 'attempt' } @('send')) | Should Be $false
+        (Test-Case $true $true $true $null @('send')) | Should Be $false
+        (Test-Case $true $true $false $null @('status')) | Should Be $false
+        (Test-Case $true $true $false $null @()) | Should Be $false
     }
 }
