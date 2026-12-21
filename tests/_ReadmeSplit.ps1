@@ -325,7 +325,7 @@ function Get-SplitHeadingAnchorProblems {
         }
     }
     foreach ($t in @(Get-ReadmeTargets -Root $Root)) {
-        foreach ($file in @($t.Md, $t.Html)) {
+        foreach ($file in @($t.Md, $t.Html | Where-Object { $_ })) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
             foreach ($d in @(Get-ReadmeDuplicateAnchors -Path $file)) { $problems.Add('같은 앵커가 두 번 나옴: ' + $file.Substring($Root.TrimEnd('\').Length + 1) + ' #' + $d) }
         }
@@ -399,7 +399,8 @@ function Get-SplitAnchorMapProblems {
     foreach ($lang in @('ko', 'en')) {
         $baseText = (Get-SplitBaselineLines $lang) -join "`n"
         $baseIds = @([regex]::Matches($baseText, '(?m)^<a id="([^"]+)"></a>\s*$') | ForEach-Object { $_.Groups[1].Value })
-        foreach ($fmt in @('md', 'html')) {
+        # 루트 README html 은 더 이상 없으므로 대응표는 md 줄만 둔다(html 줄이 남아 있으면 Readme 시험이 따로 막는다).
+        foreach ($fmt in @('md')) {
             $mine = @($rows | Where-Object { $_.lang -eq $lang -and $_.format -eq $fmt })
             $mapped = @($mine | ForEach-Object { $_.old_anchor })
             foreach ($id in $baseIds) { if ($mapped -cnotcontains $id) { $problems.Add($lang + ' ' + $fmt + ': 대응표에 없는 옛 앵커 ' + $id) } }

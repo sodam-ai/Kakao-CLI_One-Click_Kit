@@ -35,13 +35,14 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </style>
 </head>
 <body>
+<a id="top"></a>
 <main>
 <a id="files"></a>
 <h2>13. 파일과 문서 위치</h2>
 <h3>폴더 구조</h3>
 <pre><code class="language-text">(키트 폴더)
-├─ README.md / README.html          한글 설명서 (이 문서)
-├─ README.en.md / README.en.html    영문 설명서 (English)
+├─ README.md                        한글 설명서 (이 문서)
+├─ README.en.md                     영문 설명서 (English)
 ├─ CHANGELOG.md                     버전마다 바뀐 점을 쉬운 말로 적은 기록
 ├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
 ├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
@@ -62,7 +63,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ tools
 │  ├─ Test-All.ps1                  시험 실행기
 │  ├─ Write-Bom.ps1                 파일 인코딩 보정기
-│  ├─ Build-Readme.ps1              README의 html을 만드는 도구
+│  ├─ Build-Readme.ps1              docs\guide 설명서 장의 html을 만드는 도구
 │  ├─ Precheck-Export.ps1           export 를 처음 직접 실행하기 전에 "지금 해도 되는지"를 읽기만 해서 알려 주는 점검 도구(사람이 직접 실행)
 │  └─ Probe-SaveDialog.ps1          저장 창의 주인 창을 읽기만 하는 확인 도구(사람이 직접 연 창을 봄)
 ├─ docs                             설계서, 계획서, 사전 조사 기록, 확인 라운드 절차서, 2_메뉴열기.bat 규약 (대부분 2026-12-11 부터 "보존 기록")
@@ -73,8 +74,8 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>문서</th><th>위치</th><th>내용</th></tr></thead>
 <tbody>
-<tr><td>설명서(이 문서)</td><td><a href="../../../README.html">README.md</a></td><td>한글 설명서. html 버전은 같은 폴더의 README.html 입니다.</td></tr>
-<tr><td>영문 설명서</td><td><a href="../../../README.en.html">README.en.md</a></td><td>English guide. 같은 내용의 html 은 README.en.html 입니다.</td></tr>
+<tr><td>설명서(이 문서)</td><td><a href="../../../README.md">README.md</a></td><td>한글 설명서. 장별 본문(md·html)은 <code>docs/guide/ko</code> 에 있습니다.</td></tr>
+<tr><td>영문 설명서</td><td><a href="../../../README.en.md">README.en.md</a></td><td>English guide. 장별 본문(md·html)은 <code>docs/guide/en</code> 에 있습니다.</td></tr>
 <tr><td>바뀐 점 기록</td><td><a href="../../../CHANGELOG.md">CHANGELOG.md</a></td><td>버전마다 바뀐 점을 쉬운 말로 적었습니다(최근 것이 위). 이 설명서 14장보다 짧게 요약한 것입니다.</td></tr>
 <tr><td>AI 작업 규칙</td><td><a href="../../../AGENTS.md">AGENTS.md</a></td><td>AI가 키트를 수정하기 전에 읽는 안전 수칙과 시험·커밋 절차입니다.</td></tr>
 <tr><td>라이선스</td><td><a href="../../../LICENSE">LICENSE</a></td><td>Apache License 2.0 전문 (권리자: SoDam AI Studio)</td></tr>

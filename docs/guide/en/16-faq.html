@@ -35,6 +35,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </style>
 </head>
 <body>
+<a id="top"></a>
 <main>
 <a id="faq"></a>
 <h2>16. Frequently asked questions (FAQ)</h2>
@@ -45,7 +46,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Q3. Do I need administrator rights or a UAC window?</strong></p>
 <p>No. At no step does it ask for administrator rights.</p>
 <p><strong>Q4. Do I need the internet?</strong></p>
-<p>The kit does not use the internet. README.html also does not fetch fonts or scripts from the internet, so it opens without an internet connection.</p>
+<p>The kit does not use the internet. The guide html also does not fetch fonts or scripts from the internet, so it opens without an internet connection.</p>
 <p><strong>Q5. Does it store my KakaoTalk password?</strong></p>
 <p>No. It neither stores nor types your password. Log in directly in the KakaoTalk app.</p>
 <p><strong>Q6. Is my chat content sent anywhere?</strong></p>
@@ -73,7 +74,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Q17. Is it open source? May I use it at work?</strong></p>
 <p>The license is the open-source Apache License 2.0 (owner: SoDam AI Studio). The repository is a public GitHub repository. The license lets you use it at work too, but Kakao's terms, personal information, advertising rules and trademarks must be checked separately. Please read <a href="17-legal.html#legal">Chapter 17</a>.</p>
 <p><strong>Q18. Can I read this document without the internet?</strong></p>
-<p>Yes. <code>README.html</code> is a document that works as a single file; just open it in a browser.</p>
+<p>Yes. Each per-chapter <code>.html</code> under <code>docs\guide</code> is a document that works as a single file; just open it in a browser. <code>README.md</code> and the chapter <code>.md</code> files can also be read in Notepad.</p>
 <p><strong>Q19. Why is reading a chat built before sending a message?</strong></p>
 <p>Because without reading you cannot confirm that a sent message really went through (design document 13.7 reports the result of a send as confirmed, failed or unknown, and says not to resend automatically when it is unknown). Also, if the first <code>Enter</code> key is pressed in a file-save window instead of in a message that goes to someone else, a mistake does less harm. The order was changed with the user's approval on 2026-10-30 (Chapter 2).</p>
 <p><strong>Q20. Has opening a room been tested in real KakaoTalk?</strong></p>

@@ -35,6 +35,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </style>
 </head>
 <body>
+<a id="top"></a>
 <main>
 <a id="faq"></a>
 <h2>16. 자주 묻는 질문 (FAQ)</h2>
@@ -45,7 +46,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Q3. 관리자 권한이나 UAC 창이 필요한가요?</strong></p>
 <p>아니요. 어떤 단계에서도 관리자 권한을 요청하지 않습니다.</p>
 <p><strong>Q4. 인터넷이 필요한가요?</strong></p>
-<p>키트는 인터넷을 쓰지 않습니다. README.html 도 글꼴이나 스크립트를 인터넷에서 가져오지 않아 인터넷 없이 열립니다.</p>
+<p>키트는 인터넷을 쓰지 않습니다. 설명서 html 도 글꼴이나 스크립트를 인터넷에서 가져오지 않아 인터넷 없이 열립니다.</p>
 <p><strong>Q5. 제 카카오톡 비밀번호를 저장하나요?</strong></p>
 <p>아니요. 비밀번호를 저장하지도 입력하지도 않습니다. 로그인은 카카오톡 앱에서 직접 하세요.</p>
 <p><strong>Q6. 제 대화 내용이 어딘가로 전송되나요?</strong></p>
@@ -73,7 +74,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Q17. 오픈소스인가요? 회사에서 써도 되나요?</strong></p>
 <p>라이선스는 오픈소스 라이선스인 Apache License 2.0 입니다(권리자: SoDam AI Studio). 저장소는 GitHub의 공개 저장소입니다. 회사에서도 라이선스상 쓸 수 있지만, 카카오 약관·개인정보·광고 규제와 상표는 별도로 확인해야 합니다. <a href="17-legal.html#legal">17장</a>을 읽어 주세요.</p>
 <p><strong>Q18. 인터넷 없이 이 문서를 볼 수 있나요?</strong></p>
-<p>네. <code>README.html</code> 은 한 파일로 동작하는 문서이고, 브라우저에서 열면 됩니다.</p>
+<p>네. <code>docs\guide</code> 아래 장별 <code>.html</code> 은 한 파일로 동작하는 문서이고, 브라우저에서 열면 됩니다. <code>README.md</code> 와 장별 <code>.md</code> 는 메모장으로도 읽을 수 있습니다.</p>
 <p><strong>Q19. 왜 메시지 보내기보다 대화 읽기를 먼저 만드나요?</strong></p>
 <p>읽기가 없으면 보낸 메시지가 정말 갔는지 확인할 수 없기 때문입니다(설계서 13.7 은 보낸 결과를 확인됨·실패·불명 3가지로 알리고, 불명이면 자동으로 다시 보내지 않도록 정했습니다). 또 <code>Enter</code> 키를 처음 누르는 곳이 상대에게 가는 메시지가 아니라 파일 저장 창이면 실수의 피해가 작습니다. 2026-10-30 사용자 승인으로 순서를 바꿨습니다(2장).</p>
 <p><strong>Q20. 방 열기는 실제 카카오톡으로 시험해 봤나요?</strong></p>
