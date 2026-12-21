@@ -385,7 +385,7 @@ Describe 'CompileHint: 폴더 전체 점검과 문구' {
 # 가짜 제공자는 키트 사본의 SendCommand.ps1 끝에 덧붙여 Get-DefaultSendProvider 를 덮어쓴다(제품 코드에 시험용 틈은 없다). 실제 카카오톡·클립보드·레지스트리에 닿지 않는다.
 # 부른 일은 자식 TEMP 의 calls.txt 에 적어서, 명령 안쪽(방 열기·붙여넣기)까지 실제로 갔는지 확인한다.
 function New-LateSendKit {
-    param([ValidateSet('open', 'paste', 'unknown', 'output')][string]$Scenario)
+    param([ValidateSet('open', 'paste', 'unknown', 'finally', 'early')][string]$Scenario)
     $mark = '$e = New-Object System.InvalidOperationException ''late failure''; $e.Data[''kitCompileStage''] = ''SendCommand''; throw $e'
     $openExtra = if ($Scenario -ceq 'open') { $mark } else { '' }
     $pasteExtra = if ($Scenario -ceq 'paste') { '$progress.KeysSent = $true; ' + $mark } else { '$progress.KeysSent = $true' }
@@ -401,8 +401,10 @@ function New-LateSendKit {
     $t += '        ReadBaseline = { param($room) @() }' + "`n"
     $t += '        VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline) ' + $verify + ' }' + "`n"
     $t += '        CloseRoom = { param($opened) ' + $log + '''Close'' }' + "`n    }`n}`n"
-    # 출력 단계: 보내기가 끝난 뒤 결과를 내보내는 데 쓰는 두 함수(--json 은 경고 모으기, 사람 화면은 경고 쓰기)가 컴파일 표시 예외를 던진다.
-    if ($Scenario -ceq 'output') { $t += 'function Get-SendAfterAttemptWarnings { ' + $mark + ' }' + "`n" + 'function Write-SendWarnings { param([switch]$AfterAttempt) ' + $mark + ' }' + "`n" }
+    # 명령 안쪽 catch 를 지나 맨 위 catch 까지 올라오는 늦은 멈춤 두 가지(Invoke-SendCommand 의 catch 는 try 안의 예외만 받는다):
+    # finally = 보내기와 결과 출력이 끝난 뒤 실행 잠금 풀기에서 멈춤, early = try 에 들어가기 전(시도 기록 전)에 멈춤. 둘 다 컴파일 표시 예외다.
+    if ($Scenario -ceq 'finally') { $t += 'function Exit-KitLock { ' + $mark + ' }' + "`n" }
+    if ($Scenario -ceq 'early') { $t += 'function Clear-KitWarnings { ' + $mark + ' }' + "`n" }
     $real = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\SendCommand.ps1'), [System.Text.Encoding]::UTF8)
     return (New-KitCopy -Replace @{ 'SendCommand.ps1' = ($real + $t) })
 }
@@ -551,17 +553,17 @@ Describe 'CompileHint: 시도 전 멈춤 안내(보내기)' {
             $late = "function Invoke-SendCommand { param(`$Argv) `$e = New-Object System.InvalidOperationException 'late'; `$e.Data['kitCompileStage'] = 'SendCommand'; throw `$e }"
             $real = [System.IO.File]::ReadAllText((Join-Path $kitRoot 'src\lib\SendCommand.ps1'), [System.Text.Encoding]::UTF8)
             $copy = New-KitCopy -Replace @{ 'SendCommand.ps1' = ($real + "`n" + $late) }
-            $j = Invoke-CompileCli -KitRoot $copy -Words $script:SendJson
+            $j = Invoke-CompileCli -KitRoot $copy -Words $script:SendJson -NoopCompile
             $j.Code | Should Be 3
             ($j.Out | ConvertFrom-Json).error | Should BeExactly $script:OldText
             ($j.Out | ConvertFrom-Json).next | Should BeExactly $script:Hint
-            $h = Invoke-CompileCli -KitRoot $copy -Words $script:SendHuman
+            $h = Invoke-CompileCli -KitRoot $copy -Words $script:SendHuman -NoopCompile
             $h.Out | Should Not Match ([regex]::Escape($script:NewText))
             $h.Out | Should Match ([regex]::Escape($script:OldText))
         }
     }
-    It '늦은 실패(실제 명령 안쪽): 시도 저장 뒤 방 열기·붙여넣기 뒤·결과 불명·출력 단계 멈춤은 새 문구를 쓰지 않는다(--json·사람 화면)' {
-        foreach ($scenario in @('open', 'paste', 'unknown', 'output')) {
+    It '늦은 실패(안쪽 catch 가 먼저 받는 경우): 방 열기·붙여넣기 뒤·결과 불명은 새 문구를 쓰지 않는다(--json·사람 화면). 이 경우는 맨 위 catch 에 오지 않는다' {
+        foreach ($scenario in @('open', 'paste', 'unknown')) {
             foreach ($mode in @('json', 'human')) {
                 Use-IsolatedHome {
                     Set-LateRoom
@@ -572,16 +574,54 @@ Describe 'CompileHint: 시도 전 멈춤 안내(보내기)' {
                     $calls = @(Get-Content -LiteralPath (Join-Path $work 'calls.txt') -ErrorAction SilentlyContinue)
                     # 명령 안쪽(방 열기)까지 실제로 갔다.
                     ($calls -contains 'Open') | Should Be $true
-                    if ($scenario -ceq 'paste' -or $scenario -ceq 'unknown' -or $scenario -ceq 'output') { ($calls -contains 'PasteEnter') | Should Be $true }
+                    if ($scenario -cne 'open') { ($calls -contains 'PasteEnter') | Should Be $true }
                     $r.Out | Should Not Match ([regex]::Escape($script:NewText))
                     $r.Err | Should Not Match ([regex]::Escape($script:NewText))
-                    if ($scenario -ceq 'open') { $r.Code | Should Be 3 } elseif ($scenario -ceq 'output') { $r.Code | Should Be 3 } else { $r.Code | Should Be 2 }
-                    if ($mode -ceq 'json') {
-                        $o = $r.Out | ConvertFrom-Json
-                        if ($scenario -ceq 'open' -or $scenario -ceq 'paste') { $o.data.stage | Should BeExactly 'attempt' }
-                    }
+                    if ($scenario -ceq 'open') { $r.Code | Should Be 3 } else { $r.Code | Should Be 2 }
+                    if ($mode -ceq 'json') { ($r.Out | ConvertFrom-Json).data.stage | Should BeExactly 'attempt' }
                     # 시도 기록은 남아 있다(새 문구의 "아무것도 보내지 않았다"가 거짓이 되는 자리).
                     (@(Get-TestHomeFiles) | Where-Object { $_ -match 'unresolved' }).Count | Should BeGreaterThan 0
+                }
+            }
+        }
+    }
+    It '늦은 실패(맨 위 catch 까지 오는 경우): 보내기·출력이 끝난 뒤 잠금 풀기 실패와 시도 기록 전 실패는 컴파일 안내와 기존 문구를 함께 보이고 새 문구는 없다' {
+        foreach ($scenario in @('finally', 'early')) {
+            foreach ($mode in @('json', 'human')) {
+                Use-IsolatedHome {
+                    Set-LateRoom
+                    $copy = New-LateSendKit -Scenario $scenario
+                    $words = 'send --room R1 --stdin --yes --attempt-id late1' + $(if ($mode -ceq 'json') { ' --json' } else { '' })
+                    $r = Invoke-CompileCli -KitRoot $copy -Words $words -NoopCompile
+                    $work = Split-Path -Parent $env:KAKAO_KIT_HOME
+                    $calls = @(Get-Content -LiteralPath (Join-Path $work 'calls.txt') -ErrorAction SilentlyContinue)
+                    if ($scenario -ceq 'finally') { ($calls -contains 'PasteEnter') | Should Be $true } else { $calls.Count | Should Be 0 }
+                    $r.Code | Should Be 3
+                    $r.Err | Should BeNullOrEmpty
+                    $r.Out | Should Not Match ([regex]::Escape($script:NewText))
+                    # 맨 위 catch 에 도달했다는 증거: 컴파일 안내(next)와 기록의 고정 낱말.
+                    $log = @(Get-TestLogLines | Where-Object { $_ -match ' cli ' })
+                    $log.Count | Should Be 1
+                    $log[0] | Should Match 'stage=SendCommand kind=compile$'
+                    if ($mode -ceq 'json') {
+                        # 보내기가 끝난 뒤의 멈춤이면 성공 JSON 한 줄이 이미 나간 뒤 실패 JSON 한 줄이 이어진다(기존 동작). 마지막 줄이 실패다.
+                        $jl = @($r.Out -split "\r?\n")
+                        $jl.Count | Should Be $(if ($scenario -ceq 'finally') { 2 } else { 1 })
+                        if ($scenario -ceq 'finally') { (($jl[0] | ConvertFrom-Json).data.status) | Should BeExactly 'confirmed' }
+                        $jl[$jl.Count - 1] | Should Match '^\{[^\r\n]+\}$'
+                        $o = $jl[$jl.Count - 1] | ConvertFrom-Json
+                        $o.error | Should BeExactly $script:OldText
+                        $o.next | Should BeExactly $script:Hint
+                        $o.code | Should BeExactly 'internal.unexpected'
+                        $o.exitCode | Should Be 3
+                        $o.retry | Should BeExactly 'never'
+                        $o.data.stage | Should BeExactly 'beforeAttempt'
+                    }
+                    else {
+                        $lines = @($r.Out -split "\r?\n")
+                        $lines[$lines.Count - 2] | Should BeExactly $script:OldText
+                        $lines[$lines.Count - 1] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @($script:Hint))
+                    }
                 }
             }
         }
