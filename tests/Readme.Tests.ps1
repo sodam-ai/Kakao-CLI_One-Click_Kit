@@ -65,9 +65,10 @@ function Get-ChangelogProblems([string]$Text, [string]$KitVersion) {
     return @($problems)
 }
 
+# 루트 README 는 md 만 둔다(README.html·README.en.html 은 더 이상 만들지 않는다). Html 은 항상 비어 있다.
 $docs = @{
-    ko = @{ Md = (Join-Path $kitRoot 'README.md'); Html = (Join-Path $kitRoot 'README.html'); Lang = 'ko' }
-    en = @{ Md = (Join-Path $kitRoot 'README.en.md'); Html = (Join-Path $kitRoot 'README.en.html'); Lang = 'en' }
+    ko = @{ Md = (Join-Path $kitRoot 'README.md'); Html = $null; Lang = 'ko' }
+    en = @{ Md = (Join-Path $kitRoot 'README.en.md'); Html = $null; Lang = 'en' }
 }
 
 # K-112: 장을 docs\guide 로 옮겨도 같은 대조를 그대로 유지하려고, 내용 시험은 "안내 전체 글"(루트 README + docs\guide\<언어>\*.md 이름순을 이어 붙인 글)을 본다.
@@ -92,7 +93,9 @@ function Assert-NoProblems($Problems) {
     if ($p.Count -gt 0) { throw ('문제 ' + $p.Count + '개: ' + ((@($p | Select-Object -First 15)) -join ' | ')) }
 }
 function New-SplitTempTree {
-    $root = Join-Path ([System.IO.Path]::GetTempPath()) ('kk-split-' + [guid]::NewGuid().ToString('N'))
+    # 실제 TMP/TEMP 를 쓰지 않는다: 공용 문서 폴더(없으면 tests 폴더) 아래에 만든다.
+    $base = [Environment]::GetFolderPath('CommonDocuments'); if (-not $base -or -not (Test-Path -LiteralPath $base)) { $base = $here }
+    $root = Join-Path $base ('kk-split-' + [guid]::NewGuid().ToString('N'))
     foreach ($d in @('', 'docs\guide\ko', 'docs\guide\en')) { New-Item -ItemType Directory -Path (Join-Path $root $d) -Force | Out-Null }
     return $root
 }
@@ -172,10 +175,12 @@ Describe 'Readme 변환기: 문법' {
         $html.Contains('<blockquote><p><strong>주의</strong></p><p>둘째 문단</p><ul><li>항목</li></ul></blockquote>') | Should Be $true
     }
 
-    It 'rewrites links to the sibling README so the html pair links to each other; other links stay' {
-        $html = ConvertFrom-KitMarkdown '[영문](README.en.md) [앵커](README.md#top) [문서](docs/spike-notes.md) [쪽](#a)'
-        $html.Contains('href="README.en.html"') | Should Be $true
-        $html.Contains('href="README.html#top"') | Should Be $true
+    It 'rewrites links to guide chapters to html, but keeps links to the root README as md (there is no root README html); other links stay' {
+        $html = ConvertFrom-KitMarkdown '[영문](README.en.md) [앵커](README.md#top) [장](docs/guide/ko/01-about.md#about) [문서](docs/spike-notes.md) [쪽](#a)'
+        $html.Contains('href="README.en.md"') | Should Be $true
+        $html.Contains('href="README.md#top"') | Should Be $true
+        $html.Contains('href="docs/guide/ko/01-about.html#about"') | Should Be $true
+        $html.Contains('README.html') | Should Be $false
         $html.Contains('href="docs/spike-notes.md"') | Should Be $true
         $html.Contains('href="#a"') | Should Be $true
     }
@@ -200,19 +205,25 @@ Describe 'Readme 변환기: 문법' {
 }
 
 Describe 'README: 파일과 최신 상태' {
-    It 'all four files exist at the project root' {
-        foreach ($d in $docs.Values) {
-            Test-Path -LiteralPath $d.Md | Should Be $true
-            Test-Path -LiteralPath $d.Html | Should Be $true
+    It 'README.md and README.en.md exist at the project root' {
+        foreach ($d in $docs.Values) { Test-Path -LiteralPath $d.Md -PathType Leaf | Should Be $true }
+    }
+
+    It 'README.html and README.en.html no longer exist (the root README is md only)' {
+        Test-Path -LiteralPath (Join-Path $kitRoot 'README.html') | Should Be $false
+        Test-Path -LiteralPath (Join-Path $kitRoot 'README.en.html') | Should Be $false
+    }
+
+    It 'Build-Readme makes no html for the root README, and reports a leftover one' {
+        foreach ($t in @(Get-ReadmeTargets -Root $kitRoot | Where-Object { (Split-Path -Parent $_.Md) -eq $kitRoot.TrimEnd('\') })) { $t.Html | Should BeNullOrEmpty }
+        $root = New-SplitTempTree
+        try {
+            Write-SplitTemp $root 'README.md' "<a id=`"top`"></a>`n# t`n"
+            Write-SplitTemp $root 'README.en.md' "<a id=`"top`"></a>`n# t`n"
+            Write-SplitTemp $root 'README.html' '<html></html>'
+            (@(Get-ReadmeGuideProblems -Root $root) -join "`n") | Should Match 'README\.html'
         }
-    }
-
-    It 'README.html is exactly what Build-Readme makes from README.md (not stale)' {
-        (Read-Utf8 $docs.ko.Html) | Should BeExactly (New-ReadmePage -Markdown (Read-Utf8 $docs.ko.Md) -Lang 'ko')
-    }
-
-    It 'README.en.html is exactly what Build-Readme makes from README.en.md (not stale)' {
-        (Read-Utf8 $docs.en.Html) | Should BeExactly (New-ReadmePage -Markdown (Read-Utf8 $docs.en.Md) -Lang 'en')
+        finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -354,9 +365,7 @@ Describe 'README: 내용이 실제와 같다' {
                 '시험 목록에 없는 버전이라 사람만', 'because this version is not on the tested list only a person', '지금의 시험판은 `v1\.1\.0`', 'the current pre-release is `v1\.1\.0`')
             foreach ($pat in $stale) { ([regex]::IsMatch($text, $pat)) | Should Be $false }
             # 줄바꿈(\r, \n)과 탭(\t) 외의 제어 문자(수직 탭 U+000B 등)는 원문과 HTML 어느 쪽에도 없어야 한다(K-081).
-            $html = Read-Utf8 $d.Html
             ([regex]::IsMatch($text, '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]')) | Should Be $false
-            ([regex]::IsMatch($html, '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]')) | Should Be $false
         }
     }
 
@@ -598,7 +607,7 @@ Describe 'README: 안전' {
         # 아래 공식 사이트로 가는 https 링크(사칭·추적 주소가 섞이지 않게). 그래서 http 주소, //로 시작하는 주소,
         # 문자 코드(&#…;)로 감춘 주소, 링크가 아닌 곳에 쓴 주소도 막힌다.
         $official = @('www.kakaocorp.com', 'www.kakao.com', 'talksafety.kakao.com', 'git-scm.com', 'cli.github.com', 'www.apache.org', 'www.law.go.kr')
-        foreach ($d in $allTargets) {
+        foreach ($d in @($allTargets | Where-Object { $_.Html })) {
             $html = Read-Utf8 $d.Html
             $html -match '<script|<link|<img|<iframe|<object|<embed|<source|<base|<form|http-equiv|src=|@import|url\(' | Should Be $false
             [regex]::Matches($html, '(?i)https?://').Count | Should Be ([regex]::Matches($html, '<a href="https://[^"]*">')).Count
@@ -614,7 +623,7 @@ Describe 'README: 안전' {
 
     It 'contains no e-mail address, phone number or personal user folder' {
         foreach ($d in $allTargets) {
-            foreach ($path in $d.Md, $d.Html) {
+            foreach ($path in @($d.Md, $d.Html | Where-Object { $_ })) {
                 $text = Read-Utf8 $path
                 ($text -match '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}') | Should Be $false
                 ($text -match '01[016-9][- ]?\d{3,4}[- ]?\d{4}') | Should Be $false
@@ -683,7 +692,7 @@ Describe 'README 분리: 장 목록과 파일' {
 
     It 'has every guide html fresh, no orphan html, and a ko/en pair for every chapter file' {
         $problems = @()
-        foreach ($t in @(Get-ReadmeTargets -Root $kitRoot)) {
+        foreach ($t in @(Get-ReadmeTargets -Root $kitRoot | Where-Object { $_.Html })) {
             $want = New-ReadmePage -Markdown (Read-Utf8 $t.Md) -Lang $t.Lang
             if (-not (Test-Path -LiteralPath $t.Html)) { $problems += ('html 없음: ' + $t.Html); continue }
             if ((Read-Utf8 $t.Html) -cne $want) { $problems += ('최신이 아님: ' + $t.Html) }
@@ -721,7 +730,8 @@ Describe 'README 분리: 링크와 앵커' {
 
     It 'keeps every old anchor working through the anchor map (md and html, ko and en)' {
         $rows = Get-SplitMapRows
-        @($rows).Count | Should Be 92
+        @($rows).Count | Should Be 46
+        @($rows | Where-Object { $_.format -ne 'md' -or $_.old_file -match 'README(\.en)?\.html' -or $_.new_file -match 'README(\.en)?\.html' }).Count | Should Be 0
         Assert-NoProblems (Get-SplitAnchorMapProblems -Root $kitRoot)
     }
 

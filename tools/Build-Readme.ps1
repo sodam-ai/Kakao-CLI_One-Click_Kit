@@ -1,7 +1,7 @@
 ﻿# README 마크다운(원본)에서 같은 내용의 HTML 을 만든다. md 가 원본이고 html 은 이 도구가 만들기 때문에 두 문서의 내용이 어긋나지 않는다.
-#   대상: 루트의 README.md·README.en.md 와 docs\guide\ko|en\ 아래의 모든 .md(폴더를 훑어 찾음). html 은 같은 폴더의 같은 이름.
+#   대상: docs\guide\ko|en\ 아래의 모든 .md(폴더를 훑어 찾음). html 은 같은 폴더의 같은 이름. 루트의 README.md·README.en.md 는 html 을 만들지 않고(루트 README html 은 없다) 링크·앵커 점검만 받는다.
 #   만들기:           powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1
-#   최신인지 확인만:   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check   (다르면 종료 코드 1: 최신이 아닌 html, 원본 없는 낡은 html, 한쪽 언어에만 있는 장, 깨진 링크)
+#   최신인지 확인만:   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1 -Check   (다르면 종료 코드 1: 최신이 아닌 html, 원본 없는 낡은 html, 남아 있는 루트 README html, 한쪽 언어에만 있는 장, 깨진 링크)
 # 지원하는 마크다운(README 가 쓰는 것만): 제목 # ~ ####, 문단, 글머리(-)·번호(1.) 목록과 중첩, 표, ``` 코드 블록, 인용(>), 구분선(---),
 #   **굵게**, `코드`, [글자](주소), 그리고 <details>·<summary>·<a id> 줄(그대로 통과).
 # 지원하지 않는 문법(그림, 이어 쓴 목록 줄, 5단계 제목 등)을 만나면 조용히 틀리게 만들지 않고 오류로 멈춘다.
@@ -35,11 +35,11 @@ function ConvertFrom-InlineMarkdown {
             return ($open + [string]($codes.Count - 1) + $close)
         })
     $work = ConvertTo-HtmlText $work
-    # 이 도구가 html 로 만드는 문서(README 두 개와 docs/guide 의 장 파일 NN-이름.md)로 가는 링크는 html 쪽에서 .html 로 이어지게 한다.
-    # 그 밖의 문서(docs/spike-notes.md, CHANGELOG.md 등)는 html 이 없으므로 그대로 둔다.
+    # 이 도구가 html 로 만드는 문서(docs/guide 의 장 파일 NN-이름.md)로 가는 링크는 html 쪽에서 .html 로 이어지게 한다.
+    # 그 밖의 문서(README.md·README.en.md 는 html 이 없다, docs/spike-notes.md, CHANGELOG.md 등)는 그대로 둔다.
     $work = [regex]::Replace($work, '\[([^\]]+)\]\(([^)\s]+)\)', [System.Text.RegularExpressions.MatchEvaluator] {
             param($m)
-            $href = [regex]::Replace($m.Groups[2].Value, '^((?:\.{1,2}/)*)(README(?:\.en)?|(?:docs/guide/(?:ko|en)/)?\d{2}-[A-Za-z0-9-]+)\.md(#.*)?$', '$1$2.html$3')
+            $href = [regex]::Replace($m.Groups[2].Value, '^((?:\.{1,2}/)*)((?:docs/guide/(?:ko|en)/)?\d{2}-[A-Za-z0-9-]+)\.md(#.*)?$', '$1$2.html$3')
             return ('<a href="' + $href + '">' + $m.Groups[1].Value + '</a>')
         })
     $work = [regex]::Replace($work, '\*\*(.+?)\*\*', '<strong>$1</strong>')
@@ -268,13 +268,13 @@ function New-ReadmePage {
     return (($lines -join "`n") + "`n")
 }
 
-# 도구가 html 로 만드는 문서 목록. 루트의 README 두 개 + docs\guide 아래의 모든 .md(폴더를 훑어 찾는다: 손으로 세지 않는다).
+# 도구가 다루는 문서 목록. 루트의 README 두 개는 md 만(Html 이 비어 있다: html 을 만들지 않는다) + docs\guide 아래의 모든 .md(폴더를 훑어 찾는다: 손으로 세지 않는다).
 # docs\guide 의 .md 는 ko 또는 en 폴더 안에만 둘 수 있다(그 밖에 있으면 오류). html 은 같은 폴더의 같은 이름이다.
 function Get-ReadmeTargets {
     param([Parameter(Mandatory)][string]$Root)
     $targets = New-Object 'System.Collections.Generic.List[object]'
-    $targets.Add([pscustomobject]@{ Md = (Join-Path $Root 'README.md'); Html = (Join-Path $Root 'README.html'); Lang = 'ko' })
-    $targets.Add([pscustomobject]@{ Md = (Join-Path $Root 'README.en.md'); Html = (Join-Path $Root 'README.en.html'); Lang = 'en' })
+    $targets.Add([pscustomobject]@{ Md = (Join-Path $Root 'README.md'); Html = $null; Lang = 'ko' })
+    $targets.Add([pscustomobject]@{ Md = (Join-Path $Root 'README.en.md'); Html = $null; Lang = 'en' })
     $guide = Join-Path $Root 'docs\guide'
     if (Test-Path -LiteralPath $guide -PathType Container) {
         $guideFull = [System.IO.Path]::GetFullPath($guide).TrimEnd('\')
@@ -292,8 +292,12 @@ function Get-ReadmeTargets {
 function Get-ReadmeGuideProblems {
     param([Parameter(Mandatory)][string]$Root)
     $problems = New-Object 'System.Collections.Generic.List[string]'
+    # 루트 README html 은 더 이상 만들지 않는다. 남아 있으면 낡은 파일이다.
+    foreach ($n in @('README.html', 'README.en.html')) {
+        if (Test-Path -LiteralPath (Join-Path $Root $n)) { $problems.Add('더 이상 만들지 않는 루트 README html 이 남아 있음: ' + $n) }
+    }
     $guide = Join-Path $Root 'docs\guide'
-    if (-not (Test-Path -LiteralPath $guide -PathType Container)) { return @() }
+    if (-not (Test-Path -LiteralPath $guide -PathType Container)) { return @($problems.ToArray()) }
     foreach ($h in @(Get-ChildItem -LiteralPath $guide -Filter '*.html' -File -Recurse | Sort-Object FullName)) {
         if (-not (Test-Path -LiteralPath ([System.IO.Path]::ChangeExtension($h.FullName, '.md')) -PathType Leaf)) { $problems.Add('원본(.md)이 없는 낡은 html: ' + $h.FullName) }
     }
@@ -388,9 +392,9 @@ function Get-ReadmeLinkProblems {
     $cache = @{}
     $built = @{}
     $rootLen = [System.IO.Path]::GetFullPath($Root).TrimEnd('\').Length + 1
-    foreach ($t in (Get-ReadmeTargets -Root $Root)) { $built[[System.IO.Path]::GetFullPath($t.Md).ToLowerInvariant()] = $true }
+    foreach ($t in (Get-ReadmeTargets -Root $Root | Where-Object { $_.Html })) { $built[[System.IO.Path]::GetFullPath($t.Md).ToLowerInvariant()] = $true }
     foreach ($t in (Get-ReadmeTargets -Root $Root)) {
-        foreach ($file in @($t.Md, $t.Html)) {
+        foreach ($file in @($t.Md, $t.Html | Where-Object { $_ })) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
             $isHtml = $file.EndsWith('.html')
             $label = [System.IO.Path]::GetFullPath($file).Substring($rootLen)
@@ -419,6 +423,7 @@ function Invoke-ReadmeBuild {
     $stale = 0
     foreach ($t in (Get-ReadmeTargets -Root $Root)) {
         if (-not (Test-Path -LiteralPath $t.Md)) { throw ('원본 마크다운이 없습니다: ' + $t.Md) }
+        if (-not $t.Html) { continue }
         $html = New-ReadmePage -Markdown ([System.IO.File]::ReadAllText($t.Md, $utf8)) -Lang $t.Lang
         if ($Check) {
             $current = $null
@@ -434,7 +439,7 @@ function Invoke-ReadmeBuild {
     foreach ($p in @(Get-ReadmeGuideProblems -Root $Root)) { Write-Host ('문제: ' + $p); $stale++ }
     foreach ($p in @(Get-ReadmeLinkProblems -Root $Root)) { Write-Host ('깨진 링크: ' + $p); $stale++ }
     foreach ($t in (Get-ReadmeTargets -Root $Root)) {
-        foreach ($file in @($t.Md, $t.Html)) {
+        foreach ($file in @($t.Md, $t.Html | Where-Object { $_ })) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
             foreach ($a in @(Get-ReadmeDuplicateAnchors -Path $file)) { Write-Host ('중복 앵커: ' + $file + ' #' + $a); $stale++ }
         }

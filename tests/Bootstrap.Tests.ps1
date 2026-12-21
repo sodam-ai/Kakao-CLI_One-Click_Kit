@@ -828,9 +828,7 @@ Describe 'Bootstrap: 더블클릭 3종 이름 (1_처음한번_등록 · 2_메뉴
     )
     # (2) 안내 문장: '파일 상대 경로|줄 전체(앞뒤 공백 제거)' 쌍이 정확히 같을 때만 허용. 사유: 옛 이름도 열린다는 현행 안내와 옛 이름 파일 설명 표.
     $allowedNoticeLines = @(
-        'README.en.html|<p>The old names (<code>설치.bat</code>, <code>시작.bat</code>, <code>되돌리기.bat</code>) still open. They first show a notice that the name changed and then open the new file for you.</p>',
         'README.en.md|The old names (`설치.bat`, `시작.bat`, `되돌리기.bat`) still open. They first show a notice that the name changed and then open the new file for you.',
-        'README.html|<p>예전 이름(<code>설치.bat</code>·<code>시작.bat</code>·<code>되돌리기.bat</code>)도 그대로 열 수 있습니다. 열면 이름이 바뀌었다는 안내를 먼저 보여 주고 새 이름 파일을 대신 엽니다.</p>',
         'README.md|예전 이름(`설치.bat`·`시작.bat`·`되돌리기.bat`)도 그대로 열 수 있습니다. 열면 이름이 바뀌었다는 안내를 먼저 보여 주고 새 이름 파일을 대신 엽니다.',
         'docs/guide/en/06-run.html|<p>The file names changed. The old <code>설치.bat</code>, <code>시작.bat</code> and <code>되돌리기.bat</code> still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.</p>',
         'docs/guide/en/06-run.md|The file names changed. The old `설치.bat`, `시작.bat` and `되돌리기.bat` still open. They first show a notice that the name changed together with the new name, then open the new file for you. From now on open the new file. Each of the three new files starts with one line that says what the file does and when to use it.',
