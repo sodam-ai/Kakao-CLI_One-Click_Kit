@@ -6,7 +6,7 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.10.29 (2026-12-21, pre-release to be published after merge)
 
-This follows `v1.10.28` (published as a pre-release on 2026-12-21). The version shown on screen becomes `카카오톡 키트 1.10.29`. The declared automated tests number 1633 (`CompileHint.Tests.ps1` grew from 17 to 30, and 2 guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59). Sending to the real KakaoTalk has still not been checked.
+This follows `v1.10.28` (published as a pre-release on 2026-12-21). The version shown on screen becomes `카카오톡 키트 1.10.29`. The declared automated tests number 1634 (`CompileHint.Tests.ps1` grew from 17 to 31, and 2 guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59). Sending to the real KakaoTalk has still not been checked.
 
 ### What is in this number
 - **A precise notice only when it is certain that it stopped before trying to send:** when `send` stops while preparing the send parts (exit code 3), the same sentence (`error.unexpectedBeforeAttempt`) appears on the screen for people and in `error.message` of `--json`. It starts with `이번 명령은 보내기를 시도하기 전에 멈췄습니다.` and says that this command sent nothing and that messages sent earlier may stay as they were, whatever this notice says. It is used only when all five hold: the command is `send` (not `send resolve`), the part-preparation failure mark is present, this call was loading the send parts, there is no after-attempt mark (`kitAfterAttempt`), and with `--json` the `stage` is `beforeAttempt`. If any one is not so, or cannot be checked, the existing sentence `error.unexpected` is used unchanged. The exit code 3, `code`, `retry`, `stage`, `next` and the log are the same.
