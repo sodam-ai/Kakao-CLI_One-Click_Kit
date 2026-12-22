@@ -27,7 +27,7 @@ The kit does not send chat content outside. However, if you hand a chat you have
 
 **Q7. Can I send a message right now?**
 
-**You cannot send messages.** The lock of the `send` command was released by the user's approval on 2026-12-15, but a safety check may still stop it. Check, in order: consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 on this PC has been on the list since 2026-12-17), the 90-second same-text block, and the 2-second gap. Nobody has checked a send with this command on the real KakaoTalk yet, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
+**You cannot send messages.** The lock of the `send` command was released by the user's approval on 2026-12-15, but a safety check may still stop it. Check, in order: consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 on this PC has been on the list since 2026-12-17), the 90-second same-text block, and the 2-second gap. Only 1 real send with this command has been confirmed to arrive, and the kit could not judge it as confirmed, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
 
 **Q8. Does it work on a Mac or a smartphone?**
 
@@ -43,7 +43,7 @@ The list of tried versions contains 26.9.0.5337, 26.10.0.5364 and 26.11.0.5380. 
 
 **Q11. May I send messages to friends automatically?**
 
-A room registered as an ordinary room (`normal`) cannot be sent to, by a person or by AI. Also, sending was opened on 2026-12-15 but has never been checked on the real KakaoTalk with this command. Do not use this kit for advertising or repeated sending without the other person's consent ([Chapter 17](17-legal.md#legal)).
+A room registered as an ordinary room (`normal`) cannot be sent to, by a person or by AI. Also, sending was opened on 2026-12-15 but only 1 real send with this command has been confirmed to arrive (1 PC, KakaoTalk 26.11.0.5380, judged unknown by the kit). Do not use this kit for advertising or repeated sending without the other person's consent ([Chapter 17](17-legal.md#legal)).
 
 **Q12. How is the `Esc` key used?**
 

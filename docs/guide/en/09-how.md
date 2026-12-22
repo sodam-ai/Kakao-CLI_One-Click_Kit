@@ -13,7 +13,9 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 | B. Official chat export | Saves the chat as a text file with KakaoTalk's own feature (`Ctrl+S`), then reads that file. | ✅ The main way of reading |
 | C. Decrypting storage / analysing the app | Unpacks and reads KakaoTalk's internal data. | ❌ Not used (conflicts with the terms) |
 
-### How sending a message works (opened by the user's approval on 2026-12-15, not checked on the real app yet)
+<a id="how-sending-a-message-works-opened-by-the-users-approval-on-2026-12-15-not-checked-on-the-real-app-yet"></a>
+
+### How sending a message works (opened by the user's approval on 2026-12-15, only 1 real send confirmed to arrive)
 
 1. Check the allowed list: only a room whose name matches character for character passes.
 2. Open the room: not by clicking on the list by eye, but only through search. It stops if the main window is not on the chat list screen, if the search is not confirmed to be open, or if the title of the opened window differs from the room name.
