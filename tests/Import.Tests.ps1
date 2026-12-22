@@ -386,6 +386,33 @@ Describe 'import: read·search 가 읽는 저장본과 출처' {
         }
     }
 
+    It '가져온 저장본에도 보낸 사람·기간 조건과 방별 AI 읽기 허용이 그대로 걸린다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '테스트방' $true), (New-ImportRoom '숨은방'))
+            Set-Imported '2026-10-27 04:10:00'
+            Set-Imported '2026-10-27 04:10:00' '숨은방'
+            function Write-InfoJson { param($Code, $Data, $Warnings) $script:json = $Data; return $Code }
+            (Run-Capture { Invoke-SearchCommand -Argv @('가져온') -Json -Now $script:ImportNow }).Exit | Should Be 0
+            $all = @($script:json.messages)
+            $all.Count | Should Be 2
+            @($all | Where-Object { $_.room -cne '테스트방' }).Count | Should Be 0
+            $who = [string]$all[0].sender
+            $at = [datetime]$all[0].timestamp
+            $now = $at.AddHours(2)
+            (Run-Capture { Invoke-SearchCommand -Argv @('가져온', '--sender', $who, '--since', '3h') -Json -Now $now }).Exit | Should Be 0
+            @($script:json.messages).Count | Should Be 1
+            @($script:json.messages)[0].sender | Should Be $who
+            @($script:json.messages)[0].source | Should Be 'imported'
+            @($script:json.snapshots).Count | Should Be 1
+            foreach ($miss in @(@('--sender', ($who + '아닌')), @('--since', '1h'))) {
+                (Run-Capture { Invoke-SearchCommand -Argv (@('가져온') + $miss) -Json -Now $now }).Exit | Should Be 0
+                @($script:json.messages).Count | Should Be 0
+                $script:json.total | Should Be 0
+            }
+            (Run-Capture { Invoke-SearchCommand -Argv @('가져온', '--room', '숨은방', '--sender', $who, '--since', '3h') -Now $now }).Exit | Should Be 6
+        }
+    }
+
     It '가져왔어도 AI 읽기 허용이 꺼진 방은 AI 가 읽지 못한다' {
         Use-TempHome {
             Set-ImportRooms @((New-ImportRoom '테스트방'))

@@ -291,7 +291,7 @@ function Get-DefaultInputProvider {
     }
 }
 
-# 창 좌표를 실제 화면 픽셀로 읽어야 하는 곳(화면 캡처, Ocr.ps1)이 DPI 설정을 켤 때 쓴다. [KakaoWin32]:: 호출은 이 파일에만 둔다.
+# 창 좌표를 실제 화면 픽셀로 읽어야 하는 곳(화면 캡처 등)이 DPI 설정을 켤 때 쓴다(지금 제품 코드에서 부르는 곳은 없다). [KakaoWin32]:: 호출은 이 파일에만 둔다.
 function Enable-KitDpiAwareness { [KakaoWin32]::EnableDpiAwareness() }
 
 # 창의 바로 위 주인 창 번호를 읽는다(읽기만, 입력·창 조작 없음). 주인이 없으면 0. 네이티브 클래스는 이 파일만 직접 부른다(Guard 시험).

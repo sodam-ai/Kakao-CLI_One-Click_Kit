@@ -22,6 +22,8 @@ These changes are not published yet. They have not been checked on the real Kaka
 - Good to know: a notice other than join, leave or invite before the first message may get the file refused, and a file of about 19MB can use up to about 1GB of memory (measured with made-up data).
 - It has not been checked with a file saved by the real KakaoTalk; it was tested only with made-up data.
 - A send that stays unconfirmed in a reopened room can now carry a note that 1 matching new message is visible (`--json`: `data.unconfirmedEvidence`). It is not a confirmation. The judgement, exit code 2, the unconfirmed mark and not sending again are unchanged. It has not been checked on the real KakaoTalk.
+- `kakao search` gains conditions for the sender (`--sender`) and the period (`--since 7d|12h`). Example: `kakao search 회의 --sender 민수 --since 7d` (a made-up example). A search word is still required, and with a period, messages with an unknown time are left out.
+- The unused on-screen text reading (OCR) code and its messages have been removed. How you use the kit does not change.
 
 ## v1.10.29 (2026-12-21, pre-release published)
 

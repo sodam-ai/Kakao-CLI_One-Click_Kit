@@ -33,6 +33,13 @@ function Store-NoTime([string]$Room = '테스트방') {
     [System.IO.File]::WriteAllText($p, ($Room + " 님과 카카오톡 대화`r`n`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n[나] [오전 1:00] 낱말 하나`r`n"), (New-Object System.Text.UTF8Encoding($true)))
     try { Update-ExportStore -Room $Room -SourcePath $p -Now ([datetime]'2026-10-27T04:10:00') | Out-Null } finally { Remove-Item -LiteralPath $p -Force }
 }
+# 2026-10-21 한 날짜 아래에 주어진 메시지 줄들을 보관한다(저장 시각 2026-10-27 04:10).
+function Store-Lines([string[]]$Lines, [string]$Room = '테스트방') {
+    $all = @(($Room + ' 님과 카카오톡 대화'), '저장한 날짜 : 2026-10-27 04:10:00', '', '--------------- 2026년 10월 21일 수요일 ---------------') + $Lines
+    $p = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-lines-' + [guid]::NewGuid().ToString('N') + '.txt')
+    [System.IO.File]::WriteAllText($p, (($all -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+    try { Update-ExportStore -Room $Room -SourcePath $p -Now ([datetime]'2026-10-27T04:10:00') | Out-Null } finally { Remove-Item -LiteralPath $p -Force }
+}
 function Store-Sample([string]$Room = '테스트방') { Update-ExportStore -Room $Room -SourcePath $sample -Now ([datetime]'2026-10-27T04:10:00') | Out-Null }
 
 Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
@@ -481,6 +488,105 @@ Describe 'search: 보관된 내보내기에서 낱말 찾기' {
                 (Run-Info { Invoke-SearchCommand -Argv $argv }).Exit | Should Be 1
             }
             (Run-Info { Invoke-SearchCommand -Argv @(('가' * 200)) }).Exit | Should Be 0
+        }
+    }
+
+    It '--sender keeps only messages whose sender name contains the text (no case difference, literal), before the limit, and keeps the JSON fields' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Lines @('[Alice Kim] [오전 9:00] 낱말 하나', '[김민수] [오전 9:01] 낱말 둘', '[alice lee] [오전 9:02] 낱말 셋', '[김민수] [오전 9:03] 다른 글', '[a.c] [오전 9:04] 낱말 넷', '[abc] [오전 9:05] 낱말 다섯')
+            function Write-InfoJson { param($Code, $Data, $Warnings) $script:json = $Data; return $Code }
+            foreach ($case in @(
+                    @{ Sender = 'ALICE'; Want = '낱말 하나,낱말 셋' }, @{ Sender = ' 민수 '; Want = '낱말 둘' }, @{ Sender = 'a.c'; Want = '낱말 넷' }, @{ Sender = '없는사람'; Want = '' })) {
+                (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--sender', $case.Sender) -Json }).Exit | Should Be 0
+                (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be $case.Want
+                $script:json.total | Should Be @($script:json.messages).Count
+                (@($script:json.Keys) -join ',') | Should Be 'messages,total,truncated,savedAt,storedCount,returnedCount,stale,snapshots'
+                $script:json.storedCount | Should Be 6
+            }
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--sender', 'alice', '--limit', '1') -Json }).Exit | Should Be 0
+            $script:json.total | Should Be 2
+            $script:json.truncated | Should Be $true
+            @($script:json.messages)[0].text | Should Be '낱말 셋'
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--sender', ('Ali' + [char]0x202E + 'ce')) -Json }).Exit | Should Be 0
+            @($script:json.messages).Count | Should Be 2
+        }
+    }
+
+    It '--since has the same form and the same cut-off as read: from now, the edge counts, a message without a time is left out' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            $p = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'since.txt'
+            [System.IO.File]::WriteAllText($p, (@('테스트방 님과 카카오톡 대화', '저장한 날짜 : 2026-10-27 04:10:00', '', '[가] [오전 8:00] 낱말 날짜없음', '--------------- 2026년 10월 20일 화요일 ---------------', '[가] [오전 11:59] 낱말 밖', '[가] [오후 12:00] 낱말 경계', '--------------- 2026년 10월 27일 화요일 ---------------', '[나] [오전 1:00] 낱말 새벽') -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+            Update-ExportStore -Room '테스트방' -SourcePath $p -Now ([datetime]'2026-10-27T04:10:00') | Out-Null
+            function Write-InfoJson { param($Code, $Data, $Warnings) $script:json = $Data; return $Code }
+            $now = [datetime]'2026-10-27T12:00:00'
+            foreach ($case in @(@{ Since = '7d'; Want = '낱말 경계,낱말 새벽' }, @{ Since = '168h'; Want = '낱말 경계,낱말 새벽' }, @{ Since = '11h'; Want = '낱말 새벽' }, @{ Since = '10h'; Want = '' })) {
+                (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--since', $case.Since) -Now $now -Json }).Exit | Should Be 0
+                (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be $case.Want
+                (Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--since', $case.Since) -Now $now -Json }).Exit | Should Be 0
+                (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be $case.Want
+            }
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--since', '7d', '--sender', '나') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 새벽'
+        }
+    }
+
+    It '--since has no upper end: a message stamped later than now stays in both read and search' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Lines @('[가] [오전 10:59] 낱말 밖', '[가] [오전 11:00] 낱말 경계', '[나] [오후 12:01] 낱말 일분뒤', '--------------- 2026년 10월 22일 목요일 ---------------', '[나] [오전 9:00] 낱말 다음날')
+            function Write-InfoJson { param($Code, $Data, $Warnings) $script:json = $Data; return $Code }
+            $now = [datetime]'2026-10-21T12:00:00'
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--since', '1h') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 경계,낱말 일분뒤,낱말 다음날'
+            (Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--since', '1h') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 경계,낱말 일분뒤,낱말 다음날'
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--since', '1h', '--sender', '나') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 일분뒤,낱말 다음날'
+        }
+    }
+
+    It 'refuses a blank, control-only or over-long --sender and a --since that read refuses too (exit 1, the input is not repeated)' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Sample
+            foreach ($value in '', '   ', ([string][char]0x202E), (([string][char]7) + ' '), ('비밀' * 101)) {
+                (Run-Info { Invoke-SearchCommand -Argv @('정오', '--sender', $value) }).Exit | Should Be 1
+            }
+            (Run-Info { Invoke-SearchCommand -Argv @('정오', '--sender', ('가' * 200)) }).Exit | Should Be 0
+            foreach ($value in '', '7', '0d', '07d', '1w', '7D', '-1d', '10000d', '７d', "7d`n", '2026-10-01') {
+                $r = Run-Info { Invoke-SearchCommand -Argv @('정오', '--since', $value) }
+                $r.Exit | Should Be 1
+                (Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--since', $value) }).Exit | Should Be 1
+                $r.Out | Should Not Match '정오'
+            }
+            foreach ($argv in @(@('정오', '--sender'), @('정오', '--since'), @('정오', '--sender', '--since', '7d'), @('정오', '--sender', 'a', '--sender', 'b'), @('--sender', '가'))) {
+                (Run-Info { Invoke-SearchCommand -Argv $argv }).Exit | Should Be 1
+            }
+        }
+    }
+
+    It 'a name that exists only in a room the AI may not read looks exactly like a name that exists nowhere' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true), (New-InfoRoom '숨은방' $false))
+            Store-Lines @('[보이는사람] [오전 9:00] 낱말')
+            Store-Lines @('[숨은사람] [오전 9:00] 낱말') '숨은방'
+            function Write-InfoJson { param($Code, $Data, $Warnings) $script:json = $Data; $script:warn = @($Warnings); return $Code }
+            $seen = @()
+            foreach ($name in '숨은사람', '없는사람') {
+                $r = Run-Info { Invoke-SearchCommand -Argv @('낱말', '--sender', $name) -Now ([datetime]'2026-10-27T05:00:00') -Json }
+                $r.Exit | Should Be 0
+                $seen += (ConvertTo-Json -InputObject @{ d = $script:json; w = $script:warn } -Depth 8 -Compress)
+            }
+            $seen.Count | Should Be 2
+            $seen[0] | Should Match '"total":0,'
+            $seen[0] | Should BeExactly $seen[1]
+            $seen[0] | Should Not Match '숨은'
+            $screen = Run-Info { Invoke-SearchCommand -Argv @('낱말', '--sender', '숨은사람') }
+            $screen.Out | Should Not Match '숨은'
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--room', '숨은방', '--sender', '숨은사람', '--since', '7d') }).Exit | Should Be 6
+            Get-LogText | Should Not Match '숨은사람|없는사람'
         }
     }
 

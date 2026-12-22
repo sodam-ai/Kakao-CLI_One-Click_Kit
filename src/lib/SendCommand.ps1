@@ -259,7 +259,6 @@ $script:SendAfterAttemptCauseMap = @{
     'guard.closeFailed'        = 'raw'
     'room.mainNotFound'        = 'raw'
     'room.ambiguousWindows'    = 'raw'
-    'room.ocrUnavailable'      = 'raw'
     'room.searchNotOpened'     = 'raw'
     'room.openTimeout'         = 'raw'
     'clip.notSta'              = '클립보드를 사용할 수 없는 실행 환경(비-STA)이라 작업을 진행하지 못했습니다.'

@@ -128,14 +128,14 @@ Describe 'ErrorUx: 표 전체 봉투 대조 (모든 오류 열쇠)' {
     }
 
     It '바뀐 오류의 사람 화면은 마지막 두 줄 안에 다음에 할 일이 있다' {
-        foreach ($k in 'menu.console', 'menu.invalid', 'ocr.failed', 'send.draftUnknown', 'room.notAllowed', 'send.notReady', 'error.sendLocked', 'export.unverifiedAi') {
+        foreach ($k in 'menu.console', 'menu.invalid', 'send.draftUnknown', 'room.notAllowed', 'send.notReady', 'error.sendLocked', 'export.unverifiedAi') {
             $lines = @(& { Write-KitFailure -Key $k -Message (Get-Msg -Key $k -FormatArgs @('x', 'x', 'x')) } 6>&1 | ForEach-Object { [string]$_ } | Where-Object { $_ -ne '' -and $_ -notmatch '^[0-9]+$' })
             $lines.Count | Should BeGreaterThan 1
             (@($lines | Select-Object -Last 2) -join "`n") | Should Match '다음: |kakao|\.\\kakao\.cmd'
         }
     }
 
-    It 'menu.console·menu.invalid·ocr.failed 문구: 만드는 법이 있고 입력값·원인·방을 추측하지 않는다' {
+    It 'menu.console·menu.invalid 문구: 만드는 법이 있고 입력값·원인·방을 추측하지 않는다' {
         $c = Get-Msg -Key 'menu.console'
         $c.Contains('2_메뉴열기.bat') | Should Be $true
         $c.Contains('.\kakao.cmd menu') | Should Be $true
@@ -144,28 +144,6 @@ Describe 'ErrorUx: 표 전체 봉투 대조 (모든 오류 열쇠)' {
         $steps = @{ room = '비우지 말고'; word = '비우지 말고'; type = 'open, self, normal'; permission = 'aiRead, aiSend, canSend, noDraft'; state = 'on 또는 off' }
         foreach ($k in $steps.Keys) { (Get-Msg -Key ('menu.invalid.' + $k)).Contains($steps[$k]) | Should Be $true }
         (Get-Msg -Key 'menu.invalid.room') | Should Not Match '등록된 이름'
-        $o = Get-Msg -Key 'ocr.failed'
-        $o | Should Match 'OCR'
-        $o | Should Match '알 수 없'
-        $o | Should Match '직접 확인'
-        $o | Should Not Match '아무것도 (입력|보내)'
-        (Get-KitErrorInfo -Key 'ocr.failed').Next | Should BeExactly 'kakao status'
-    }
-
-    It '글자 읽기(OCR)가 실패하면 실제 경로(Get-OcrLines)가 ocr.failed 로 멈추고 새 문구만 낸다' {
-        . (Join-Path $kitLibDir 'Win32.ps1')
-        . (Join-Path $kitLibDir 'Ocr.ps1')
-        Add-Type -AssemblyName System.Drawing
-        # 엔진이 있는 것처럼 두고(실제 OCR 은 쓰지 않는다), 이미 닫힌 그림을 넘겨 읽기 도중 실패를 만든다.
-        function Get-OcrEngine { return [pscustomobject]@{} }
-        $bmp = New-Object System.Drawing.Bitmap 2, 2
-        $bmp.Dispose()
-        $e = $null
-        try { [void](Get-OcrLines -Bitmap $bmp) } catch { $e = $_.Exception }
-        $e | Should Not BeNullOrEmpty
-        [string]$e.Data['kitReason'] | Should BeExactly 'ocr.failed'
-        [int]$e.ExitCode | Should Be 3
-        $e.Message | Should BeExactly (Get-Msg -Key 'ocr.failed')
     }
 
     It 'send.draftUnknown 문구: "아직 표시되지 않았다"는 사실과 "계속 초안을 남기지 않기로 한 사람만" 조건이 있고, 지금 초안이 없다는 것만으로 켜라고 읽히지 않으며, 꼬리는 보내기 주의 한 줄뿐이다' {

@@ -192,9 +192,9 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
     }
 
     It 'for every command and every subcommand on its own (path, consent, uninstall and rooms remove included, nothing pooled), the table options are exactly the options its real parser accepts, and every other option is refused' {
-        $value = @{ '--type' = 'normal'; '--since' = '7d'; '--last' = '5'; '--room' = '방'; '--file' = 'a.txt'; '--attempt-id' = 'a1'; '--limit' = '5' }
+        $value = @{ '--type' = 'normal'; '--since' = '7d'; '--last' = '5'; '--room' = '방'; '--file' = 'a.txt'; '--attempt-id' = 'a1'; '--limit' = '5'; '--sender' = '이름' }
         # --json 은 라우터가 떼는 낱말이라 이 시험에서는 빼고(Test-InfoJsonRequest 시험이 따로 본다), 나머지 옵션 전부를 후보로 둔다.
-        $universe = @('--human', '--type', '--self-only', '--room', '--since', '--last', '--file', '--stdin', '--dry-run', '--yes', '--attempt-id', '--limit', '--non-interactive')
+        $universe = @('--human', '--type', '--self-only', '--room', '--since', '--last', '--file', '--stdin', '--dry-run', '--yes', '--attempt-id', '--limit', '--non-interactive', '--sender')
         $specs = @(
             @{ Path = 'version'; Process = $true; Variants = @(, @()) },
             @{ Path = 'status'; Process = $true; Variants = @(, @()) },
@@ -206,7 +206,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             @{ Path = 'export'; Process = $false; Variants = @(@('방', '--human', '--non-interactive'), @('--room', '방', '--human')) },
             @{ Path = 'import'; Process = $false; Variants = @(@('방', '--file', 'a.txt', '--human'), @('--room', '방', '--file', 'a.txt', '--human')) },
             @{ Path = 'read'; Process = $false; Variants = @(@('방', '--since', '7d', '--last', '5', '--human'), @('--room', '방', '--since', '7d', '--last', '5', '--human')) },
-            @{ Path = 'search'; Process = $false; Variants = @(, @('낱말', '--room', '방', '--limit', '5', '--human')) },
+            @{ Path = 'search'; Process = $false; Variants = @(, @('낱말', '--room', '방', '--sender', '이름', '--since', '7d', '--limit', '5', '--human')) },
             @{ Path = 'send'; Process = $false; Variants = @(@('--room', '방', '--file', 'a.txt', '--dry-run', '--yes', '--attempt-id', 'a1', '--human', '--non-interactive'), @('--room', '방', '--stdin', '--dry-run')) },
             @{ Path = 'consent'; Process = $false; Variants = @(, @('--human')) },
             @{ Path = 'uninstall'; Process = $false; Variants = @(, @('--human')) },
@@ -651,7 +651,7 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
         Use-TempHome {
             $bad = @(
                 'send --bogus --help', 'rooms nosuch -h', 'rooms list --bogus -h', 'rooms add --type normal --bogus --help', 'read 방 --nope -h', 'export --bogus -h',
-                'open --room 방 --stdin --help', 'search 낱말 --since 7d -h', 'status --human --help', 'version --version -h', 'path nosuch --help', 'path status --human -h',
+                'open --room 방 --stdin --help', 'search 낱말 --last 7 -h', 'status --human --help', 'version --version -h', 'path nosuch --help', 'path status --human -h',
                 'uninstall --bogus --help', 'consent --yes -h', 'login --x -h', 'update --x -h', 'menu --x -h', 'help --bogus --help'
             )
             foreach ($line in $bad) {
@@ -665,7 +665,7 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             $jenv = $j.Out | ConvertFrom-Json
             $jenv.ok | Should Be $false
             $jenv.code | Should Be 'usage.invalid'
-            $good = @('send --room 방 --file a.txt --attempt-id a1 --help', 'rooms add 방 --type normal --self-only --human -h', 'rooms --json -h', 'read 방 --last 5 --since 7d --help', 'status --json --help', 'uninstall --human --help', 'path remove --human -h', 'send --json -h', 'rooms list --help --json')
+            $good = @('send --room 방 --file a.txt --attempt-id a1 --help', 'rooms add 방 --type normal --self-only --human -h', 'rooms --json -h', 'read 방 --last 5 --since 7d --help', 'status --json --help', 'uninstall --human --help', 'path remove --human -h', 'send --json -h', 'rooms list --help --json', 'search 낱말 --sender 이름 --since 7d --help')
             foreach ($line in $good) {
                 $r = Invoke-HelpCli @($line -split ' ')
                 $line + ' => ' + $r.Exit | Should Be ($line + ' => 0')
@@ -774,7 +774,7 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
                 $e.ok | Should Be $false
                 $e.code | Should Be 'usage.invalid'
             }
-            # 기준판(1.10.11 의 help --json 출력)과 값까지 비교한다(실행 위치에 따라 달라지는 명령 앞부분 .\kakao.cmd 는 kakao 로 맞춘다). 예외는 버전값과 help 항목의 사용법·옵션·예시, 그 뒤에 새로 더한 import 명령뿐이다.
+            # 기준판(1.10.11 의 help --json 출력)과 값까지 비교한다(실행 위치에 따라 달라지는 명령 앞부분 .\kakao.cmd 는 kakao 로 맞춘다). 예외는 버전값과 help 항목의 사용법·옵션·예시, 그 뒤에 새로 더한 import 명령, search 의 --sender·--since, 사실에 맞게 고친 read 의 --since 설명 한 줄뿐이다.
             $baseline = ([System.IO.File]::ReadAllText((Join-Path $here 'fixtures\help-json-1.10.11.json'), $script:Utf8).Replace('.\\kakao.cmd', 'kakao') | ConvertFrom-Json).data
             $full = Invoke-HelpCli @('help', '--json')
             $full.Exit | Should Be 0
@@ -792,6 +792,16 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             @($curHelp.options | ForEach-Object { $_.name }) -join ',' | Should Be '--json,--brief'
             @($cur.commands | Where-Object { $_.name -ceq 'import' }).Count | Should Be 1
             $cur.commands = @($cur.commands | Where-Object { $_.name -cne 'import' })
+            # search 에 더한 것은 옵션 둘과 사용법의 그 자리뿐이다: 정확히 그것만 떼고 나머지는 기준판과 같아야 한다.
+            $curSearch = @($cur.commands | Where-Object { $_.name -ceq 'search' })[0]
+            (@($curSearch.options | ForEach-Object { $_.name }) -join ',') | Should Be '--room,--sender,--since,--limit,--human,--json'
+            $curSearch.options = @($curSearch.options | Where-Object { @('--sender', '--since') -cnotcontains $_.name })
+            (@($curSearch.usage) -join "`n") | Should Match ([regex]::Escape(' [--sender <이름>] [--since 7d|12h]'))
+            $curSearch.usage = @($curSearch.usage | ForEach-Object { $_.Replace(' [--sender <이름>] [--since 7d|12h]', '') })
+            # read 의 --since 설명은 위쪽 끝이 없다는 것을 밝히도록 고쳤다: 새 문구를 글자 그대로 확인한 뒤 그 한 줄만 기준판 값으로 놓고 견준다.
+            $curSince = @(@($cur.commands | Where-Object { $_.name -ceq 'read' })[0].options | Where-Object { $_.name -ceq '--since' })[0]
+            $curSince.summary | Should BeExactly '지금에서 이 기간만큼 거슬러 올라간 때부터의 대화만 읽습니다(시각이 지금보다 뒤인 것도 포함). 7d(7일), 12h(12시간) 꼴입니다.'
+            $curSince.summary = '이 기간 안의 대화만 읽습니다. 7d(7일), 12h(12시간) 꼴입니다.'
             $curText = Get-HelpComparable $cur
             $baseText = Get-HelpComparable $baseline
             $curText | Should BeExactly $baseText

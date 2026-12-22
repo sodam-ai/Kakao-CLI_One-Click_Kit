@@ -4,7 +4,7 @@
 
 $script:UsageRooms = 'kakao rooms list [--json] | add <방> --type open|self|normal [--self-only] --human | remove <방> --human | set <방> <aiRead|aiSend|canSend|noDraft> <on|off> --human'
 $script:UsageRead = 'kakao read (<방> | --room <방>) [--since 7d|12h] [--last N] [--human] [--json]'
-$script:UsageSearch = 'kakao search <낱말> [--room <방>] [--limit N] [--human] [--json]'
+$script:UsageSearch = 'kakao search <낱말> [--room <방>] [--sender <이름>] [--since 7d|12h] [--limit N] [--human] [--json]'
 # search 결과 수 상한(--limit). 기본은 작게(AI 가 읽는 글을 줄인다), 상한을 넘기면 거절한다. 새 메시지부터 남긴다.
 $script:SearchLimitDefault = 20
 $script:SearchLimitMax = 100
@@ -214,6 +214,17 @@ function ConvertFrom-RoomsArgv {
     return @{ Sub = $sub; Options = $o }
 }
 
+# read·search 가 함께 쓰는 --since 값(7d, 12h 꼴)을 기간으로 바꾼다. 꼴이 틀리면 사용법 오류.
+function ConvertFrom-InfoSince {
+    param([string]$Text, [string]$Usage)
+    $ErrorActionPreference = 'Stop'
+    $m = [regex]::Match($Text, '\A(?<n>[1-9][0-9]{0,3})(?<u>[dh])\z')
+    if (-not $m.Success) { Stop-InfoUsage -Usage $Usage }
+    $n = [int]$m.Groups['n'].Value
+    if ($m.Groups['u'].Value -ceq 'd') { return [timespan]::FromDays($n) }
+    return [timespan]::FromHours($n)
+}
+
 # read 의 인자를 해석한다(검사만). 값이 틀리면 사용법 오류(종료 1). 돌려주는 값: Room, Last($null 가능), Since($null 가능), Human.
 function ConvertFrom-ReadArgv {
     param([string[]]$Argv = @())
@@ -229,21 +240,16 @@ function ConvertFrom-ReadArgv {
         if ($o.Values['--last'] -cnotmatch '\A[1-9][0-9]{0,5}\z') { Stop-InfoUsage -Usage $usage }
         $r.Last = [int]$o.Values['--last']
     }
-    if ($o.Values.ContainsKey('--since')) {
-        $m = [regex]::Match($o.Values['--since'], '\A(?<n>[1-9][0-9]{0,3})(?<u>[dh])\z')
-        if (-not $m.Success) { Stop-InfoUsage -Usage $usage }
-        $n = [int]$m.Groups['n'].Value
-        $r.Since = if ($m.Groups['u'].Value -ceq 'd') { [timespan]::FromDays($n) } else { [timespan]::FromHours($n) }
-    }
+    if ($o.Values.ContainsKey('--since')) { $r.Since = ConvertFrom-InfoSince -Text $o.Values['--since'] -Usage $usage }
     return $r
 }
 
-# search 의 인자를 해석한다(검사만). 돌려주는 값: Keyword, Room($null 가능), Human.
+# search 의 인자를 해석한다(검사만). 돌려주는 값: Keyword, Room·Sender·Since($null 가능), Limit, Human.
 function ConvertFrom-SearchArgv {
     param([string[]]$Argv = @())
     $ErrorActionPreference = 'Stop'
     $usage = $script:UsageSearch
-    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room', '--limit') -FlagOptions @('--human') -Usage $usage
+    $o = ConvertFrom-InfoArgv -Argv $Argv -ValueOptions @('--room', '--sender', '--since', '--limit') -FlagOptions @('--human') -Usage $usage
     if ($o.Positional.Count -ne 1 -or ([string]$o.Positional[0]).Length -gt $script:SearchKeywordMax) { Stop-InfoUsage -Usage $usage }
     $limit = $script:SearchLimitDefault
     if ($o.Values.ContainsKey('--limit')) {
@@ -253,7 +259,15 @@ function ConvertFrom-SearchArgv {
     }
     $room = $null
     if ($o.Values.ContainsKey('--room')) { $room = [string]$o.Values['--room'] }
-    return @{ Keyword = [string]$o.Positional[0]; Room = $room; Limit = $limit; Human = [bool]($o.Flags -ccontains '--human') }
+    # 보낸 사람 조건은 화면에 보이는 이름과 견주므로 같은 정리를 거친다. 남는 글자가 없으면 모두와 맞아 버리므로 거절한다.
+    $sender = $null
+    if ($o.Values.ContainsKey('--sender')) {
+        $sender = (ConvertTo-SafeDisplay ([string]$o.Values['--sender'])).Trim()
+        if ($sender.Length -eq 0 -or $sender.Length -gt $script:SearchKeywordMax) { Stop-InfoUsage -Usage $usage }
+    }
+    $since = $null
+    if ($o.Values.ContainsKey('--since')) { $since = ConvertFrom-InfoSince -Text $o.Values['--since'] -Usage $usage }
+    return @{ Keyword = [string]$o.Positional[0]; Room = $room; Sender = $sender; Since = $since; Limit = $limit; Human = [bool]($o.Flags -ccontains '--human') }
 }
 
 function Invoke-RoomsCommand {
@@ -320,6 +334,26 @@ function Invoke-RoomsCommand {
         })
 }
 
+# 찾은 메시지에 보낸 사람·기간 조건을 건다. 이미 읽기가 허용된 방에서 찾은 것만 받는다.
+# 보낸 사람은 낱말처럼 글자 그대로(대소문자 구분 없이) 이름의 일부면 맞다. 기간은 read 와 같이 지금에서 거슬러 올라간 아래쪽 끝만 본다(시각이 지금보다 뒤인 메시지도 남는다). 시각을 모르는 메시지는 뺀다.
+function Select-SearchMatches {
+    param([object[]]$Messages, [AllowNull()][string]$Sender, [AllowNull()]$Since, [datetime]$Now)
+    $ErrorActionPreference = 'Stop'
+    $cutoff = if ($null -ne $Since) { $Now - [timespan]$Since } else { $null }
+    $bySender = New-Object 'System.Collections.Generic.Dictionary[string,bool]' ([System.StringComparer]::Ordinal)
+    $kept = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($m in $Messages) {
+        if ($null -ne $cutoff -and ($null -eq $m.Timestamp -or $m.Timestamp -lt $cutoff)) { continue }
+        if (-not [string]::IsNullOrEmpty($Sender)) {
+            $name = [string]$m.Sender
+            if (-not $bySender.ContainsKey($name)) { $bySender[$name] = (ConvertTo-SafeDisplay $name).IndexOf($Sender, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 }
+            if (-not $bySender[$name]) { continue }
+        }
+        $kept.Add($m)
+    }
+    return $kept.ToArray()
+}
+
 function Invoke-ReadCommand {
     param([string[]]$Argv = @(), [datetime]$Now = (Get-Date), [switch]$Json, [switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
@@ -371,6 +405,8 @@ function Invoke-SearchCommand {
             $params.Caller = Resolve-InfoCaller -Human $s.Human
             $snapshots = New-Object 'System.Collections.Generic.List[object]'
             $found = @(Search-KakaoExports @params -Snapshots $snapshots)
+            # 조건을 먼저 걸고 그 뒤에 개수를 세고 상한을 건다.
+            if ($null -ne $s.Sender -or $null -ne $s.Since) { $found = @(Select-SearchMatches -Messages $found -Sender $s.Sender -Since $s.Since -Now $Now) }
             $total = $found.Count
             $truncated = $total -gt $s.Limit
             if ($truncated) {
