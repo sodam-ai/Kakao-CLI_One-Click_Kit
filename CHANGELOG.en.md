@@ -21,6 +21,7 @@ These changes are not published yet. They have not been checked on the real Kaka
 - A file saved earlier than the one already imported is refused, and a kept file whose save time cannot be checked is not overwritten. An `import` log line has no room name, file path or chat text. If an import is killed partway, a `.tmp` file may stay in the room folder.
 - Good to know: a notice other than join, leave or invite before the first message may get the file refused, and a file of about 19MB can use up to about 1GB of memory (measured with made-up data).
 - It has not been checked with a file saved by the real KakaoTalk; it was tested only with made-up data.
+- A send that stays unconfirmed in a reopened room can now carry a note that 1 matching new message is visible (`--json`: `data.unconfirmedEvidence`). It is not a confirmation. The judgement, exit code 2, the unconfirmed mark and not sending again are unchanged. It has not been checked on the real KakaoTalk.
 
 ## v1.10.29 (2026-12-21, pre-release published)
 

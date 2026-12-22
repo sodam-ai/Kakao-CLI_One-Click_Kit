@@ -393,7 +393,16 @@ function Invoke-SendCommand {
                     if (Test-KitStdoutDelivered) { Clear-SendUnresolvedAfterOutput -Mark $res.UnresolvedMark -AttemptId $res.AttemptId }
                     return $exit
                 }
-                default { return (Write-InfoJson -Code 2 -Data (New-SendData 'attempt' $res.AttemptId 'unknown') -Notice $res.Message -Warnings $notes -Key 'send.unknownResult' -AfterAttempt) }
+                default {
+                    $data = New-SendData 'attempt' $res.AttemptId 'unknown'
+                    $notice = $res.Message
+                    # 참고 값이 있을 때만 필드와 문장을 덧붙인다(status·code·종료 코드·retry 는 그대로).
+                    if ($res.UnconfirmedEvidence) {
+                        $data.unconfirmedEvidence = $res.UnconfirmedEvidence
+                        $notice += ' ' + (Get-Msg -Key 'send.oneMatchingSeen')
+                    }
+                    return (Write-InfoJson -Code 2 -Data $data -Notice $notice -Warnings $notes -Key 'send.unknownResult' -AfterAttempt)
+                }
             }
         }
         Write-SendWarnings -AfterAttempt:$isAfterStatus
@@ -403,6 +412,14 @@ function Invoke-SendCommand {
                 Write-Host (Get-Msg -Key 'send.confirmed' -FormatArgs @($res.Room))
                 if (Test-KitStdoutDelivered) { Clear-SendUnresolvedAfterOutput -Mark $res.UnresolvedMark -AttemptId $res.AttemptId }
                 return 0
+            }
+            # 참고 값이 있는 불명: 안내문 뒤에 참고 한 줄을 더 보일 뿐 next 안내와 종료 코드는 아래 불명 갈래와 같다.
+            { $res.UnconfirmedEvidence } {
+                Write-Host $res.Message
+                $line = Get-Msg -Key 'send.oneMatchingSeen'
+                Write-Host $line
+                Write-KitNextHint -Key 'send.unknownResult' -Message $res.Message
+                return 2
             }
             default { Write-Host $res.Message; Write-KitNextHint -Key 'send.unknownResult' -Message $res.Message; return 2 }
         }
