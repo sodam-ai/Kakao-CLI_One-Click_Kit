@@ -99,9 +99,10 @@ function Invoke-TestRouterProcess([string]$Words) {
 }
 
 # 자식 PowerShell 의 종료 코드를 견준다. 기대값과 정확히 같아야 통과한다(재시도·완화 없음).
-# 어긋날 때만 원인을 가르는 수치와 오류 분류를 실패 메시지에 덧붙인다. 출력 글의 어떤 부분도 그대로 옮기지 않는다(수치와 아래 고정 이름만).
-# 판정은 진단보다 먼저 끝난다: 진단이 늦거나 실패해도 기대·실제 종료 코드는 남고 시험은 실패한다.
+# 어긋날 때만 실패 시각·경과 시간·길이·오류 분류를 실패 메시지에 덧붙인다. 출력 글의 어떤 부분도 그대로 옮기지 않는다(수치와 아래 고정 이름만).
+# 판정은 진단보다 먼저 끝난다: 진단이 실패해도 기대·실제 종료 코드는 남고 시험은 실패한다.
 # 가상 메모리가 모자라면 자식이 -65536·1·3 등으로 끝날 수 있다(1·3 은 다른 원인으로도 나온다).
+# 다시 나면 실패 시각으로 윈도우 System 이벤트 2004(가상 메모리 부족 경고)를 확인한다.
 function Get-ChildErrorKinds([string]$Text) {
     if ([string]::IsNullOrEmpty($Text)) { return '없음' }
     if ($Text.Length -gt 20000) { $Text = $Text.Substring(0, 20000) }
@@ -124,55 +125,18 @@ function Get-ChildErrorKinds([string]$Text) {
     if ($kinds.Count -eq 0) { return '기타' }
     return ($kinds -join ',')
 }
-# 조회를 따로 띄운 실행 공간에서 돌리고 정한 시간만 기다린다. 늦으면 $null, 조회가 던지면 여기서도 던진다.
-function Invoke-ChildBoundedQuery([scriptblock]$Query, $Argument, [int]$TimeoutMs) {
-    $shell = [powershell]::Create()
-    [void]$shell.AddScript($Query.ToString()).AddArgument($Argument)
-    $pending = $shell.BeginInvoke()
-    if (-not $pending.AsyncWaitHandle.WaitOne($TimeoutMs)) {
-        [void]$shell.BeginStop($null, $null)   # 멈춤을 기다리지 않는다(막힌 조회를 기다리면 상한이 의미가 없다).
-        return $null
-    }
-    try { return , @($shell.EndInvoke($pending)) } finally { $shell.Dispose() }
-}
-# 가상 메모리 여유와 윈도우 메모리 부족 경고 수. 둘 다 읽기 전용 조회다. $Query 는 시험이 가짜로 바꾼다.
-function Get-ChildMemoryNote($Since, [scriptblock]$Query = $null, [int]$TimeoutMs = 5000) {
-    if ($null -eq $Query) {
-        $Query = {
-            param($Since)
-            $free = '?'
-            try { $free = [string][int]((Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 3 -ErrorAction Stop).FreeVirtualMemory / 1KB) } catch { }
-            $low = '?'
-            if ($Since -is [datetime]) {
-                $from = $Since.AddSeconds(-60).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
-                $xpath = "*[System[Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004 and TimeCreated[@SystemTime>='$from']]]"
-                try { $low = [string]@(Get-WinEvent -LogName System -FilterXPath $xpath -ErrorAction Stop).Count }
-                catch { if ([string]$_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { $low = '0' } }
-            }
-            $free
-            $low
-        }
-    }
-    $values = Invoke-ChildBoundedQuery $Query $Since $TimeoutMs
-    if ($null -eq $values) { return '메모리 조회 시간 초과' }
-    # 숫자 모양이 아닌 값은 옮기지 않는다.
-    $shown = @(foreach ($i in 0, 1) { if ($i -lt $values.Count -and [string]$values[$i] -match '\A[0-9]{1,9}\z') { [string]$values[$i] } else { '?' } })
-    return ('가상 메모리 여유 {0}MB, 윈도우 메모리 부족 경고(시작 60초 전부터) {1}건' -f $shown[0], $shown[1])
-}
-function Get-ChildExitDetail($Result, [scriptblock]$MemoryQuery, [int]$QueryTimeoutMs) {
-    $started = if ($Result.Started -is [datetime]) { $Result.Started.ToString('HH:mm:ss.fff') } else { '?' }
-    $ended = if ($Result.Started -is [datetime] -and $null -ne $Result.Ms) { $Result.Started.AddMilliseconds($Result.Ms).ToString('HH:mm:ss.fff') } else { '?' }
+function Get-ChildExitDetail($Result) {
+    # 실패 시각(초 단위)은 자식이 끝난 때다. 시작·경과 시간이 없는 결과는 지금 시각을 쓴다.
+    $at = if ($Result.Started -is [datetime] -and $null -ne $Result.Ms) { $Result.Started.AddMilliseconds($Result.Ms) } else { Get-Date }
     $took = if ($null -ne $Result.Ms) { [string][long]$Result.Ms } else { '?' }
     # 표준 오류를 표준 출력에 합쳐 받은 호출(Err 없음)은 길이를 '?' 로 두고 합친 글을 분류한다.
     $split = $Result.ContainsKey('Err')
     $errLength = if ($split) { [string]([string]$Result.Err).Length } else { '?' }
     $errText = if ($split) { [string]$Result.Err } else { [string]$Result.Out }
-    $memory = '메모리 조회 실패'
-    try { $memory = Get-ChildMemoryNote $Result.Started $MemoryQuery $QueryTimeoutMs } catch { }
-    return (' | 시작 {0} ~ 종료 {1} ({2}ms) | stdout {3}자, stderr {4}자 | 오류 분류: {5} | {6}' -f $started, $ended, $took, ([string]$Result.Out).Length, $errLength, (Get-ChildErrorKinds $errText), $memory)
+    return (' | 실패 시각 {0} (경과 {1}ms) | stdout {2}자, stderr {3}자 | 오류 분류: {4}' -f $at.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture), $took, ([string]$Result.Out).Length, $errLength, (Get-ChildErrorKinds $errText))
 }
 # $Result 는 실행기가 돌려준 해시(Code 또는 Exit, Out, Err, 있으면 Started·Ms).
-function Assert-ChildExit($Result, [int]$Expected, [string]$Label = '', [scriptblock]$MemoryQuery = $null, [int]$QueryTimeoutMs = 5000) {
+function Assert-ChildExit($Result, [int]$Expected, [string]$Label = '') {
     $last = $null
     $actual = $null
     try {
@@ -186,7 +150,7 @@ function Assert-ChildExit($Result, [int]$Expected, [string]$Label = '', [scriptb
     $shown = if ($null -ne $actual) { [string]$actual } else { '?' }
     $message = '{0}자식 종료 코드 어긋남: 기대 {1}, 실제 {2}' -f $head, $Expected, $shown
     $detail = ' | 진단 실패'
-    try { $detail = Get-ChildExitDetail $last $MemoryQuery $QueryTimeoutMs } catch { }
+    try { $detail = Get-ChildExitDetail $last } catch { }
     throw ($message + $detail)
 }
 
