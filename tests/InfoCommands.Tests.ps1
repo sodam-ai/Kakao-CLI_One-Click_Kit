@@ -27,6 +27,12 @@ function Store-Many([int]$Count, [string]$Room = '테스트방') {
     [System.IO.File]::WriteAllText($p, (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
     try { Update-ExportStore -Room $Room -SourcePath $p -Now ([datetime]'2026-10-27T04:10:00') | Out-Null } finally { Remove-Item -LiteralPath $p -Force }
 }
+# 저장한 날짜 줄이 없는 저장본(메시지 1개).
+function Store-NoTime([string]$Room = '테스트방') {
+    $p = Join-Path ([System.IO.Path]::GetTempPath()) ('kakaokit-notime-' + [guid]::NewGuid().ToString('N') + '.txt')
+    [System.IO.File]::WriteAllText($p, ($Room + " 님과 카카오톡 대화`r`n`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n[나] [오전 1:00] 낱말 하나`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+    try { Update-ExportStore -Room $Room -SourcePath $p -Now ([datetime]'2026-10-27T04:10:00') | Out-Null } finally { Remove-Item -LiteralPath $p -Force }
+}
 function Store-Sample([string]$Room = '테스트방') { Update-ExportStore -Room $Room -SourcePath $sample -Now ([datetime]'2026-10-27T04:10:00') | Out-Null }
 
 Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
@@ -191,6 +197,65 @@ Describe 'read: 보관된 내보내기에서 읽기 (카카오톡 조작 없음)
             $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--last', '1') }
             $r.Exit | Should Be 0
             $r.Out | Should Match '이모지'
+        }
+    }
+
+    It 'read 는 --last 가 없으면 새 메시지 100개만 보이고 전체 보는 방법을 알린다' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Many 130
+            $now = [datetime]'2026-10-27T05:00:00'
+            $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방') -Now $now }
+            $r.Exit | Should Be 0
+            $r.Out | Should Match '낱말 031'
+            $r.Out | Should Not Match '낱말 030'
+            $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'snapshot.summary' -FormatArgs @('2026-10-27 04:10', 130, 100, (Get-Msg -Key 'report.yes')))))
+            $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'read.truncated' -FormatArgs @(100, 130))))
+            $since = Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--since', '30d') -Now $now }
+            $since.Out | Should Not Match '낱말 030'
+            $all = Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--last', '130') -Now $now }
+            $all.Out | Should Match '낱말 001'
+            $all.Out | Should Match ([regex]::Escape((Get-Msg -Key 'snapshot.summary' -FormatArgs @('2026-10-27 04:10', 130, 130, (Get-Msg -Key 'report.no')))))
+            $all.Out | Should Not Match '모두 보려면'
+        }
+    }
+
+    It '메뉴의 읽기는 잘렸을 때 명령 창에서 칠 명령을 알려 준다' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @((New-InfoRoom '테스트방')) })
+            Store-Many 101
+            $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--human') -ForMenu }
+            $r.Exit | Should Be 0
+            $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'read.truncatedMenu' -FormatArgs @(100, 101))))
+        }
+    }
+
+    It '저장한 지 24시간까지는 오래되지 않았고, 넘으면 결과가 없어도 알린다' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Sample
+            $old = [regex]::Escape((Get-Msg -Key 'snapshot.stale' -FormatArgs @(24)))
+            foreach ($case in @(@('2026-10-28T04:10:00', $false), @('2026-10-28T04:10:01', $true))) {
+                $now = [datetime]$case[0]
+                $read = Run-Info { Invoke-ReadCommand -Argv @('테스트방') -Now $now }
+                ($read.Out -match $old) | Should Be $case[1]
+                $none = Run-Info { Invoke-SearchCommand -Argv @('없는낱말') -Now $now }
+                ($none.Out -match $old) | Should Be $case[1]
+                $none.Out | Should Match ([regex]::Escape('[테스트방] ' + (Get-Msg -Key 'snapshot.copy' -FormatArgs @('2026-10-27 04:10', 4))))
+            }
+        }
+    }
+
+    It '저장 시각이 없으면 알 수 없음으로 보이고 오래됨을 추측하지 않는다' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-NoTime
+            $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방') }
+            $r.Exit | Should Be 0
+            $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'snapshot.summary' -FormatArgs @((Get-Msg -Key 'snapshot.unknownTime'), 1, 1, (Get-Msg -Key 'report.no')))))
+            $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'snapshot.savedUnknown')))
+            $r.Out | Should Not Match ([regex]::Escape((Get-Msg -Key 'snapshot.stale' -FormatArgs @(24))))
         }
     }
 
@@ -601,16 +666,19 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         Use-TempHome {
             Set-JsonSample
             Store-Many 130
-            $o = Read-InfoJson 'search 낱말 --json' 0 2
-            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'messages,total,truncated'
+            $o = Read-InfoJson 'search 낱말 --json' 0 3
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'messages,total,truncated,savedAt,storedCount,returnedCount,stale,snapshots'
+            $o.data.storedCount | Should Be 130
+            $o.data.returnedCount | Should Be 20
+            $o.warnings[2] | Should Be (Get-Msg -Key 'snapshot.stale' -FormatArgs @(24))
             $o.data.messages.Count | Should Be 20
             $o.data.total | Should Be 130
             $o.data.truncated | Should Be $true
             $o.data.messages[0].text | Should Be '낱말 111'
             $o.data.messages[19].timestamp | Should Be '2026-10-21T03:09'
             $o.warnings[0] | Should Be (Get-Msg -Key 'search.truncated' -FormatArgs @(20, 130, 100))
-            (Read-InfoJson 'search 낱말 --limit 100 --json' 0 2).data.messages.Count | Should Be 100
-            $all = Read-InfoJson 'search 낱말 --limit 3 --json' 0 2
+            (Read-InfoJson 'search 낱말 --limit 100 --json' 0 3).data.messages.Count | Should Be 100
+            $all = Read-InfoJson 'search 낱말 --limit 3 --json' 0 3
             (@($all.data.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 128,낱말 129,낱말 130'
             foreach ($value in '0', '101') {
                 $bad = Read-InfoJson ('search 낱말 --limit ' + $value + ' --json') 1
@@ -649,8 +717,17 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
     It 'read --last 결과에 여러 줄과 따옴표가 보존되고 경고는 한 번만 나온다' {
         Use-TempHome {
             Set-JsonSample
-            $o = Read-InfoJson 'read 테스트방 --last 2 --json' 0 1
+            $o = Read-InfoJson 'read 테스트방 --last 2 --json' 0 3
             $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
+            $o.warnings[1] | Should Be (Get-Msg -Key 'read.truncated' -FormatArgs @(2, 4))
+            $o.warnings[2] | Should Be (Get-Msg -Key 'snapshot.stale' -FormatArgs @(24))
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'messages,savedAt,storedCount,total,returnedCount,truncated,stale'
+            $o.data.savedAt | Should BeExactly '2026-10-27T04:10:00'
+            $o.data.storedCount | Should Be 4
+            $o.data.total | Should Be 4
+            $o.data.returnedCount | Should Be 2
+            ($o.data.truncated -is [bool] -and $o.data.truncated) | Should Be $true
+            ($o.data.stale -is [bool] -and $o.data.stale) | Should Be $true
             $o.data.messages.Count | Should Be 2
             ($o.data.messages[0].PSObject.Properties.Name -join ',') | Should BeExactly 'timestamp,sender,text'
             $o.data.messages[0].text | Should Match '정오 직후\r?\n여러 줄'
@@ -667,7 +744,9 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $dir = Get-ExportRoomDir -Room 'K30_DENIED'
             [void][IO.Directory]::CreateDirectory($dir)
             Copy-Item -LiteralPath $sample -Destination (Join-Path $dir 'latest.txt')
-            $o = Read-InfoJson 'search 정오 --json' 0 1
+            $o = Read-InfoJson 'search 정오 --json' 0 2
+            $o.data.snapshots.Count | Should Be 1
+            $o.data.snapshots[0].room | Should Be '테스트방'
             $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
             ($o.data.messages -is [array]) | Should Be $true
             $o.data.messages.Count | Should Be 1
@@ -677,13 +756,41 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
-    It '검색 결과가 없으면 경고 없이 빈 배열을 반환한다' {
+    It '검색 결과가 없으면 빈 배열을 반환하고, 주의 문장 없이 오래된 저장본만 알린다' {
         Use-TempHome {
             Set-JsonSample
-            $d = (Read-InfoJson 'search K30_EMPTY --room 테스트방 --json').data
+            $o = Read-InfoJson 'search K30_EMPTY --room 테스트방 --json' 0 1
+            $o.warnings[0] | Should Be (Get-Msg -Key 'snapshot.stale' -FormatArgs @(24))
+            $d = $o.data
             ($d.messages -is [array]) | Should Be $true
             $d.messages.Count | Should Be 0
+            ($d.snapshots -is [array]) | Should Be $true
+            $d.storedCount | Should Be 4
             Get-LogText | Should Not Match 'K30_EMPTY'
+        }
+    }
+
+    It '저장 시각이 없는 저장본은 savedAt·stale 이 null 이고, 검색에서도 시각을 추측하지 않는다' {
+        Use-TempHome {
+            Set-JsonSample
+            Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @((New-InfoRoom '테스트방' $true), (New-InfoRoom '시각없음방' $true)) })
+            Store-NoTime '시각없음방'
+            $o = Read-InfoJson 'read 시각없음방 --json' 0 2
+            ($null -eq $o.data.savedAt) | Should Be $true
+            ($null -eq $o.data.stale) | Should Be $true
+            $o.warnings[1] | Should Be (Get-Msg -Key 'snapshot.savedUnknown')
+            # 하나라도 오래됐으면 stale 은 참, 하나라도 시각을 모르면 합친 savedAt 은 null. 경고는 둘 다 낸다.
+            $all = Read-InfoJson 'search 낱말 --json' 0 3
+            ($null -eq $all.data.savedAt) | Should Be $true
+            ($all.data.stale -is [bool] -and $all.data.stale) | Should Be $true
+            ($all.warnings -contains (Get-Msg -Key 'snapshot.stale' -FormatArgs @(24))) | Should Be $true
+            ($all.warnings -contains (Get-Msg -Key 'snapshot.savedUnknown')) | Should Be $true
+            $all.data.snapshots.Count | Should Be 2
+            $all.data.snapshots[0].savedAt | Should BeExactly '2026-10-27T04:10:00'
+            ($all.data.snapshots[0].stale -is [bool] -and $all.data.snapshots[0].stale) | Should Be $true
+            ($null -eq $all.data.snapshots[1].savedAt) | Should Be $true
+            ($null -eq $all.data.snapshots[1].stale) | Should Be $true
+            $all.data.storedCount | Should Be 5
         }
     }
 
@@ -725,7 +832,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         Use-TempHome {
             Set-JsonSample
             [IO.File]::WriteAllText((Get-KitPaths).LogsDir, 'K30_BLOCK')
-            $o = Read-InfoJson 'read 테스트방 --json' 0 2
+            $o = Read-InfoJson 'read 테스트방 --json' 0 3
             ($o.warnings -contains (Get-Msg -Key 'warn.logFailed')) | Should Be $true
             ($o.warnings -contains (Get-Msg -Key 'read.untrustedNotice')) | Should Be $true
         }

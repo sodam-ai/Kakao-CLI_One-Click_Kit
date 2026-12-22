@@ -120,6 +120,16 @@ Describe 'Parse: 파일 형식 차이' {
         finally { Remove-Item -LiteralPath $p -Force }
     }
 
+    It '머리글의 저장 날짜가 이상할 때 대화 본문의 같은 꼴 줄을 저장 시각으로 읽지 않는다' {
+        $p = New-TempExport ("테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-13-45 00:00:00`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n[나] [오전 1:00] a`r`n저장한 날짜 : 2026-01-01 00:00:00`r`n")
+        try {
+            $r = ConvertFrom-KakaoExport -Path $p
+            $r.SavedAt | Should BeNullOrEmpty
+            @($r.Messages)[0].Text | Should Be "a`n저장한 날짜 : 2026-01-01 00:00:00"
+        }
+        finally { Remove-Item -LiteralPath $p -Force }
+    }
+
     It 'treats an impossible date line (13월 45일) as plain text, not as a crash' {
         $p = New-TempExport ("테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-10-27 04:10:00`r`n`r`n--------------- 2026년 10월 21일 수요일 ---------------`r`n[나] [오전 1:00] a`r`n--------------- 2026년 13월 45일 수요일 ---------------`r`n[나] [오전 1:01] b`r`n")
         try {

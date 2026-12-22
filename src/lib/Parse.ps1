@@ -39,7 +39,8 @@ function ConvertFrom-KakaoExport {
 
     for ($i = 1; $i -lt $lines.Count; $i++) {
         $line = $lines[$i]
-        if ($i -le 4 -and $null -eq $savedAt) {
+        # 저장 날짜는 첫 날짜 줄과 첫 메시지보다 앞의 머리글에서만 읽는다. 대화 본문에 적힌 같은 꼴의 줄을 저장 시각으로 읽지 않는다.
+        if ($i -le 4 -and $null -eq $savedAt -and -not $open -and $null -eq $currentDate) {
             $s = $script:ReExportSaved.Match($line)
             if ($s.Success) {
                 # 저장 날짜가 이상해도(2026-13-45 같은) 읽기를 멈추지 않는다. 그 값만 비워 둔다.
