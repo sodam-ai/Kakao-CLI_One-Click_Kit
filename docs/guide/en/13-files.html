@@ -96,7 +96,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr><td><code>config.json</code></td><td>Allowed room list, permissions, consent time</td><td>✅ created when you use <code>consent</code> or <code>rooms</code></td></tr>
 <tr><td><code>logs\kakao.log</code> (and <code>.1</code>-<code>.3</code>)</td><td>Work records (no message body)</td><td>✅ may be created when you use commands</td></tr>
-<tr><td><code>exports\</code></td><td>Kept chat files (one folder per room)</td><td>✅ created when you use <code>kakao export</code></td></tr>
+<tr><td><code>exports\</code></td><td>Kept chat files (one folder per room)</td><td>✅ created when you use <code>kakao export</code> or <code>kakao import</code></td></tr>
 <tr><td><code>state\send-state.json</code></td><td>Sending gaps, attempt numbers, text fingerprints (no body, no room name)</td><td>created when something is really sent (<code>--dry-run</code> does not create it)</td></tr>
 <tr><td><code>state\send-unresolved.json</code></td><td>Marks of sends with an unconfirmed outcome (room fingerprint, no body, no room name)</td><td>created when something is really sent. An entry is removed after a confirmed result has been shown, or by <code>send resolve</code></td></tr>
 <tr><td><code>verify\</code></td><td>Temporary export file (<strong>contains chat content</strong>, deleted after reading)</td><td>created briefly during <code>kakao export</code> and then deleted; it can remain if the work is force-stopped</td></tr>

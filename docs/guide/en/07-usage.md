@@ -109,7 +109,7 @@
 - Typing an unknown command prints the text below (exit code 1). If you were one or two letters off, used another letter case, or typed only the first letters, a second line suggests up to three close commands. The typed word is never echoed, on screen or in `--json`; only fixed command names are shown ("Unknown command: ... (commands you can use now: ... For details: kakao help)", "Did you mean one of these? Similar command: status"):
 
 ```text
-알 수 없는 명령입니다. 지금 쓸 수 있는 명령: version, status, home, rooms, open, export, read, search, send, consent, menu, uninstall, path, login, update, help. 자세한 설명은 kakao help
+알 수 없는 명령입니다. 지금 쓸 수 있는 명령: version, status, home, rooms, open, export, import, read, search, send, consent, menu, uninstall, path, login, update, help. 자세한 설명은 kakao help
 혹시 이 명령인가요? 비슷한 명령: status
 ```
 
@@ -123,6 +123,7 @@
   rooms      허용한 방을 보고(list), 추가·삭제·권한 변경은 사람만 합니다.
   open       허용한 방을 열어 창 제목을 확인하고 닫습니다. (글을 쓰거나 보내지 않습니다)
   export     허용한 방을 열어 대화를 내보내 보관합니다. (글을 쓰거나 보내지 않습니다)
+  import     사람이 카카오톡의 "대화 내보내기"로 직접 저장한 txt 를 가져와 보관합니다. 카카오톡을 조작하지 않고 원본 파일은 읽기만 합니다. 사람만 --human 으로 합니다.
   read       보관된 대화 파일을 읽습니다.
   search     보관된 대화 파일에서 낱말을 찾습니다.
   send       메시지 보내기입니다. 허용한 방에만, 동의·권한·안전 확인을 모두 통과해야 보냅니다. 처음에는 --dry-run 으로 아무것도 보내지 않고 검사까지만 미리 확인하세요(본문은 보여 주지 않습니다). 한도: 글 1000자, 파일 8192바이트, 보내기 간격 2초, 같은 방 같은 글 90초, 키 입력 25초. 결과가 확인되지 않은 방은 사람이 kakao send resolve 로 풀기 전까지 AI 가 다시 보낼 수 없습니다.
@@ -221,6 +222,19 @@ kakao path: kakao 를 어느 폴더에서나 쓰게 등록한 상태를 봅니�
 예시:
   kakao path status
   kakao path add --human
+
+> kakao help import
+kakao import: 사람이 카카오톡의 "대화 내보내기"로 직접 저장한 txt 를 가져와 보관합니다. 카카오톡을 조작하지 않고 원본 파일은 읽기만 합니다. 사람만 --human 으로 합니다.
+사용법:
+  kakao import (<방> | --room <방>) --file <파일> --human
+옵션:
+  --room <방>   방 이름입니다. 자리 인자 <방> 대신 쓸 수 있습니다(둘 다 주면 거절합니다).
+  --file <파일>  가져올 txt 파일의 경로입니다(내 PC 드라이브, 20MB 이하).
+  --human      사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+예시:
+  kakao import 예시방 --file 대화.txt --human
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+사람 전용: AI 가 --json 으로 부르면 종료 코드 7 로 멈추고 아무것도 바꾸지 않습니다. 사람이 키보드로 직접 --human 으로 합니다.
 
 > kakao help read
 kakao read: 보관된 대화 파일을 읽습니다.
@@ -349,6 +363,34 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 - `read` and `search` only look at the chat that was last exported and kept, so they also report the state of that copy. `read` shows one line `저장 시각: … · 저장본 전체 N개 · 보여 줌 M개 · 잘림: 예/아니오` (saved time, messages in the copy, shown, cut off yes/no); `search` shows `저장 시각: … · 저장본 전체 N개` for each copy it searched (without the room name) and `찾아본 저장본 전체 N개 · 찾음 M개 · 보여 줌 K개 · 잘림: 예/아니오` (messages searched, found, shown, cut off). When the file carries no saved time it shows `알 수 없음` (unknown; it is never guessed). Without `--last`, `read` shows only the newest 100 messages and says "새 메시지부터 100개만 보여 줍니다(조건에 맞는 전체 N개). 모두 보려면 --last N 을 붙이세요." (add `--last N` to see all). When the copy was saved more than 24 hours ago it adds (N=24) `오래된 저장본: 저장한 지 <N>시간이 넘은 대화가 있습니다. 저장한 뒤의 메시지는 들어 있지 않으니, 최신 내용이 필요하면 다시 내보내세요.` (old copy: later messages are not in it, export again), and when the saved time is unknown it adds `저장 시각을 알 수 없는 대화가 있어 최신인지 확인할 수 없습니다.` (cannot tell whether it is current). The saved time in the file has no time zone, so it is compared as local time of this PC; when it is later than now, age is not judged and the kit says `저장 시각이 이 PC 의 지금 시각보다 뒤인 대화가 있어 최신인지 판정할 수 없습니다. PC 의 날짜와 시각을 확인하고, 필요하면 다시 내보내세요.` (the saved time is later than the PC clock: check the date and time).
 - The `.\kakao.cmd send ...` command is connected. Sending was opened by the user's approval on 2026-12-15. Even so, if any safety check (allowed room, consent, permissions, a tried KakaoTalk version, the same-text block, the draft check) is not passed, it stops and sends nothing (exit code 5 without consent, exit code 6 when the room is not on the allowed list or lacks the send permission, exit code 4 on a KakaoTalk version that has not been tried). `--dry-run` types nothing into KakaoTalk and stops after the room, consent, permission and KakaoTalk version checks (it does not show the text, and the same-text, input box and focus checks happen only on a real send). Wrong options print the usage (exit code 1). Only when the approval value in the code is off does it print `보내기는 아직 열리지 않았습니다. 사용자 승인이 없어 안전을 위해 잠가 두었습니다. 아무것도 보내지 않았습니다.` and stop with exit code 3 (this does not appear in the product now).
 - `kakao help` lists the available commands, and `kakao help <command>` shows the options and examples of one command.
+
+<a id="import-saved-chat"></a>
+**Importing a chat file you saved yourself (`import`)**
+
+This command puts a txt file that you saved yourself with "export chat" (`대화 내보내기`) in PC KakaoTalk into the kit. KakaoTalk may be closed. It has not been checked with a file saved by the real KakaoTalk; it was tested only with made-up test data.
+
+1. In PC KakaoTalk, save the txt file with "export chat". Do not edit the saved file.
+2. Check that the room is an allowed room with reading on, and that you have given consent.
+3. At the keyboard, type `.\kakao.cmd import <room> --file <file> --human`. Replace `<room>` and `<file>` with yours. Put double quotes around a value with spaces.
+4. Read the summary on screen and, if it is right, type `가져오기` (the word that means "import"). Anything else stops it (exit code 1).
+
+The summary looks like this (the kit shows it in Korean; `<...>` marks a placeholder, and no chat text is shown). Some lines read differently depending on the case ([chapter 15](15-troubleshooting.md#troubleshooting)).
+
+```text
+대상 방: <방 이름>
+가져올 파일: 저장 시각 <시각> · 메시지 <개수>개 · 첫 메시지 <시각> · 마지막 메시지 <시각>
+이미 가져온 파일(저장 시각 <시각>, 메시지 <개수>개)은 이 파일로 바뀝니다.
+자동 저장본의 저장 시각: <시각> (자동 저장본은 그대로 둡니다)
+가져오면 read 와 search 는 이 파일(직접 저장)을 읽습니다.
+이 방은 AI 읽기가 켜져 있어, 가져온 내용을 AI 도 읽을 수 있습니다.
+파일에 적힌 방 이름은 고칠 수 있고, 이름이 같은 다른 방도 있습니다. 이 파일이 정말 이 방의 대화인지 확인해 주세요.
+가져오려면 '가져오기' 를 입력하세요. 다른 값이면 그만둡니다.
+```
+
+- **Only a person can do it.** Without `--human` it stops with exit code 7. Importing into a room with AI reading off does not let an AI read it.
+- **The original and the automatic copy stay as they are.** One `imported.txt` is kept per room; importing a different file replaces it after telling you.
+- **Which one is read:** `read` and `search` use the one whose save time written in the file is later. If they are equal or unknown, the automatic copy (`export`) wins. The screen shows `출처: 자동 저장(kakao export)` (source: automatic) or `출처: 직접 저장(kakao import)` (source: saved by you), and `--json` has `source` (`auto`/`imported`).
+- **Removal:** the imported file is not part of the 30-day cleanup. It stays when the room is removed from the allowed list, and `uninstall --human` deletes it too.
 
 **Removal preview (`uninstall`)**
 
