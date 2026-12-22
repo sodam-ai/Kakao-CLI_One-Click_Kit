@@ -394,7 +394,7 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 <ul>
 <li><strong>Only a person can do it.</strong> Without <code>--human</code> it stops with exit code 7. Importing into a room with AI reading off does not let an AI read it.
 </li>
-<li><strong>The original and the automatic copy stay as they are.</strong> One <code>imported.txt</code> is kept per room; a different file saved at the same time or later replaces it after telling you. A file saved earlier than the one already imported is refused. The kept file is also left alone when its save time cannot be checked (over 20MB, cannot be read, or not an export file). If it changes while you are confirming, the changed file is checked again.
+<li><strong>The original and the automatic copy stay as they are.</strong> One <code>imported.txt</code> is kept per room; a different file saved at the same time or later replaces it after telling you. A file saved earlier than the one already imported is refused. The kept file is also left alone when its save time cannot be checked (over 20MB, cannot be read, or not an export file (including a file with no messages)). If it changes while you are confirming, the changed file is checked again.
 </li>
 <li><strong>If it was refused and you still want to replace it:</strong> move that room's <code>imported.txt</code> out of <code>exports</code> in the data folder shown by <code>kakao home check</code>, then import again. If you only rename it inside the room folder, <code>uninstall</code> will not delete it.
 </li>
