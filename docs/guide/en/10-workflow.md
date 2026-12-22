@@ -51,8 +51,8 @@ kakao read <room> [--since 7d] [--last N] [--human]
   2. option check -> person or AI
   3. allowed list + read permission (AI only rooms with aiRead on)
   4. look for latest.txt in the store . if missing: exit code 3 (run kakao export first)
-  5. read the file (parser) -> filter by period and count
-  6. print on screen without control characters
+  5. read the file (parser) -> filter by period and count (newest 100 without --last)
+  6. print on screen without control characters, with save time and counts (warn after 24 hours)
   7. record: room name and count only (no body)
 ```
 

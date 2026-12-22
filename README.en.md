@@ -193,6 +193,7 @@ flowchart TD
 - Q1-Q2: it stops if there is no consent, if the room is not on the allowed list, or if an AI reads a room whose `aiRead` is off.
 - Q3: if there is no saved chat file, it stops with exit code 3 and tells you to run `kakao export` first.
 - Q4-Q5: control characters are removed from the printed text. The log keeps the room name and the count **only in a normal command run**. Reading with `--json` or from the menu leaves no such log. The log has no chat text.
+- Without `--last`, only the newest 100 messages are shown. To see them all, put the total from the notice in `--last N`. A chat saved more than 24 hours ago gets a warning that it is old.
 
 ### Diagram 5. How the kit is built
 

@@ -4,6 +4,15 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
+## Next pre-release (version not decided)
+
+These changes are not published yet. They have not been checked on the real KakaoTalk.
+
+- **Behaviour change:** without `--last`, `read` now shows only the newest 100 messages (also when only `--since` is given). When only part is shown, it tells you how many messages match; put that number in `--last N` to see them all.
+- `read` and `search` look only at the chat that was exported and kept last. With the result they now show the time it was saved, the number of messages in the kept copy, the number shown, and whether the result was cut.
+- A copy saved more than 24 hours ago gets a warning that it is old, and a copy with no save time gets a warning that this is unknown. The save time is read only from the file header and is never guessed.
+- `--json` only gains new fields (`read`: `savedAt`, `storedCount`, `total`, `returnedCount`, `truncated`, `stale` / `search`: `savedAt`, `storedCount`, `returnedCount`, `stale`, `snapshots`). Existing fields and exit codes are unchanged.
+
 ## v1.10.29 (2026-12-21, pre-release published)
 
 This follows `v1.10.28` (published as a pre-release on 2026-12-21) and was published as a pre-release on 2026-12-21 (tag `v1.10.29` = commit `20df1b1f990ebfc8e5e122a6cb4ac624f1cf9524`). The version shown on screen is `카카오톡 키트 1.10.29`. At the tag, the declared automated tests number 1634 (`CompileHint.Tests.ps1` grew from 17 to 31, and 2 guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59). Sending to the real KakaoTalk has still not been checked.
