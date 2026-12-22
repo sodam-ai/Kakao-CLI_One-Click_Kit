@@ -185,6 +185,20 @@ Describe 'import: 파일 모양' {
         Get-Reason ($utf8.GetBytes($ok) + [byte[]](0xC3, 0x28)) | Should Be 'import.notExport'
     }
 
+    It '첫 메시지 앞의 모르는 본문·잘못된 날짜 경계·잘못된 메시지 머리글은 거절한다' {
+        foreach ($text in ($head + $day + "앞에 있던 글`n[나] [오전 1:00] 하나`n"),
+            ($head + $day + "--------------- 2026년 2월 30일 월요일 ---------------`n[나] [오전 1:00] 하나`n"),
+            ($head + $day + "[나] [오전 13:00] 앞 글`n[나] [오전 1:00] 하나`n"),
+            ($head + $day + "앞에 있던 글`n$day[나] [오전 1:00] 하나`n")) {
+            Get-Reason $utf8.GetBytes($text) | Should Be 'import.notExport'
+        }
+    }
+
+    It '첫 메시지 앞의 들어옴·나감·초대 알림은 받는다' {
+        $text = $head + $day + "벗님이 들어왔습니다.`n벗님이 나갔습니다.`n`n벗님이 새벗님과 끝벗님을 초대했습니다.`n$day[나] [오전 1:00] 하나`n"
+        Get-Reason $utf8.GetBytes($text) | Should Be 'ok'
+    }
+
     It '메시지가 없는 저장본은 따로 알린다' {
         foreach ($text in $head, "테스트방 님과 카카오톡 대화`n저장한 날짜 : 2026-10-27 04:10:00", ($head + $day), ($head + $day + "벗님이 들어왔습니다.`n")) {
             Get-Reason $utf8.GetBytes($text) | Should Be 'import.empty'
@@ -224,7 +238,7 @@ Describe 'import: 확인과 보관' {
             $r.Out | Should Not Match '비밀본문'
             $log = @(Get-TestLogLines) -join "`n"
             $log | Should Match 'import'
-            $log | Should Not Match '비밀본문|chat\.txt'   # 방 이름은 read·export 처럼 기록에 남는다
+            $log | Should Not Match '테스트방|비밀본문|chat\.txt'
         }
     }
 
@@ -266,7 +280,7 @@ Describe 'import: 확인과 보관' {
         }
     }
 
-    It '같은 파일은 다시 묻지 않고, 다른 파일은 알린 뒤 바꾼다. 남은 임시 파일은 정리한다' {
+    It '같은 파일은 다시 묻지 않고, 다른 파일은 알린 뒤 바꾼다' {
         Use-TempHome {
             Set-ImportRooms @((New-ImportRoom '테스트방' $true))
             function Test-InputRedirected { return $false }
@@ -276,18 +290,12 @@ Describe 'import: 확인과 보관' {
             $same = Run-Import @('테스트방', '--file', $first, '--human') '아니오'
             $same.Exit | Should Be 0
             $same.Out | Should Be (Get-Msg -Key 'import.same')
-            $dir = Get-ExportRoomDir -Room '테스트방'
-            $stale = [System.IO.Path]::Combine($dir, 'imported.txt.' + ('a' * 32) + '.tmp')
-            $keep = [System.IO.Path]::Combine($dir, 'other.tmp')
-            [System.IO.File]::WriteAllText($stale, 'x'); [System.IO.File]::WriteAllText($keep, 'x')
             $older = New-SourceFile (Get-ExportText -SavedAt '2026-10-25 01:00:00') 'two.txt'
             $r = Run-Import @('테스트방', '--file', $older, '--human')
             $r.Exit | Should Be 0
             $r.Out.Contains((Get-Msg -Key 'import.summary.replace' -FormatArgs @('2026-10-26 01:00', 2))) | Should Be $true
             $r.Out.Contains((Get-Msg -Key 'import.summary.aiOn')) | Should Be $true
             Get-Hash (Get-Imported) | Should Be (Get-Hash $older)
-            (Test-Path -LiteralPath $stale) | Should Be $false
-            (Test-Path -LiteralPath $keep) | Should Be $true
         }
     }
 
@@ -338,13 +346,15 @@ Describe 'import: read·search 가 읽는 저장본과 출처' {
         }
     }
 
-    It '저장 시각이 없는 자동 저장본은 파일이 쓰인 시각과 견준다. 시각 없는 가져온 파일은 자동 저장본에 진다' {
+    It '어느 한쪽이라도 저장 시각을 모르면 자동 저장본. 파일이 쓰인 시각으로 짐작하지 않는다' {
         Use-TempHome {
             Set-Imported '2026-10-26 04:10:00'
             [System.IO.File]::WriteAllText((Get-Latest), "테스트방 님과 카카오톡 대화`r`n")
             [System.IO.File]::SetLastWriteTime((Get-Latest), [datetime]'2026-10-26T05:00:00')
             Get-Source | Should Be 'auto'
             [System.IO.File]::SetLastWriteTime((Get-Latest), [datetime]'2026-10-26T03:00:00')
+            Get-Source | Should Be 'auto'
+            Store-Auto '2026-10-26 03:00:00'
             Get-Source | Should Be 'imported'
             [System.IO.File]::WriteAllText((Get-Imported), "테스트방 님과 카카오톡 대화`r`n")
             Get-Source | Should Be 'auto'
@@ -388,5 +398,138 @@ Describe 'import: read·search 가 읽는 저장본과 출처' {
     It '제거 목록은 imported.txt 를 알고 임시 파일은 남긴다' {
         'exports\테스트방-0123456789ab\imported.txt' -cmatch $script:KitUninstallExportRule | Should Be $true
         'exports\테스트방-0123456789ab\imported.txt.0123.tmp' -cmatch $script:KitUninstallExportRule | Should Be $false
+    }
+}
+
+Describe 'import: 재검토에서 지적된 것' {
+    function New-Imported([string]$Text) {
+        $dir = Get-ExportRoomDir -Room '테스트방'
+        [void][System.IO.Directory]::CreateDirectory($dir)
+        [System.IO.File]::WriteAllText((Get-Imported), $Text)
+    }
+
+    It '가져오기 기록에는 성공·취소·실패 모두 방 이름·파일 경로·본문이 없다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '비밀방이름'))
+            function Test-InputRedirected { return $false }
+            function Enter-KitLock { }
+            $one = New-SourceFile (Get-ExportText -Room '비밀방이름' -Body '비밀본문') 'secret-one.txt'
+            $two = New-SourceFile (Get-ExportText -Room '비밀방이름' -Body '비밀본문둘') 'secret-two.txt'
+            (Run-Import @('비밀방이름', '--file', $one, '--human')).Exit | Should Be 0
+            (Run-Import @('비밀방이름', '--file', $two, '--human') '아니오').Exit | Should Be 1
+            (Run-Import @('비밀방이름', '--file', (Get-SourcePath 'secret-none.txt'), '--human')).Exit | Should Be 3
+            $lines = @(Get-TestLogLines)
+            @($lines | Where-Object { $_ -match '\| import \|' }).Count | Should Be 3
+            ($lines -join "`n") | Should Not Match '비밀방이름|비밀본문|secret'
+        }
+    }
+
+    It '확인하는 사이에 가져온 파일이 바뀌면 덮지 않고 새 상태를 보여 주며 다시 확인받는다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '테스트방'))
+            function Test-InputRedirected { return $false }
+            function Enter-KitLock { }
+            $script:otherText = Get-ExportText -SavedAt '2026-10-27 03:00:00' -Body '먼저온것'
+            $script:asked = 0
+            $provider = @{ ReadAnswer = {
+                    $script:asked++
+                    if ($script:asked -eq 1) { New-Imported $script:otherText; return '가져오기' }
+                    return '아니오'
+                } }
+            $late = New-SourceFile (Get-ExportText -SavedAt '2026-10-26 01:00:00' -Body '나중승인') 'late.txt'
+            $all = @(Invoke-ImportCommand -Argv @('테스트방', '--file', $late, '--human') -Now $script:ImportNow -Provider $provider 6>&1)
+            $out = (@($all | Where-Object { $_ -isnot [int] }) | ForEach-Object { [string]$_ }) -join "`n"
+            @($all | Where-Object { $_ -is [int] })[-1] | Should Be 1
+            $script:asked | Should Be 2
+            [System.IO.File]::ReadAllText((Get-Imported)) | Should Be $script:otherText
+            $out.Contains((Get-Msg -Key 'import.changed')) | Should Be $true
+            $out.Contains((Get-Msg -Key 'import.summary.older')) | Should Be $true
+        }
+    }
+
+    It '더 먼저 저장한 파일로 바꿀 때만 그 사실을 알린다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '테스트방'))
+            function Test-InputRedirected { return $false }
+            function Enter-KitLock { throw 'lock' }
+            New-Imported (Get-ExportText -SavedAt '2026-10-26 01:00:00')
+            $older = New-SourceFile (Get-ExportText -SavedAt '2026-10-25 01:00:00') 'older.txt'
+            $newer = New-SourceFile (Get-ExportText -SavedAt '2026-10-27 01:00:00') 'newer.txt'
+            (Run-Import @('테스트방', '--file', $older, '--human') '아니오').Out.Contains((Get-Msg -Key 'import.summary.older')) | Should Be $true
+            (Run-Import @('테스트방', '--file', $newer, '--human') '아니오').Out.Contains((Get-Msg -Key 'import.summary.older')) | Should Be $false
+        }
+    }
+
+    It '기존 가져온 파일이 상한을 넘거나 읽을 수 없는 모양이면 개수를 지어내지 않고 알 수 없다고 알린다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '테스트방'))
+            function Test-InputRedirected { return $false }
+            function Enter-KitLock { }
+            $new = New-SourceFile (Get-ExportText)
+            $max = $script:ImportMaxBytes
+            $script:ImportMaxBytes = 1000
+            try {
+                foreach ($old in (Get-ExportText -Body ('긴' * 1000)), '카카오톡 모양이 아닌 글') {
+                    New-Imported $old
+                    $r = Run-Import @('테스트방', '--file', $new, '--human')
+                    $r.Exit | Should Be 0
+                    $r.Out.Contains((Get-Msg -Key 'import.summary.replaceUnknown')) | Should Be $true
+                    Get-Hash (Get-Imported) | Should Be (Get-Hash $new)
+                }
+            }
+            finally { $script:ImportMaxBytes = $max }
+        }
+    }
+
+    It '방 폴더의 이름만 닮은 파일은 지우지 않고, 키트 임시 사본은 제거 목록이 아는 verify 폴더에 만든다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '테스트방'))
+            function Test-InputRedirected { return $false }
+            function Enter-KitLock { }
+            $dir = Get-ExportRoomDir -Room '테스트방'
+            $verify = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+            [void][System.IO.Directory]::CreateDirectory($dir)
+            [void][System.IO.Directory]::CreateDirectory($verify)
+            $lookalike = [System.IO.Path]::Combine($dir, 'imported.txt.' + ('a' * 32) + '.tmp')
+            $leftover = [System.IO.Path]::Combine($verify, 'v0123456789ab.txt')
+            [System.IO.File]::WriteAllText($lookalike, 'x'); [System.IO.File]::WriteAllText($leftover, 'x')
+            (Run-Import @('테스트방', '--file', (New-SourceFile (Get-ExportText)), '--human')).Exit | Should Be 0
+            (Test-Path -LiteralPath $lookalike) | Should Be $true
+            (Test-Path -LiteralPath $leftover) | Should Be $false
+            @(Get-ChildItem -LiteralPath $verify -File).Count | Should Be 0
+            ((Read-KitManifest -Path (Get-KitPaths).ManifestFile).Items -ccontains 'verify') | Should Be $true
+            $relative = (New-ImportTempPath).Substring((Get-KitPaths).DataDir.TrimEnd('\').Length + 1)
+            $rule = @($script:KitUninstallItems | Where-Object { $_.Item -eq 'verify' })[0].Rule
+            $relative -cmatch $rule | Should Be $true
+        }
+    }
+
+    It '저장 폴더 길에 링크가 있으면 링크 너머에 아무것도 만들지 않는다' {
+        Use-TempHome {
+            function Enter-KitLock { }
+            $real = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'elsewhere')
+            [void][System.IO.Directory]::CreateDirectory($real)
+            [void][System.IO.Directory]::CreateDirectory((Get-KitPaths).DataDir)
+            New-Item -ItemType Junction -Path (Get-KitPaths).ExportsDir -Target $real | Out-Null
+            try {
+                $e = Get-ThrownError { $null = Save-ImportedExport -Dir (Get-ExportRoomDir -Room '테스트방') -Bytes ([byte[]](1, 2, 3)) -ExpectedId '' }
+                $e.Data['kitReason'] | Should Be 'import.storeFailed'
+                @(Get-ChildItem -LiteralPath $real -Force).Count | Should Be 0
+            }
+            finally { [System.IO.Directory]::Delete((Get-KitPaths).ExportsDir) }   # 링크만 지운다
+        }
+    }
+
+    It '저장 시각은 일반 해석기와 같은 머리글 범위에서만 읽는다' {
+        Use-TempHome {
+            $p = Get-SourcePath 'at.txt'
+            $day = '--------------- 2026년 10월 21일 수요일 ---------------'
+            foreach ($text in "저장한 날짜 : 2026-10-26 04:10:00`n",
+                "테스트방 님과 카카오톡 대화`n$day`n저장한 날짜 : 2026-10-26 04:10:00`n",
+                "테스트방 님과 카카오톡 대화`n[나] [오전 1:00] 글`n저장한 날짜 : 2026-10-26 04:10:00`n") {
+                [System.IO.File]::WriteAllText($p, $text)
+                (Get-KakaoExportSavedAt -Path $p) | Should BeNullOrEmpty
+            }
+        }
     }
 }

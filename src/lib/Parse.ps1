@@ -13,6 +13,17 @@ $script:ReExportDate = New-Object System.Text.RegularExpressions.Regex('^-{3,}\s
 # 글이 빈 메시지("[나] [오전 1:01]")도 머리글이다(뒤의 공백+글은 선택).
 $script:ReExportMessage = New-Object System.Text.RegularExpressions.Regex('^\[(?<n>[^\]]+)\] \[(?<ap>오전|오후) (?<h>1[0-2]|0?[0-9]):(?<m>[0-5][0-9])\](?: (?<t>.*))?$')
 
+# 날짜 구분선이면 그 날짜, 아니면 $null. 13월 45일 같은 불가능한 날짜는 날짜 줄이 아니다.
+function Get-KakaoDateLine {
+    param([AllowEmptyString()][string]$Line)
+    $ErrorActionPreference = 'Stop'
+    $d = $script:ReExportDate.Match($Line)
+    if (-not $d.Success) { return $null }
+    $y = [int]$d.Groups['y'].Value; $mo = [int]$d.Groups['mo'].Value; $day = [int]$d.Groups['d'].Value
+    if ($y -lt 1 -or $mo -lt 1 -or $mo -gt 12 -or $day -lt 1 -or $day -gt [datetime]::DaysInMonth($y, $mo)) { return $null }
+    return (New-Object DateTime $y, $mo, $day)
+}
+
 function ConvertFrom-KakaoExport {
     param([Parameter(Mandatory)][string]$Path)
     $ErrorActionPreference = 'Stop'
@@ -43,7 +54,6 @@ function ConvertFrom-KakaoExportText {
     $stamp = $null
     $first = $null      # 메시지 첫 줄(머리글 뒤의 글)
     $cont = $null       # 이어지는 줄들(없으면 null: 대부분의 메시지)
-    $reDate = $script:ReExportDate
     $reMsg = $script:ReExportMessage
 
     for ($i = 1; $i -lt $lines.Count; $i++) {
@@ -59,21 +69,17 @@ function ConvertFrom-KakaoExportText {
             }
         }
         $c0 = if ($line.Length -gt 0) { $line[0] } else { [char]0 }
-        $isDate = $false
+        $date = $null
         $m = $null
         if ($c0 -eq '-') {
-            $d = $reDate.Match($line)
-            # 13월 45일 같은 불가능한 날짜는 날짜 줄로 보지 않는다(일반 글로 흘러가 앞 메시지의 이어지는 줄이 된다).
-            if ($d.Success) {
-                $dy = [int]$d.Groups['y'].Value; $dmo = [int]$d.Groups['mo'].Value; $dd = [int]$d.Groups['d'].Value
-                $isDate = ($dy -ge 1 -and $dmo -ge 1 -and $dmo -le 12 -and $dd -ge 1 -and $dd -le [datetime]::DaysInMonth($dy, $dmo))
-            }
+            # 불가능한 날짜는 $null 이라 일반 글로 흘러가 앞 메시지의 이어지는 줄이 된다.
+            $date = Get-KakaoDateLine -Line $line
         }
         elseif ($c0 -eq '[') {
             $m = $reMsg.Match($line)
             if (-not $m.Success) { $m = $null }
         }
-        if ($isDate -or $null -ne $m) {
+        if ($null -ne $date -or $null -ne $m) {
             # 지금까지 모은 메시지를 마무리해 목록에 넣는다. 끝의 빈 줄(날짜 구분선 앞 여백)은 버린다.
             if ($open) {
                 if ($null -eq $cont) { $text1 = $first.TrimEnd("`n") }
@@ -81,8 +87,8 @@ function ConvertFrom-KakaoExportText {
                 $messages.Add([pscustomobject]@{ Timestamp = $stamp; Sender = $sender; Text = $text1 })
                 $open = $false
             }
-            if ($isDate) {
-                $currentDate = New-Object DateTime $dy, $dmo, $dd
+            if ($null -ne $date) {
+                $currentDate = $date
             }
             else {
                 $g = $m.Groups

@@ -112,36 +112,36 @@ function Update-ExportStore {
     return [pscustomobject]@{ Snapshot = $snapshot; Latest = $latest; Removed = $removed }
 }
 
-# 저장본의 2~5행에 적힌 저장 시각. 앞부분만 읽고, 없거나 읽지 못하면 $null.
+# 저장본 머리글에 적힌 저장 시각. 앞 5줄만 읽어 일반 해석기에 그대로 넘긴다(어느 줄까지를 머리글로 보는지가 같다).
+# 내보내기 머리글이 아니거나, 시각이 없거나, 읽지 못하면 $null.
 function Get-KakaoExportSavedAt {
     param([string]$Path)
     $ErrorActionPreference = 'Stop'
     try {
         $reader = New-Object System.IO.StreamReader($Path, (New-Object System.Text.UTF8Encoding($false)))
+        $head = New-Object 'System.Collections.Generic.List[string]'
         try {
-            for ($i = 0; $i -lt 5; $i++) {
+            while ($head.Count -lt 5) {
                 $line = $reader.ReadLine()
                 if ($null -eq $line) { break }
-                $m = $script:ReExportSaved.Match($line)
-                if (-not $m.Success) { continue }
-                $at = [datetime]::MinValue
-                if ([datetime]::TryParseExact($m.Groups['d'].Value, 'yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$at)) { return $at }
-                break
+                $head.Add($line)
             }
         }
         finally { $reader.Dispose() }
+        $export = ConvertFrom-KakaoExportText -Text ($head -join "`n")
+        if ($null -ne $export) { return $export.SavedAt }
     }
     catch { }
     return $null
 }
 
-# 가져온 파일(직접 저장)이 자동 저장본보다 나중에 저장된 것인가. 같거나 알 수 없으면 아니오(자동 저장본이 이긴다).
-# 자동 저장본에 저장 시각이 없으면 그 파일이 쓰인 시각과 견준다.
+# 가져온 파일(직접 저장)이 자동 저장본보다 나중에 저장된 것인가. 같거나 어느 한쪽 시각이라도 알 수 없으면 아니오(자동 저장본이 이긴다).
+# 파일이 쓰인 시각으로 짐작하지 않는다.
 function Test-ImportedIsNewer {
     param([AllowNull()]$ImportedAt, [string]$AutoPath)
     if ($null -eq $ImportedAt) { return $false }
     $autoAt = Get-KakaoExportSavedAt -Path $AutoPath
-    if ($null -eq $autoAt) { $autoAt = [System.IO.File]::GetLastWriteTime($AutoPath) }
+    if ($null -eq $autoAt) { return $false }
     return ([datetime]$ImportedAt -gt [datetime]$autoAt)
 }
 
