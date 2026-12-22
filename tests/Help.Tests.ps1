@@ -485,6 +485,15 @@ Describe 'Help: 화면 문구는 Messages 원문과 같다' {
         $menu -contains (Get-Msg -Key 'help.topic.noOptions') | Should Be $true
     }
 
+    It 'only the send topic page says that the one-matching-message note is not a confirmation' {
+        $note = Get-Msg -Key 'help.send.evidence'
+        $note | Should Match 'data\.unconfirmedEvidence'
+        @(Get-HelpTopicLines -Command (Find-KitHelpCommand -Name 'send')) -ccontains $note | Should Be $true
+        foreach ($c in @(Get-KitHelpTable | Where-Object { $_.Name -cne 'send' })) {
+            @(Get-HelpTopicLines -Command $c) -ccontains $note | Should Be $false
+        }
+    }
+
     It 'the help --json data is plain JSON data with the same texts as the screen, nested deeper than the default depth' {
         $data = Get-HelpJsonData
         $json = ConvertTo-Json -InputObject $data -Depth 10 -Compress

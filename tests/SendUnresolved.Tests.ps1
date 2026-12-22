@@ -791,3 +791,125 @@ Describe 'SendUnresolved: delivery probe compile failure' {
         }
     }
 }
+
+Describe 'SendUnresolved: 방을 다시 연 보내기의 참고 표시(확정 아님)' {
+    . ([scriptblock]::Create((@($sendAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -ceq 'New-RecycleFake' })[0].Extent.Text)))
+
+    # 가짜 내보내기 + 실제 비교 함수(Confirm-SentMessage). $After 는 "보낸 뒤 목록"의 새 끝부분 모양이다.
+    function New-SeenFake([string]$After, [bool]$Popup = $true) {
+        $f = New-RecycleFake -Popup $Popup
+        $f.Now = $uBase
+        $script:seenOld = [pscustomobject]@{ Timestamp = [datetime]'2026-11-13 08:00:00'; Sender = 'me'; Text = 'old' }
+        $script:seenAfter = $After
+        $f.Baseline = @($script:seenOld)
+        if ($After -ceq 'verifyThrows') { $f.Provider.VerifySent = { throw 'verify failed' }; return $f }
+        $f.Provider.VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline)
+            $script:seenText = $text; $script:seenAt = $sentAt
+            $exp = { param($r, $s)
+                $new = [pscustomobject]@{ Timestamp = $script:seenAt; Sender = 'me'; Text = $script:seenText }
+                $other = [pscustomobject]@{ Timestamp = $script:seenAt; Sender = 'me'; Text = 'different' }
+                switch -CaseSensitive ($script:seenAfter) {
+                    'one' { @($script:seenOld, $new) }
+                    'zero' { @($script:seenOld) }
+                    'other' { @($script:seenOld, $other) }
+                    'two' { @($script:seenOld, $new, $new) }
+                    'oneAndOther' { @($script:seenOld, $new, $other) }
+                    'empty' { }
+                    'readFails' { throw 'export failed' }
+                } }
+            Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $true -Export $exp -Baseline $baseline
+        }
+        return $f
+    }
+    function Set-SeenRoom { Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @((New-URoom '테스트방')) }) }
+    $note = '방에 같은 새 글 1건이 보임, 확정은 아님'
+
+    It '--json: exactly one matching new message adds one fixed field and the sentence; status, code, exit, retry and the unresolved mark stay as before' {
+        Use-TempHome {
+            Set-SeenRoom
+            $file = New-UBodyFile
+            $f = New-SeenFake 'one'
+            $r = Invoke-UJson @('--room', '테스트방', '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+            $f.R.Opens | Should Be 2
+            $r.Exit | Should Be 2
+            (@($r.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status,unconfirmedEvidence'
+            ($r.Json.data.status + ' ' + $r.Json.data.unconfirmedEvidence) | Should BeExactly 'unknown oneMatchingNewMessage'
+            ($r.Json.ok.ToString() + ' ' + $r.Json.code + ' ' + $r.Json.data.stage + ' ' + $r.Json.retry + ' ' + $r.Json.retryable + ' ' + $r.Json.needsHuman) | Should BeExactly 'False send.unknownResult attempt never False human'
+            $r.Json.error.StartsWith((Get-Msg -Key 'send.unknownReopened'), [System.StringComparison]::Ordinal) | Should Be $true
+            $r.Json.error.Contains($note) | Should Be $true
+            $r.Json.error.Contains('성공으로 처리하지 말고') | Should Be $true
+            $r.Out | Should Not Match ('테스트방|' + $UText)
+            (Get-ULog) | Should Not Match ('테스트방|' + $UText)
+            @(Get-URoomMarks '테스트방').Count | Should Be 1
+            # 같은 방의 다음 AI 보내기는 그대로 막힌다.
+            $r2 = Invoke-UJson @('--room', '테스트방', '--file', $file, '--attempt-id', 'u-2', '--yes') (New-UFake 91).Provider
+            $r2.Json.code | Should BeExactly 'send.unresolvedAttempt'
+            (@($r2.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
+            $r2.Out | Should Not Match 'unconfirmedEvidence'
+        }
+    }
+
+    It 'screen: exactly one matching new message prints the sentence after the usual unknown guidance, exit 2' {
+        Use-TempHome {
+            Set-SeenRoom
+            $file = New-UBodyFile
+            $f = New-SeenFake 'one'
+            $r = Invoke-UScreen @('--room', '테스트방', '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Text.Contains((Get-Msg -Key 'send.unknownReopened')) | Should Be $true
+            $r.Text.Contains($note) | Should Be $true
+            ($r.Text.IndexOf($note) -gt $r.Text.IndexOf((Get-Msg -Key 'send.unknownReopened'))) | Should Be $true
+            $r.Text | Should Not Match $UText
+            @(Get-URoomMarks '테스트방').Count | Should Be 1
+        }
+    }
+
+    It 'nothing is added for zero, a different message, two, one plus another, an empty or failed read, or a failed comparison (--json and screen)' {
+        foreach ($case in 'zero', 'other', 'two', 'oneAndOther', 'empty', 'readFails', 'verifyThrows') {
+            foreach ($json in $true, $false) {
+                Use-TempHome {
+                    Set-SeenRoom
+                    $file = New-UBodyFile
+                    $f = New-SeenFake $case
+                    $argv = @('--room', '테스트방', '--file', $file, '--attempt-id', 'u-1', '--yes')
+                    if ($json) {
+                        $r = Invoke-UJson $argv $f.Provider
+                        (@($r.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
+                        $r.Json.error | Should BeExactly (Get-Msg -Key 'send.unknownReopened')
+                    }
+                    else {
+                        $r = Invoke-UScreen $argv $f.Provider
+                        $r.Text.Contains((Get-Msg -Key 'send.unknownReopened')) | Should Be $true
+                        $r.Text.Contains('1건') | Should Be $false
+                    }
+                    $f.R.Opens | Should Be 2
+                    $r.Exit | Should Be 2
+                }
+            }
+        }
+    }
+
+    It 'without a reopen one matching new message is confirmed as before (no field, no sentence); an interrupted paste after a reopen adds nothing' {
+        Use-TempHome {
+            Set-SeenRoom
+            function Test-KitStdoutDelivered { return $true }
+            $file = New-UBodyFile
+            $f = New-SeenFake 'one' $false
+            $r = Invoke-UJson @('--room', '테스트방', '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+            $f.R.Opens | Should Be 1
+            $r.Exit | Should Be 0
+            (@($r.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
+            $r.Out | Should Not Match '1건'
+        }
+        Use-TempHome {
+            Set-SeenRoom
+            $file = New-UBodyFile
+            $f = New-SeenFake 'one'
+            $f.PasteThrows = $true
+            $r = Invoke-UJson @('--room', '테스트방', '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+            $r.Exit | Should Be 2
+            (@($r.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
+            $r.Out | Should Not Match '1건'
+        }
+    }
+}

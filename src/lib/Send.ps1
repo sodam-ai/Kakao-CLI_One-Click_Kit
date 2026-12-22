@@ -964,6 +964,10 @@ function New-SendResult {
         if ($InputSeq -cmatch '^(empty|draft|unknown|timeout|stuck|-)/(empty|draft|unknown|timeout|stuck|-)$') { $detail += ' input=' + $InputSeq }
     }
     Write-KitLog -Level 'info' -Command 'send' -Room $Room -Result ('{0} id={1}{2}' -f $Status, $AttemptId, $detail)
+    # 방을 다시 연 보내기에서 비교가 진짜 참(reopenedUnverifiable: 보내기 전 목록에서 늘어난 글이 보낸 글과 같은 것 정확히 1개)일 때만 참고 값을 남긴다.
+    # 판정은 그대로 불명이다. 고정 낱말만 담는다(본문·방 이름 없음).
+    $evidence = $null
+    if ($Status -ceq 'unknown' -and $Reason -ceq 'reopenedUnverifiable') { $evidence = 'oneMatchingNewMessage' }
     # UnresolvedMark 는 확인됨 뒤 표시를 지우는 데만 쓰는 안쪽 값이다(화면·JSON·기록에 내지 않는다).
-    return [pscustomobject]@{ Status = $Status; Sent = $true; Reason = $Reason; AttemptId = $AttemptId; Room = $Room; Message = $message; UnresolvedMark = $Mark }
+    return [pscustomobject]@{ Status = $Status; Sent = $true; Reason = $Reason; AttemptId = $AttemptId; Room = $Room; Message = $message; UnconfirmedEvidence = $evidence; UnresolvedMark = $Mark }
 }
