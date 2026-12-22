@@ -11,6 +11,8 @@ These changes are not published yet. They have not been checked on the real Kaka
 - **Behaviour change:** without `--last`, `read` now shows only the newest 100 messages (also when only `--since` is given). When only part is shown, it tells you how many messages match; put that number in `--last N` to see them all.
 - `read` and `search` look only at the chat that was exported and kept last. With the result they now show the time it was saved, the number of messages in the kept copy, the number shown, and whether the result was cut.
 - A copy saved more than 24 hours ago gets a warning that it is old, and a copy with no save time gets a warning that this is unknown. The save time is read only from the file header and is never guessed.
+- When the save time is later than the current time of the PC, age is not judged and a warning says so. The time in the file has no time zone, so it is compared as local time of this PC.
+- The copy information that `search` reports carries no room names.
 - `--json` only gains new fields (`read`: `savedAt`, `storedCount`, `total`, `returnedCount`, `truncated`, `stale` / `search`: `savedAt`, `storedCount`, `returnedCount`, `stale`, `snapshots`). Existing fields and exit codes are unchanged.
 
 ## v1.10.29 (2026-12-21, pre-release published)

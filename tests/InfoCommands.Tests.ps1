@@ -228,6 +228,9 @@ Describe 'read: 보관된 내보내기에서 읽기 (카카오톡 조작 없음)
             $r = Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--human') -ForMenu }
             $r.Exit | Should Be 0
             $r.Out | Should Match ([regex]::Escape((Get-Msg -Key 'read.truncatedMenu' -FormatArgs @(100, 101))))
+            # 명령 창에서 < > 는 그대로 칠 수 없으므로 방 이름 자리는 큰따옴표 안에 두고 바꾸라고 알린다.
+            $r.Out | Should Match ([regex]::Escape('read "<방>" --human --last 101'))
+            $r.Out | Should Match '큰따옴표'
         }
     }
 
@@ -242,7 +245,77 @@ Describe 'read: 보관된 내보내기에서 읽기 (카카오톡 조작 없음)
                 ($read.Out -match $old) | Should Be $case[1]
                 $none = Run-Info { Invoke-SearchCommand -Argv @('없는낱말') -Now $now }
                 ($none.Out -match $old) | Should Be $case[1]
-                $none.Out | Should Match ([regex]::Escape('[테스트방] ' + (Get-Msg -Key 'snapshot.copy' -FormatArgs @('2026-10-27 04:10', 4))))
+                $none.Out | Should Match ([regex]::Escape((Get-Msg -Key 'snapshot.copy' -FormatArgs @('2026-10-27 04:10', 4))))
+                $none.Out | Should Not Match '테스트방'
+            }
+        }
+    }
+
+    It '저장 시각이 지금보다 뒤면 시각은 그대로 보이고 오래됨은 판정하지 않은 채 알린다' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            . (Join-Path $kitRoot 'src\kakao.ps1')   # --json 봉투를 쓰는 함수가 여기 있다
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Sample
+            $future = [regex]::Escape((Get-Msg -Key 'snapshot.savedFuture'))
+            $old = [regex]::Escape((Get-Msg -Key 'snapshot.stale' -FormatArgs @(24)))
+            # 저장 시각 04:10:00 과 같으면 미래가 아니고, 1초 앞의 시계로 보면 미래다.
+            $same = Run-Info { Invoke-ReadCommand -Argv @('테스트방') -Now ([datetime]'2026-10-27T04:10:00') }
+            ($same.Out -match $future) | Should Be $false
+            $now = [datetime]'2026-10-27T04:09:59'
+            foreach ($r in @((Run-Info { Invoke-ReadCommand -Argv @('테스트방') -Now $now }), (Run-Info { Invoke-SearchCommand -Argv @('없는낱말') -Now $now }))) {
+                $r.Exit | Should Be 0
+                $r.Out | Should Match '2026-10-27 04:10'
+                $r.Out | Should Match $future
+                $r.Out | Should Not Match $old
+                $r.Out | Should Not Match ([regex]::Escape((Get-Msg -Key 'snapshot.savedUnknown')))
+            }
+            foreach ($name in 'Invoke-ReadCommand', 'Invoke-SearchCommand') {
+                $word = if ($name -eq 'Invoke-ReadCommand') { '테스트방' } else { '정오' }
+                $old0 = [Console]::Out
+                $sw = New-Object System.IO.StringWriter
+                try {
+                    [Console]::SetOut($sw)
+                    [void](& $name -Argv @($word, '--human') -Now $now -Json)
+                }
+                finally { [Console]::SetOut($old0) }
+                $o = $sw.ToString() | ConvertFrom-Json
+                $o.data.savedAt | Should BeExactly '2026-10-27T04:10:00'
+                ($null -eq $o.data.stale) | Should Be $true
+                ($o.warnings -contains (Get-Msg -Key 'snapshot.savedFuture')) | Should Be $true
+                if ($name -eq 'Invoke-SearchCommand') { ($null -eq $o.data.snapshots[0].stale) | Should Be $true }
+            }
+        }
+    }
+
+    It '허용한 방 둘에 저장본이 있어도, 찾은 것이 없는 검색은 방 이름을 화면과 JSON 어디에도 내지 않는다' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            . (Join-Path $kitRoot 'src\kakao.ps1')
+            Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = @((New-InfoRoom '가짜방하나' $true), (New-InfoRoom '가짜방둘' $true)) })
+            foreach ($room in '가짜방하나', '가짜방둘') {
+                $dir = Get-ExportRoomDir -Room $room
+                [void][IO.Directory]::CreateDirectory($dir)
+                Copy-Item -LiteralPath $sample -Destination (Join-Path $dir 'latest.txt')
+            }
+            foreach ($argv in @(@('없는낱말'), @('없는낱말', '--human'))) {
+                $r = Run-Info { Invoke-SearchCommand -Argv $argv }
+                $r.Exit | Should Be 0
+                @([regex]::Matches($r.Out, [regex]::Escape('저장본 전체 4개'))).Count | Should Be 2
+                $r.Out | Should Not Match '가짜방'
+                $menu = Run-Info { Invoke-SearchCommand -Argv $argv -ForMenu }
+                $menu.Out | Should Not Match '가짜방'
+                $oldOut = [Console]::Out
+                $sw = New-Object System.IO.StringWriter
+                try {
+                    [Console]::SetOut($sw)
+                    [void](Invoke-SearchCommand -Argv $argv -Json)
+                }
+                finally { [Console]::SetOut($oldOut) }
+                $sw.ToString() | Should Not Match '가짜방'
+                $o = $sw.ToString() | ConvertFrom-Json
+                $o.data.snapshots.Count | Should Be 2
+                ($o.data.snapshots[0].PSObject.Properties.Name -join ',') | Should BeExactly 'savedAt,storedCount,stale'
             }
         }
     }
@@ -746,7 +819,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             Copy-Item -LiteralPath $sample -Destination (Join-Path $dir 'latest.txt')
             $o = Read-InfoJson 'search 정오 --json' 0 2
             $o.data.snapshots.Count | Should Be 1
-            $o.data.snapshots[0].room | Should Be '테스트방'
+            ($o.data.snapshots[0].PSObject.Properties.Name -join ',') | Should BeExactly 'savedAt,storedCount,stale'
             $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
             ($o.data.messages -is [array]) | Should Be $true
             $o.data.messages.Count | Should Be 1

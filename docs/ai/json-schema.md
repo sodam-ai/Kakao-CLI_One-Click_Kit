@@ -111,7 +111,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 `kakao read <방> --json` (`kakao read --room <방> --json` 도 같습니다. 둘 다 주면 거절합니다)
 
-읽는 것은 **마지막으로 내보내 저장한 대화**이며 지금의 카카오톡 화면이 아닙니다. `--last` 를 주지 않으면 **새 메시지부터 100개**까지만 담습니다. 전부 보려면 `--last` 에 `total` 값을 주세요.
+읽는 것은 **마지막으로 내보내 저장한 대화**이며 지금의 카카오톡 화면이 아닙니다. `--last` 를 주지 않으면 **새 메시지부터 100개**까지만 담습니다. 전부 보려면 `--last` 에 `total` 값을 주세요. 저장본의 저장 시각에는 시간대가 없어 **이 PC 의 현지 시각**으로 비교합니다.
 
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `total` | number | 조건(`--since`)에 맞는 수. 개수 제한 전 |
 | `returnedCount` | number | `messages` 에 담은 수 |
 | `truncated` | boolean | 개수 제한 때문에 일부만 담았으면 true |
-| `stale` | boolean / null | 저장한 지 24시간이 넘었으면 true(`warnings` 에도 알림). `savedAt` 이 null 이면 null |
+| `stale` | boolean / null | 저장한 지 24시간이 넘었으면 true(`warnings` 에도 알림). `savedAt` 이 null 이거나 지금보다 뒤면 판정할 수 없어 null(`warnings` 에 알림) |
 
 ```json
 {"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글"}],"savedAt":"2026-01-02T10:00:00","storedCount":1,"total":1,"returnedCount":1,"truncated":false,"stale":false}
@@ -146,15 +146,14 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `savedAt` | string / null | 찾아본 저장본 가운데 가장 오래된 저장 시각. 하나라도 모르거나 찾아본 저장본이 없으면 null |
 | `storedCount` | number | 찾아본 저장본의 메시지 전체 수 |
 | `returnedCount` | number | `messages` 에 담은 수 |
-| `stale` | boolean / null | 하나라도 저장한 지 24시간이 넘었으면 true. 그렇지 않고 모르는 저장 시각이 있거나 저장본이 없으면 null |
-| `snapshots` | array | 찾아본 저장본(찾은 것이 없어도 담음) |
-| `snapshots[].room` | string | 방 이름 |
+| `stale` | boolean / null | 하나라도 저장한 지 24시간이 넘었으면 true. 그렇지 않고 판정할 수 없는 저장본(저장 시각을 모르거나 지금보다 뒤)이 있거나 저장본이 없으면 null |
+| `snapshots` | array | 찾아본 저장본(찾은 것이 없어도 담음). 방 이름은 담지 않음 |
 | `snapshots[].savedAt` | string / null | 그 저장본의 저장 시각. 모르면 null |
 | `snapshots[].storedCount` | number | 그 저장본의 메시지 수 |
-| `snapshots[].stale` | boolean / null | 24시간이 넘었으면 true. 저장 시각을 모르면 null |
+| `snapshots[].stale` | boolean / null | 24시간이 넘었으면 true. 저장 시각을 모르거나 지금보다 뒤면 null |
 
 ```json
-{"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글","room":"예시방"}],"total":1,"truncated":false,"savedAt":"2026-01-02T10:00:00","storedCount":1,"returnedCount":1,"stale":false,"snapshots":[{"room":"예시방","savedAt":"2026-01-02T10:00:00","storedCount":1,"stale":false}]}
+{"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글","room":"예시방"}],"total":1,"truncated":false,"savedAt":"2026-01-02T10:00:00","storedCount":1,"returnedCount":1,"stale":false,"snapshots":[{"savedAt":"2026-01-02T10:00:00","storedCount":1,"stale":false}]}
 ```
 
 ### help

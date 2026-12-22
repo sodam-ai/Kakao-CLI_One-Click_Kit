@@ -297,7 +297,7 @@ Describe 'Export: 저장본 정보' {
             $list = New-Object 'System.Collections.Generic.List[object]'
             @(Search-KakaoExports -Keyword '없는낱말' -Snapshots $list).Count | Should Be 0
             $list.Count | Should Be 1
-            $list[0].Room | Should Be '테스트방'
+            ($list[0].PSObject.Properties.Name -join ',') | Should BeExactly 'SavedAt,StoredCount'
             $list[0].StoredCount | Should Be 4
         }
     }

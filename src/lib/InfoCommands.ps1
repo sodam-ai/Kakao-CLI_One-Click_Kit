@@ -108,10 +108,17 @@ function Invoke-InfoGuarded {
     }
 }
 
-# 저장한 지 기준 시간이 넘었는지. 저장 시각을 모르면 $null(추측하지 않는다).
+# 저장 시각이 지금보다 뒤면 지난 시간을 잴 수 없다(PC 시계가 바뀌었거나 파일 값이 어긋남).
+# 파일의 시각에는 시간대가 없어 이 PC 의 현지 시각으로 비교한다.
+function Test-SnapshotFuture {
+    param([AllowNull()]$SavedAt, [datetime]$Now)
+    return ($null -ne $SavedAt -and [datetime]$SavedAt -gt $Now)
+}
+
+# 저장한 지 기준 시간이 넘었는지. 저장 시각을 모르거나 지금보다 뒤면 $null(추측하지 않는다).
 function Test-SnapshotStale {
     param([AllowNull()]$SavedAt, [datetime]$Now)
-    if ($null -eq $SavedAt) { return $null }
+    if ($null -eq $SavedAt -or (Test-SnapshotFuture -SavedAt $SavedAt -Now $Now)) { return $null }
     return ($Now - [datetime]$SavedAt).TotalHours -gt $script:SnapshotStaleHours
 }
 
@@ -127,11 +134,12 @@ function Format-SavedAtText {
     return ([datetime]$SavedAt).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# 오래된 저장본과 저장 시각을 모르는 저장본을 경고로 남긴다. -Stale 은 저장본마다의 Test-SnapshotStale 값이다.
+# 오래됐거나, 저장 시각을 모르거나, 시각이 지금보다 뒤인 저장본을 경고로 남긴다. -SavedAt 은 저장본마다의 저장 시각이다.
 function Add-SnapshotWarnings {
-    param([object[]]$Stale)
-    if (@($Stale | Where-Object { $_ -eq $true }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.stale' -FormatArgs @($script:SnapshotStaleHours)) -Key 'snapshot.stale') }
-    if (@($Stale | Where-Object { $null -eq $_ }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.savedUnknown') -Key 'snapshot.savedUnknown') }
+    param([object[]]$SavedAt, [datetime]$Now)
+    if (@($SavedAt | Where-Object { (Test-SnapshotStale -SavedAt $_ -Now $Now) -eq $true }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.stale' -FormatArgs @($script:SnapshotStaleHours)) -Key 'snapshot.stale') }
+    if (@($SavedAt | Where-Object { $null -eq $_ }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.savedUnknown') -Key 'snapshot.savedUnknown') }
+    if (@($SavedAt | Where-Object { Test-SnapshotFuture -SavedAt $_ -Now $Now }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.savedFuture') -Key 'snapshot.savedFuture') }
 }
 
 function Get-MessageJsonData {
@@ -328,7 +336,7 @@ function Invoke-ReadCommand {
                 if ($ForMenu) { [void](Add-KitWarning -Warning (Get-Msg -Key 'read.truncatedMenu' -FormatArgs $counts) -Key 'read.truncatedMenu') }
                 else { [void](Add-KitWarning -Warning (Get-Msg -Key 'read.truncated' -FormatArgs $counts) -Key 'read.truncated') }
             }
-            Add-SnapshotWarnings -Stale @($stale)
+            Add-SnapshotWarnings -SavedAt @($snapshot.SavedAt) -Now $Now
             if ($Json) {
                 return [ordered]@{
                     messages = @($data.messages); savedAt = (Format-SavedAtJson $snapshot.SavedAt); storedCount = [int]$snapshot.StoredCount
@@ -361,13 +369,14 @@ function Invoke-SearchCommand {
                 $found = @(Select-NewestMessages -Messages $found -Count $s.Limit)
                 [void](Add-KitWarning -Warning (Get-Msg -Key 'search.truncated' -FormatArgs @($found.Count, $total, $script:SearchLimitMax)) -Key 'search.truncated')
             }
-            # 여러 저장본을 합친 값: 저장 시각은 가장 오래된 것(하나라도 모르면 모름), 오래됨은 하나라도 오래되면 참.
+            # 여러 저장본을 합친 값: 저장 시각은 가장 오래된 것(하나라도 모르면 모름), 오래됨은 하나라도 오래되면 참이고
+            # 그렇지 않은데 판정할 수 없는 저장본이 있으면 모름. 저장본 정보에는 방 이름을 담지 않는다(찾은 것이 없는 방이 드러난다).
             $copies = @(foreach ($c in $snapshots) {
-                [pscustomobject]@{ Room = $c.Room; SavedAt = $c.SavedAt; StoredCount = $c.StoredCount; Stale = (Test-SnapshotStale -SavedAt $c.SavedAt -Now $Now) }
+                [pscustomobject]@{ SavedAt = $c.SavedAt; StoredCount = $c.StoredCount; Stale = (Test-SnapshotStale -SavedAt $c.SavedAt -Now $Now) }
             })
             $stales = @(foreach ($c in $copies) { $c.Stale })
             if ($Json) { $data = Get-MessageJsonData -Messages $found -Command 'search' }
-            Add-SnapshotWarnings -Stale $stales
+            Add-SnapshotWarnings -SavedAt @(foreach ($c in $copies) { $c.SavedAt }) -Now $Now
             $storedCount = 0
             foreach ($c in $copies) { $storedCount += $c.StoredCount }
             if ($Json) {
@@ -376,9 +385,9 @@ function Invoke-SearchCommand {
                 if ($copies.Count -gt 0 -and -not $unknown) { $oldest = @($copies | Sort-Object -Property SavedAt)[0].SavedAt }
                 $stale = $null
                 if ($stales -contains $true) { $stale = $true }
-                elseif ($copies.Count -gt 0 -and -not $unknown) { $stale = $false }
+                elseif ($copies.Count -gt 0 -and -not ($stales -contains $null)) { $stale = $false }
                 $items = @(foreach ($c in $copies) {
-                    [ordered]@{ room = ConvertTo-SafeDisplay $c.Room; savedAt = (Format-SavedAtJson $c.SavedAt); storedCount = [int]$c.StoredCount; stale = $c.Stale }
+                    [ordered]@{ savedAt = (Format-SavedAtJson $c.SavedAt); storedCount = [int]$c.StoredCount; stale = $c.Stale }
                 })
                 return [ordered]@{
                     messages = @($data.messages); total = [int]$total; truncated = [bool]$truncated
@@ -388,11 +397,7 @@ function Invoke-SearchCommand {
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             $cut = if ($truncated) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
-            foreach ($c in $copies) {
-                $line = Get-Msg -Key 'snapshot.copy' -FormatArgs @((Format-SavedAtText $c.SavedAt), $c.StoredCount)
-                if ($ForMenu) { Write-Host $line }
-                else { Write-Host ('[' + (ConvertTo-SafeDisplay $c.Room) + '] ' + $line) }
-            }
+            foreach ($c in $copies) { Write-Host (Get-Msg -Key 'snapshot.copy' -FormatArgs @((Format-SavedAtText $c.SavedAt), $c.StoredCount)) }
             Write-Host (Get-Msg -Key 'snapshot.searchSummary' -FormatArgs @($storedCount, $total, $found.Count, $cut))
             foreach ($f in $found) {
                 if ($ForMenu) { Write-Host (Format-MessageLine $f) }
