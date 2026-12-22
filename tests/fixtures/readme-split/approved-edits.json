@@ -1613,7 +1613,7 @@
         "| `--since 7d`, `--last N` | `read` | ✅ | 최근 7일, 최근 N개처럼 읽을 범위를 정합니다. `h` 는 시간입니다. |"
       ],
       "add": [
-        "| `--since 7d`, `--last N` | `read` | ✅ | 최근 7일, 최근 N개처럼 읽을 범위를 정합니다. `h` 는 시간입니다. `--last` 를 주지 않으면 새 메시지부터 100개입니다. |"
+        "| `--since 7d`, `--last N` | `read` | ✅ | 7일 전부터(시각이 지금보다 뒤인 글도 포함), 최근 N개처럼 읽을 범위를 정합니다. `h` 는 시간입니다. `--last` 를 주지 않으면 새 메시지부터 100개입니다. |"
       ]
     },
     {
@@ -1901,7 +1901,7 @@
         "- `kakao search` 는 새 메시지부터 기본 20개까지만 보여 줍니다(AI 가 한 번에 읽는 글이 너무 많아지지 않게). `--limit N` 은 1 이상 100 이하의 정수이고, 그 밖의 값은 `검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.` 로 멈춥니다(종료 코드 1). 더 찾은 것이 있으면 \"새 메시지부터 N개만 보여 줍니다(찾은 것 전체 M개). 더 보려면 --limit 을 늘리세요(최대 100).\" 라는 안내를 함께 보여 줍니다."
       ],
       "add": [
-        "- `kakao search` 는 새 메시지부터 기본 20개까지만 보여 줍니다(AI 가 한 번에 읽는 글이 너무 많아지지 않게). `--limit N` 은 1 이상 100 이하의 정수이고, 그 밖의 값은 `검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.` 로 멈춥니다(종료 코드 1). 더 찾은 것이 있으면 \"새 메시지부터 N개만 보여 줍니다(찾은 것 전체 M개). 더 보려면 --limit 을 늘리세요(최대 100).\" 라는 안내를 함께 보여 줍니다. 보낸 사람이나 기간으로 좁혀 찾을 수 있습니다. `--sender <이름>` 은 보낸 사람 이름에 그 글자가 들어간 메시지만(대소문자 구분 없음), `--since 7d|12h` 는 지금부터 그 기간 안의 메시지만 찾습니다(숫자 1~9999, 시각을 모르는 메시지는 뺍니다). 낱말은 꼭 함께 적어야 합니다. `--sender` 값이 비었거나 200자를 넘으면 사용법 오류입니다(종료 코드 1). 조건을 먼저 건 뒤에 `--limit` 을 적용하며, `찾음` 개수는 조건에 맞는 수입니다. 읽기 권한 확인은 그대로이고 가져온 저장본에도 적용합니다. 예: `kakao search 회의 --sender 민수 --since 7d` (지어낸 예)."
+        "- `kakao search` 는 새 메시지부터 기본 20개까지만 보여 줍니다(AI 가 한 번에 읽는 글이 너무 많아지지 않게). `--limit N` 은 1 이상 100 이하의 정수이고, 그 밖의 값은 `검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.` 로 멈춥니다(종료 코드 1). 더 찾은 것이 있으면 \"새 메시지부터 N개만 보여 줍니다(찾은 것 전체 M개). 더 보려면 --limit 을 늘리세요(최대 100).\" 라는 안내를 함께 보여 줍니다. 보낸 사람이나 기간으로 좁혀 찾을 수 있습니다. `--sender <이름>` 은 보낸 사람 이름에 그 글자가 들어간 메시지만(대소문자 구분 없음), `--since 7d|12h` 는 지금에서 그 기간만큼 거슬러 올라간 때부터의 메시지를 찾습니다(시각이 지금보다 뒤인 글도 포함, 숫자 1~9999, 시각을 모르는 메시지는 뺍니다). 낱말은 꼭 함께 적어야 합니다. `--sender` 값이 비었거나 200자를 넘으면 사용법 오류입니다(종료 코드 1). 조건을 먼저 건 뒤에 `--limit` 을 적용하며, `찾음` 개수는 조건에 맞는 수입니다. 읽기 권한 확인은 그대로이고 가져온 저장본에도 적용합니다. 예: `kakao search 회의 --sender 민수 --since 7d` (지어낸 예)."
       ]
     },
     {
@@ -1926,7 +1926,7 @@
       "add": [
         "  --room <방>        이 방에서만 찾습니다. 빼면 허용된 모든 방에서 찾습니다.",
         "  --sender <이름>     보낸 사람 이름에 이 글자가 들어간 메시지만 찾습니다(대소문자 구분 없음). 낱말은 함께 적어야 합니다.",
-        "  --since <7d|12h>  지금부터 이 기간 안의 메시지만 찾습니다. 7d(7일), 12h(12시간) 꼴로 read 와 같습니다. 시각을 모르는 메시지는 뺍니다.",
+        "  --since <7d|12h>  지금에서 이 기간만큼 거슬러 올라간 때부터의 메시지를 찾습니다(시각이 지금보다 뒤인 것도 포함). 7d(7일), 12h(12시간) 꼴로 read 와 같습니다. 시각을 모르는 메시지는 뺍니다.",
         "  --limit <N>       검색 결과를 새 메시지부터 N 개까지 냅니다(기본 20, 1 이상 100 이하).",
         "  --human           사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.",
         "  --json            결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식)."
@@ -2053,6 +2053,16 @@
         "| 글자 읽기(OCR) | 화면에 보이는 그림 속 글자를 컴퓨터가 읽어 글자로 바꾸는 기능입니다. 이 키트는 예전에 방 열기에서 검색 결과를 확인하는 데 썼고, 지금은 쓰지 않습니다(부품만 남아 있습니다). |"
       ],
       "add": []
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 545,
+      "remove": [
+        "  --since <7d|12h>  이 기간 안의 대화만 읽습니다. 7d(7일), 12h(12시간) 꼴입니다."
+      ],
+      "add": [
+        "  --since <7d|12h>  지금에서 이 기간만큼 거슬러 올라간 때부터의 대화만 읽습니다(시각이 지금보다 뒤인 것도 포함). 7d(7일), 12h(12시간) 꼴입니다."
+      ]
     }
   ],
   "en": [
@@ -3658,7 +3668,7 @@
         "| `--since 7d`, `--last N` | `read` | ✅ | Sets the range to read, such as the last 7 days or the last N messages. `h` means hours. |"
       ],
       "add": [
-        "| `--since 7d`, `--last N` | `read` | ✅ | Sets the range to read, such as the last 7 days or the last N messages. `h` means hours. Without `--last`, the newest 100 messages are shown. |"
+        "| `--since 7d`, `--last N` | `read` | ✅ | Sets the range to read, such as from 7 days ago onwards (messages dated later than now are included) or the last N messages. `h` means hours. Without `--last`, the newest 100 messages are shown. |"
       ]
     },
     {
@@ -3946,7 +3956,7 @@
         "- `kakao search` shows only the newest 20 matches by default (so an AI does not read too much at once). `--limit N` is a whole number from 1 to 100; any other value stops with `검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.` (exit code 1). When more were found it also shows the note \"새 메시지부터 N개만 보여 줍니다(찾은 것 전체 M개). 더 보려면 --limit 을 늘리세요(최대 100).\" (only the newest N of M are shown)."
       ],
       "add": [
-        "- `kakao search` shows only the newest 20 matches by default (so an AI does not read too much at once). `--limit N` is a whole number from 1 to 100; any other value stops with `검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.` (exit code 1). When more were found it also shows the note \"새 메시지부터 N개만 보여 줍니다(찾은 것 전체 M개). 더 보려면 --limit 을 늘리세요(최대 100).\" (only the newest N of M are shown). You can narrow a search by sender or by period. `--sender <name>` keeps only messages whose sender name contains that text (upper and lower case are the same), and `--since 7d|12h` keeps only messages from that period counted back from now (number 1 to 9999; messages with an unknown time are left out). A search word is still required. An empty `--sender` value or one over 200 characters is a usage error (exit code 1). The conditions are applied first and `--limit` after them, and the found count is the number that match. The read permission check is unchanged and imported copies are covered too. Example: `kakao search 회의 --sender 민수 --since 7d` (a made-up example)."
+        "- `kakao search` shows only the newest 20 matches by default (so an AI does not read too much at once). `--limit N` is a whole number from 1 to 100; any other value stops with `검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.` (exit code 1). When more were found it also shows the note \"새 메시지부터 N개만 보여 줍니다(찾은 것 전체 M개). 더 보려면 --limit 을 늘리세요(최대 100).\" (only the newest N of M are shown). You can narrow a search by sender or by period. `--sender <name>` keeps only messages whose sender name contains that text (upper and lower case are the same), and `--since 7d|12h` keeps messages dated from that long before now onwards (messages dated later than now are included too; number 1 to 9999; messages with an unknown time are left out). A search word is still required. An empty `--sender` value or one over 200 characters is a usage error (exit code 1). The conditions are applied first and `--limit` after them, and the found count is the number that match. The read permission check is unchanged and imported copies are covered too. Example: `kakao search 회의 --sender 민수 --since 7d` (a made-up example)."
       ]
     },
     {
@@ -3971,7 +3981,7 @@
       "add": [
         "  --room <방>        이 방에서만 찾습니다. 빼면 허용된 모든 방에서 찾습니다.",
         "  --sender <이름>     보낸 사람 이름에 이 글자가 들어간 메시지만 찾습니다(대소문자 구분 없음). 낱말은 함께 적어야 합니다.",
-        "  --since <7d|12h>  지금부터 이 기간 안의 메시지만 찾습니다. 7d(7일), 12h(12시간) 꼴로 read 와 같습니다. 시각을 모르는 메시지는 뺍니다.",
+        "  --since <7d|12h>  지금에서 이 기간만큼 거슬러 올라간 때부터의 메시지를 찾습니다(시각이 지금보다 뒤인 것도 포함). 7d(7일), 12h(12시간) 꼴로 read 와 같습니다. 시각을 모르는 메시지는 뺍니다.",
         "  --limit <N>       검색 결과를 새 메시지부터 N 개까지 냅니다(기본 20, 1 이상 100 이하).",
         "  --human           사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.",
         "  --json            결과를 한 줄 JSON 으로 냅니다(AI 가 읽기 좋은 형식)."
@@ -4098,6 +4108,16 @@
         "| Text reading (OCR) | A feature that lets the computer read the text in a picture shown on the screen and turn it into text. This kit used it to check the search result when opening a room, and no longer does (only the part remains). |"
       ],
       "add": []
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 545,
+      "remove": [
+        "  --since <7d|12h>  이 기간 안의 대화만 읽습니다. 7d(7일), 12h(12시간) 꼴입니다."
+      ],
+      "add": [
+        "  --since <7d|12h>  지금에서 이 기간만큼 거슬러 올라간 때부터의 대화만 읽습니다(시각이 지금보다 뒤인 것도 포함). 7d(7일), 12h(12시간) 꼴입니다."
+      ]
     }
   ]
 }
