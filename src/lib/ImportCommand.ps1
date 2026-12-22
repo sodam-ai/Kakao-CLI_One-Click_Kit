@@ -140,14 +140,13 @@ function Get-ImportBytesId {
 }
 
 # 지금 보관 중인 imported.txt 의 내용 식별값(없으면 빈 글). 메모리에 올리지 않고 흘려 읽어 계산한다.
-# 상한을 넘는 파일은 내용을 읽지 않고 크기·수정 시각으로만 구별한다. 읽지 못하면 보관 실패로 멈춘다.
+# 상한을 넘거나 읽지 못하면 'unknown': 저장 시각을 비교할 수 없으므로 덮지 않는다.
 function Get-ImportedFileId {
     param([string]$Path)
     $ErrorActionPreference = 'Stop'
     if (-not [System.IO.File]::Exists($Path)) { return '' }
     try {
-        $info = New-Object System.IO.FileInfo($Path)
-        if ($info.Length -gt $script:ImportMaxBytes) { return ('large:{0}:{1}' -f $info.Length, $info.LastWriteTimeUtc.Ticks) }
+        if ((New-Object System.IO.FileInfo($Path)).Length -gt $script:ImportMaxBytes) { return 'unknown' }
         $sha = [System.Security.Cryptography.SHA256]::Create()
         try {
             $stream = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
@@ -156,7 +155,7 @@ function Get-ImportedFileId {
         }
         finally { $sha.Dispose() }
     }
-    catch { Stop-Import -Reason 'import.storeFailed' }
+    catch { return 'unknown' }
 }
 
 # 사람에게 보일 기존 파일의 상태: 식별값과 요약을 같은 바이트에서 만든다(상한 안에서만 읽고, 바이트는 들고 있지 않는다).
@@ -166,7 +165,7 @@ function Get-ImportedState {
     $id = Get-ImportedFileId -Path $Path
     if (-not $id.StartsWith('sha256:')) { return @{ Id = $id; Summary = $null } }
     try { $bytes = Read-ImportBytes -Path $Path }
-    catch { Stop-Import -Reason 'import.storeFailed' }
+    catch { return @{ Id = 'unknown'; Summary = $null } }
     return @{ Id = (Get-ImportBytesId -Bytes $bytes); Summary = (Get-ImportedSummary -Bytes $bytes) }
 }
 
@@ -191,12 +190,13 @@ function Get-ImportedSummary {
     return @{ SavedAt = $export.SavedAt; Count = $count }
 }
 
-# 같은 바이트를 임시 파일(호출마다 새 이름)에 쓴 뒤 한 번에 imported.txt 자리에 넣는다.
+# 같은 바이트를 방 폴더의 임시 파일(호출마다 새 이름)에 쓴 뒤 한 번에 imported.txt 자리에 넣는다.
 # 지우기 기록(manifest)에 적힌 것을 확인하기 전에는 대화를 쓰지 않는다(기록에 없는 대화 사본이 남지 않게).
-# 임시 파일은 키트 전용 verify 폴더에 내보내기 임시 파일과 같은 이름 모양으로 만든다: 쓰는 도중에 강제 종료돼도
-# 다음 export·import 가 지우고 uninstall 목록에도 잡힌다. 방 폴더에서는 아무것도 지우지 않는다.
+# 지우는 것은 이번 호출이 만든 임시 파일 하나뿐이다. 이름이 닮은 다른 파일은 누구 것인지 알 수 없어 건드리지 않는다.
+# 쓰는 도중에 강제 종료되면 임시 파일이 남고, uninstall 도 지우지 않는다.
 function New-ImportTempPath {
-    return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify', 'v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')
+    param([string]$Dir)
+    return [System.IO.Path]::Combine($Dir, 'imported.txt.' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.tmp')
 }
 
 # -ExpectedId 는 사람이 확인할 때 본 imported.txt 의 식별값이다. 잠금 안에서 다르면 아무것도 쓰지 않고 $false.
@@ -209,19 +209,16 @@ function Save-ImportedExport {
         try {
             $paths = Get-KitPaths
             $target = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($Dir, 'imported.txt'))
-            $tmp = [System.IO.Path]::GetFullPath((New-ImportTempPath))
+            $tmp = [System.IO.Path]::GetFullPath((New-ImportTempPath -Dir $Dir))
             # 폴더를 만들기 전에 링크를 먼저 본다(링크 너머에 폴더가 생기지 않게). 만든 뒤에 한 번 더 본다.
             if (-not (Test-KitNoLinkOnPath -FullPath $target) -or -not (Test-KitNoLinkOnPath -FullPath $tmp)) { throw 'link' }
             if ((Get-ImportedFileId -Path $target) -cne $ExpectedId) { return $false }
             $newDataDir = -not (Test-Path -LiteralPath $paths.DataDir)
             [void][System.IO.Directory]::CreateDirectory($Dir)
-            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($tmp))
             if (-not (Test-KitNoLinkOnPath -FullPath $target) -or -not (Test-KitNoLinkOnPath -FullPath $tmp)) { throw 'link' }
-            foreach ($item in ('export:' + $Dir.Substring($Dir.Length - 12)), 'verify') {
-                Add-KitManifestItem -Item $item -CreatedDataDir $newDataDir
-                if ((Read-KitManifest -Path $paths.ManifestFile).Items -cnotcontains $item) { throw 'manifest' }
-            }
-            Remove-LeftoverExportTemps
+            $item = 'export:' + $Dir.Substring($Dir.Length - 12)
+            Add-KitManifestItem -Item $item -CreatedDataDir $newDataDir
+            if ((Read-KitManifest -Path $paths.ManifestFile).Items -cnotcontains $item) { throw 'manifest' }
             $created = $false
             try {
                 $out = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
@@ -252,20 +249,18 @@ function Write-ImportSummary {
     Write-Host (Get-Msg -Key 'import.summary.file' -FormatArgs @((Format-SavedAtText $Export.SavedAt), $messages.Count, $range[0], $range[1]))
     if ($Current.Id) {
         $old = $Current.Summary
-        if ($null -eq $old) { Write-Host (Get-Msg -Key 'import.summary.replaceUnknown') }
-        else {
-            Write-Host (Get-Msg -Key 'import.summary.replace' -FormatArgs @((Format-SavedAtText $old.SavedAt), $old.Count))
-            if ($null -ne $old.SavedAt -and $Export.SavedAt -lt $old.SavedAt) { Write-Host (Get-Msg -Key 'import.summary.older') }
-        }
+        Write-Host (Get-Msg -Key 'import.summary.replace' -FormatArgs @((Format-SavedAtText $old.SavedAt), $old.Count))
     }
     $auto = [System.IO.Path]::Combine($Dir, 'latest.txt')
-    $useImported = $true
+    $use = 'import.summary.useImported'
     if ([System.IO.File]::Exists($auto)) {
-        Write-Host (Get-Msg -Key 'import.summary.auto' -FormatArgs @(Format-SavedAtText (Get-KakaoExportSavedAt -Path $auto)))
-        $useImported = Test-ImportedIsNewer -ImportedAt $Export.SavedAt -AutoPath $auto
+        $autoAt = Get-KakaoExportSavedAt -Path $auto
+        Write-Host (Get-Msg -Key 'import.summary.auto' -FormatArgs @(Format-SavedAtText $autoAt))
+        if (-not (Test-ImportedIsNewer -ImportedAt $Export.SavedAt -AutoPath $auto)) {
+            $use = if ($null -eq $autoAt) { 'import.summary.useAutoUnknown' } else { 'import.summary.useAuto' }
+        }
     }
-    if ($useImported) { Write-Host (Get-Msg -Key 'import.summary.useImported') }
-    else { Write-Host (Get-Msg -Key 'import.summary.useAuto') }
+    Write-Host (Get-Msg -Key $use)
     if (Test-RoomAllowed -Name $Room -Action 'read' -Caller 'ai') { Write-Host (Get-Msg -Key 'import.summary.aiOn') }
     else { Write-Host (Get-Msg -Key 'import.summary.aiOff') }
     Write-Host (Get-Msg -Key 'import.summary.check')
@@ -300,6 +295,12 @@ function Invoke-ImportCommand {
             if ($current.Id -ceq $newId) {
                 Write-Host (Get-Msg -Key 'import.same')
                 return 0
+            }
+            # 기존 파일은 저장 시각을 비교할 수 있고, 새 파일이 그보다 먼저 저장한 것이 아닐 때만 바꾼다.
+            if ($current.Id) {
+                $oldAt = if ($null -ne $current.Summary) { $current.Summary.SavedAt } else { $null }
+                if ($null -eq $oldAt) { Stop-Import -Reason 'import.existingUnknown' }
+                if ($export.SavedAt -lt $oldAt) { Stop-Import -Reason 'import.olderRefused' -FormatArgs @((Format-SavedAtText $oldAt), (Format-SavedAtText $export.SavedAt)) }
             }
 
             Write-ImportSummary -Room $o.Room -Export $export -Dir $dir -Current $current

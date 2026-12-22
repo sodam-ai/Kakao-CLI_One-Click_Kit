@@ -91,6 +91,8 @@ $script:KitErrorRows = @(
     'import.empty|import.empty|3|never|-|kakao help import'
     'import.roomMismatch|import.roomMismatch|3|never|-|kakao rooms list'
     'import.futureDate|import.futureDate|3|never|-|kakao help import'
+    'import.existingUnknown|import.existingUnknown|3|never|-|kakao home check'
+    'import.olderRefused|import.olderRefused|3|never|-|kakao help import'
     'import.storeFailed|import.storeFailed|3|never|-|kakao status'
     'parse.fileNotFound|parse.fileNotFound|3|never|-|kakao help export'
     'parse.notExport|parse.notExport|3|never|-|kakao help export'
