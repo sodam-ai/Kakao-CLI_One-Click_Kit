@@ -14,22 +14,78 @@ function Assert-FakeKeyGone([string]$Tag) {
     }
 }
 
+# 시험이 만든 것만 지운다: 만든 순간에 정확한 전체 경로를 $Made 에 적고, 정리는 그 기록의 역순으로만 한다.
+# 폴더는 새로 만드는 데 성공한 것만 적는다(GUID 이름을 쓰고, 이미 있으면 New-Item 이 실패한다).
+function New-FakeFolder($Made, [string]$Path) {
+    [void](New-Item -ItemType Directory -Path $Path -ErrorAction Stop)
+    [void]$Made.Add(@{ Path = $Path; IsFolder = $true })
+}
+
+# kakao.cmd 는 "새로 만들기 전용"(CreateNew)으로 만들어진 뒤에만 적는다: 이미 있는 파일은 덮어쓰지도 적지도 않는다.
+function New-FakeKitCmd($Made, [string]$Folder) {
+    $file = Join-Path $Folder 'kakao.cmd'
+    $stream = [System.IO.FileStream]::new($file, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+    try {
+        [void]$Made.Add(@{ Path = $file; IsFolder = $false })
+        $bytes = [System.Text.Encoding]::ASCII.GetBytes('@echo off')
+        $stream.Write($bytes, 0, $bytes.Length)
+    }
+    finally { $stream.Dispose() }
+}
+
+# 기록한 폴더 가운데 Path 자신이나 그 위쪽이 지금 링크(재분석 지점)인 것이 있는가. 끊어진 링크도 링크 자체의 속성으로 본다.
+function Test-UnderFakeLink($Made, [string]$Path) {
+    foreach ($item in $Made) {
+        if (-not $item.IsFolder) { continue }
+        if ($Path -ne $item.Path -and -not $Path.StartsWith($item.Path + '\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        try { $attributes = [System.IO.File]::GetAttributes($item.Path) }
+        catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { continue }
+        if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return $true }
+    }
+    return $false
+}
+
+# 기록의 역순으로만 지운다. 폴더 나열·재귀 삭제·이름 판정은 없다. 기록에 없는 것은 이름과 상관없이 남고,
+# 그런 것이 든 폴더는 비어 있지 않아 지워지지 않는다. 링크로 바뀐 폴더와 그 아래는 건드리지 않는다. 남긴 것이 있으면 던진다.
+function Remove-FakeMade($Made) {
+    $left = 0
+    for ($i = $Made.Count - 1; $i -ge 0; $i--) {
+        $item = $Made[$i]
+        try {
+            if (Test-UnderFakeLink $Made $item.Path) { $left++; continue }
+            if ($item.IsFolder) {
+                if ([System.IO.Directory]::Exists($item.Path)) { [System.IO.Directory]::Delete($item.Path, $false) }
+            }
+            elseif ([System.IO.File]::Exists($item.Path)) { [System.IO.File]::Delete($item.Path) }
+        }
+        catch { $left++ }
+    }
+    if ($left -gt 0) { throw ('시험이 만든 항목 ' + $left + '개를 지우지 못해 남겼습니다') }
+}
+
 # 시험 전용 키 두 개(Env = 가짜 PATH 가 든 곳, Record = 키트 기록)와 kakao.cmd 가 있는 임시 폴더를 만들고, 본문 뒤에 모두 지운다.
 function Use-FakePathRegistry {
     param([scriptblock]$Body)
     $tag = 'KakaoKitTest-' + [guid]::NewGuid().ToString('N')
-    $folder = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-pathtest-' + [guid]::NewGuid().ToString('N'))
-    [void][System.IO.Directory]::CreateDirectory($folder)
-    [System.IO.File]::WriteAllText((Join-Path $folder 'kakao.cmd'), '@echo off')
+    $fakeRoot = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-pathtest-' + [guid]::NewGuid().ToString('N'))
+    $folder = Join-Path $fakeRoot 'kit'
     $counter = @{ Count = 0 }
+    $fakeMade = New-Object System.Collections.ArrayList
     $settings = @{
         EnvironmentKey = "HKCU:\Software\$tag\Env"
         RecordKey      = "HKCU:\Software\$tag\Record"
+        Root           = $fakeRoot
         Folder         = $folder
+        Made           = $fakeMade
         LockName       = 'Local\KakaoKitTest-' + [guid]::NewGuid().ToString('N')
         Broadcast      = { $counter.Count++ }.GetNewClosure()
     }
-    try { & $Body $settings $counter }
+    try {
+        New-FakeFolder $fakeMade $fakeRoot
+        New-FakeFolder $fakeMade $folder
+        New-FakeKitCmd $fakeMade $folder
+        & $Body $settings $counter
+    }
     finally {
         # 지우기 오류를 삼키지 않는다: 지운 뒤에도 키가 남아 있으면 시험을 실패시킨다.
         $cleanupError = $null
@@ -37,7 +93,7 @@ function Use-FakePathRegistry {
             try { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree("Software\$tag", $false) } catch { $cleanupError = $_ }
             try { Assert-FakeKeyGone $tag } catch { $cleanupError = $_ }
         }
-        if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+        try { Remove-FakeMade $fakeMade } catch { $cleanupError = $_ }
         if ($null -ne $cleanupError) { throw $cleanupError }
     }
 }
@@ -252,7 +308,8 @@ Describe '전역 등록(PATH): 실제 위치와 안전 규칙' {
             (Test-KitPathFolder -Folder $null) | Should Be $false
             $empty = Join-Path $s.Folder 'empty'
             [void][System.IO.Directory]::CreateDirectory($empty)
-            (Test-KitPathFolder -Folder $empty) | Should Be $false
+            try { (Test-KitPathFolder -Folder $empty) | Should Be $false }
+            finally { [System.IO.Directory]::Delete($empty) }
         }
     }
 
@@ -1456,9 +1513,10 @@ Describe '전역 등록(PATH): kakao path 명령 (사람만, 확인 낱말)' {
 # ---- 업데이트 때 PATH 등록 이어 주기 ----
 # 옛 폴더(kakao.cmd 있음)로 먼저 등록한 뒤, 지금 폴더($s.Folder)로 이어 줄 수 있는 "다른 폴더로 등록됨" 상태를 만든다. 옛 폴더 경로를 돌려준다.
 function New-FakeStaleSetup($s, [string]$PathText, [string]$Kind = 'ExpandString') {
-    $old = Join-Path ([System.IO.Path]::GetTempPath().TrimEnd('\')) ('kakaokit-oldtest-' + [guid]::NewGuid().ToString('N'))
-    [void][System.IO.Directory]::CreateDirectory($old)
-    [System.IO.File]::WriteAllText((Join-Path $old 'kakao.cmd'), '@echo off')
+    # 옛 폴더도 이번 시험의 루트 안에 만들고 기록에 적는다: 정리 때 함께 지워진다. Use-FakePathRegistry 밖에서는 여기서 실패한다.
+    $old = Join-Path $s.Root ('kakaokit-oldtest-' + [guid]::NewGuid().ToString('N'))
+    New-FakeFolder $s.Made $old
+    New-FakeKitCmd $s.Made $old
     $os = @{} + $s
     $os.Folder = $old
     # 옛 폴더를 처음부터 PATH 에 넣어 두면 기록 없는 상태(unrecorded)가 되므로, 옛 줄 없이 등록한 뒤 최종 PATH 값을 직접 넣는다.
@@ -2132,6 +2190,127 @@ Describe '전역 등록(PATH): 이어 주기 소스 점검' {
     It '시험 파일에서 실제 PATH 위치 글자는 기본값 확인 한 곳에만 있다' {
         $self = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PathRegistry.Tests.ps1'), [System.Text.Encoding]::UTF8)
         ([regex]::Matches($self, ('HKCU:' + '\\Environment'))).Count | Should Be 1
+    }
+}
+
+# 새 시험은 실제 임시 폴더를 쓰지 않는다: 공용 문서 폴더(안 되면 tests 폴더) 아래 시험 폴더를 TEMP/TMP 로 바꿔 놓고 돌린다.
+function Invoke-InIsolatedTemp([scriptblock]$Inner) {
+    Use-TempHome -Roots @([Environment]::GetFolderPath('CommonDocuments'), $PSScriptRoot) -Body {
+        $temp = Split-Path -Parent $env:KAKAO_KIT_HOME
+        $tempBefore = $env:TEMP; $tmpBefore = $env:TMP
+        try { $env:TEMP = $temp; $env:TMP = $temp; & $Inner $temp }
+        finally { $env:TEMP = $tempBefore; $env:TMP = $tmpBefore }
+    }
+}
+
+Describe '전역 등록(PATH): 시험이 만든 임시 폴더 정리' {
+    It '본문이 실패해도 시험이 만든 옛 폴더와 키트 폴더가 남지 않는다' {
+        Invoke-InIsolatedTemp {
+            param($temp)
+            $seen = @{}
+            $e = Get-ThrownError {
+                Use-FakePathRegistry {
+                    param($s)
+                    $seen.Root = $s.Root
+                    $seen.Old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+                    $seen.Top = @(Get-ChildItem -LiteralPath $temp -Force -Filter 'kakaokit-*').Count
+                    $seen.Inside = @(Get-ChildItem -LiteralPath $s.Root -Force).Count
+                    throw 'intentional-body-failure'
+                }
+            }
+            $e.Message | Should Match 'intentional-body-failure'
+            $seen.Root.StartsWith($temp + '\') | Should Be $true
+            $seen.Old.StartsWith($seen.Root + '\') | Should Be $true
+            $seen.Top | Should Be 1
+            $seen.Inside | Should Be 2
+            @(Get-ChildItem -LiteralPath $temp -Force -Filter 'kakaokit-*').Count | Should Be 0
+        }
+    }
+
+    Context '본문에 들어가기 전 준비 단계가 실패할 때' {
+        Mock New-FakeKitCmd { throw 'intentional-setup-failure' }
+        It '이미 만든 루트와 키트 폴더가 남지 않고 본문은 돌지 않는다' {
+            Invoke-InIsolatedTemp {
+                param($temp)
+                $seen = @{ Ran = $false }
+                $e = Get-ThrownError { Use-FakePathRegistry { $seen.Ran = $true } }
+                $e.Message | Should Match 'intentional-setup-failure'
+                $seen.Ran | Should Be $false
+                @(Get-ChildItem -LiteralPath $temp -Force -Filter 'kakaokit-*').Count | Should Be 0
+            }
+        }
+    }
+
+    It '기록에 없는 것은 이름이 같아도 남기고 실패를 알리며 기록한 것만 지운다' {
+        Invoke-InIsolatedTemp {
+            param($temp)
+            $seen = @{}
+            $e = Get-ThrownError {
+                Use-FakePathRegistry {
+                    param($s)
+                    $seen.Root = $s.Root
+                    $seen.Old = New-FakeStaleSetup $s 'C:\a;<OLD>'
+                    # 기록하지 않고 만든 것: 시험이 쓰는 이름과 똑같아도 지우지 않는다.
+                    $other = Join-Path $s.Root ('kakaokit-oldtest-' + [guid]::NewGuid().ToString('N'))
+                    [void][System.IO.Directory]::CreateDirectory($other)
+                    $seen.Cmd = Join-Path $other 'kakao.cmd'
+                    $seen.Extra = Join-Path $s.Folder 'extra.txt'
+                    [System.IO.File]::WriteAllText($seen.Cmd, 'mine')
+                    [System.IO.File]::WriteAllText($seen.Extra, 'mine')
+                }
+            }
+            $e.Message | Should Match '남겼습니다'
+            [System.IO.File]::ReadAllText($seen.Cmd) | Should BeExactly 'mine'
+            [System.IO.File]::ReadAllText($seen.Extra) | Should BeExactly 'mine'
+            [System.IO.Directory]::Exists($seen.Old) | Should Be $false
+            # 남는 것: kit, kit\extra.txt, 기록 없는 폴더, 그 안의 kakao.cmd
+            @(Get-ChildItem -LiteralPath $seen.Root -Recurse -Force).Count | Should Be 4
+        }
+    }
+
+    It '이미 있는 폴더와 파일은 기록하지 않아 정리해도 그대로 남는다' {
+        Invoke-InIsolatedTemp {
+            param($temp)
+            $dir = Join-Path $temp ('kakaokit-pathtest-' + [guid]::NewGuid().ToString('N'))
+            [void][System.IO.Directory]::CreateDirectory($dir)
+            $file = Join-Path $dir 'kakao.cmd'
+            [System.IO.File]::WriteAllText($file, 'mine')
+            $made = New-Object System.Collections.ArrayList
+            Get-ThrownError { New-FakeFolder $made $dir } | Should Not BeNullOrEmpty
+            Get-ThrownError { New-FakeKitCmd $made $dir } | Should Not BeNullOrEmpty
+            $made.Count | Should Be 0
+            Remove-FakeMade $made
+            [System.IO.File]::ReadAllText($file) | Should BeExactly 'mine'
+        }
+    }
+
+    It '기록한 폴더가 지울 때 링크로 바뀌어 있으면 그 아래를 건드리지 않고 남긴다' {
+        Invoke-InIsolatedTemp {
+            param($temp)
+            $made = New-Object System.Collections.ArrayList
+            $root = Join-Path $temp ('kakaokit-pathtest-' + [guid]::NewGuid().ToString('N'))
+            $kit = Join-Path $root 'kit'
+            New-FakeFolder $made $root
+            New-FakeFolder $made $kit
+            New-FakeKitCmd $made $kit
+            # 루트를 치우고 같은 자리에 다른 폴더를 가리키는 링크를 둔다.
+            $target = Join-Path $temp 'keep'
+            $targetKit = Join-Path $target 'kit'
+            [void][System.IO.Directory]::CreateDirectory($targetKit)
+            [System.IO.File]::WriteAllText((Join-Path $targetKit 'kakao.cmd'), 'keep')
+            [System.IO.Directory]::Move($root, (Join-Path $temp 'moved'))
+            [void](New-Item -ItemType Junction -Path $root -Target $target)
+            try {
+                (Get-ThrownError { Remove-FakeMade $made }).Message | Should Match '남겼습니다'
+                [System.IO.File]::ReadAllText((Join-Path $targetKit 'kakao.cmd')) | Should BeExactly 'keep'
+                (Test-UnderFakeLink $made $root) | Should Be $true
+                # 끊어진 링크가 되어도 남긴다.
+                [System.IO.Directory]::Move($target, (Join-Path $temp 'keep-moved'))
+                (Get-ThrownError { Remove-FakeMade $made }).Message | Should Match '남겼습니다'
+                (Test-UnderFakeLink $made $root) | Should Be $true
+            }
+            finally { [System.IO.Directory]::Delete($root, $false) }   # 링크만 지운다: 뒤의 시험 폴더 재귀 삭제가 따라가지 않게
+        }
     }
 }
 
