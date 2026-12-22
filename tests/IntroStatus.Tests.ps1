@@ -27,13 +27,14 @@ function Invoke-IntroCli {
     $psi.RedirectStandardError = $true
     $psi.RedirectStandardInput = $true
     $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $started = Get-Date; $watch = [Diagnostics.Stopwatch]::StartNew()
     $proc = [System.Diagnostics.Process]::Start($psi)
     try {
         $proc.StandardInput.Close()
         $out = $proc.StandardOutput.ReadToEndAsync()
         $err = $proc.StandardError.ReadToEndAsync()
         if (-not $proc.WaitForExit(20000)) { throw 'kakao timed out' }
-        return @{ Exit = $proc.ExitCode; Out = $out.Result; Err = $err.Result }
+        return @{ Exit = $proc.ExitCode; Out = $out.Result; Err = $err.Result; Started = $started; Ms = $watch.ElapsedMilliseconds }
     }
     finally { $proc.Dispose() }
 }
@@ -171,12 +172,12 @@ Describe 'Get-KitConsentReadState (read-only, three ways)' {
         # 실제 명령 경로: 동의 날짜가 없거나 잘못되면 가드는 종료 5 로 막는다(이 블록의 판정과 무관).
         Use-TempHome {
             $r = Invoke-IntroCli @('menu')
-            $r.Exit | Should Be 5
+            Assert-ChildExit $r 5
             Set-TestConfigText '{"version":1,"consentAcceptedAt":"2026-13-45T09:00:00","rooms":[]}'
             $r = Invoke-IntroCli @('menu')
-            $r.Exit | Should Be 5
+            Assert-ChildExit $r 5
             Set-TestConfigText '{"version":1,"consentAcceptedAt":"yes","rooms":[]}'
-            (Invoke-IntroCli @('menu')).Exit | Should Be 5
+            Assert-ChildExit (Invoke-IntroCli @('menu')) 5
         }
         $guard = [System.IO.File]::ReadAllText((Join-Path $script:LibDirPath 'Config.ps1'), $script:Utf8)
         $guard | Should Match 'function Assert-KitReady'
@@ -321,7 +322,7 @@ Describe 'bare kakao shows the status block above the intro' {
     It 'exit 0, 6 status lines then the unchanged intro, no data folder, no stderr' {
         Use-TempHome {
             $r = Invoke-IntroCli @()
-            $r.Exit | Should Be 0
+            Assert-ChildExit $r 0
             $r.Err | Should BeNullOrEmpty
             $lines = @($r.Out -split "`r?`n")
             $title = Get-Msg -Key 'intro.title' -FormatArgs @(Get-KitVersion)
@@ -340,7 +341,7 @@ Describe 'bare kakao shows the status block above the intro' {
             Set-TestConsent
             $before = Get-TestFileList $env:KAKAO_KIT_HOME
             $r = Invoke-IntroCli @()
-            $r.Exit | Should Be 0
+            Assert-ChildExit $r 0
             @($r.Out -split "`r?`n")[0] | Should Match '사용 동의: 함\.$'
             Get-TestFileList $env:KAKAO_KIT_HOME | Should BeExactly $before
         }
@@ -350,7 +351,7 @@ Describe 'bare kakao shows the status block above the intro' {
         Use-TempHome {
             Set-TestConfigText '{"version":1,"consentAcceptedAt":"2026-13-45T09:00:00","rooms":[]}'
             $r = Invoke-IntroCli @()
-            $r.Exit | Should Be 0
+            Assert-ChildExit $r 0
             @($r.Out -split "`r?`n")[0] | Should BeExactly (Get-Msg -Key 'intro.title' -FormatArgs @(Get-KitVersion))
             $r.Out | Should Not Match '지금 상태'
         }
@@ -359,14 +360,14 @@ Describe 'bare kakao shows the status block above the intro' {
     It 'real command path: a big config, a too-long data path, a directory in the config place, or a link on the way each give the plain intro only (exit 0, empty stderr, same lines as the normal run minus its block)' {
         Use-TempHome {
             $base = Invoke-IntroCli @()
-            $base.Exit | Should Be 0
+            Assert-ChildExit $base 0
             $baseLines = @($base.Out -split "`r?`n")
             $baseLines[0] | Should Match '^지금 상태: '
             $plain = ($baseLines | Select-Object -Skip 6) -join "`n"
             $home1 = $env:KAKAO_KIT_HOME
             $check = {
                 param($r)
-                $r.Exit | Should Be 0
+                Assert-ChildExit $r 0
                 $r.Err | Should BeNullOrEmpty
                 ($r.Out -replace "`r`n", "`n").TrimEnd("`n") | Should BeExactly $plain.TrimEnd("`n")
             }
@@ -406,7 +407,7 @@ Describe 'bare kakao shows the status block above the intro' {
         Use-TempHome {
             foreach ($a in @('help'), @('version'), @('version', '--json'), @('help', '--json')) {
                 $r = Invoke-IntroCli $a
-                $r.Exit | Should Be 0
+                Assert-ChildExit $r 0
                 $r.Out | Should Not Match '지금 상태'
             }
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
