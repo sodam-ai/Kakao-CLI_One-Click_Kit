@@ -81,9 +81,9 @@ Because without reading you cannot confirm that a sent message really went throu
 
 Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. All tests used a test room containing only the owner; the open-chat tab, the friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked.
 
-**Q21. Does on-screen text reading (OCR) save my screen or send it out?**
+**Q21. Does the kit read text on my screen (OCR)?**
 
-Opening a room has not used on-screen text reading since 2026-11-15 (only the part remains). The kit does not. It reads the KakaoTalk window in memory only and writes nothing to disk, and the text it reads is used only to decide the search result and is never logged or printed. The kit's code has no part that connects to the internet (how the text-reading feature inside Windows works internally was not checked). Because other rooms' names can appear on screen, captures taken during development for a person to look at are approved one by one and deleted right after checking.
+No. The part that used on-screen text reading (OCR) has been removed. No command of the kit captures the screen or reads text from it. The kit's code also has no part that connects to the internet. Because other rooms' names can appear on screen, captures taken during development for a person to look at are approved one by one and deleted right after checking.
 
 **Q22. Is it fine if I have several monitors or different display scaling?**
 

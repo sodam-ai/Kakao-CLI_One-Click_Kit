@@ -20,7 +20,6 @@
 | BOM | An invisible mark at the very start of a text file. Windows PowerShell needs it to read Korean files correctly. |
 | Snapshot | A copy that keeps the content exactly as it was at a moment. |
 | False alarm | Wrongly judging that there is a problem when there is none. |
-| Text reading (OCR) | A feature that lets the computer read the text in a picture shown on the screen and turn it into text. This kit used it to check the search result when opening a room, and no longer does (only the part remains). |
 | Display scaling | A Windows setting that decides by what percentage the text and windows on a monitor are shown larger. The same window has a different pixel size depending on the scaling. |
 | Pull request (PR) | A request to upload changes and have them checked before they are merged into the main line. This project does not push to `main` directly and goes through a PR. |
 | Compressed file (.zip) / extracting | A file that bundles several files into one, and taking them out into a folder again. |
