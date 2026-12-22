@@ -49,7 +49,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.10.29","updateCheck":"manual"}
+{"kitVersion":"1.11.0","updateCheck":"manual"}
 ```
 
 ### status
@@ -73,7 +73,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.10.29","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.11.0","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -111,7 +111,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 `kakao read <방> --json` (`kakao read --room <방> --json` 도 같습니다. 둘 다 주면 거절합니다)
 
-읽는 것은 **보관해 둔 대화**이며 지금의 카카오톡 화면이 아닙니다. 보관본은 `export` 로 키트가 저장한 것(`auto`)과 사람이 직접 저장한 파일을 `import` 로 가져온 것(`imported`) 두 가지이고, 둘 다 있으면 **저장 시각이 더 뒤인 쪽**을 읽습니다(같으면 `auto`). `--last` 를 주지 않으면 **새 메시지부터 100개**까지만 담습니다. 전부 보려면 `--last` 에 `total` 값을 주세요. 저장본의 저장 시각에는 시간대가 없어 **이 PC 의 현지 시각**으로 비교합니다.
+읽는 것은 **보관해 둔 대화**이며 지금의 카카오톡 화면이 아닙니다. 보관본은 `export` 로 키트가 저장한 것(`auto`)과 사람이 직접 저장한 파일을 `import` 로 가져온 것(`imported`) 두 가지이고, 둘 다 있으면 **`imported` 의 저장 시각이 확인되고 `auto` 보다 늦을 때만** `imported` 를 읽습니다(같거나 어느 한쪽 시각을 모르면 `auto`). `--last` 를 주지 않으면 **새 메시지부터 100개**까지만 담습니다. 전부 보려면 `--last` 에 `total` 값을 주세요. 저장본의 저장 시각에는 시간대가 없어 **이 PC 의 현지 시각**으로 비교합니다.
 
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 `kakao help --brief [--json]` 는 같은 목록을 짧게 줄여 항상 JSON 한 줄로 냅니다(약 5 KB). 주제 없이 한 번만 쓰고, 어기면 종료 코드 1입니다. `data` 에는 `kitVersion`, `brief`(항상 `true`), `commands` 만 있고, `commands` 의 각 칸은 `path`·`name`·`aliases`·`summary`·`subcommands`(하위 명령마다 `path`·`name`·`aliases`·`summary`)입니다. 위 표의 전체 출력과 `help <명령> --json` 의 모양은 그대로입니다.
 
 ```json
-{"kitVersion":"1.10.29","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.11.0","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall

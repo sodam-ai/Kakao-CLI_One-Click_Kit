@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but only one real send has been checked (2026-12-22, 1 PC, KakaoTalk 26.11.0.5380): the message arrived, yet the kit itself could not judge it as confirmed. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-22 · kit version 1.10.29 (pre-release published on 2026-12-21, [what changed](CHANGELOG.en.md)) · 1644 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-23 · kit version 1.11.0 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1644 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **There are 3 double-click files. Open only the one that matches what you want to do now.**
 
@@ -55,7 +55,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 |---|---|
 | Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
 | Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
-| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.10.29 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the previous pre-release v1.10.29 (the one just before `v1.11.0`) has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
 | After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
 
 **The kit itself and what you need to use it are different.**
@@ -194,7 +194,7 @@ flowchart TD
 - Q3: if there is no saved chat file, it stops with exit code 3 and tells you to run `kakao export` first.
 - Q4-Q5: control characters are removed from the printed text. The log keeps the room name and the count **only in a normal command run**. Reading with `--json` or from the menu leaves no such log. The log has no chat text.
 - Without `--last`, only the newest 100 messages are shown. To see them all, put the total from the notice in `--last N`. A chat saved more than 24 hours ago gets a warning that it is old.
-- A txt file that you saved yourself with "export chat" in PC KakaoTalk can be brought in by a person with `kakao import`; the copy with the later save time is read. It has not been checked with a file saved by the real KakaoTalk ([chapter 7](docs/guide/en/07-usage.md#import-saved-chat)).
+- A txt file that you saved yourself with "export chat" in PC KakaoTalk can be brought in by a person with `kakao import`; if there is also an automatic copy, the imported file is read only when its save time is known and later. It has not been checked with a file saved by the real KakaoTalk ([chapter 7](docs/guide/en/07-usage.md#import-saved-chat)).
 
 ### Diagram 5. How the kit is built
 
@@ -301,7 +301,13 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). The two versions below are pre-releases published on 2026-12-20 according to the CHANGELOG.
+Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.0 at the top is to be published as a pre-release after merge, and the two versions below it are pre-releases published on 2026-12-20 according to the CHANGELOG.
+
+<details>
+<summary>v1.11.0 (2026-12-23, to be published): importing a chat you saved yourself, and search conditions</summary>
+
+Added `kakao import`, which brings in a chat file you saved yourself in PC KakaoTalk (only a person can run it). Search can be narrowed by sender and period, and `read` and `search` also report the save time and counts. The unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk.
+</details>
 
 <details>
 <summary>v1.10.27 (2026-12-20): easier wording for the shortcut note</summary>
@@ -378,7 +384,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.29
+카카오톡 키트 1.11.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -403,7 +409,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.10.29
+카카오톡 키트 1.11.0
 ```
 
 **Common problems** can be identified by the words on screen.
