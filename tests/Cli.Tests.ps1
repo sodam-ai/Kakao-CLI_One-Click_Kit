@@ -702,6 +702,50 @@ Describe 'CLI 시험 도우미: 보내기 잠금 충돌 재시도' {
     }
 }
 
+# 종료 코드가 어긋났을 때의 실패 메시지(_Load.ps1 의 Assert-ChildExit). 가짜 결과와 가짜 조회만 쓴다(자식 프로세스·실제 이벤트 기록 없음).
+Describe 'CLI 시험 도우미: 자식 종료 코드 어긋남 메시지' {
+    $quick = { '100'; '0' }
+
+    It '오류 글의 원문은 옮기지 않고 정해 둔 분류만 남긴다' {
+        $leak = 'Fixture|Private|FIXTURE|1234ABCD|8FEDCBA9'
+        $unknown = 'C:\Fixture\Example.PrivateError 0x1234ABCD HRESULT: 8FEDCBA9 PrivateOutOfMemoryException FIXTURE_ROOM'
+        $m = (Get-ThrownError { Assert-ChildExit @{ Code = 1; Out = $unknown; Err = $unknown } 0 -MemoryQuery $quick }).Message
+        $m | Should Match '기대 0, 실제 1 .* 오류 분류: 기타 \| 가상 메모리 여유 100MB, .* 0건$'
+        $m | Should Not Match $leak
+        # 표준 오류를 합쳐 받은 결과도 같다.
+        $m = (Get-ThrownError { Assert-ChildExit @{ Exit = 1; Out = $unknown } 0 -MemoryQuery $quick }).Message
+        $m | Should Match 'stderr \?자 \| 오류 분류: 기타 '
+        $m | Should Not Match $leak
+        # 알려진 형식·번호는 고정 이름으로 바뀐다. 시작 실패 글처럼 글자 사이에 0 이 끼어도 찾는다.
+        $native = (('HRESULT 800705AF'.ToCharArray()) -join "`0") + ' System.OutOfMemoryException C:\Fixture\Example.PrivateError'
+        $m = (Get-ThrownError { Assert-ChildExit @{ Code = -65536; Out = ''; Err = $native } 0 -MemoryQuery $quick }).Message
+        $m | Should Match '실제 -65536 .* 오류 분류: 메모리부족,페이징파일부족\(0x800705AF\) \|'
+        $m | Should Not Match $leak
+        # 조회가 글을 돌려줘도 숫자가 아니면 옮기지 않는다.
+        $m = (Get-ThrownError { Assert-ChildExit @{ Code = 1; Out = ''; Err = '' } 0 -MemoryQuery { 'C:\Fixture'; 'FIXTURE' } }).Message
+        $m | Should Match '오류 분류: 없음 \| 가상 메모리 여유 \?MB, .* \?건$'
+        $m | Should Not Match $leak
+    }
+
+    It '진단이 늦거나 실패해도 기대·실제 종료 코드는 남고 판정은 그대로다' {
+        $failed = @{ Code = 3; Out = ''; Err = '' }
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $m = (Get-ThrownError { Assert-ChildExit $failed 0 -MemoryQuery { param($Since) Start-Sleep -Seconds 30; '1'; '0' } -QueryTimeoutMs 300 }).Message
+        $watch.Elapsed.TotalSeconds -lt 20 | Should Be $true
+        $m | Should Match '기대 0, 실제 3 .* 메모리 조회 시간 초과$'
+        $m = (Get-ThrownError { Assert-ChildExit $failed 0 -MemoryQuery { throw 'C:\Fixture\Example.PrivateError' } }).Message
+        $m | Should Match '기대 0, 실제 3 .* 메모리 조회 실패$'
+        $m | Should Not Match 'Fixture|Private'
+        # 결과 모양이 달라도 통과시키지 않는다.
+        (Get-ThrownError { Assert-ChildExit $true 0 -MemoryQuery $quick }).Message | Should Match '기대 0, 실제 \? '
+        # 맞으면 진단을 돌리지 않고 지나간다.
+        Get-ThrownError { Assert-ChildExit @{ Code = 0 } 0 -MemoryQuery { throw 'must not run' } } | Should BeNullOrEmpty
+        # 진단 전체가 실패해도 종료 코드는 남는다.
+        Mock Get-ChildExitDetail { throw 'C:\Fixture\Example.PrivateError' }
+        (Get-ThrownError { Assert-ChildExit $failed 0 }).Message | Should BeExactly '자식 종료 코드 어긋남: 기대 0, 실제 3 | 진단 실패'
+    }
+}
+
 # 화면에 나가는 "kakao <명령>" 글귀는 모두 Convert-KitCallText 를 거쳐 지금 부르는 이름으로 나가야 한다(PATH 에 키트 폴더가 없으면 .\kakao.cmd).
 # 실제 명령을 별도 프로세스로 돌려 본다. 카카오톡·방 창에 닿는 입력은 없고(동의 전에 멈추거나, 인자 오류·사람 전용 안내로 끝나는 호출만), 가짜 KAKAO_KIT_HOME 만 쓴다.
 Describe 'CLI 화면 글귀: kakao <명령> 은 모두 지금 부르는 이름으로 바뀌어 나간다' {
@@ -720,7 +764,6 @@ Describe 'CLI 화면 글귀: kakao <명령> 은 모두 지금 부르는 이름�
         $psi.CreateNoWindow = $true
         $psi.RedirectStandardInput = $psi.RedirectStandardOutput = $psi.RedirectStandardError = $true
         $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
-        $started = Get-Date; $watch = [Diagnostics.Stopwatch]::StartNew()
         $proc = [Diagnostics.Process]::Start($psi)
         try {
             $proc.StandardInput.Close()
@@ -732,7 +775,7 @@ Describe 'CLI 화면 글귀: kakao <명령> 은 모두 지금 부르는 이름�
                 throw ('kakao 가 30초 안에 끝나지 않아 시험이 시작한 자식을 끝냈다(끝남 확인: ' + $ended + ')')
             }
             $proc.WaitForExit()
-            return @{ Words = $Words; Exit = $proc.ExitCode; Out = $out.Result.Trim(); Err = $err.Result; Started = $started; Ms = $watch.ElapsedMilliseconds }
+            return @{ Words = $Words; Exit = $proc.ExitCode; Out = $out.Result.Trim(); Err = $err.Result }
         }
         finally { $proc.Dispose() }
     }
