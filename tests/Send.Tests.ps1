@@ -3845,30 +3845,24 @@ Describe 'SendCommand: 사람 손이 필요한 멈춤은 표와 JSON·사람 화
         }
     }
 
-    It '글자 읽기(OCR) 실패가 방을 여는 단계에서 나면 실제 보내기 경로가 번호 저장 뒤 안전 문구로 멈추고 원인·방을 추측하지 않는다' {
-        . (Join-Path $kitLibDir 'Ocr.ps1')
-        Add-Type -AssemblyName System.Drawing
+    It '방을 여는 단계에서 원인 목록에 없는 실패(종료 3)가 나면 실제 보내기 경로가 번호 저장 뒤 안전 문구로 멈추고 원인·방을 추측하지 않는다' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방' $true))
-            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-ocr.txt'
-            [System.IO.File]::WriteAllText($msgFile, '글자읽기시험', (New-Object System.Text.UTF8Encoding($false)))
-            function Get-OcrEngine { return [pscustomobject]@{} }
-            $bmp = New-Object System.Drawing.Bitmap 2, 2
-            $bmp.Dispose()
-            $ocrErr = $null
-            try { [void](Get-OcrLines -Bitmap $bmp) } catch { $ocrErr = $_.Exception }
-            [string]$ocrErr.Data['kitReason'] | Should BeExactly 'ocr.failed'
+            $msgFile = Join-Path $env:KAKAO_KIT_HOME 'b6-open.txt'
+            [System.IO.File]::WriteAllText($msgFile, '열기실패시험', (New-Object System.Text.UTF8Encoding($false)))
+            $openErr = New-Object KakaoKitException '화면 판정 원문: 방을 확인하세요', 3
+            $openErr.Data['kitReason'] = 'custom.openStageFailure'
             $n = 0
             foreach ($jsonMode in @($false, $true)) {
                 $n++
                 $f = New-FakeSendProvider
                 $f.Now = $f.Now.AddSeconds($n * 20)
-                $f.OpenThrows = $ocrErr
-                $cap = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "b6-ocr-$jsonMode") -Provider $f.Provider -JsonMode $jsonMode
+                $f.OpenThrows = $openErr
+                $cap = Invoke-B6Send -Argv @('--room', '테스트방', '--file', $msgFile, '--yes', '--attempt-id', "b6-open-$jsonMode") -Provider $f.Provider -JsonMode $jsonMode
                 $cap.Code | Should Be 3
                 $text = if ($jsonMode) { [string]$cap.Json.error } else { $cap.Lines -join "`n" }
                 $text | Should Match ([regex]::Escape((Get-Msg -Key 'send.afterAttempt')))
-                $text | Should Not Match '테스트방|아무것도 (입력|보내)'
+                $text | Should Not Match '테스트방|화면 판정 원문|아무것도 (입력|보내)'
                 if ($jsonMode) { $cap.Json.data.stage | Should BeExactly 'attempt'; $cap.Json.retry | Should BeExactly 'never' }
                 else { $want = Get-Msg -Key 'error.next' -FormatArgs @((Convert-KitCallText -Text (Get-KitErrorInfo -Key 'send.unresolvedAttempt').Next)); @($cap.Lines | Where-Object { $_ -ceq $want }).Count | Should Be 1; $cap.Lines[-1] | Should BeExactly $want }
                 Save-SendUnresolved -Entries @()
