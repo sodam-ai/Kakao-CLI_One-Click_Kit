@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but only one real send has been checked (2026-12-22, 1 PC, KakaoTalk 26.11.0.5380): the message arrived, yet the kit itself could not judge it as confirmed. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-22 · kit version 1.10.29 (pre-release published on 2026-12-21, [what changed](CHANGELOG.en.md)) · 1644 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-23 · kit version 1.11.0 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1644 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **There are 3 double-click files. Open only the one that matches what you want to do now.**
 
@@ -301,7 +301,13 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). The two versions below are pre-releases published on 2026-12-20 according to the CHANGELOG.
+Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.0 at the top is to be published as a pre-release after merge, and the two versions below it are pre-releases published on 2026-12-20 according to the CHANGELOG.
+
+<details>
+<summary>v1.11.0 (2026-12-23, to be published): importing a chat you saved yourself, and search conditions</summary>
+
+Added `kakao import`, which brings in a chat file you saved yourself in PC KakaoTalk (only a person can run it). Search can be narrowed by sender and period, and `read` and `search` also report the save time and counts. The unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk.
+</details>
 
 <details>
 <summary>v1.10.27 (2026-12-20): easier wording for the shortcut note</summary>
@@ -378,7 +384,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.10.29
+카카오톡 키트 1.11.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -403,7 +409,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.10.29
+카카오톡 키트 1.11.0
 ```
 
 **Common problems** can be identified by the words on screen.

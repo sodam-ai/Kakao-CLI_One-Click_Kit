@@ -4,9 +4,9 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
-## Next pre-release (version not decided)
+## v1.11.0 (2026-12-23, pre-release to be published after merge)
 
-These changes are not published yet. They have not been checked on the real KakaoTalk.
+These are the changes after `v1.10.29`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.0`. There are 1644 declared automated tests. They have not been checked on the real KakaoTalk.
 
 - **Behaviour change:** without `--last`, `read` now shows only the newest 100 messages (also when only `--since` is given). When only part is shown, it tells you how many messages match; put that number in `--last N` to see them all.
 - `read` and `search` look only at the chat that was exported and kept last. With the result they now show the time it was saved, the number of messages in the kept copy, the number shown, and whether the result was cut.
