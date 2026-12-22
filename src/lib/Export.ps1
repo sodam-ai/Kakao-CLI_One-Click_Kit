@@ -115,7 +115,8 @@ function Update-ExportStore {
 # 허용 목록·읽기 권한은 Test-RoomAllowed 와 같다(AI 는 방마다 aiRead 가 켜진 곳만).
 # -Last N 은 가장 새 N개, -Since 는 지금(-Now)에서 그만큼 거슬러 올라간 시각 이후의 메시지. 둘을 같이 쓰면 기간 안에서 마지막 N개다.
 # 시각을 알 수 없는 메시지(첫 날짜 줄보다 앞선 글)는 최근 것임을 보일 수 없으므로 -Since 를 쓰면 뺀다.
-function Read-KakaoRoom {
+# 돌려주는 값: SavedAt(저장본에 적힌 저장 시각, 없으면 $null), StoredCount(저장본의 메시지 전체 수), Messages(조건에 맞는 메시지).
+function Read-KakaoRoomSnapshot {
     param([string]$Room, [int]$Last = 0, [timespan]$Since, [string]$Caller = 'human', [datetime]$Now = (Get-Date))
     $ErrorActionPreference = 'Stop'
     if (-not (Test-RoomAllowed -Name $Room -Action 'read' -Caller $Caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($Room) -ExitCode 6) }
@@ -124,11 +125,20 @@ function Read-KakaoRoom {
     if (($useLast -and $Last -lt 1) -or ($useSince -and $Since -le [timespan]::Zero)) { throw (New-KitError -Key 'export.optionInvalid' -ExitCode 1) }
     $latest = [System.IO.Path]::Combine((Get-ExportRoomDir -Room $Room), 'latest.txt')
     if (-not (Test-Path -LiteralPath $latest -PathType Leaf)) { throw (New-KitError -Key 'export.noExport' -FormatArgs @($Room) -ExitCode 3) }
-    $messages = @((ConvertFrom-KakaoExport -Path $latest).Messages)
+    $export = ConvertFrom-KakaoExport -Path $latest
+    $messages = @($export.Messages)
+    $stored = $messages.Count
     if ($useSince) {
         $cutoff = $Now - $Since
         $messages = @($messages | Where-Object { $null -ne $_.Timestamp -and $_.Timestamp -ge $cutoff })
     }
     if ($useLast -and $messages.Count -gt $Last) { $messages = @($messages | Select-Object -Last $Last) }
-    return $messages
+    return [pscustomobject]@{ SavedAt = $export.SavedAt; StoredCount = $stored; Messages = $messages }
+}
+
+# 메시지만 필요한 곳에서 쓴다. 인자와 검사는 Read-KakaoRoomSnapshot 과 같다.
+function Read-KakaoRoom {
+    param([string]$Room, [int]$Last = 0, [timespan]$Since, [string]$Caller = 'human', [datetime]$Now = (Get-Date))
+    $ErrorActionPreference = 'Stop'
+    return (Read-KakaoRoomSnapshot @PSBoundParameters).Messages
 }

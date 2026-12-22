@@ -6,7 +6,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 - **표준 출력은 JSON 한 줄입니다.** 사람에게 하는 안내(예: 카카오톡을 만지지 말라는 말)는 표준 오류나 `warnings` 로 갑니다.
 - **키 순서는 고정입니다.** 아래 표에 적은 순서 그대로 나옵니다(가나다·알파벳 정렬이 아니라 정해 둔 순서).
-- **날짜는 ISO-8601 입니다.** 메시지 시각은 `yyyy-MM-ddTHH:mm`(분까지), 동의 시각은 `yyyy-MM-ddTHH:mm:ss`(초까지). 둘 다 이 PC 의 현지 시각이며 시간대 표시는 붙지 않습니다.
+- **날짜는 ISO-8601 입니다.** 메시지 시각은 `yyyy-MM-ddTHH:mm`(분까지), 저장 시각(`savedAt`)과 동의 시각은 `yyyy-MM-ddTHH:mm:ss`(초까지). 모두 이 PC 의 현지 시각이며 시간대 표시는 붙지 않습니다.
 - **형**: `string`, `number`, `boolean`, `array`, `object`. `/ null` 이 붙으면 값이 없을 수 있습니다.
 - **필드 이름**: `rooms[].name` 은 `rooms` 배열 안 각 항목의 `name` 입니다. 배열이 비어 있으면 안쪽 필드는 나오지 않습니다.
 - **방 이름과 대화 글**은 `rooms list`(방 이름), `read`·`search`(방 이름·본문)의 `data` 에만 나옵니다. 다른 명령의 결과, 멈춤 문구(`error`), `next`, `warnings` 에는 나오지 않습니다. `--json` 실행은 로그(`kakao.log`)에도 방 이름과 대화 글을 적지 않고, 종료 코드 5(동의 전)·7(사람 전용)로 멈추면 로그와 파일을 만들지 않습니다.
@@ -111,15 +111,23 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 
 `kakao read <방> --json` (`kakao read --room <방> --json` 도 같습니다. 둘 다 주면 거절합니다)
 
+읽는 것은 **마지막으로 내보내 저장한 대화**이며 지금의 카카오톡 화면이 아닙니다. `--last` 를 주지 않으면 **새 메시지부터 100개**까지만 담습니다. 전부 보려면 `--last` 에 `total` 값을 주세요. 저장본의 저장 시각에는 시간대가 없어 **이 PC 의 현지 시각**으로 비교합니다.
+
 | 필드 | 형 | 뜻 |
 | --- | --- | --- |
 | `messages` | array | 오래된 것부터 |
 | `messages[].timestamp` | string / null | 시각(`yyyy-MM-ddTHH:mm`). 모르면 null |
 | `messages[].sender` | string | 보낸 사람 표시 이름 |
 | `messages[].text` | string | 본문 |
+| `savedAt` | string / null | 저장본에 적힌 저장 시각(`yyyy-MM-ddTHH:mm:ss`). 적혀 있지 않으면 null(추측하지 않음) |
+| `storedCount` | number | 저장본의 메시지 전체 수 |
+| `total` | number | 조건(`--since`)에 맞는 수. 개수 제한 전 |
+| `returnedCount` | number | `messages` 에 담은 수 |
+| `truncated` | boolean | 개수 제한 때문에 일부만 담았으면 true |
+| `stale` | boolean / null | 저장한 지 24시간이 넘었으면 true(`warnings` 에도 알림). `savedAt` 이 null 이거나 지금보다 뒤면 판정할 수 없어 null(`warnings` 에 알림) |
 
 ```json
-{"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글"}]}
+{"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글"}],"savedAt":"2026-01-02T10:00:00","storedCount":1,"total":1,"returnedCount":1,"truncated":false,"stale":false}
 ```
 
 ### search
@@ -135,9 +143,17 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `messages[].room` | string | 방 이름 |
 | `total` | number | 상한을 적용하기 전에 찾은 수 |
 | `truncated` | boolean | 일부만 담았으면 true |
+| `savedAt` | string / null | 찾아본 저장본 가운데 가장 오래된 저장 시각. 하나라도 모르거나 찾아본 저장본이 없으면 null |
+| `storedCount` | number | 찾아본 저장본의 메시지 전체 수 |
+| `returnedCount` | number | `messages` 에 담은 수 |
+| `stale` | boolean / null | 하나라도 저장한 지 24시간이 넘었으면 true. 그렇지 않고 판정할 수 없는 저장본(저장 시각을 모르거나 지금보다 뒤)이 있거나 저장본이 없으면 null |
+| `snapshots` | array | 찾아본 저장본(찾은 것이 없어도 담음). 방 이름은 담지 않음 |
+| `snapshots[].savedAt` | string / null | 그 저장본의 저장 시각. 모르면 null |
+| `snapshots[].storedCount` | number | 그 저장본의 메시지 수 |
+| `snapshots[].stale` | boolean / null | 24시간이 넘었으면 true. 저장 시각을 모르거나 지금보다 뒤면 null |
 
 ```json
-{"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글","room":"예시방"}],"total":1,"truncated":false}
+{"messages":[{"timestamp":"2026-01-02T09:05","sender":"예시이름","text":"예시 글","room":"예시방"}],"total":1,"truncated":false,"savedAt":"2026-01-02T10:00:00","storedCount":1,"returnedCount":1,"stale":false,"snapshots":[{"savedAt":"2026-01-02T10:00:00","storedCount":1,"stale":false}]}
 ```
 
 ### help

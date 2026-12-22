@@ -278,6 +278,31 @@ Describe 'Export: Read-KakaoRoom' {
     }
 }
 
+Describe 'Export: 저장본 정보' {
+    It 'Read-KakaoRoomSnapshot 은 저장 시각과, 조건과 상관없는 저장본 전체 개수를 함께 돌려준다' {
+        Use-TempHome {
+            Set-TestRooms @(New-TestRoom '테스트방')
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now ([datetime]'2026-10-27T04:10:00') | Out-Null
+            $s = Read-KakaoRoomSnapshot -Room '테스트방' -Last 1
+            $s.SavedAt | Should Be ([datetime]'2026-10-27T04:10:00')
+            $s.StoredCount | Should Be 4
+            @($s.Messages).Count | Should Be 1
+        }
+    }
+
+    It '검색의 -Snapshots 는 찾은 것이 없는 저장본도 담는다' {
+        Use-TempHome {
+            Set-TestRooms @(New-TestRoom '테스트방')
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now ([datetime]'2026-10-27T04:10:00') | Out-Null
+            $list = New-Object 'System.Collections.Generic.List[object]'
+            @(Search-KakaoExports -Keyword '없는낱말' -Snapshots $list).Count | Should Be 0
+            $list.Count | Should Be 1
+            ($list[0].PSObject.Properties.Name -join ',') | Should BeExactly 'SavedAt,StoredCount'
+            $list[0].StoredCount | Should Be 4
+        }
+    }
+}
+
 Describe 'Search: Search-KakaoExports' {
     It 'finds a keyword ignoring upper/lower case and returns room, time, sender and text' {
         Use-TempHome {

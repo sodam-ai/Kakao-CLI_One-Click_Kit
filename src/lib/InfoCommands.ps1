@@ -8,6 +8,9 @@ $script:UsageSearch = 'kakao search <낱말> [--room <방>] [--limit N] [--human
 # search 결과 수 상한(--limit). 기본은 작게(AI 가 읽는 글을 줄인다), 상한을 넘기면 거절한다. 새 메시지부터 남긴다.
 $script:SearchLimitDefault = 20
 $script:SearchLimitMax = 100
+# read 는 --last 가 없으면 새 메시지부터 이만큼만 돌려준다. 저장한 지 이 시간이 넘은 저장본은 오래된 것으로 알린다.
+$script:ReadLimitDefault = 100
+$script:SnapshotStaleHours = 24
 $script:UsageStatus = 'kakao status [--json]'
 $script:SearchKeywordMax = 200
 
@@ -103,6 +106,40 @@ function Invoke-InfoGuarded {
         Write-KitLog -Level 'error' -Command $Name -Result 'stopped exit=error'
         return 3
     }
+}
+
+# 저장 시각이 지금보다 뒤면 지난 시간을 잴 수 없다(PC 시계가 바뀌었거나 파일 값이 어긋남).
+# 파일의 시각에는 시간대가 없어 이 PC 의 현지 시각으로 비교한다.
+function Test-SnapshotFuture {
+    param([AllowNull()]$SavedAt, [datetime]$Now)
+    return ($null -ne $SavedAt -and [datetime]$SavedAt -gt $Now)
+}
+
+# 저장한 지 기준 시간이 넘었는지. 저장 시각을 모르거나 지금보다 뒤면 $null(추측하지 않는다).
+function Test-SnapshotStale {
+    param([AllowNull()]$SavedAt, [datetime]$Now)
+    if ($null -eq $SavedAt -or (Test-SnapshotFuture -SavedAt $SavedAt -Now $Now)) { return $null }
+    return ($Now - [datetime]$SavedAt).TotalHours -gt $script:SnapshotStaleHours
+}
+
+function Format-SavedAtJson {
+    param([AllowNull()]$SavedAt)
+    if ($null -eq $SavedAt) { return $null }
+    return ([datetime]$SavedAt).ToString('yyyy-MM-ddTHH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Format-SavedAtText {
+    param([AllowNull()]$SavedAt)
+    if ($null -eq $SavedAt) { return (Get-Msg -Key 'snapshot.unknownTime') }
+    return ([datetime]$SavedAt).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+# 오래됐거나, 저장 시각을 모르거나, 시각이 지금보다 뒤인 저장본을 경고로 남긴다. -SavedAt 은 저장본마다의 저장 시각이다.
+function Add-SnapshotWarnings {
+    param([object[]]$SavedAt, [datetime]$Now)
+    if (@($SavedAt | Where-Object { (Test-SnapshotStale -SavedAt $_ -Now $Now) -eq $true }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.stale' -FormatArgs @($script:SnapshotStaleHours)) -Key 'snapshot.stale') }
+    if (@($SavedAt | Where-Object { $null -eq $_ }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.savedUnknown') -Key 'snapshot.savedUnknown') }
+    if (@($SavedAt | Where-Object { Test-SnapshotFuture -SavedAt $_ -Now $Now }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.savedFuture') -Key 'snapshot.savedFuture') }
 }
 
 function Get-MessageJsonData {
@@ -282,13 +319,34 @@ function Invoke-ReadCommand {
     return (Invoke-InfoGuarded -Name 'read' -Json:$Json -ForMenu:$ForMenu -Body {
             $r = ConvertFrom-ReadArgv -Argv $Argv
             $params = @{ Room = $r.Room; Now = $Now }
-            if ($null -ne $r.Last) { $params.Last = $r.Last }
             if ($null -ne $r.Since) { $params.Since = $r.Since }
             $params.Caller = Resolve-InfoCaller -Human $r.Human
-            $messages = @(Read-KakaoRoom @params)
-            if ($Json) { return (Get-MessageJsonData -Messages $messages -Command 'read') }
+            $snapshot = Read-KakaoRoomSnapshot @params
+            $messages = @($snapshot.Messages)
+            $total = $messages.Count
+            # 개수 제한은 여기서 건다: 제한하기 전의 수를 함께 알려야 한다.
+            $limit = if ($null -ne $r.Last) { $r.Last } else { $script:ReadLimitDefault }
+            if ($total -gt $limit) { $messages = @($messages | Select-Object -Last $limit) }
+            $truncated = $messages.Count -lt $total
+            $stale = Test-SnapshotStale -SavedAt $snapshot.SavedAt -Now $Now
+            if ($Json) { $data = Get-MessageJsonData -Messages $messages -Command 'read' }
+            if ($truncated) {
+                # 메뉴에서는 옵션을 붙일 수 없어 명령 창에서 칠 명령을 통째로 알려 준다.
+                $counts = @($messages.Count, $total)
+                if ($ForMenu) { [void](Add-KitWarning -Warning (Get-Msg -Key 'read.truncatedMenu' -FormatArgs $counts) -Key 'read.truncatedMenu') }
+                else { [void](Add-KitWarning -Warning (Get-Msg -Key 'read.truncated' -FormatArgs $counts) -Key 'read.truncated') }
+            }
+            Add-SnapshotWarnings -SavedAt @($snapshot.SavedAt) -Now $Now
+            if ($Json) {
+                return [ordered]@{
+                    messages = @($data.messages); savedAt = (Format-SavedAtJson $snapshot.SavedAt); storedCount = [int]$snapshot.StoredCount
+                    total = [int]$total; returnedCount = [int]$messages.Count; truncated = [bool]$truncated; stale = $stale
+                }
+            }
             if ($messages.Count -eq 0) { Write-Host (Get-Msg -Key 'read.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
+            $cut = if ($truncated) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
+            Write-Host (Get-Msg -Key 'snapshot.summary' -FormatArgs @((Format-SavedAtText $snapshot.SavedAt), $snapshot.StoredCount, $messages.Count, $cut))
             foreach ($m in $messages) { Write-Host (Format-MessageLine $m) }
             if (-not $ForMenu) { Write-KitLog -Level 'info' -Command 'read' -Room $params.Room -Result ('count=' + $messages.Count) }
             return 0
@@ -296,26 +354,51 @@ function Invoke-ReadCommand {
 }
 
 function Invoke-SearchCommand {
-    param([string[]]$Argv = @(), [switch]$Json, [switch]$ForMenu)
+    param([string[]]$Argv = @(), [datetime]$Now = (Get-Date), [switch]$Json, [switch]$ForMenu)
     $ErrorActionPreference = 'Stop'
     return (Invoke-InfoGuarded -Name 'search' -Json:$Json -ForMenu:$ForMenu -Body {
             $s = ConvertFrom-SearchArgv -Argv $Argv
             $params = @{ Keyword = $s.Keyword }
             if ($null -ne $s.Room) { $params.Room = $s.Room }
             $params.Caller = Resolve-InfoCaller -Human $s.Human
-            $found = @(Search-KakaoExports @params)
+            $snapshots = New-Object 'System.Collections.Generic.List[object]'
+            $found = @(Search-KakaoExports @params -Snapshots $snapshots)
             $total = $found.Count
             $truncated = $total -gt $s.Limit
             if ($truncated) {
                 $found = @(Select-NewestMessages -Messages $found -Count $s.Limit)
                 [void](Add-KitWarning -Warning (Get-Msg -Key 'search.truncated' -FormatArgs @($found.Count, $total, $script:SearchLimitMax)) -Key 'search.truncated')
             }
+            # 여러 저장본을 합친 값: 저장 시각은 가장 오래된 것(하나라도 모르면 모름), 오래됨은 하나라도 오래되면 참이고
+            # 그렇지 않은데 판정할 수 없는 저장본이 있으면 모름. 저장본 정보에는 방 이름을 담지 않는다(찾은 것이 없는 방이 드러난다).
+            $copies = @(foreach ($c in $snapshots) {
+                [pscustomobject]@{ SavedAt = $c.SavedAt; StoredCount = $c.StoredCount; Stale = (Test-SnapshotStale -SavedAt $c.SavedAt -Now $Now) }
+            })
+            $stales = @(foreach ($c in $copies) { $c.Stale })
+            if ($Json) { $data = Get-MessageJsonData -Messages $found -Command 'search' }
+            Add-SnapshotWarnings -SavedAt @(foreach ($c in $copies) { $c.SavedAt }) -Now $Now
+            $storedCount = 0
+            foreach ($c in $copies) { $storedCount += $c.StoredCount }
             if ($Json) {
-                $data = Get-MessageJsonData -Messages $found -Command 'search'
-                return [ordered]@{ messages = @($data.messages); total = [int]$total; truncated = [bool]$truncated }
+                $unknown = @($copies | Where-Object { $null -eq $_.SavedAt }).Count -gt 0
+                $oldest = $null
+                if ($copies.Count -gt 0 -and -not $unknown) { $oldest = @($copies | Sort-Object -Property SavedAt)[0].SavedAt }
+                $stale = $null
+                if ($stales -contains $true) { $stale = $true }
+                elseif ($copies.Count -gt 0 -and -not ($stales -contains $null)) { $stale = $false }
+                $items = @(foreach ($c in $copies) {
+                    [ordered]@{ savedAt = (Format-SavedAtJson $c.SavedAt); storedCount = [int]$c.StoredCount; stale = $c.Stale }
+                })
+                return [ordered]@{
+                    messages = @($data.messages); total = [int]$total; truncated = [bool]$truncated
+                    savedAt = (Format-SavedAtJson $oldest); storedCount = [int]$storedCount; returnedCount = [int]$found.Count; stale = $stale; snapshots = $items
+                }
             }
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
+            $cut = if ($truncated) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
+            foreach ($c in $copies) { Write-Host (Get-Msg -Key 'snapshot.copy' -FormatArgs @((Format-SavedAtText $c.SavedAt), $c.StoredCount)) }
+            Write-Host (Get-Msg -Key 'snapshot.searchSummary' -FormatArgs @($storedCount, $total, $found.Count, $cut))
             foreach ($f in $found) {
                 if ($ForMenu) { Write-Host (Format-MessageLine $f) }
                 else { Write-Host ('[' + (ConvertTo-SafeDisplay $f.Room) + '] ' + (Format-MessageLine $f)) }
