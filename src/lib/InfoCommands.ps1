@@ -335,7 +335,7 @@ function Invoke-RoomsCommand {
 }
 
 # 찾은 메시지에 보낸 사람·기간 조건을 건다. 이미 읽기가 허용된 방에서 찾은 것만 받는다.
-# 보낸 사람은 낱말처럼 글자 그대로(대소문자 구분 없이) 이름의 일부면 맞다. 기간은 read 와 같이 지금에서 거슬러 올라가며 시각을 모르는 메시지는 뺀다.
+# 보낸 사람은 낱말처럼 글자 그대로(대소문자 구분 없이) 이름의 일부면 맞다. 기간은 read 와 같이 지금에서 거슬러 올라간 아래쪽 끝만 본다(시각이 지금보다 뒤인 메시지도 남는다). 시각을 모르는 메시지는 뺀다.
 function Select-SearchMatches {
     param([object[]]$Messages, [AllowNull()][string]$Sender, [AllowNull()]$Since, [datetime]$Now)
     $ErrorActionPreference = 'Stop'

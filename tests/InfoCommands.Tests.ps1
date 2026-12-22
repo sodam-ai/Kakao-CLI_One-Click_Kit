@@ -532,6 +532,21 @@ Describe 'search: 보관된 내보내기에서 낱말 찾기' {
         }
     }
 
+    It '--since has no upper end: a message stamped later than now stays in both read and search' {
+        Use-TempHome {
+            Set-InfoRooms @((New-InfoRoom '테스트방' $true))
+            Store-Lines @('[가] [오전 10:59] 낱말 밖', '[가] [오전 11:00] 낱말 경계', '[나] [오후 12:01] 낱말 일분뒤', '--------------- 2026년 10월 22일 목요일 ---------------', '[나] [오전 9:00] 낱말 다음날')
+            function Write-InfoJson { param($Code, $Data, $Warnings) $script:json = $Data; return $Code }
+            $now = [datetime]'2026-10-21T12:00:00'
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--since', '1h') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 경계,낱말 일분뒤,낱말 다음날'
+            (Run-Info { Invoke-ReadCommand -Argv @('테스트방', '--since', '1h') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 경계,낱말 일분뒤,낱말 다음날'
+            (Run-Info { Invoke-SearchCommand -Argv @('낱말', '--since', '1h', '--sender', '나') -Now $now -Json }).Exit | Should Be 0
+            (@($script:json.messages | ForEach-Object { $_.text }) -join ',') | Should Be '낱말 일분뒤,낱말 다음날'
+        }
+    }
+
     It 'refuses a blank, control-only or over-long --sender and a --since that read refuses too (exit 1, the input is not repeated)' {
         Use-TempHome {
             Set-InfoRooms @((New-InfoRoom '테스트방' $true))
