@@ -51,7 +51,7 @@
 
 ## 라운드가 모두 통과한 뒤에 코드에서 바뀌는 것 (그 전에는 바꾸지 않음)
 - 내보내기를 하는 부품(`Ctrl+S` → 경로 붙여넣기 → `Enter` → 파일 대기)과 `VerifySent` 연결을 만듭니다(시험 먼저).
-- `$script:SendVerifySentImplemented` 를 참으로 바꿉니다. **`SendReadyApproved` 는 사람이 열기로 정할 때까지 계속 거짓입니다.**
+- `$script:SendVerifySentImplemented` 를 참으로 바꿉니다. **`SendReadyApproved` 는 사람이 열기로 정할 때까지 계속 거짓입니다.** (이 문장은 작성 당시 기준입니다. 2026-12-15 에 사용자가 승인해 지금은 참(`$true`)이며, 이 값은 바꾸지 않습니다.)
 - 5342 를 검증 목록에 넣는 것은 계속 사람 결정입니다.
 
 ## 남는 위험
