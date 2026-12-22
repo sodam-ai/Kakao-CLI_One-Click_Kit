@@ -99,8 +99,8 @@ $script:KitHelpCommands = @(
             -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.positional' -Value '<방>'), (New-HelpOpt -Name '--since' -Key 'help.opt.since' -Value '<7d|12h>'), (New-HelpOpt -Name '--last' -Key 'help.opt.last' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `
             -Examples @('kakao read 예시방 --last 20 --human', 'kakao read 예시방 --since 7d --json')),
     (New-HelpCmd -Name 'search' -Key 'help.cmd.search' -CaseSensitive `
-            -Usage @('kakao search <낱말> [--room <방>] [--limit N] [--human] [--json]') `
-            -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.search' -Value '<방>'), (New-HelpOpt -Name '--limit' -Key 'help.opt.limit' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `
+            -Usage @('kakao search <낱말> [--room <방>] [--sender <이름>] [--since 7d|12h] [--limit N] [--human] [--json]') `
+            -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.search' -Value '<방>'), (New-HelpOpt -Name '--sender' -Key 'help.opt.sender' -Value '<이름>'), (New-HelpOpt -Name '--since' -Key 'help.opt.since.search' -Value '<7d|12h>'), (New-HelpOpt -Name '--limit' -Key 'help.opt.limit' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `
             -Examples @('kakao search 낱말 --room 예시방 --human', 'kakao search 낱말 --limit 50 --json')),
     (New-HelpCmd -Name 'send' -Key 'help.cmd.send' `
             -Usage @('kakao send --room <방> (--file <파일> | --stdin) [--dry-run] [--yes] [--attempt-id <번호>] [--human] [--non-interactive] [--json]', 'kakao send resolve --room <방> --human') `
