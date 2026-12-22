@@ -21,10 +21,19 @@ function ConvertFrom-KakaoExport {
     # BOM이 있으면 읽으면서 걷어낸다(공식 파일은 BOM 없음). 줄 끝은 CRLF·LF·CR 모두 받는다.
     try { $text = [System.IO.File]::ReadAllText($Path, (New-Object System.Text.UTF8Encoding($false))) }
     catch { throw (New-KitError -Key 'parse.fileNotFound' -FormatArgs @($Path) -ExitCode 3) }
-    $lines = $text -split '\r\n|\n|\r'
+    $export = ConvertFrom-KakaoExportText -Text $text
+    if ($null -eq $export) { throw (New-KitError -Key 'parse.notExport' -FormatArgs @($Path) -ExitCode 3) }
+    return $export
+}
+
+# 이미 읽어 둔 글을 해석한다(파일을 다시 열지 않는다). 1행이 내보내기 머리글이 아니면 $null.
+function ConvertFrom-KakaoExportText {
+    param([AllowEmptyString()][string]$Text)
+    $ErrorActionPreference = 'Stop'
+    $lines = $Text -split '\r\n|\n|\r'
 
     $head = $script:ReExportHeader.Match($lines[0])
-    if (-not $head.Success) { throw (New-KitError -Key 'parse.notExport' -FormatArgs @($Path) -ExitCode 3) }
+    if (-not $head.Success) { return $null }
 
     $savedAt = $null
     $messages = New-Object 'System.Collections.Generic.List[object]'

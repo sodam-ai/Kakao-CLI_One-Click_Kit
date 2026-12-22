@@ -28,7 +28,7 @@ function Get-KitLocalCall {
 }
 
 # 화면·JSON 에 보이는 글 속의 "kakao <명령>" 을 지금 부르는 이름으로 바꾼다. 명령 이름(또는 <명령>·{0} 자리)이 뒤따르는 것만 바꾸므로 "kakao 만"·"kakao.cmd" 같은 글은 그대로다.
-$script:KitCallCommandWords = 'version|status|rooms|open|export|read|search|send|consent|menu|uninstall|path|home|login|update|help|--version|--help'
+$script:KitCallCommandWords = 'version|status|rooms|open|export|import|read|search|send|consent|menu|uninstall|path|home|login|update|help|--version|--help'
 function Convert-KitCallText {
     param([AllowNull()][AllowEmptyString()][string]$Text, [AllowNull()][string]$CallName = (Get-CallName))
     if ([string]::IsNullOrEmpty($Text) -or $CallName -ceq 'kakao') { return $Text }

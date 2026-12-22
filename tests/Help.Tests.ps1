@@ -1,6 +1,6 @@
 ﻿# 계층 도움말과 명령 표(K-075 PR 04, src\lib\Help.ps1). 카카오톡을 건드리지 않는다: 임시 데이터 폴더(KAKAO_KIT_HOME)만 쓰고, 새 프로세스로 도는 명령은 도움말·입문 안내뿐이라 파일을 만들지 않는다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('ErrorCodes', 'Config', 'Log', 'Consent', 'Parse', 'Export', 'Search', 'Status', 'Verify', 'Send', 'InfoCommands', 'OpenCommand', 'ExportCommand', 'SendCommand', 'Help')
+$libs = @('ErrorCodes', 'Config', 'Log', 'Consent', 'Parse', 'Export', 'Search', 'Status', 'Verify', 'Send', 'InfoCommands', 'OpenCommand', 'ExportCommand', 'ImportCommand', 'SendCommand', 'Help')
 . (Join-Path $here '_Load.ps1')
 
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -171,6 +171,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             switch ($Path) {
                 'open' { $null = ConvertFrom-OpenArgv -Argv $w; return $true }
                 'export' { $null = ConvertFrom-ExportArgv -Argv $w; return $true }
+                'import' { $null = ConvertFrom-ImportArgv -Argv $w; return $true }
                 'send' { $null = ConvertFrom-SendArgv -Argv $w; return $true }
                 'read' { $null = ConvertFrom-ReadArgv -Argv $w; return $true }
                 'search' { $null = ConvertFrom-SearchArgv -Argv $w; return $true }
@@ -203,6 +204,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             @{ Path = 'help'; Process = $false; Variants = @(, @('--brief')) },
             @{ Path = 'open'; Process = $false; Variants = @(, @('--room', '방', '--human', '--non-interactive')) },
             @{ Path = 'export'; Process = $false; Variants = @(@('방', '--human', '--non-interactive'), @('--room', '방', '--human')) },
+            @{ Path = 'import'; Process = $false; Variants = @(@('방', '--file', 'a.txt', '--human'), @('--room', '방', '--file', 'a.txt', '--human')) },
             @{ Path = 'read'; Process = $false; Variants = @(@('방', '--since', '7d', '--last', '5', '--human'), @('--room', '방', '--since', '7d', '--last', '5', '--human')) },
             @{ Path = 'search'; Process = $false; Variants = @(, @('낱말', '--room', '방', '--limit', '5', '--human')) },
             @{ Path = 'send'; Process = $false; Variants = @(@('--room', '방', '--file', 'a.txt', '--dry-run', '--yes', '--attempt-id', 'a1', '--human', '--non-interactive'), @('--room', '방', '--stdin', '--dry-run')) },
@@ -333,7 +335,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
         }
     }
 
-    It 'consent and human-only notes come from the Consent.ps1 decisions, and exactly rooms add|remove|set and path add|remove are human-only' {
+    It 'consent and human-only notes come from the Consent.ps1 decisions, and exactly import, rooms add|remove|set and path add|remove are human-only' {
         $all = Get-HelpJsonData
         $humanOnly = @()
         foreach ($leaf in (Get-HelpLeaves)) {
@@ -348,7 +350,7 @@ Describe 'Help: 도움말 ↔ 실제 인자 해석 ↔ help --json 은 한 표�
             $text.Contains((Get-Msg -Key 'help.topic.humanOnly')) | Should Be ([bool]$jl.humanOnly)
             $text.Contains((Get-Msg -Key 'help.topic.consentNeeded')) | Should Be ([bool]$jl.consentRequired)
         }
-        ($humanOnly -join ',') | Should Be 'rooms add,rooms remove,rooms set,path add,path remove'
+        ($humanOnly -join ',') | Should Be 'rooms add,rooms remove,rooms set,import,path add,path remove'
         # 컨테이너(하위 명령이 있는 rooms·path)는 명령 자체의 동의 값이 없다(하위 명령마다 다르다).
         foreach ($n in 'rooms', 'path') { $null -eq (@($all.commands | Where-Object { $_.name -ceq $n })[0].consentRequired) | Should Be $true }
         # uninstall 은 미리보기는 면제, --human 은 동의 필요: JSON 이 그 조건을 알려 준다.
@@ -763,7 +765,7 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
                 $e.ok | Should Be $false
                 $e.code | Should Be 'usage.invalid'
             }
-            # 기준판(1.10.11 의 help --json 출력)과 값까지 비교한다(실행 위치에 따라 달라지는 명령 앞부분 .\kakao.cmd 는 kakao 로 맞춘다). 예외는 버전값과 help 항목의 사용법·옵션·예시뿐이다.
+            # 기준판(1.10.11 의 help --json 출력)과 값까지 비교한다(실행 위치에 따라 달라지는 명령 앞부분 .\kakao.cmd 는 kakao 로 맞춘다). 예외는 버전값과 help 항목의 사용법·옵션·예시, 그 뒤에 새로 더한 import 명령뿐이다.
             $baseline = ([System.IO.File]::ReadAllText((Join-Path $here 'fixtures\help-json-1.10.11.json'), $script:Utf8).Replace('.\\kakao.cmd', 'kakao') | ConvertFrom-Json).data
             $full = Invoke-HelpCli @('help', '--json')
             $full.Exit | Should Be 0
@@ -779,6 +781,8 @@ Describe 'Help: 실제 CLI (새 프로세스, 임시 데이터 폴더, 동의 �
             foreach ($u in @($baseHelp.examples)) { @($curHelp.examples) -contains $u | Should Be $true }
             @($curHelp.options | Where-Object { $_.name -eq '--json' }).Count | Should Be 1
             @($curHelp.options | ForEach-Object { $_.name }) -join ',' | Should Be '--json,--brief'
+            @($cur.commands | Where-Object { $_.name -ceq 'import' }).Count | Should Be 1
+            $cur.commands = @($cur.commands | Where-Object { $_.name -cne 'import' })
             $curText = Get-HelpComparable $cur
             $baseText = Get-HelpComparable $baseline
             $curText | Should BeExactly $baseText
