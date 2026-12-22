@@ -98,11 +98,12 @@ function Read-ImportBytes {
     return , $buffer.ToArray()
 }
 
-# PC 카카오톡 "대화 내보내기" 모양인지 엄격하게 본 뒤 해석한다: 깨지지 않은 UTF-8, 1행 머리글, 2행 저장 날짜,
+# PC 카카오톡 "대화 내보내기" 모양인지 엄격하게 본다: 깨지지 않은 UTF-8, 1행 머리글, 2행 저장 날짜,
 # 그다음 첫 글이 날짜 구분선, 메시지 1개 이상. 첫 메시지 앞에는 빈 줄·날짜 구분선·알림 줄만 받는다.
 # (읽기용 해석기는 알 수 없는 줄을 그냥 넘기므로 여기서 먼저 거른다.)
-function ConvertFrom-ImportBytes {
-    param([byte[]]$Bytes, [datetime]$Now = (Get-Date))
+# 새 파일과 보관 중인 파일이 같은 판정을 쓴다. 메시지 객체는 만들지 않고 글·저장 시각·메시지 수만 돌려준다.
+function Read-ImportShape {
+    param([byte[]]$Bytes)
     $ErrorActionPreference = 'Stop'
     try { $text = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($Bytes) }
     catch { Stop-Import -Reason 'import.notExport' }
@@ -117,17 +118,26 @@ function ConvertFrom-ImportBytes {
     $savedAt = [datetime]::MinValue
     if (-not $saved.Success -or -not [datetime]::TryParseExact($saved.Groups['d'].Value, 'yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$savedAt)) { Stop-Import -Reason 'import.notExport' }
     $sawDate = $false
+    $count = 0
     while ($null -ne ($line = $reader.ReadLine())) {
         if ($line.Trim().Length -eq 0) { continue }
         if ($line.StartsWith('-') -and $null -ne (Get-KakaoDateLine -Line $line)) { $sawDate = $true; continue }
-        if ($sawDate -and $script:ReExportMessage.IsMatch($line)) { break }
+        if ($sawDate -and $script:ReExportMessage.IsMatch($line)) { $count = 1; break }
         if (-not $sawDate -or -not $script:ReImportNotice.IsMatch($line)) { Stop-Import -Reason 'import.notExport' }
     }
 
-    $export = ConvertFrom-KakaoExportText -Text $text
-    if ($export.Messages.Count -eq 0) { Stop-Import -Reason 'import.empty' }
-    if ($null -eq $export.Messages[0].Timestamp) { Stop-Import -Reason 'import.notExport' }
-    if ($savedAt -gt $Now.AddMinutes($script:ImportFutureSlackMinutes)) { Stop-Import -Reason 'import.futureDate' }
+    while ($null -ne ($line = $reader.ReadLine())) { if ($script:ReExportMessage.IsMatch($line)) { $count++ } }
+    if ($count -eq 0) { Stop-Import -Reason 'import.empty' }
+    return @{ Text = $text; SavedAt = $savedAt; Count = $count }
+}
+
+# 새로 가져올 파일: 형식 검사를 통과한 것만 해석한다. 저장 시각이 지금보다 뒤인 파일은 받지 않는다.
+function ConvertFrom-ImportBytes {
+    param([byte[]]$Bytes, [datetime]$Now = (Get-Date))
+    $ErrorActionPreference = 'Stop'
+    $shape = Read-ImportShape -Bytes $Bytes
+    $export = ConvertFrom-KakaoExportText -Text $shape.Text
+    if ($shape.SavedAt -gt $Now.AddMinutes($script:ImportFutureSlackMinutes)) { Stop-Import -Reason 'import.futureDate' }
     return $export
 }
 
@@ -169,25 +179,14 @@ function Get-ImportedState {
     return @{ Id = (Get-ImportBytesId -Bytes $bytes); Summary = (Get-ImportedSummary -Bytes $bytes) }
 }
 
-# 보관 중인 파일의 저장 시각과 메시지 수. 메시지 객체를 만들지 않고 머리글 줄만 센다(큰 파일 두 벌을 메모리에 두지 않는다).
-# 내보내기 모양이 아니거나 내용을 읽지 않은 파일은 $null(개수를 지어내지 않는다).
+# 보관 중인 파일의 저장 시각과 메시지 수. 새 파일과 같은 형식 검사를 통과하지 못하면 $null(덮지 않는다).
 function Get-ImportedSummary {
     param([AllowNull()][byte[]]$Bytes)
     $ErrorActionPreference = 'Stop'
     if ($null -eq $Bytes) { return $null }
-    $reader = New-Object System.IO.StreamReader((New-Object System.IO.MemoryStream(, $Bytes)), (New-Object System.Text.UTF8Encoding($false)))
-    try {
-        $head = New-Object 'System.Collections.Generic.List[string]'
-        $count = 0
-        while ($null -ne ($line = $reader.ReadLine())) {
-            if ($head.Count -lt 5) { $head.Add($line) }
-            if ($script:ReExportMessage.IsMatch($line)) { $count++ }
-        }
-    }
-    finally { $reader.Dispose() }
-    $export = ConvertFrom-KakaoExportText -Text ($head -join "`n")
-    if ($null -eq $export) { return $null }
-    return @{ SavedAt = $export.SavedAt; Count = $count }
+    try { $shape = Read-ImportShape -Bytes $Bytes }
+    catch { return $null }
+    return @{ SavedAt = $shape.SavedAt; Count = $shape.Count }
 }
 
 # 같은 바이트를 방 폴더의 임시 파일(호출마다 새 이름)에 쓴 뒤 한 번에 imported.txt 자리에 넣는다.

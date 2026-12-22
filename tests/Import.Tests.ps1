@@ -517,6 +517,47 @@ Describe 'import: 재검토에서 지적된 것' {
         }
     }
 
+    It '기존 가져온 파일에도 새 파일과 같은 형식 검사를 해, 머리글만 남았거나 모르는 본문이 있으면 덮지 않는다' {
+        Use-TempHome {
+            Set-ImportRooms @((New-ImportRoom '테스트방'))
+            function Test-InputRedirected { return $false }
+            function Enter-KitLock { }
+            $head = "테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-10-25 01:00:00`r`n`r`n"
+            $day = "--------------- 2026년 10월 21일 수요일 ---------------`r`n"
+            $talk = "[나] [오전 1:00] 보관한 글`r`n"
+            $new = New-SourceFile (Get-ExportText)
+            $broken = @(
+                $head,
+                ($head + $day),
+                ($head + '알 수 없는 본문' + "`r`n" + $day + $talk),
+                ($head + $day + '알 수 없는 본문' + "`r`n" + $talk),
+                ($head + $talk),
+                ($head + $day + $talk + [char]0))
+            foreach ($old in $broken) {
+                New-Imported $old
+                $kept = Get-Hash (Get-Imported)
+                $r = Run-Import @('테스트방', '--file', $new, '--human')
+                $r.Exit | Should Be 3
+                $r.Out.Contains((Get-Msg -Key 'import.existingUnknown')) | Should Be $true
+                $r.Out.Contains((Get-Msg -Key 'import.confirm')) | Should Be $false
+                Get-Hash (Get-Imported) | Should Be $kept
+            }
+            # 뒤쪽에 깨진 글자(UTF-8 아님)가 있는 기존본.
+            New-Imported ($head + $day + $talk)
+            $bytes = [byte[]]([System.IO.File]::ReadAllBytes((Get-Imported)) + [byte[]](0xFF, 0x0D, 0x0A))
+            [System.IO.File]::WriteAllBytes((Get-Imported), $bytes)
+            $kept = Get-Hash (Get-Imported)
+            (Run-Import @('테스트방', '--file', $new, '--human')).Exit | Should Be 3
+            Get-Hash (Get-Imported) | Should Be $kept
+            # 새 파일로 받아 주는 모양(BOM, 첫 메시지 앞 알림 줄)은 기존본으로도 비교해 바꾼다.
+            [System.IO.File]::WriteAllText((Get-Imported), ($head + $day + "벗님이 들어왔습니다.`r`n" + $talk), (New-Object System.Text.UTF8Encoding($true)))
+            $r = Run-Import @('테스트방', '--file', $new, '--human')
+            $r.Exit | Should Be 0
+            $r.Out.Contains((Get-Msg -Key 'import.summary.replace' -FormatArgs @('2026-10-25 01:00', 1))) | Should Be $true
+            Get-Hash (Get-Imported) | Should Be (Get-Hash $new)
+        }
+    }
+
     It '남의 파일은 verify 폴더와 방 폴더 어디에 있든 그대로 두고, 제거 대상으로 세지 않는다' {
         Use-TempHome {
             Set-ImportRooms @((New-ImportRoom '테스트방'))
