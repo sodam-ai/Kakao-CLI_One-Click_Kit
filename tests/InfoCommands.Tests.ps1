@@ -315,7 +315,7 @@ Describe 'read: 보관된 내보내기에서 읽기 (카카오톡 조작 없음)
                 $sw.ToString() | Should Not Match '가짜방'
                 $o = $sw.ToString() | ConvertFrom-Json
                 $o.data.snapshots.Count | Should Be 2
-                ($o.data.snapshots[0].PSObject.Properties.Name -join ',') | Should BeExactly 'savedAt,storedCount,stale'
+                ($o.data.snapshots[0].PSObject.Properties.Name -join ',') | Should BeExactly 'savedAt,storedCount,stale,source'
             }
         }
     }
@@ -794,7 +794,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
             $o.warnings[1] | Should Be (Get-Msg -Key 'read.truncated' -FormatArgs @(2, 4))
             $o.warnings[2] | Should Be (Get-Msg -Key 'snapshot.stale' -FormatArgs @(24))
-            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'messages,savedAt,storedCount,total,returnedCount,truncated,stale'
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'messages,savedAt,storedCount,total,returnedCount,truncated,stale,source'
             $o.data.savedAt | Should BeExactly '2026-10-27T04:10:00'
             $o.data.storedCount | Should Be 4
             $o.data.total | Should Be 4
@@ -819,7 +819,7 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
             Copy-Item -LiteralPath $sample -Destination (Join-Path $dir 'latest.txt')
             $o = Read-InfoJson 'search 정오 --json' 0 2
             $o.data.snapshots.Count | Should Be 1
-            ($o.data.snapshots[0].PSObject.Properties.Name -join ',') | Should BeExactly 'savedAt,storedCount,stale'
+            ($o.data.snapshots[0].PSObject.Properties.Name -join ',') | Should BeExactly 'savedAt,storedCount,stale,source'
             $o.warnings[0] | Should Be (Get-Msg -Key 'read.untrustedNotice')
             ($o.data.messages -is [array]) | Should Be $true
             $o.data.messages.Count | Should Be 1

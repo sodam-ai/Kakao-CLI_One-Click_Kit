@@ -1,6 +1,7 @@
 ﻿# 내보내기 파일의 보관과 읽기. 이 파일의 함수는 카카오톡이나 클립보드를 건드리지 않는다(저장 대화상자를 여는 일은 따로 만든다).
 #   exports\<방 폴더>\snapshot-yyyyMMdd-HHmmss.txt   방마다 최근 3개만, 30일이 지난 것은 지운다
-#   exports\<방 폴더>\latest.txt                     가장 새 스냅샷의 복사본. 읽기·검색은 이것만 본다
+#   exports\<방 폴더>\latest.txt                     가장 새 스냅샷의 복사본(자동 저장)
+#   exports\<방 폴더>\imported.txt                   사람이 직접 저장해 가져온 파일(ImportCommand.ps1). 읽기·검색은 둘 중 저장 시각이 나중인 것을 본다
 # 내보낸 파일에는 다른 사람의 대화가 들어 있다: 이 키트의 데이터 폴더 밖으로 내보내지 않고, 로그에 본문을 쓰지 않는다.
 # 필요한 부품: Config(Assert-RoomNameValid, Test-SameRoomName, Test-RoomAllowed), Parse(ConvertFrom-KakaoExport), Errors, Messages.ko, Paths.
 
@@ -111,7 +112,57 @@ function Update-ExportStore {
     return [pscustomobject]@{ Snapshot = $snapshot; Latest = $latest; Removed = $removed }
 }
 
-# 보관된 가장 새 내보내기(latest.txt)에서 메시지를 읽는다. 카카오톡을 조작하지 않는다.
+# 저장본 머리글에 적힌 저장 시각. 앞 5줄만 읽어 일반 해석기에 그대로 넘긴다(어느 줄까지를 머리글로 보는지가 같다).
+# 내보내기 머리글이 아니거나, 시각이 없거나, 읽지 못하면 $null.
+function Get-KakaoExportSavedAt {
+    param([string]$Path)
+    $ErrorActionPreference = 'Stop'
+    try {
+        $reader = New-Object System.IO.StreamReader($Path, (New-Object System.Text.UTF8Encoding($false)))
+        $head = New-Object 'System.Collections.Generic.List[string]'
+        try {
+            while ($head.Count -lt 5) {
+                $line = $reader.ReadLine()
+                if ($null -eq $line) { break }
+                $head.Add($line)
+            }
+        }
+        finally { $reader.Dispose() }
+        $export = ConvertFrom-KakaoExportText -Text ($head -join "`n")
+        if ($null -ne $export) { return $export.SavedAt }
+    }
+    catch { }
+    return $null
+}
+
+# 가져온 파일(직접 저장)이 자동 저장본보다 나중에 저장된 것인가. 같거나 어느 한쪽 시각이라도 알 수 없으면 아니오(자동 저장본이 이긴다).
+# 파일이 쓰인 시각으로 짐작하지 않는다.
+function Test-ImportedIsNewer {
+    param([AllowNull()]$ImportedAt, [string]$AutoPath)
+    if ($null -eq $ImportedAt) { return $false }
+    $autoAt = Get-KakaoExportSavedAt -Path $AutoPath
+    if ($null -eq $autoAt) { return $false }
+    return ([datetime]$ImportedAt -gt [datetime]$autoAt)
+}
+
+# 그 방에서 읽고 찾을 저장본 하나. latest.txt(자동 저장)와 imported.txt(직접 저장해 가져온 것) 가운데 파일에 적힌 저장 시각이 나중인 쪽이다.
+# 돌려주는 값: Path, Source('auto'|'imported'). 둘 다 없으면 $null.
+function Get-KakaoRoomSource {
+    param([string]$Dir)
+    $ErrorActionPreference = 'Stop'
+    $auto = [System.IO.Path]::Combine($Dir, 'latest.txt')
+    $imported = [System.IO.Path]::Combine($Dir, 'imported.txt')
+    $hasAuto = Test-Path -LiteralPath $auto -PathType Leaf
+    if (Test-Path -LiteralPath $imported -PathType Leaf) {
+        if (-not $hasAuto -or (Test-ImportedIsNewer -ImportedAt (Get-KakaoExportSavedAt -Path $imported) -AutoPath $auto)) {
+            return [pscustomobject]@{ Path = $imported; Source = 'imported' }
+        }
+    }
+    if ($hasAuto) { return [pscustomobject]@{ Path = $auto; Source = 'auto' } }
+    return $null
+}
+
+# 보관된 저장본(Get-KakaoRoomSource 가 고른 것)에서 메시지를 읽는다. 카카오톡을 조작하지 않는다.
 # 허용 목록·읽기 권한은 Test-RoomAllowed 와 같다(AI 는 방마다 aiRead 가 켜진 곳만).
 # -Last N 은 가장 새 N개, -Since 는 지금(-Now)에서 그만큼 거슬러 올라간 시각 이후의 메시지. 둘을 같이 쓰면 기간 안에서 마지막 N개다.
 # 시각을 알 수 없는 메시지(첫 날짜 줄보다 앞선 글)는 최근 것임을 보일 수 없으므로 -Since 를 쓰면 뺀다.
@@ -123,9 +174,9 @@ function Read-KakaoRoomSnapshot {
     $useLast = $PSBoundParameters.ContainsKey('Last')
     $useSince = $PSBoundParameters.ContainsKey('Since')
     if (($useLast -and $Last -lt 1) -or ($useSince -and $Since -le [timespan]::Zero)) { throw (New-KitError -Key 'export.optionInvalid' -ExitCode 1) }
-    $latest = [System.IO.Path]::Combine((Get-ExportRoomDir -Room $Room), 'latest.txt')
-    if (-not (Test-Path -LiteralPath $latest -PathType Leaf)) { throw (New-KitError -Key 'export.noExport' -FormatArgs @($Room) -ExitCode 3) }
-    $export = ConvertFrom-KakaoExport -Path $latest
+    $source = Get-KakaoRoomSource -Dir (Get-ExportRoomDir -Room $Room)
+    if ($null -eq $source) { throw (New-KitError -Key 'export.noExport' -FormatArgs @($Room) -ExitCode 3) }
+    $export = ConvertFrom-KakaoExport -Path $source.Path
     $messages = @($export.Messages)
     $stored = $messages.Count
     if ($useSince) {
@@ -133,7 +184,7 @@ function Read-KakaoRoomSnapshot {
         $messages = @($messages | Where-Object { $null -ne $_.Timestamp -and $_.Timestamp -ge $cutoff })
     }
     if ($useLast -and $messages.Count -gt $Last) { $messages = @($messages | Select-Object -Last $Last) }
-    return [pscustomobject]@{ SavedAt = $export.SavedAt; StoredCount = $stored; Messages = $messages }
+    return [pscustomobject]@{ SavedAt = $export.SavedAt; StoredCount = $stored; Messages = $messages; Source = $source.Source }
 }
 
 # 메시지만 필요한 곳에서 쓴다. 인자와 검사는 Read-KakaoRoomSnapshot 과 같다.

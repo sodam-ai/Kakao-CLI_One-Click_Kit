@@ -90,6 +90,10 @@ $script:KitHelpCommands = @(
     (New-HelpCmd -Name 'export' -Key 'help.cmd.export' `
             -Usage @('kakao export (<방> | --room <방>) [--human] [--non-interactive] [--json]') -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.positional' -Value '<방>'), $script:HelpOptHuman, $script:HelpOptNonInteractive, $script:HelpOptJson) `
             -Examples @('kakao export 예시방 --human', 'kakao export 예시방 --json')),
+    (New-HelpCmd -Name 'import' -Key 'help.cmd.import' `
+            -Usage @('kakao import (<방> | --room <방>) --file <파일> --human') `
+            -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.positional' -Value '<방>'), (New-HelpOpt -Name '--file' -Key 'help.opt.importFile' -Value '<파일>'), $script:HelpOptHuman) `
+            -Examples @('kakao import 예시방 --file 대화.txt --human')),
     (New-HelpCmd -Name 'read' -Key 'help.cmd.read' -CaseSensitive `
             -Usage @('kakao read (<방> | --room <방>) [--since 7d|12h] [--last N] [--human] [--json]') `
             -Options @((New-HelpOpt -Name '--room' -Key 'help.opt.room.positional' -Value '<방>'), (New-HelpOpt -Name '--since' -Key 'help.opt.since' -Value '<7d|12h>'), (New-HelpOpt -Name '--last' -Key 'help.opt.last' -Value '<N>'), $script:HelpOptHuman, $script:HelpOptJson) `

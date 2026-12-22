@@ -14,6 +14,13 @@ These changes are not published yet. They have not been checked on the real Kaka
 - When the save time is later than the current time of the PC, age is not judged and a warning says so. The time in the file has no time zone, so it is compared as local time of this PC.
 - The copy information that `search` reports carries no room names.
 - `--json` only gains new fields (`read`: `savedAt`, `storedCount`, `total`, `returnedCount`, `truncated`, `stale` / `search`: `savedAt`, `storedCount`, `returnedCount`, `stale`, `snapshots`). Existing fields and exit codes are unchanged.
+- **New command `kakao import <방> --file <파일> --human`:** imports a txt file saved by hand with "export chat" in PC KakaoTalk (the two placeholders are the room and the file). Only a person can run it and must type `가져오기` to keep the file. Only allowed rooms with reading on; KakaoTalk may be closed.
+- The original file is only read and the automatic copy is left as it is. There is one `imported.txt` per room, and `read` and `search` use the copy with the later save time (the automatic one when equal).
+- Files with no messages, files over 20MB, files of another room, files whose save time is more than 10 minutes in the future and the like are refused.
+- The screen gains a source line and `--json` gains `source` (`auto`/`imported`).
+- A file saved earlier than the one already imported is refused, and a kept file whose save time cannot be checked is not overwritten. An `import` log line has no room name, file path or chat text. If an import is killed partway, a `.tmp` file may stay in the room folder.
+- Good to know: a notice other than join, leave or invite before the first message may get the file refused, and a file of about 19MB can use up to about 1GB of memory (measured with made-up data).
+- It has not been checked with a file saved by the real KakaoTalk; it was tested only with made-up data.
 
 ## v1.10.29 (2026-12-21, pre-release published)
 

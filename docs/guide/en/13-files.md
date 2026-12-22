@@ -64,7 +64,7 @@ The settings and records the kit creates are stored separately in your **user fo
 |---|---|---|
 | `config.json` | Allowed room list, permissions, consent time | ✅ created when you use `consent` or `rooms` |
 | `logs\kakao.log` (and `.1`-`.3`) | Work records (no message body) | ✅ may be created when you use commands |
-| `exports\` | Kept chat files (one folder per room) | ✅ created when you use `kakao export` |
+| `exports\` | Kept chat files (one folder per room) | ✅ created when you use `kakao export` or `kakao import` |
 | `state\send-state.json` | Sending gaps, attempt numbers, text fingerprints (no body, no room name) | created when something is really sent (`--dry-run` does not create it) |
 | `state\send-unresolved.json` | Marks of sends with an unconfirmed outcome (room fingerprint, no body, no room name) | created when something is really sent. An entry is removed after a confirmed result has been shown, or by `send resolve` |
 | `verify\` | Temporary export file (**contains chat content**, deleted after reading) | created briefly during `kakao export` and then deleted; it can remain if the work is force-stopped |

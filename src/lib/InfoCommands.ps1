@@ -142,6 +142,13 @@ function Add-SnapshotWarnings {
     if (@($SavedAt | Where-Object { Test-SnapshotFuture -SavedAt $_ -Now $Now }).Count -gt 0) { [void](Add-KitWarning -Warning (Get-Msg -Key 'snapshot.savedFuture') -Key 'snapshot.savedFuture') }
 }
 
+# 저장본의 출처를 사람 화면에 적는 한 줄.
+function Format-SnapshotSourceText {
+    param([AllowNull()][string]$Source)
+    if ($Source -ceq 'imported') { return (Get-Msg -Key 'snapshot.source.imported') }
+    return (Get-Msg -Key 'snapshot.source.auto')
+}
+
 function Get-MessageJsonData {
     param([object[]]$Messages, [string]$Command)
     if ($Messages.Count -gt 0) { Add-KitWarning -Warning (Get-Msg -Key 'read.untrustedNotice') -Key 'read.untrustedNotice' }
@@ -151,7 +158,7 @@ function Get-MessageJsonData {
             sender = ConvertTo-SafeDisplay $m.Sender
             text = ConvertTo-SafeDisplay $m.Text
         }
-        if ($Command -eq 'search') { $item.room = ConvertTo-SafeDisplay $m.Room }
+        if ($Command -eq 'search') { $item.room = ConvertTo-SafeDisplay $m.Room; $item.source = $m.Source }
         $item
     })
     Write-KitLog -Level 'info' -Command $Command -Result ('count=' + $items.Count)
@@ -340,13 +347,14 @@ function Invoke-ReadCommand {
             if ($Json) {
                 return [ordered]@{
                     messages = @($data.messages); savedAt = (Format-SavedAtJson $snapshot.SavedAt); storedCount = [int]$snapshot.StoredCount
-                    total = [int]$total; returnedCount = [int]$messages.Count; truncated = [bool]$truncated; stale = $stale
+                    total = [int]$total; returnedCount = [int]$messages.Count; truncated = [bool]$truncated; stale = $stale; source = $snapshot.Source
                 }
             }
             if ($messages.Count -eq 0) { Write-Host (Get-Msg -Key 'read.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             $cut = if ($truncated) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
             Write-Host (Get-Msg -Key 'snapshot.summary' -FormatArgs @((Format-SavedAtText $snapshot.SavedAt), $snapshot.StoredCount, $messages.Count, $cut))
+            Write-Host (Format-SnapshotSourceText $snapshot.Source)
             foreach ($m in $messages) { Write-Host (Format-MessageLine $m) }
             if (-not $ForMenu) { Write-KitLog -Level 'info' -Command 'read' -Room $params.Room -Result ('count=' + $messages.Count) }
             return 0
@@ -372,7 +380,7 @@ function Invoke-SearchCommand {
             # 여러 저장본을 합친 값: 저장 시각은 가장 오래된 것(하나라도 모르면 모름), 오래됨은 하나라도 오래되면 참이고
             # 그렇지 않은데 판정할 수 없는 저장본이 있으면 모름. 저장본 정보에는 방 이름을 담지 않는다(찾은 것이 없는 방이 드러난다).
             $copies = @(foreach ($c in $snapshots) {
-                [pscustomobject]@{ SavedAt = $c.SavedAt; StoredCount = $c.StoredCount; Stale = (Test-SnapshotStale -SavedAt $c.SavedAt -Now $Now) }
+                [pscustomobject]@{ SavedAt = $c.SavedAt; StoredCount = $c.StoredCount; Stale = (Test-SnapshotStale -SavedAt $c.SavedAt -Now $Now); Source = $c.Source }
             })
             $stales = @(foreach ($c in $copies) { $c.Stale })
             if ($Json) { $data = Get-MessageJsonData -Messages $found -Command 'search' }
@@ -387,7 +395,7 @@ function Invoke-SearchCommand {
                 if ($stales -contains $true) { $stale = $true }
                 elseif ($copies.Count -gt 0 -and -not ($stales -contains $null)) { $stale = $false }
                 $items = @(foreach ($c in $copies) {
-                    [ordered]@{ savedAt = (Format-SavedAtJson $c.SavedAt); storedCount = [int]$c.StoredCount; stale = $c.Stale }
+                    [ordered]@{ savedAt = (Format-SavedAtJson $c.SavedAt); storedCount = [int]$c.StoredCount; stale = $c.Stale; source = $c.Source }
                 })
                 return [ordered]@{
                     messages = @($data.messages); total = [int]$total; truncated = [bool]$truncated
@@ -397,7 +405,10 @@ function Invoke-SearchCommand {
             if ($found.Count -eq 0) { Write-Host (Get-Msg -Key 'search.none') }
             else { Write-Host (Get-Msg -Key 'read.untrustedNotice') }
             $cut = if ($truncated) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' }
-            foreach ($c in $copies) { Write-Host (Get-Msg -Key 'snapshot.copy' -FormatArgs @((Format-SavedAtText $c.SavedAt), $c.StoredCount)) }
+            foreach ($c in $copies) {
+                Write-Host (Get-Msg -Key 'snapshot.copy' -FormatArgs @((Format-SavedAtText $c.SavedAt), $c.StoredCount))
+                Write-Host (Format-SnapshotSourceText $c.Source)
+            }
             Write-Host (Get-Msg -Key 'snapshot.searchSummary' -FormatArgs @($storedCount, $total, $found.Count, $cut))
             foreach ($f in $found) {
                 if ($ForMenu) { Write-Host (Format-MessageLine $f) }

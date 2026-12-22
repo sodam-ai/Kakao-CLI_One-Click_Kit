@@ -64,7 +64,7 @@
 |---|---|---|
 | `config.json` | 허용 방 목록, 권한, 동의 시각 | ✅ `consent`·`rooms` 를 쓰면 만들어짐 |
 | `logs\kakao.log` (그리고 `.1`~`.3`) | 작업 기록 (본문 없음) | ✅ 명령을 쓰면 만들어질 수 있음 |
-| `exports\` | 보관한 대화 파일 (방마다 폴더) | ✅ `kakao export` 를 쓰면 생깁니다 |
+| `exports\` | 보관한 대화 파일 (방마다 폴더) | ✅ `kakao export` 나 `kakao import` 를 쓰면 생깁니다 |
 | `state\send-state.json` | 보내기 간격·시도 번호·글 지문 (본문·방 이름 없음) | 보내기를 실제로 하면 만들어짐(`--dry-run` 은 만들지 않음) |
 | `state\send-unresolved.json` | 결과가 확인되지 않은 보내기 표시 (방 지문, 본문·방 이름 없음) | 보내기를 실제로 하면 만들어짐. 확인됨 결과를 낸 뒤나 `send resolve` 로 항목이 지워짐 |
 | `verify\` | 임시 내보내기 파일 (**대화 내용 포함**, 읽은 뒤 삭제) | `kakao export` 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음 |

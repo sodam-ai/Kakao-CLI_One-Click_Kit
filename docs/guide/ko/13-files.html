@@ -96,7 +96,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tbody>
 <tr><td><code>config.json</code></td><td>허용 방 목록, 권한, 동의 시각</td><td>✅ <code>consent</code>·<code>rooms</code> 를 쓰면 만들어짐</td></tr>
 <tr><td><code>logs\kakao.log</code> (그리고 <code>.1</code>~<code>.3</code>)</td><td>작업 기록 (본문 없음)</td><td>✅ 명령을 쓰면 만들어질 수 있음</td></tr>
-<tr><td><code>exports\</code></td><td>보관한 대화 파일 (방마다 폴더)</td><td>✅ <code>kakao export</code> 를 쓰면 생깁니다</td></tr>
+<tr><td><code>exports\</code></td><td>보관한 대화 파일 (방마다 폴더)</td><td>✅ <code>kakao export</code> 나 <code>kakao import</code> 를 쓰면 생깁니다</td></tr>
 <tr><td><code>state\send-state.json</code></td><td>보내기 간격·시도 번호·글 지문 (본문·방 이름 없음)</td><td>보내기를 실제로 하면 만들어짐(<code>--dry-run</code> 은 만들지 않음)</td></tr>
 <tr><td><code>state\send-unresolved.json</code></td><td>결과가 확인되지 않은 보내기 표시 (방 지문, 본문·방 이름 없음)</td><td>보내기를 실제로 하면 만들어짐. 확인됨 결과를 낸 뒤나 <code>send resolve</code> 로 항목이 지워짐</td></tr>
 <tr><td><code>verify\</code></td><td>임시 내보내기 파일 (<strong>대화 내용 포함</strong>, 읽은 뒤 삭제)</td><td><code>kakao export</code> 중에 잠깐 만들어지고 지워짐. 강제로 끝내면 남을 수 있음</td></tr>

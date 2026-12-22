@@ -14,7 +14,7 @@ $script:KitUninstallItems = @(
     @{ Item = 'verify'; Path = 'verify'; Rule = '\Averify\\v[0-9a-f]{12}\.txt\z' }
 )
 # 내보내기 방 폴더 이름은 "정리한 방 이름(30자까지)-해시 12자리"다(Export.ps1 의 Get-ExportRoomDir).
-$script:KitUninstallExportRule = '\Aexports\\(?<folder>[\p{L}\p{N}_-]{1,30}-(?<hash>[0-9a-f]{12}))\\(?:latest\.txt|snapshot-[0-9]{8}-[0-9]{6}\.txt)\z'
+$script:KitUninstallExportRule = '\Aexports\\(?<folder>[\p{L}\p{N}_-]{1,30}-(?<hash>[0-9a-f]{12}))\\(?:latest\.txt|imported\.txt|snapshot-[0-9]{8}-[0-9]{6}\.txt)\z'
 
 # Protected: 이 폴더와 같거나, 안에 있거나, 이 폴더를 품는 데이터 폴더는 거절한다.
 # Exact: 이 폴더와 같거나 이 폴더를 품으면 거절한다(그 안의 폴더는 괜찮다. 기본 데이터 폴더가 LOCALAPPDATA 안이다).

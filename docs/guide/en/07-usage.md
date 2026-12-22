@@ -109,7 +109,7 @@
 - Typing an unknown command prints the text below (exit code 1). If you were one or two letters off, used another letter case, or typed only the first letters, a second line suggests up to three close commands. The typed word is never echoed, on screen or in `--json`; only fixed command names are shown ("Unknown command: ... (commands you can use now: ... For details: kakao help)", "Did you mean one of these? Similar command: status"):
 
 ```text
-알 수 없는 명령입니다. 지금 쓸 수 있는 명령: version, status, home, rooms, open, export, read, search, send, consent, menu, uninstall, path, login, update, help. 자세한 설명은 kakao help
+알 수 없는 명령입니다. 지금 쓸 수 있는 명령: version, status, home, rooms, open, export, import, read, search, send, consent, menu, uninstall, path, login, update, help. 자세한 설명은 kakao help
 혹시 이 명령인가요? 비슷한 명령: status
 ```
 
@@ -123,6 +123,7 @@
   rooms      허용한 방을 보고(list), 추가·삭제·권한 변경은 사람만 합니다.
   open       허용한 방을 열어 창 제목을 확인하고 닫습니다. (글을 쓰거나 보내지 않습니다)
   export     허용한 방을 열어 대화를 내보내 보관합니다. (글을 쓰거나 보내지 않습니다)
+  import     사람이 카카오톡의 "대화 내보내기"로 직접 저장한 txt 를 가져와 보관합니다. 카카오톡을 조작하지 않고 원본 파일은 읽기만 합니다. 사람만 --human 으로 합니다.
   read       보관된 대화 파일을 읽습니다.
   search     보관된 대화 파일에서 낱말을 찾습니다.
   send       메시지 보내기입니다. 허용한 방에만, 동의·권한·안전 확인을 모두 통과해야 보냅니다. 처음에는 --dry-run 으로 아무것도 보내지 않고 검사까지만 미리 확인하세요(본문은 보여 주지 않습니다). 한도: 글 1000자, 파일 8192바이트, 보내기 간격 2초, 같은 방 같은 글 90초, 키 입력 25초. 결과가 확인되지 않은 방은 사람이 kakao send resolve 로 풀기 전까지 AI 가 다시 보낼 수 없습니다.
@@ -221,6 +222,19 @@ kakao path: kakao 를 어느 폴더에서나 쓰게 등록한 상태를 봅니�
 예시:
   kakao path status
   kakao path add --human
+
+> kakao help import
+kakao import: 사람이 카카오톡의 "대화 내보내기"로 직접 저장한 txt 를 가져와 보관합니다. 카카오톡을 조작하지 않고 원본 파일은 읽기만 합니다. 사람만 --human 으로 합니다.
+사용법:
+  kakao import (<방> | --room <방>) --file <파일> --human
+옵션:
+  --room <방>   방 이름입니다. 자리 인자 <방> 대신 쓸 수 있습니다(둘 다 주면 거절합니다).
+  --file <파일>  가져올 txt 파일의 경로입니다(내 PC 드라이브, 20MB 이하).
+  --human      사람이 직접 하는 호출이라고 밝힙니다. 키보드로 직접 입력하는 창에서만 되고, 이 옵션이 없으면 AI 가 부른 것으로 봅니다.
+예시:
+  kakao import 예시방 --file 대화.txt --human
+동의: 먼저 kakao consent --human 으로 사람이 한 번 동의해야 합니다.
+사람 전용: AI 가 --json 으로 부르면 종료 코드 7 로 멈추고 아무것도 바꾸지 않습니다. 사람이 키보드로 직접 --human 으로 합니다.
 
 > kakao help read
 kakao read: 보관된 대화 파일을 읽습니다.
@@ -350,6 +364,36 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 - The `.\kakao.cmd send ...` command is connected. Sending was opened by the user's approval on 2026-12-15. Even so, if any safety check (allowed room, consent, permissions, a tried KakaoTalk version, the same-text block, the draft check) is not passed, it stops and sends nothing (exit code 5 without consent, exit code 6 when the room is not on the allowed list or lacks the send permission, exit code 4 on a KakaoTalk version that has not been tried). `--dry-run` types nothing into KakaoTalk and stops after the room, consent, permission and KakaoTalk version checks (it does not show the text, and the same-text, input box and focus checks happen only on a real send). Wrong options print the usage (exit code 1). Only when the approval value in the code is off does it print `보내기는 아직 열리지 않았습니다. 사용자 승인이 없어 안전을 위해 잠가 두었습니다. 아무것도 보내지 않았습니다.` and stop with exit code 3 (this does not appear in the product now).
 - `kakao help` lists the available commands, and `kakao help <command>` shows the options and examples of one command.
 
+<a id="import-saved-chat"></a>
+**Importing a chat file you saved yourself (`import`)**
+
+This command puts a txt file that you saved yourself with "export chat" (`대화 내보내기`) in PC KakaoTalk into the kit. KakaoTalk may be closed. It has not been checked with a file saved by the real KakaoTalk; it was tested only with made-up test data.
+
+1. In PC KakaoTalk, save the txt file with "export chat". Do not edit the saved file.
+2. Check that the room is an allowed room with reading on, and that you have given consent.
+3. At the keyboard, type `.\kakao.cmd import <room> --file <file> --human`. Replace `<room>` and `<file>` with yours. Put double quotes around a value with spaces.
+4. Read the summary on screen and, if it is right, type `가져오기` (the word that means "import"). Anything else stops it (exit code 1).
+
+The summary looks like this (the kit shows it in Korean; `<...>` marks a placeholder, and no chat text is shown). Some lines read differently depending on the case ([chapter 15](15-troubleshooting.md#troubleshooting)).
+
+```text
+대상 방: <방 이름>
+가져올 파일: 저장 시각 <시각> · 메시지 <개수>개 · 첫 메시지 <시각> · 마지막 메시지 <시각>
+이미 가져온 파일(저장 시각 <시각>, 메시지 <개수>개)은 이 파일로 바뀝니다.
+자동 저장본의 저장 시각: <시각> (자동 저장본은 그대로 둡니다)
+가져오면 read 와 search 는 이 파일(직접 저장)을 읽습니다.
+이 방은 AI 읽기가 켜져 있어, 가져온 내용을 AI 도 읽을 수 있습니다.
+파일에 적힌 방 이름은 고칠 수 있고, 이름이 같은 다른 방도 있습니다. 이 파일이 정말 이 방의 대화인지 확인해 주세요.
+가져오려면 '가져오기' 를 입력하세요. 다른 값이면 그만둡니다.
+```
+
+- **Only a person can do it.** Without `--human` it stops with exit code 7. Importing into a room with AI reading off does not let an AI read it.
+- **The original and the automatic copy stay as they are.** One `imported.txt` is kept per room; a different file saved at the same time or later replaces it after telling you. A file saved earlier than the one already imported is refused. The kept file is also left alone when its save time cannot be checked (over 20MB, cannot be read, or not an export file (including a file with no messages)). If it changes while you are confirming, the changed file is checked again.
+- **If it was refused and you still want to replace it:** move that room's `imported.txt` out of `exports` in the data folder shown by `kakao home check`, then import again. If you only rename it inside the room folder, `uninstall` will not delete it.
+- **Which one is read:** `read` and `search` use the one whose save time written in the file is later. If they are equal or unknown, the automatic copy (`export`) wins. The screen shows `출처: 자동 저장(kakao export)` (source: automatic) or `출처: 직접 저장(kakao import)` (source: saved by you), and `--json` has `source` (`auto`/`imported`).
+- **Removal:** the imported file is not part of the 30-day cleanup. It stays when the room is removed from the allowed list, and `uninstall --human` deletes it too.
+- **Good to know:** a file with a notice other than join, leave or invite before the first message may be refused. Importing a large file (about 19MB) can use up to about 1GB of memory (measured with made-up data).
+
 **Removal preview (`uninstall`)**
 
 `.\kakao.cmd uninstall` shows, as counts only, what a later uninstall would delete. **It deletes, creates and changes nothing and writes no log**, it needs no consent and works even when the settings file is damaged. Only files that belong to a category written in the list of created things (`manifest.json`) and have a file name the kit uses are targets; every other file is kept. Temporary files (`.tmp`) are never deleted, because the list does not record single files and nothing shows who made them. For kept chats, when two or more room folders (empty ones included) share the same 12-character hash, all of them are kept. Room folder names and full paths are not shown. Example screen (the counts are examples; the kit prints Korean):
@@ -399,7 +443,7 @@ PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_�
 ```
 
 - **Confirmation:** you must type `제거` (remove) exactly. Anything else ends with `취소했습니다. 아무것도 지우지 않았습니다.` (cancelled, nothing deleted; exit code 1).
-- **Kept chats:** asked separately; they are deleted only if you type `삭제` (delete) exactly. Pressing Enter keeps them. While they are kept, `manifest.json` is kept too so that they can be removed later. Temporary files such as `config.json.tmp` or `manifest.json.tmp` are not deleted because nothing shows who made them; they are counted as kept files. When two or more room folders share a hash, nothing shows which one is the kit's, so all are kept. For chats kept this way because folders that look like the same chat overlap, the list (`manifest.json`) can be removed together with the other targets, so you may have to clean them up yourself afterwards.
+- **Kept chats:** asked separately; they are deleted only if you type `삭제` (delete) exactly. Pressing Enter keeps them. While they are kept, `manifest.json` is kept too so that they can be removed later. Temporary files such as `config.json.tmp` or `manifest.json.tmp` are not deleted because nothing shows who made them; they are counted as kept files. If the window is closed or the process is killed during an import, `imported.txt.<12 characters>.tmp` may stay in the room folder. It can contain chat text, and neither the kit nor `uninstall` deletes it, so check and delete it yourself. When two or more room folders share a hash, nothing shows which one is the kit's, so all are kept. For chats kept this way because folders that look like the same chat overlap, the list (`manifest.json`) can be removed together with the other targets, so you may have to clean them up yourself afterwards.
 - **Folders:** no folder is deleted as a whole, only one at a time when empty. The data folder itself is removed only when the kit created it and it is empty. Unknown files stay.
 - **If something fails:** every file is first moved into a temporary `.uninstall-` folder inside the data folder, then deleted. The list file (`manifest.json`) is moved together with them when it is to be deleted. If even one cannot be moved, they are put back and it stops with `파일을 옮기지 못해 멈췄습니다. 옮겼던 것은 되돌렸고 아무것도 지우지 않았습니다. 다른 프로그램이 파일을 열고 있는지 확인해 주세요.` (exit code 3). If deleting cannot be finished it is not reported as success (exit code 2), and the next preview tells how many files are left.
 - **Second check:** if anything in the deletion plan (listed items, files to delete, folders including empty room folders, the list file) changes while you answer, it stops without deleting (exit code 2). It also does not start while another kit task is running.

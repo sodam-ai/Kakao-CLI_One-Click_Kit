@@ -5,7 +5,7 @@
 # 동의를 먼저 요구하는 명령과 면제하는 명령의 고정 목록(K-075 §2-7). 새 명령은 기본이 "동의 필요"다: 면제 목록에 적어야만 면제된다.
 # 시험(ErrorCodes.Tests.ps1)이 두 목록이 겹치지 않고, 라우터의 모든 명령 이름을 빠짐없이 덮는지 본다.
 # 조회는 면제, 변경은 동의 필요(§2-7): rooms add|remove|set, path add|remove, uninstall --human 은 변경이라 동의가 필요하고, rooms list·path status·uninstall(미리보기)는 조회라 면제다.
-$script:ConsentRequiredCommands = @('open', 'export', 'send', 'read', 'search', 'menu', 'rooms add', 'rooms remove', 'rooms set', 'path add', 'path remove', 'uninstall --human')
+$script:ConsentRequiredCommands = @('open', 'export', 'import', 'send', 'read', 'search', 'menu', 'rooms add', 'rooms remove', 'rooms set', 'path add', 'path remove', 'uninstall --human')
 $script:ConsentExemptCommands = @('version', 'help', 'status', 'consent', 'login', 'update', 'uninstall', 'rooms list', 'path status', 'home check', '--help', '-h', '--version')
 
 # 동의를 먼저 요구하는 명령인가. 기본은 "동의 필요"다(§2-7): 면제 목록에 이름이 있는 것만 면제이고, 등록되지 않은 명령·하위 명령은 모두 동의가 필요하다.
@@ -28,7 +28,7 @@ function Test-ConsentRequiredFor {
 }
 
 # 사람만 할 수 있는 변경 명령인가. 그렇고 --json 이 붙었으면 라우터가 동의 확인보다 먼저 종료 7 로 멈춘다(아무것도 바꾸지도, 기록·폴더를 만들지도 않는다).
-# 사람 전용: rooms add|remove|set, consent --human, uninstall --human, path add|remove. 돌려주는 값은 사람이 직접 칠 명령 한 줄(방 이름 자리는 고정 글자)이고, 아니면 $null 이다.
+# 사람 전용: rooms add|remove|set, import, consent --human, uninstall --human, path add|remove. 돌려주는 값은 사람이 직접 칠 명령 한 줄(방 이름 자리는 고정 글자)이고, 아니면 $null 이다.
 function Get-HumanOnlyNext {
     param([string[]]$Argv = @())
     if ($Argv.Count -eq 0) { return $null }
@@ -41,6 +41,7 @@ function Get-HumanOnlyNext {
         if ($sub -eq 'set') { return 'kakao rooms set <방 이름> <권한> <on|off> --human' }
         return $null
     }
+    if ($cmd -eq 'import') { return 'kakao import <방 이름> --file <파일> --human' }
     if ($cmd -eq 'send' -and $sub -ceq 'resolve') { return 'kakao send resolve --room <방 이름> --human' }
     if ($cmd -eq 'consent' -and $hasHuman) { return 'kakao consent --human' }
     if ($cmd -eq 'uninstall' -and $hasHuman) { return 'kakao uninstall --human' }

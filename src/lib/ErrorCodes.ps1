@@ -82,6 +82,18 @@ $script:KitErrorRows = @(
     'room.ocrUnavailable|ocr.unavailable|3|never|-|kakao status'
     'room.mainNotFound|room.mainNotFound|3|never|-|kakao status'
     'room.openTimeout|room.openTimeout|3|never|-|kakao status'
+    'import.cancelled|import.cancelled|1|never|-|-'
+    'import.pathInvalid|import.pathInvalid|3|never|-|kakao help import'
+    'import.fileNotFound|import.fileNotFound|3|never|-|kakao help import'
+    'import.fileUnreadable|import.fileUnreadable|3|never|-|kakao help import'
+    'import.tooLarge|import.tooLarge|3|never|-|kakao help import'
+    'import.notExport|import.notExport|3|never|-|kakao help import'
+    'import.empty|import.empty|3|never|-|kakao help import'
+    'import.roomMismatch|import.roomMismatch|3|never|-|kakao rooms list'
+    'import.futureDate|import.futureDate|3|never|-|kakao help import'
+    'import.existingUnknown|import.existingUnknown|3|never|-|kakao home check'
+    'import.olderRefused|import.olderRefused|3|never|-|kakao help import'
+    'import.storeFailed|import.storeFailed|3|never|-|kakao status'
     'parse.fileNotFound|parse.fileNotFound|3|never|-|kakao help export'
     'parse.notExport|parse.notExport|3|never|-|kakao help export'
     'path.failed|path.failed|3|never|-|kakao path status'
@@ -152,7 +164,7 @@ $script:KitErrorRows = @(
 
 # next 면제 목록(키 = 이유). 여기 있는 키는 "다음에 칠 명령"이 없다: 해야 할 일이 명령이 아니라 사람의 행동이거나, 같은 명령을 바로 다시 치라고 말하면 안 되는 멈춤이다.
 $script:KitNoNextReasons = @{}
-foreach ($k in 'export.declined', 'menu.cancelled', 'uninstall.cancelled', 'send.resolve.canceled') {
+foreach ($k in 'export.declined', 'import.cancelled', 'menu.cancelled', 'uninstall.cancelled', 'send.resolve.canceled') {
     $script:KitNoNextReasons[$k] = '사람이 스스로 그만둔 것이라 다음에 할 일이 없다.'
 }
 foreach ($k in 'export.alreadyOpen', 'send.alreadyOpen', 'room.ambiguousWindows', 'room.originUnclear', 'room.searchNotClosed') {

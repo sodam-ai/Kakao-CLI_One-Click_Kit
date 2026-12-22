@@ -220,6 +220,7 @@ function Get-CommandShapeFailure {
         if ($cmd -ieq 'menu') { if ($Argv.Count -ne 1) { throw (New-KitError -Key 'menu.usage') } }
         elseif ($cmd -ieq 'open') { [void](ConvertFrom-OpenArgv -Argv $rest) }
         elseif ($cmd -ieq 'export') { [void](ConvertFrom-ExportArgv -Argv $rest) }
+        elseif ($cmd -ieq 'import') { [void](ConvertFrom-ImportArgv -Argv $rest) }
         elseif ($cmd -ieq 'send') {
             if ($rest.Count -gt 0 -and [string]$rest[0] -ceq 'resolve') { [void](ConvertFrom-SendResolveArgv -Argv @($rest | Select-Object -Skip 1)) }
             else { [void](ConvertFrom-SendArgv -Argv $rest) }
@@ -322,10 +323,11 @@ function Invoke-KakaoCommand {
         $shapeLib = switch -Regex ([string]$Argv[0]) {
             '\Aopen\z' { 'OpenCommand'; break }
             '\Aexport\z' { 'ExportCommand'; break }
+            '\Aimport\z' { 'InfoCommands', 'ImportCommand'; break }
             '\Asend\z' { 'SendCommand'; break }
             '\A(rooms|read|search)\z' { 'InfoCommands'; break }
         }
-        if ($null -ne $shapeLib) { . (Join-Path $PSScriptRoot ('lib\' + $shapeLib + '.ps1')) }
+        foreach ($name in @($shapeLib)) { if ($name) { . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1')) } }
         $shape = Get-CommandShapeFailure -Argv $Argv
         if ($null -ne $shape) {
             $reason = [string]$shape.Data['kitReason']
@@ -396,6 +398,13 @@ function Invoke-KakaoCommand {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
             return (Invoke-ExportCommand -Json:$json -Argv @($Argv | Select-Object -Skip 1))
+        }
+        'import' {
+            # 사람이 직접 저장한 대화 파일 가져오기. 카카오톡을 조작하지 않는다(창·키 부품을 불러오지 않는다). Guard 는 실행 잠금 때문에 불러온다.
+            foreach ($name in 'Errors', 'Guard', 'Config', 'Log', 'Parse', 'Export', 'InfoCommands', 'ImportCommand') {
+                . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
+            }
+            return (Invoke-ImportCommand -Argv @($Argv | Select-Object -Skip 1))
         }
         'send' {
             # 보내기에 필요한 부품은 이 명령일 때만 불러온다(version 등 다른 명령은 카카오톡 관련 부품을 건드리지 않는다).
