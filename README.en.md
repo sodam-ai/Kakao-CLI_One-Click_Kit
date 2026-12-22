@@ -55,7 +55,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 |---|---|
 | Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
 | Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
-| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.10.29 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the previous pre-release v1.10.29 (the one just before `v1.11.0`) has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
 | After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
 
 **The kit itself and what you need to use it are different.**
@@ -194,7 +194,7 @@ flowchart TD
 - Q3: if there is no saved chat file, it stops with exit code 3 and tells you to run `kakao export` first.
 - Q4-Q5: control characters are removed from the printed text. The log keeps the room name and the count **only in a normal command run**. Reading with `--json` or from the menu leaves no such log. The log has no chat text.
 - Without `--last`, only the newest 100 messages are shown. To see them all, put the total from the notice in `--last N`. A chat saved more than 24 hours ago gets a warning that it is old.
-- A txt file that you saved yourself with "export chat" in PC KakaoTalk can be brought in by a person with `kakao import`; the copy with the later save time is read. It has not been checked with a file saved by the real KakaoTalk ([chapter 7](docs/guide/en/07-usage.md#import-saved-chat)).
+- A txt file that you saved yourself with "export chat" in PC KakaoTalk can be brought in by a person with `kakao import`; if there is also an automatic copy, the imported file is read only when its save time is known and later. It has not been checked with a file saved by the real KakaoTalk ([chapter 7](docs/guide/en/07-usage.md#import-saved-chat)).
 
 ### Diagram 5. How the kit is built
 
