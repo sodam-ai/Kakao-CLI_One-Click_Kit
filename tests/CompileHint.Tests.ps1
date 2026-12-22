@@ -356,8 +356,8 @@ Describe 'CompileHint: 폴더 전체 점검과 문구' {
         }
         $compile.Count | Should Be 1
         $compile[0] | Should Be 'lib\Paths.ps1: try { Add-Type @Definition }'
-        $assembly.Count | Should Be 11
-        (@($assembly | Group-Object | Sort-Object Name | ForEach-Object { $_.Name + ':' + $_.Count }) -join ',') | Should BeExactly 'lib\Clip.ps1:1,lib\Exporter.ps1:2,lib\InputProbe.ps1:6,lib\Ocr.ps1:2'
+        $assembly.Count | Should Be 9
+        (@($assembly | Group-Object | Sort-Object Name | ForEach-Object { $_.Name + ':' + $_.Count }) -join ',') | Should BeExactly 'lib\Clip.ps1:1,lib\Exporter.ps1:2,lib\InputProbe.ps1:6'
         (@($helperCalls | Sort-Object) -join ',') | Should BeExactly 'lib\HomeCheck.ps1=HomeCheck,lib\SendCommand.ps1=SendCommand,lib\UninstallRun.ps1=UninstallRun,lib\Win32.ps1=Win32,lib\Win32.ps1=Win32'
     }
     It '도우미는 재시도·TEMP/TMP 변경·임시 파일·자식 프로세스·레지스트리를 쓰지 않는다(원문 점검)' {

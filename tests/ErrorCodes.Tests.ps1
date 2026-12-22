@@ -202,7 +202,7 @@ Describe 'ErrorCodes: 소스 훑기 (표와 코드가 어긋나지 않는다)' {
                 foreach ($m in [regex]::Matches($chunk, "'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)'")) {
                     $k = $m.Groups[1].Value
                     if (-not $script:KitMessages.ContainsKey($k)) { continue }
-                    if ($k -match '\A(help|update)\.' -or $k -in 'send.preview', 'send.confirmed', 'room.hint.covered') { continue }
+                    if ($k -match '\A(help|update)\.' -or $k -in 'send.preview', 'send.confirmed') { continue }
                     $found[$k] = ($name + ':' + ($i + 1))
                 }
             }

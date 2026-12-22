@@ -78,8 +78,6 @@ $script:KitErrorRows = @(
     'uninstall.leftover|uninstall.leftover|2|never|-|kakao uninstall'
     'export.roomMismatch|export.roomMismatch|3|never|-|kakao rooms list'
     'export.storeFailed|export.storeFailed|3|never|-|kakao status'
-    'ocr.failed|ocr.failed|3|never|-|kakao status'
-    'room.ocrUnavailable|ocr.unavailable|3|never|-|kakao status'
     'room.mainNotFound|room.mainNotFound|3|never|-|kakao status'
     'room.openTimeout|room.openTimeout|3|never|-|kakao status'
     'import.cancelled|import.cancelled|1|never|-|-'
