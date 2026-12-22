@@ -40,22 +40,23 @@ function Invoke-CliFixture {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $started = Get-Date; $watch = [Diagnostics.Stopwatch]::StartNew()
     $proc = [Diagnostics.Process]::Start($psi)
     try {
         $stdout = $proc.StandardOutput.ReadToEndAsync()
         $stderr = $proc.StandardError.ReadToEnd()
         $proc.WaitForExit()
-        return @{ Code = $proc.ExitCode; Out = $stdout.Result.Trim(); Err = $stderr }
+        return @{ Code = $proc.ExitCode; Out = $stdout.Result.Trim(); Err = $stderr; Started = $started; Ms = $watch.ElapsedMilliseconds }
     }
     finally { $proc.Dispose() }
 }
 
 function Assert-CliStopped($Result) {
+    Assert-ChildExit $Result 3
     $Result.Err | Should BeNullOrEmpty
     $Result.Out | Should Match '^예상하지 못한 오류로 멈췄습니다\.'
     $Result.Out | Should Not Match 'fixture|\.ps1|K23_|[A-Za-z]:\\'
     $Result.Out | Should Match '\r?\n다음: (\.\\)?kakao(\.cmd)? status$'
-    $Result.Code | Should Be 3
 }
 
 # 출력 줄을 | 로 이어 정확히 비교한다. 고정 중단 문구 다음에는 "다음:" 한 줄만 온다.
@@ -100,6 +101,7 @@ Describe 'CLI 표준입력과 보내기 가드' {
         $psi.CreateNoWindow = $true
         $psi.RedirectStandardInput = $psi.RedirectStandardOutput = $psi.RedirectStandardError = $true
         $psi.StandardOutputEncoding = $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+        $started = Get-Date; $watch = [Diagnostics.Stopwatch]::StartNew()
         $proc = [Diagnostics.Process]::Start($psi)
         try {
             $stdout = $proc.StandardOutput.ReadToEndAsync()
@@ -114,14 +116,14 @@ Describe 'CLI 표준입력과 보내기 가드' {
             $log = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
             if (Test-Path $log) { [IO.File]::ReadAllText($log) | Should Not Match 'K36_|[A-Za-z]:\\' }
             Test-Path (Join-Path (Get-KitPaths).DataDir 'state') | Should Be $false
-            return @{ Out = $stdout.Result; Exit = $proc.ExitCode; Log = $log }
+            return @{ Out = $stdout.Result; Exit = $proc.ExitCode; Log = $log; Err = $stderr.Result; Started = $started; Ms = $watch.ElapsedMilliseconds }
         }
         finally { $proc.Dispose() }
     }
     It '동의 전에는 열려 있는 입력을 읽지 않고 종료 5 로 멈추며 기록 줄도 폴더도 만들지 않는다' {
         Use-TempHome {
             $r = Invoke-StdinCli @(255) -KeepOpen
-            $r.Exit | Should Be 5
+            Assert-ChildExit $r 5
             $r.Out | Should Match '먼저 사용 동의'
             Test-Path -LiteralPath $r.Log | Should Be $false
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
@@ -132,7 +134,7 @@ Describe 'CLI 표준입력과 보내기 가드' {
             Set-TestConsent
             [IO.File]::WriteAllText((Get-KitPaths).ConfigFile,'{K36_bad')
             $r = Invoke-StdinCli @(65) -KeepOpen
-            $r.Exit | Should Be 3
+            Assert-ChildExit $r 3
             [IO.File]::ReadAllText($r.Log) | Should Match 'consent .+stopped exit=3'
         }
     }
@@ -154,7 +156,7 @@ Describe 'CLI 표준입력과 보내기 가드' {
         Use-TempHome {
             Set-TestConsent
             $r = Invoke-StdinCli @(65) -KeepOpen
-            $r.Exit | Should Be 1
+            Assert-ChildExit $r 1
             $r.Out | Should Match '시간'
             Test-Path (Get-KitPaths).LogsDir | Should Be $false
         }
@@ -166,7 +168,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         foreach ($cmd in 'version', 'status', 'rooms list', 'read K30_A', 'search K30_B') {
             Use-TempHome {
                 $r = Invoke-CliFixture "$cmd --json" @{'Messages.ko' = $null}
-                $r.Code | Should Be 3
+                Assert-ChildExit $r 3
                 $r.Err | Should BeNullOrEmpty
                 $r.Out | Should Match '^\{[^\r\n]+\}$'
                 $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
@@ -210,7 +212,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         foreach ($cmd in 'help --json', '--version --json', 'send --help --json', 'rooms add -h --json', 'help rooms --json') {
             Use-TempHome {
                 $r = Invoke-CliFixture $cmd @{Help = $null}
-                $r.Code | Should Be 3
+                Assert-ChildExit $r 3
                 $r.Err | Should BeNullOrEmpty
                 $r.Out | Should Match '^\{[^\r\n]+\}$'
                 $r.Out | Should Not Match 'fixture|\.ps1|[A-Za-z]:\\'
@@ -271,7 +273,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
                     @($r.Out -split "`r?`n").Count | Should Be 2
                     @($r.Out -split "`r?`n")[1] | Should BeExactly ('다음: ' + $call + ' status')
                     $j = Invoke-CliFixture ($case.Words + ' --json') $case.Parts -NoKitPath:$noKitPath
-                    $j.Code | Should Be 3
+                    Assert-ChildExit $j 3
                     ($j.Out | ConvertFrom-Json).next | Should BeExactly ($call + ' status')
                 }
             }
@@ -287,7 +289,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
     It '점으로 불러올 때 라우터를 실행하거나 호출자를 종료하지 않는다' {
         Use-TempHome {
             $r = Invoke-CliFixture -DotSource
-            $r.Code | Should Be 0
+            Assert-ChildExit $r 0
             $r.Out | Should Be (Get-KitVersion)
             $r.Err | Should BeNullOrEmpty
         }
@@ -295,8 +297,8 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
 
     It '정상 버전 조회와 도움말 사용법 오류는 0과 1이고 Help 로드 실패도 기존 기록을 바꾸지 않는다' {
         Use-TempHome {
-            (Invoke-CliFixture 'version').Code | Should Be 0
-            (Invoke-CliFixture 'help extra').Code | Should Be 1
+            Assert-ChildExit (Invoke-CliFixture 'version') 0
+            Assert-ChildExit (Invoke-CliFixture 'help extra') 1
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
         }
         Use-TempHome {
@@ -318,7 +320,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         Use-TempHome {
             $r = Invoke-CliFixture 'send --room x --stdin' @{Config = 'function Assert-KitReady {}'
                 SendCommand = 'function Invoke-SendCommand { Write-Host "전송 상태 불명"; return 2 }'}
-            $r.Code | Should Be 2
+            Assert-ChildExit $r 2
             $r.Out | Should Be '전송 상태 불명'
             $r.Err | Should BeNullOrEmpty
         }
@@ -328,7 +330,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         Use-TempHome {
             foreach ($code in 3, 4) {
                 $r = Invoke-CliFixture 'consent' @{Config = ('function Invoke-ConsentCommand { Write-Host "처리됨"; return ' + $code + ' }')}
-                $r.Code | Should Be $code
+                Assert-ChildExit $r $code
                 $r.Out | Should Be '처리됨'
             }
         }
@@ -340,10 +342,10 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $stub = 'function Invoke-PathCommand { param([string[]]$Argv) Write-Host (''ARGV='' + ($Argv -join ''|'')); return 5 }'
             $consented = 'function Assert-KitReady {}'
             $r = Invoke-CliFixture 'path status' @{PathRegistry = $stub}
-            $r.Code | Should Be 5
+            Assert-ChildExit $r 5
             $r.Out | Should Be 'ARGV=status'
             $r = Invoke-CliFixture 'path add --human' @{PathRegistry = $stub; Config = $consented}
-            $r.Code | Should Be 5
+            Assert-ChildExit $r 5
             $r.Out | Should Be 'ARGV=add|--human'
             $r = Invoke-CliFixture 'path remove --human' @{PathRegistry = $stub; Config = $consented}
             $r.Out | Should Be 'ARGV=remove|--human'
@@ -356,7 +358,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             }
             foreach ($words in 'path add', 'path remove') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub; Config = $consented}
-                $r.Code | Should Be 7
+                Assert-ChildExit $r 7
                 (($r.Out -split '\r?\n')[0]) | Should Be (Get-Msg -Key 'error.humanOnly')
             }
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
@@ -368,13 +370,13 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $stub = 'function Invoke-PathCommand { Write-Host ''CALLED''; return 0 }'
             foreach ($words in 'path', 'path list', 'path status extra', 'path add --human extra', 'path remove --HUMAN') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
-                $r.Code | Should Be 1
+                Assert-ChildExit $r 1
                 $r.Out | Should Match '사용법'
                 $r.Out | Should Not Match 'CALLED'
             }
             # 사람 전용 + --json 은 사용법 오류가 아니라 종료 7 의 JSON 오류다(부품은 부르지 않는다).
             $r = Invoke-CliFixture 'path add --json' @{PathRegistry = $stub}
-            $r.Code | Should Be 7
+            Assert-ChildExit $r 7
             ($r.Out | ConvertFrom-Json).code | Should BeExactly 'human.required'
             $r.Out | Should Not Match 'CALLED'
         }
@@ -384,7 +386,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         Use-TempHome {
             $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) return [ordered]@{ state = ''registered''; registered = $true } }'
             $r = Invoke-CliFixture 'path status --json' @{PathRegistry = $stub}
-            $r.Code | Should Be 0
+            Assert-ChildExit $r 0
             $o = $r.Out | ConvertFrom-Json
             # R24·M1: stdout 에는 한 줄 봉투만, stderr 는 비어 있다.
             $r.Err | Should BeNullOrEmpty
@@ -403,7 +405,7 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) return [ordered]@{ state = ''registered''; registered = $true } }; function Invoke-PathCommand { Write-Host ''CALLED''; return 0 }'
             foreach ($words in 'path status --json', 'Path status --json', 'PATH status --json', 'pAtH status --json') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
-                $words + ' => ' + $r.Code | Should Be ($words + ' => 0')
+                Assert-ChildExit $r 0 -Label $words
                 $r.Err | Should BeNullOrEmpty
                 $r.Out | Should Match '\A\{[^\r\n]+\}\z'
                 $o = $r.Out | ConvertFrom-Json
@@ -412,16 +414,16 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
             }
             # 남는 인자가 있는 JSON 호출은 이름의 대소문자와 관계없이 같은 JSON 오류(1)다.
             $lower = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
-            $lower.Code | Should Be 1
+            Assert-ChildExit $lower 1
             foreach ($words in 'Path status extra --json', 'PATH status extra --json') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
-                $r.Code | Should Be 1
+                Assert-ChildExit $r 1
                 $r.Out | Should Be $lower.Out
                 ($r.Out | ConvertFrom-Json).ok | Should Be $false
             }
             foreach ($words in 'path STATUS --json', 'Path Status --json', 'PATH STATUS') {
                 $r = Invoke-CliFixture $words @{PathRegistry = $stub}
-                $words + ' => ' + $r.Code | Should Be ($words + ' => 1')
+                Assert-ChildExit $r 1 -Label $words
                 $r.Out | Should Not Match 'CALLED'
             }
             Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
@@ -432,16 +434,16 @@ Describe 'CLI 직접 실행의 최상위 오류 처리' {
         Use-TempHome {
             $stub = 'function Get-KitPathSettings { return @{} }; function Get-KitPathStatusData { param($Settings) throw ''secret C:\\x\\y'' }'
             $r = Invoke-CliFixture 'path status --json' @{PathRegistry = $stub}
-            $r.Code | Should Be 3
+            Assert-ChildExit $r 3
             $o = $r.Out | ConvertFrom-Json
             $o.ok | Should Be $false
             $o.error | Should Be (Get-Msg -Key 'path.failed')
             $r.Out | Should Not Match 'secret'
             $r = Invoke-CliFixture 'path status --json --json' @{PathRegistry = $stub}
-            $r.Code | Should Be 1
+            Assert-ChildExit $r 1
             ($r.Out | ConvertFrom-Json).ok | Should Be $false
             $r = Invoke-CliFixture 'path status extra --json' @{PathRegistry = $stub}
-            $r.Code | Should Be 1
+            Assert-ChildExit $r 1
             ($r.Out | ConvertFrom-Json).error | Should Match 'kakao path status \[--json\]'
         }
     }
@@ -453,7 +455,7 @@ Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·
             foreach ($name in 'version', 'status', 'rooms', 'open', 'export', 'read', 'search', 'send', 'consent', 'menu', 'uninstall', 'path', 'home', 'login', 'update', 'help') {
                 foreach ($flag in '--help', '-h') {
                     $r = Invoke-CliFixture ($name + ' ' + $flag)
-                    $r.Code | Should Be 0
+                    Assert-ChildExit $r 0
                     $r.Err | Should BeNullOrEmpty
                     $r.Out | Should Not BeNullOrEmpty
                     $r.Out | Should Not Match '예상하지 못한 오류|동의가 필요'
@@ -466,11 +468,11 @@ Describe 'CLI 계층 도움말은 보기만 하는 명령이라 동의·기록·
     It 'kakao 단독은 입문 안내와 종료 0 이고, --version 은 version 과 같은 출력·종료이며 둘 다 파일을 만들지 않는다' {
         Use-TempHome {
             $bare = Invoke-CliFixture ''
-            $bare.Code | Should Be 0
+            Assert-ChildExit $bare 0
             $bare.Out | Should Match 'kakao help'
             $v = Invoke-CliFixture 'version'
             $alias = Invoke-CliFixture '--version'
-            $alias.Code | Should Be $v.Code
+            Assert-ChildExit $alias $v.Code
             $alias.Out | Should Be $v.Out
             $alias.Out | Should Match 'updateCheck|새 버전|kakao update'
             (Invoke-CliFixture 'version --json').Out | Should Be (Invoke-CliFixture '--version --json').Out
@@ -620,11 +622,11 @@ Describe '모르는 명령 --json 과 사람/방 안내 문구 (K-088)' {
                 $call = [regex]::Escape($callCase.Call)
                 $sentence = '사람만 직접 입력합니다: ' + $call + ' rooms add <방> --type <open\|self\|normal> --human, 그 뒤 ' + $call + ' rooms set <방> <권한> <on\|off> --human'
                 $outPlain = Invoke-CliSendWithLockRetry { $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_01 --dry-run 2>&1; @{ Exit = $LASTEXITCODE; Out = ($o -join "`n") } }
-                $outPlain.Exit | Should Be 6
+                Assert-ChildExit $outPlain 6
                 $outPlain.Out | Should Match $sentence
 
                 $outJson = Invoke-CliSendWithLockRetry { $o = & powershell -NoProfile -ExecutionPolicy Bypass -File $cli send --room 테스트방 --file $msgFile --attempt-id k088_02 --dry-run --json 2>&1; @{ Exit = $LASTEXITCODE; Out = ($o -join "`n") } }
-                $outJson.Exit | Should Be 6
+                Assert-ChildExit $outJson 6
                 $doc = ($outJson.Out.Trim() | ConvertFrom-Json)
                 $doc.ok | Should Be $false
                 $doc.exitCode | Should Be 6
@@ -697,6 +699,38 @@ Describe 'CLI 시험 도우미: 보내기 잠금 충돌 재시도' {
         $script:waits.Count | Should Be 5
         (@($script:waits | Select-Object -Unique)).Count | Should Be 1
         @($script:waits | Where-Object { [int]$_ -ne 600 }).Count | Should Be 0   # 기다림은 정확히 600 ms
+    }
+}
+
+# 종료 코드가 어긋났을 때의 실패 메시지(_Load.ps1 의 Assert-ChildExit). 가짜 결과만 쓴다(자식 프로세스·이벤트 기록 조회 없음).
+Describe 'CLI 시험 도우미: 자식 종료 코드 어긋남 메시지' {
+    It '오류 글의 원문은 옮기지 않고 정해 둔 분류만 남긴다' {
+        $leak = 'Fixture|Private|FIXTURE|1234ABCD|8FEDCBA9'
+        $unknown = 'C:\Fixture\Example.PrivateError 0x1234ABCD HRESULT: 8FEDCBA9 PrivateOutOfMemoryException FIXTURE_ROOM'
+        $started = New-Object DateTime 2026, 1, 2, 3, 4, 5, 900
+        $m = (Get-ThrownError { Assert-ChildExit @{ Code = 1; Out = $unknown; Err = $unknown; Started = $started; Ms = 200 } 0 }).Message
+        $m | Should Match '기대 0, 실제 1 \| 실패 시각 2026-01-02 03:04:06 \(경과 200ms\) \| stdout \d+자, stderr \d+자 \| 오류 분류: 기타$'
+        $m | Should Not Match $leak
+        # 표준 오류를 합쳐 받고 시간 값이 없는 결과도 같다.
+        $m = (Get-ThrownError { Assert-ChildExit @{ Exit = 1; Out = $unknown } 0 }).Message
+        $m | Should Match '실패 시각 \d{4}-\d\d-\d\d \d\d:\d\d:\d\d \(경과 \?ms\) .* stderr \?자 \| 오류 분류: 기타$'
+        $m | Should Not Match $leak
+        # 알려진 형식·번호는 고정 이름으로 바뀐다. 시작 실패 글처럼 글자 사이에 0 이 끼어도 찾는다.
+        $native = (('HRESULT 800705AF'.ToCharArray()) -join "`0") + ' System.OutOfMemoryException C:\Fixture\Example.PrivateError'
+        $m = (Get-ThrownError { Assert-ChildExit @{ Code = -65536; Out = ''; Err = $native } 0 }).Message
+        $m | Should Match '실제 -65536 .* 오류 분류: 메모리부족,페이징파일부족\(0x800705AF\)$'
+        $m | Should Not Match $leak
+    }
+
+    It '진단이 실패해도 기대·실제 종료 코드는 남고 판정은 그대로다' {
+        # 결과 모양이 달라도 통과시키지 않는다.
+        (Get-ThrownError { Assert-ChildExit $true 0 }).Message | Should Match '기대 0, 실제 \? '
+        # 진단이 통째로 실패해도 종료 코드는 남는다.
+        Mock Get-ChildExitDetail { throw 'C:\Fixture\Example.PrivateError' }
+        (Get-ThrownError { Assert-ChildExit @{ Code = 3; Out = ''; Err = '' } 0 }).Message | Should BeExactly '자식 종료 코드 어긋남: 기대 0, 실제 3 | 진단 실패'
+        # 맞으면 진단을 부르지 않고 지나간다.
+        Get-ThrownError { Assert-ChildExit @{ Code = 0 } 0 } | Should BeNullOrEmpty
+        Assert-MockCalled Get-ChildExitDetail -Times 1 -Exactly -Scope It
     }
 }
 

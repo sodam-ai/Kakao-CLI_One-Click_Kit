@@ -98,6 +98,62 @@ function Invoke-TestRouterProcess([string]$Words) {
     return @{ Exit = $p.ExitCode; Out = $out; Err = $err }
 }
 
+# 자식 PowerShell 의 종료 코드를 견준다. 기대값과 정확히 같아야 통과한다(재시도·완화 없음).
+# 어긋날 때만 실패 시각·경과 시간·길이·오류 분류를 실패 메시지에 덧붙인다. 출력 글의 어떤 부분도 그대로 옮기지 않는다(수치와 아래 고정 이름만).
+# 판정은 진단보다 먼저 끝난다: 진단이 실패해도 기대·실제 종료 코드는 남고 시험은 실패한다.
+# 가상 메모리가 모자라면 자식이 -65536·1·3 등으로 끝날 수 있다(1·3 은 다른 원인으로도 나온다).
+# 다시 나면 실패 시각으로 윈도우 System 이벤트 2004(가상 메모리 부족 경고)를 확인한다.
+function Get-ChildErrorKinds([string]$Text) {
+    if ([string]::IsNullOrEmpty($Text)) { return '없음' }
+    if ($Text.Length -gt 20000) { $Text = $Text.Substring(0, 20000) }
+    # PowerShell 시작 실패 글은 UTF-16 으로 나와 글자 사이에 0 이 끼므로 먼저 뺀다.
+    $plain = $Text -replace "`0", ''
+    # 알려진 오류 형식·번호(왼쪽)를 찾으면 고정 분류명(오른쪽)만 쓴다. 모르는 것은 모두 '기타' 다.
+    $known = @(
+        @('OutOfMemoryException', '메모리부족'),
+        @('(?:0x)?800705AF', '페이징파일부족(0x800705AF)'),
+        @('(?:0x)?8007000E', '메모리부족(0x8007000E)'),
+        @('(?:0x)?80004005', '지정안된오류(0x80004005)'),
+        @('TypeInitializationException', '형식초기화실패'),
+        @('(?:FileNotFoundException|FileLoadException)', '파일불러오기실패'),
+        @('IOException', '입출력오류'),
+        @('UnauthorizedAccessException', '접근거부'),
+        @('CommandNotFoundException', '명령없음'),
+        @('ParseException', '구문오류')
+    )
+    $kinds = @(foreach ($pair in $known) { if ($plain -match ('(?<![A-Za-z0-9])' + $pair[0] + '(?![A-Za-z0-9])')) { $pair[1] } })
+    if ($kinds.Count -eq 0) { return '기타' }
+    return ($kinds -join ',')
+}
+function Get-ChildExitDetail($Result) {
+    # 실패 시각(초 단위)은 자식이 끝난 때다. 시작·경과 시간이 없는 결과는 지금 시각을 쓴다.
+    $at = if ($Result.Started -is [datetime] -and $null -ne $Result.Ms) { $Result.Started.AddMilliseconds($Result.Ms) } else { Get-Date }
+    $took = if ($null -ne $Result.Ms) { [string][long]$Result.Ms } else { '?' }
+    # 표준 오류를 표준 출력에 합쳐 받은 호출(Err 없음)은 길이를 '?' 로 두고 합친 글을 분류한다.
+    $split = $Result.ContainsKey('Err')
+    $errLength = if ($split) { [string]([string]$Result.Err).Length } else { '?' }
+    $errText = if ($split) { [string]$Result.Err } else { [string]$Result.Out }
+    return (' | 실패 시각 {0} (경과 {1}ms) | stdout {2}자, stderr {3}자 | 오류 분류: {4}' -f $at.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture), $took, ([string]$Result.Out).Length, $errLength, (Get-ChildErrorKinds $errText))
+}
+# $Result 는 실행기가 돌려준 해시(Code 또는 Exit, Out, Err, 있으면 Started·Ms).
+function Assert-ChildExit($Result, [int]$Expected, [string]$Label = '') {
+    $last = $null
+    $actual = $null
+    try {
+        $last = @($Result)[-1]   # 실행기가 앞에 다른 값을 흘려도 마지막 결과(해시)를 본다
+        $raw = if ($last.ContainsKey('Code')) { $last.Code } else { $last.Exit }
+        if ($null -ne $raw) { $actual = [int]$raw }
+    }
+    catch { }
+    if ($null -ne $actual -and $actual -eq $Expected) { return }
+    $head = if ($Label) { $Label + ': ' } else { '' }
+    $shown = if ($null -ne $actual) { [string]$actual } else { '?' }
+    $message = '{0}자식 종료 코드 어긋남: 기대 {1}, 실제 {2}' -f $head, $Expected, $shown
+    $detail = ' | 진단 실패'
+    try { $detail = Get-ChildExitDetail $last } catch { }
+    throw ($message + $detail)
+}
+
 # 낱말처럼 보이지만 글자가 다른 답들(확인 낱말 시험 공용): 화면에 보이지 않는 글자를 앞·가운데·뒤에 끼운 것,
 # 한글 자모 분해형, 영문 전각(ｙ/Ｙ).
 function Get-HiddenCharAnswers([string]$Word) {
