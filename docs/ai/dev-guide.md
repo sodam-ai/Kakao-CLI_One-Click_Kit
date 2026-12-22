@@ -20,7 +20,7 @@ $env:KAKAO_KIT_HOME = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 
 ## 카카오톡·사용자 데이터 보호 세부
 
-- `src/lib/Send.ps1`의 `SendReadyApproved`는 `$false`로 유지합니다. 실행 중에 값을 덮어쓰거나 다른 방식으로 보내기 잠금을 우회하지 않습니다.
+- `src/lib/Send.ps1`의 `SendReadyApproved`는 `$true`(2026-12-15 사용자 승인)입니다. 이 값을 바꾸지 않습니다. 실행 중에 값을 덮어쓰거나 다른 방식으로 보내기 잠금을 우회하지 않습니다.
 - 실물 확인은 사람이 별도로 승인하고 직접 참여하는 라운드로 분리합니다. 사용자가 혼자 있는 시험 방에서 해당 라운드의 ‘60초 시작’ 지시 한 번에 한 번만 진행하며, 자동 재시도나 전송은 허용되지 않습니다.
 - `%LOCALAPPDATA%\KakaoKit`을 읽거나 쓰지 않고 대화 사본을 열지 않습니다. 시험은 가짜 데이터와 임시 `KAKAO_KIT_HOME`을 씁니다.
 
