@@ -18,6 +18,8 @@ These changes are not published yet. They have not been checked on the real Kaka
 - The original file is only read and the automatic copy is left as it is. There is one `imported.txt` per room, and `read` and `search` use the copy with the later save time (the automatic one when equal).
 - Files with no messages, files over 20MB, files of another room, files whose save time is more than 10 minutes in the future and the like are refused.
 - The screen gains a source line and `--json` gains `source` (`auto`/`imported`).
+- Replacing with a file saved earlier gets an extra warning, and you are asked again if the kept file changes while you are confirming. An `import` log line has no room name, file path or chat text.
+- Good to know: a notice other than join, leave or invite before the first message may get the file refused, and a file of about 19MB can use up to about 1GB of memory (measured with made-up data).
 - It has not been checked with a file saved by the real KakaoTalk; it was tested only with made-up data.
 
 ## v1.10.29 (2026-12-21, pre-release published)

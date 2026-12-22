@@ -78,8 +78,11 @@
 | `가져올 파일을 찾을 수 없습니다. 파일 이름과 위치를 확인해 주세요. 아무것도 바꾸지 않았습니다.` | There is no file at that path. | Check the file name and folder. |
 | `가져올 파일을 읽지 못했습니다. 다른 프로그램이 쓰는 중이거나 읽을 권한이 없을 수 있습니다. 아무것도 바꾸지 않았습니다.` | The file could not be opened (in use or no permission). | Close the program that has it open and try again. |
 | `가져올 파일이 너무 큽니다(<숫자>MB 까지). 아무것도 바꾸지 않았습니다.` | The file is over the limit (20MB). | A file above this size cannot be imported. |
-| `PC 카카오톡의 "대화 내보내기"로 저장한 txt 모양이 아닙니다. 저장한 그대로의 UTF-8 파일만 가져옵니다(첫 줄은 방 이름과 "카카오톡 대화", 둘째 줄은 "저장한 날짜", 그다음은 날짜 구분선). 아무것도 바꾸지 않았습니다.` | The file is not in the saved shape: it was edited, or is not UTF-8. | Save it again in KakaoTalk and import it unchanged. |
+| `PC 카카오톡의 "대화 내보내기"로 저장한 txt 모양이 아닙니다. 저장한 그대로의 UTF-8 파일만 가져옵니다(첫 줄은 방 이름과 "카카오톡 대화", 둘째 줄은 "저장한 날짜", 그다음은 날짜 구분선과 메시지). 아무것도 바꾸지 않았습니다.` | The file is not in the saved shape: it was edited, or is not UTF-8. Before the first message only blank lines, date lines and join, leave or invite notices may come. Any other notice or text, or an impossible date, is refused. | Save it again in KakaoTalk and import it unchanged. |
 | `파일에 메시지가 없어 가져오지 않았습니다. 아무것도 바꾸지 않았습니다.` | The header is there but there are no messages. | Check that the file holds a chat. |
+| `주의: 가져올 파일이 이미 가져온 파일보다 먼저 저장한 것입니다. 바꾸면 더 새 내용이 없어질 수 있습니다.` | The file you are importing was saved earlier than the one already imported. | If you do not mean to replace it, type something other than the confirmation word. |
+| `이미 가져온 파일이 있지만 저장 시각과 메시지 수를 확인할 수 없습니다. 가져오면 그 파일은 이 파일로 바뀝니다.` | The kept file is over 20MB or is not in the export shape. | If it may be replaced, type the confirmation word. |
+| `확인하는 사이에 가져온 파일이 바뀌었습니다. 아직 아무것도 바꾸지 않았습니다. 새 내용을 보고 다시 확인해 주세요.` | Another run changed the file of the same room while you were confirming. | Read the new summary and type again. |
 | `파일에 적힌 방 이름이 지정한 방과 달라 가져오지 않았습니다. (방: <방 이름>)` | The room name on the first line differs from the room in the command. | Check the room name and the file. |
 | `파일에 적힌 저장 시각이 이 PC 의 지금 시각보다 뒤라 가져오지 않았습니다. PC 의 날짜와 시각을 확인해 주세요. 아무것도 바꾸지 않았습니다.` | The save time is more than 10 minutes later than now. | Set the date and time of the PC. |
 | `가져온 파일을 보관하지 못했습니다. 폴더 권한이나 디스크 공간을 확인해 주세요. 자동 저장본은 건드리지 않았습니다.` | The kit could not write to its data folder. | Check folder permission and disk space. |

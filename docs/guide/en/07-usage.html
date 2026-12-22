@@ -394,11 +394,13 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 <ul>
 <li><strong>Only a person can do it.</strong> Without <code>--human</code> it stops with exit code 7. Importing into a room with AI reading off does not let an AI read it.
 </li>
-<li><strong>The original and the automatic copy stay as they are.</strong> One <code>imported.txt</code> is kept per room; importing a different file replaces it after telling you.
+<li><strong>The original and the automatic copy stay as they are.</strong> One <code>imported.txt</code> is kept per room; importing a different file replaces it after telling you. A file saved earlier gets an extra warning. If the kept file changes while you are confirming, nothing is changed and you are asked again.
 </li>
 <li><strong>Which one is read:</strong> <code>read</code> and <code>search</code> use the one whose save time written in the file is later. If they are equal or unknown, the automatic copy (<code>export</code>) wins. The screen shows <code>출처: 자동 저장(kakao export)</code> (source: automatic) or <code>출처: 직접 저장(kakao import)</code> (source: saved by you), and <code>--json</code> has <code>source</code> (<code>auto</code>/<code>imported</code>).
 </li>
 <li><strong>Removal:</strong> the imported file is not part of the 30-day cleanup. It stays when the room is removed from the allowed list, and <code>uninstall --human</code> deletes it too.
+</li>
+<li><strong>Good to know:</strong> a file with a notice other than join, leave or invite before the first message may be refused. Importing a large file (about 19MB) can use up to about 1GB of memory (measured with made-up data).
 </li></ul>
 <p><strong>Removal preview (<code>uninstall</code>)</strong></p>
 <p><code>.\kakao.cmd uninstall</code> shows, as counts only, what a later uninstall would delete. <strong>It deletes, creates and changes nothing and writes no log</strong>, it needs no consent and works even when the settings file is damaged. Only files that belong to a category written in the list of created things (<code>manifest.json</code>) and have a file name the kit uses are targets; every other file is kept. Temporary files (<code>.tmp</code>) are never deleted, because the list does not record single files and nothing shows who made them. For kept chats, when two or more room folders (empty ones included) share the same 12-character hash, all of them are kept. Room folder names and full paths are not shown. Example screen (the counts are examples; the kit prints Korean):</p>
@@ -437,7 +439,7 @@ PATH 등록: 이 명령은 PATH 를 바꾸지 않습니다. 등록했다면 3_�
 <ul>
 <li><strong>Confirmation:</strong> you must type <code>제거</code> (remove) exactly. Anything else ends with <code>취소했습니다. 아무것도 지우지 않았습니다.</code> (cancelled, nothing deleted; exit code 1).
 </li>
-<li><strong>Kept chats:</strong> asked separately; they are deleted only if you type <code>삭제</code> (delete) exactly. Pressing Enter keeps them. While they are kept, <code>manifest.json</code> is kept too so that they can be removed later. Temporary files such as <code>config.json.tmp</code> or <code>manifest.json.tmp</code> are not deleted because nothing shows who made them; they are counted as kept files. When two or more room folders share a hash, nothing shows which one is the kit's, so all are kept. For chats kept this way because folders that look like the same chat overlap, the list (<code>manifest.json</code>) can be removed together with the other targets, so you may have to clean them up yourself afterwards.
+<li><strong>Kept chats:</strong> asked separately; they are deleted only if you type <code>삭제</code> (delete) exactly. Pressing Enter keeps them. While they are kept, <code>manifest.json</code> is kept too so that they can be removed later. Temporary files such as <code>config.json.tmp</code> or <code>manifest.json.tmp</code> are not deleted because nothing shows who made them; they are counted as kept files. A temporary copy left by an import that was forcibly stopped is in the kit's <code>verify</code> folder, and the next <code>export</code> or <code>import</code>, or <code>uninstall</code>, deletes it. When two or more room folders share a hash, nothing shows which one is the kit's, so all are kept. For chats kept this way because folders that look like the same chat overlap, the list (<code>manifest.json</code>) can be removed together with the other targets, so you may have to clean them up yourself afterwards.
 </li>
 <li><strong>Folders:</strong> no folder is deleted as a whole, only one at a time when empty. The data folder itself is removed only when the kit created it and it is empty. Unknown files stay.
 </li>
