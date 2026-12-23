@@ -118,13 +118,40 @@ function Restore-ClipboardSnapshot {
     else { [void](Invoke-ClipboardRetry { & $script:KitClipApi.Clear }) }
 }
 
+# 글만 되돌려도 잃을 것이 없는 형식 이름: 글, 윈도우가 글에서 만들어 주는 것, 클립보드 부속·표식. 이 밖의 이름은 모두 추가 형식으로 본다(서식이 아니라 표 자료·앱 내부 자료일 수도 있다).
+$script:KitPlainTextFormats = @(
+    'UnicodeText', 'Text', 'System.String', 'OEMText', 'Locale', 'DataObject', 'Ole Private Data',
+    'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard', 'ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore'
+)
+
+# 덮어쓰기 전에 형식 이름 목록만 읽는다(내용은 읽지도 남기지도 않는다). 추가 형식이 없으면 $null, 있거나 확인하지 못했으면 알릴 문구 키.
+# 읽기에 실패해도 던지지 않는다: 알림 때문에 원래 작업이 멈추면 안 된다.
+function Get-ClipboardFormatNoticeKey {
+    try {
+        $names = @(Invoke-ClipboardRetry {
+                $data = & $script:KitClipApi.GetDataObject
+                if ($null -ne $data) { $data.GetFormats($false) }
+            })
+    }
+    catch { return 'clip.formatUnknown' }
+    # 글이 있는데 형식이 하나도 안 보이면 제대로 읽은 것이 아니다.
+    if ($names.Count -eq 0) { return 'clip.formatUnknown' }
+    foreach ($n in $names) { if ($script:KitPlainTextFormats -notcontains $n) { return 'clip.formatLost' } }
+    return $null
+}
+
 function Use-TextClipboard {
     param(
         [Parameter(Mandatory)][string]$Text,
         [Parameter(Mandatory)][scriptblock]$Action
     )
     $ErrorActionPreference = 'Stop'
+    # 형식 이름은 스냅샷·거절 검사보다 먼저 읽는다(재시도 대기가 있어서). 검사와 첫 쓰기 사이에는 아무것도 넣지 않는다:
+    # 그 사이가 길어지면 새로 복사한 글·이미지를 덮는다.
+    Assert-ClipboardSta
+    $formatNotice = Get-ClipboardFormatNoticeKey
     $snapshot = Get-ClipboardSnapshot
+    if (-not $snapshot.HasText) { $formatNotice = $null }
     try {
         Set-KitClipboardText -Text $Text
         # 넣은 글이 정말 읽히는지 확인한다. 아니면 Ctrl+V가 엉뚱한 글을 붙여넣게 된다.
@@ -132,9 +159,12 @@ function Use-TextClipboard {
         return (& $Action)
     }
     finally {
-        try { Restore-ClipboardSnapshot -Snapshot $snapshot }
+        $restored = $false
+        try { Restore-ClipboardSnapshot -Snapshot $snapshot; $restored = $true }
         catch {
             if (Get-Command Add-KitWarning -ErrorAction SilentlyContinue) { Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') -Key 'clip.restoreFailed' }
         }
+        # 글을 되돌려 쓴 뒤에만 알린다. 되돌리지 못한 때는 위의 복원 실패 경고만 낸다. 작업 성공 여부와는 상관없는 안내다.
+        if ($restored -and $formatNotice -and (Get-Command Add-KitWarning -ErrorAction SilentlyContinue)) { Add-KitWarning -Warning (Get-Msg -Key $formatNotice) -Key $formatNotice }
     }
 }

@@ -102,6 +102,8 @@ $script:SendAfterAttemptAllowedWarningKeys = @(
     'send.enterTooLate',
     'send.closeFailed',
     'clip.restoreFailed',
+    'clip.formatLost',
+    'clip.formatUnknown',
     'export.tempFileLeft',
     'export.strayWindow',
     'export.closeFailed',

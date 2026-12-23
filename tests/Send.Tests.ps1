@@ -2593,12 +2593,12 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
         }
     }
 
-    It '허용 경고(export.tempFileLeft·export.strayWindow·clip.restoreFailed·send.enterTooLate)는 예외 경로와 결과 불명 반환 경로의 사람 화면·JSON 양쪽에 보존된다' {
+    It '허용 경고(export.tempFileLeft·export.strayWindow·clip.restoreFailed·clip.formatLost·clip.formatUnknown·send.enterTooLate)는 예외 경로와 결과 불명 반환 경로의 사람 화면·JSON 양쪽에 보존된다' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방' $true))
             $msgFile = Join-Path $env:KAKAO_KIT_HOME 'k077a-warn-ok.txt'
             [System.IO.File]::WriteAllText($msgFile, '허용경고시험', (New-Object System.Text.UTF8Encoding($false)))
-            $warnKeys = @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'send.enterTooLate')
+            $warnKeys = @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'clip.formatLost', 'clip.formatUnknown', 'send.enterTooLate')
             $step = 0
             foreach ($mode in @('throw', 'unknown', 'confirmed')) {
                 foreach ($jsonMode in @($false, $true)) {
@@ -2608,7 +2608,7 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                     if ($mode -eq 'throw') {
                         $f.Provider.OpenRoom = {
                             param($r, $c)
-                            foreach ($wk in @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'send.enterTooLate')) {
+                            foreach ($wk in @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'clip.formatLost', 'clip.formatUnknown', 'send.enterTooLate')) {
                                 Add-KitWarning -Warning (Get-Msg -Key $wk) -Key $wk
                             }
                             throw (New-KitError -Key 'send.alreadyOpen' -ExitCode 2)
@@ -2618,7 +2618,7 @@ Describe 'SendCommand: 번호 저장 뒤 원인·경고 키별 허용 목록 (K-
                         $script:k077VerifyRet = ($mode -eq 'confirmed')
                         $f.Provider.VerifySent = {
                             param($r, $t, $a, $s, $b)
-                            foreach ($wk in @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'send.enterTooLate')) {
+                            foreach ($wk in @('export.tempFileLeft', 'export.strayWindow', 'clip.restoreFailed', 'clip.formatLost', 'clip.formatUnknown', 'send.enterTooLate')) {
                                 Add-KitWarning -Warning (Get-Msg -Key $wk) -Key $wk
                             }
                             return $script:k077VerifyRet
