@@ -306,7 +306,7 @@ Only the latest versions are shortened here. The full history is in [CHANGELOG.e
 <details>
 <summary>v1.11.3 (2026-12-23, to be published): the new-window warning is reworded</summary>
 
-The "unknown new KakaoTalk window" warning after a save no longer reads as if that window were still there. If it is still there, check it and close it yourself; if you do not see it, there is nothing to do for it. How windows are handled is unchanged, and what that window is has not been confirmed. It has not been checked on the real KakaoTalk.
+The new-window warning shown while cleaning up after an export no longer reads as if that window were still there, and it now also fits the case where only the save dialog is left. If it is still there, check it and close it yourself; if you do not see it, there is nothing to do for it. How windows are handled is unchanged, and what that window is has not been confirmed. It has not been checked on the real KakaoTalk.
 </details>
 
 <details>
