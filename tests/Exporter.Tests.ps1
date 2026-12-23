@@ -495,6 +495,8 @@ Describe 'Exporter: 저장 뒤 확인과 정리' {
         $r.Count | Should Be 1
         (Get-ExCalls $f 'Close:*').Count | Should Be 0
         (Get-KitWarnings).Count | Should Be 1
+        # 창 목록은 한 번만 보므로 문구는 창이 지금도 있다고 단정하지 않는다.
+        @(Get-KitWarnings)[0] | Should Match '새 카카오톡 창이 보였습니다\. 키트는 그 창을 닫지 않았습니다\. 지금도 남아 있으면'
     }
     It '저장 뒤 제목 있는 낯선 새 창도 닫지 않고 경고만 남긴다' {
         $f = New-FakeExporter; $f.ExtraAfterSave = @((New-ExWin 10 '알림' 'EVA_Window_Dblclk'))
