@@ -11,7 +11,7 @@
   -> kakao.cmd version 호출
        -> powershell -NoProfile -ExecutionPolicy Bypass -File src\kakao.ps1 version
             -> 라우터(Invoke-KakaoCommand)가 'version' 을 확인
-            -> "카카오톡 키트 1.11.2" 출력, 종료 코드 0
+            -> "카카오톡 키트 1.11.3" 출력, 종료 코드 0
   -> 버전 확인 성공 시 kakao.cmd menu 호출
        -> 동의가 있으면 번호 메뉴, 없으면 동의 방법 안내
   -> "아무 키나 누르면 닫힙니다." 후 대기

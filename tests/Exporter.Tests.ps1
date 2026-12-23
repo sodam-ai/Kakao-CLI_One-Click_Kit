@@ -470,11 +470,13 @@ Describe 'Exporter: 저장 창 확인(확인되지 않으면 붙여넣지 않는
 Describe 'Exporter: 저장 뒤 확인과 정리' {
     It '파일이 시간 안에 생기지 않으면 멈춘다. 남은 저장 창은 자기 제목으로 닫는다' {
         $f = New-FakeExporter; $f.FileAppears = $false; $f.DialogGoesAway = $false
+        Clear-KitWarnings
         $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
         $e.ExitCode | Should Be 2
         (Get-ExCalls $f 'Read').Count | Should Be 0
         (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
         (Get-ExCalls $f 'Delete').Count | Should Be 1
+        (Get-KitWarnings).Count | Should Be 1
     }
     It '파일을 읽지 못해도(형식 오류) 멈추고 임시 파일은 지운다' {
         $f = New-FakeExporter; $f.ReadThrows = $true
@@ -495,6 +497,8 @@ Describe 'Exporter: 저장 뒤 확인과 정리' {
         $r.Count | Should Be 1
         (Get-ExCalls $f 'Close:*').Count | Should Be 0
         (Get-KitWarnings).Count | Should Be 1
+        # 방 창을 닫기 전에 본 것이므로 문구는 창이 지금도 있다고 단정하지 않는다.
+        @(Get-KitWarnings)[0] | Should Match '새 카카오톡 창이나 남은 저장창이 보였습니다\. .*지금도 남아 있으면'
     }
     It '저장 뒤 제목 있는 낯선 새 창도 닫지 않고 경고만 남긴다' {
         $f = New-FakeExporter; $f.ExtraAfterSave = @((New-ExWin 10 '알림' 'EVA_Window_Dblclk'))
@@ -505,9 +509,15 @@ Describe 'Exporter: 저장 뒤 확인과 정리' {
     }
     It '저장 창이 Enter 뒤에도 남아 있으면 자기 제목으로 닫는다(결과는 파일이 읽히면 그대로)' {
         $f = New-FakeExporter; $f.DialogGoesAway = $false
+        Clear-KitWarnings
         $r = @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider)
         $r.Count | Should Be 1
         (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
+        # 낯선 새 창 없이 저장창만 남아도 경고는 한 번 나오고, 닫기를 요청했으므로 문구는 그 창을 닫지 않았다고 말하지 않는다.
+        $f.Logged[0] | Should Be 'stray-window count=0 dialog-left=1'
+        (Get-KitWarnings).Count | Should Be 1
+        @(Get-KitWarnings)[0] | Should Match '남은 저장창이 보였습니다'
+        @(Get-KitWarnings)[0] | Should Not Match '그 창을 닫지 않았습니다'
     }
 }
 
