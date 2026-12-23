@@ -187,6 +187,66 @@ Describe 'Uninstall: 미리보기가 세는 것' {
     }
 }
 
+Describe 'Uninstall: 내보내기 임시 파일은 세어 알려 주기만 한다' {
+    $tmpA = 'kitexport-' + ('a' * 32) + '.tmp'
+    $tmpB = 'kitexport-' + ('0f' * 16) + '.tmp'
+
+    It '목록과 맞는 방 폴더 바로 안의 kitexport-<32자리>.tmp 만 세고, 지울 대상과 남길 파일 수는 그대로다' {
+        Use-OutsideTempHome {
+            New-TestData
+            foreach ($name in "exports\$room-$hex\$tmpA", "exports\$room-$hex\$tmpB",
+                "exports\$room-$hex\kitexport-$('a' * 31).tmp", "exports\$room-$hex\kitexport-$('C' * 32).tmp",
+                "exports\$room-$hex\$tmpA.bak", "exports\$room-$hex\sub\$tmpA", "exports\$room-$otherHex\$tmpA") { New-TestFile $name }
+            Save-TestManifest @('config', 'logs', 'send-state', 'verify', "export:$hex")
+            $inventory = Get-KitUninstallInventory
+            $inventory.Preview.exportTempFiles | Should Be 2
+            $inventory.Preview.keptFiles | Should Be ($keptCount + 7)
+            (Get-TestItem $inventory.Preview 'exports').files | Should Be 2
+            (@($inventory.Targets) + @($inventory.ExportTargets)) -join '|' | Should Not Match '\.tmp'
+        }
+    }
+
+    It '같은 해시의 방 폴더가 둘이거나 목록에 내보내기가 없으면 0 이다' {
+        Use-OutsideTempHome {
+            New-TestFile "exports\$room-$hex\$tmpA"
+            New-TestFile "exports\copy_$room-$hex\$tmpA"
+            Save-TestManifest @("export:$hex")
+            (Get-KitUninstallPreview).exportTempFiles | Should Be 0
+            Save-TestManifest @('logs')
+            (Get-KitUninstallPreview).exportTempFiles | Should Be 0
+        }
+    }
+
+    It '화면과 --json 에 개수만 알리고(경로·방 이름 없음), 없으면 말하지 않으며 아무것도 지우지 않는다' {
+        Use-OutsideTempHome {
+            New-TestData
+            Save-TestManifest @("export:$hex")
+            $none = Invoke-UninstallCli
+            $none.Code | Should Be 0
+            $none.Out | Should Not Match 'kitexport'
+            New-TestFile "exports\$room-$hex\$tmpA"
+            $before = Get-TestSnapshot
+            $r = Invoke-UninstallCli
+            $r.Code | Should Be 0
+            $r.Out.Contains((Get-Msg -Key 'uninstall.exportTemp' -FormatArgs @(1))) | Should Be $true
+            $r.Out | Should Not Match "$room|$hex|[A-Za-z]:\\"
+            $j = Invoke-UninstallCli '--json'
+            ($j.Out | ConvertFrom-Json).data.exportTempFiles | Should Be 1
+            $j.Out | Should Not Match "$room|$hex"
+            (Get-TestSnapshot) | Should BeExactly $before
+        }
+    }
+
+    It '--human 실행이 쓰는 미리보기에도 같은 안내가 나온다' {
+        Use-OutsideTempHome {
+            New-TestFile "exports\$room-$hex\$tmpA"
+            Save-TestManifest @("export:$hex")
+            $out = (@(Write-KitUninstallPreview (Get-KitUninstallPreview) 6>&1) | ForEach-Object { [string]$_ }) -join "`n"
+            $out.Contains((Get-Msg -Key 'uninstall.exportTemp' -FormatArgs @(1))) | Should Be $true
+        }
+    }
+}
+
 Describe 'Uninstall: 명령' {
     It 'changes nothing: the same files, contents and times before and after, and no log' {
         Use-OutsideTempHome {

@@ -129,6 +129,7 @@ function Get-KitUninstallInventory {
     $targets = @()
     $exportTargets = @()
     $roomFolders = @()
+    $exportTempFiles = 0
     foreach ($rule in $script:KitUninstallItems) {
         if ($manifest.Items -cnotcontains $rule.Item) { continue }
         $own = @($found[$rule.Item] | Where-Object { $_ })
@@ -152,6 +153,9 @@ function Get-KitUninstallInventory {
             if ($dirs.Count -ne 1 -or $dirs[0] -cnotmatch '\A[\p{L}\p{N}_-]{1,30}-[0-9a-f]{12}\z') { continue }
             # 파일이 없는 방 폴더도 비어 있으면 실행 때 지울 수 있게 넣는다.
             $roomFolders += 'exports\' + $dirs[0]
+            # 쓰는 도중에 멈춰 남은 임시 파일은 세기만 한다(지울 대상에 넣지 않으므로 남길 파일 수에 그대로 든다).
+            $tempRule = '\Aexports\\' + [regex]::Escape($dirs[0]) + '\\kitexport-[0-9a-f]{32}\.tmp\z'
+            $exportTempFiles += @($files | Where-Object { $_ -cmatch $tempRule }).Count
             $own = @($exportFiles[$dirs[0]] | Where-Object { $_ })
             if ($own.Count -gt 0) {
                 $folders++
@@ -173,6 +177,7 @@ function Get-KitUninstallInventory {
         items               = [object[]]$items
         keptFiles           = $files.Count - $targets.Count - $exportTargets.Count - $manifestFiles.Count - $leftover
         leftoverFiles       = $leftover
+        exportTempFiles     = $exportTempFiles
         deleted             = 0
     }
     return @{
@@ -200,6 +205,7 @@ function Write-KitUninstallPreview($Preview) {
         }
     }
     Write-Host (Get-Msg -Key 'uninstall.kept' -FormatArgs @($Preview.keptFiles))
+    if ($Preview.exportTempFiles -gt 0) { Write-Host (Get-Msg -Key 'uninstall.exportTemp' -FormatArgs @($Preview.exportTempFiles)) }
     Write-Host (Get-Msg -Key 'uninstall.pathNote')
 }
 

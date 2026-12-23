@@ -78,6 +78,8 @@ $script:KitErrorRows = @(
     'uninstall.leftover|uninstall.leftover|2|never|-|kakao uninstall'
     'export.roomMismatch|export.roomMismatch|3|never|-|kakao rooms list'
     'export.storeFailed|export.storeFailed|3|never|-|kakao status'
+    'export.storeLinked|export.storeLinked|3|never|-|-'
+    'export.storeUnverified|export.storeUnverified|3|never|-|-'
     'room.mainNotFound|room.mainNotFound|3|never|-|kakao status'
     'room.openTimeout|room.openTimeout|3|never|-|kakao status'
     'import.cancelled|import.cancelled|1|never|-|-'
@@ -173,6 +175,9 @@ foreach ($k in 'send.draftFound', 'send.draftNotConfirmed', 'send.draftRecheck',
 }
 foreach ($k in 'send.baselineFailed', 'send.keyTooLate', 'send.tooSoon', 'error.configBusy') {
     $script:KitNoNextReasons[$k] = '잠시 뒤 다시 하는 것이 전부이고, 보내기 명령은 next 에 넣지 않는다.'
+}
+foreach ($k in 'export.storeLinked', 'export.storeUnverified') {
+    $script:KitNoNextReasons[$k] = '사람이 폴더의 연결(링크)이나 권한을 직접 확인해야 하고(문구에 적혀 있다), 방 폴더 쪽 연결까지 알려 주는 kakao 명령은 없다.'
 }
 $script:KitNoNextReasons['room.unknownScreen'] = '사람이 카카오톡 메인 창을 채팅·오픈채팅 탭으로 바꿔야 한다(문구에 적혀 있다).'
 $script:KitNoNextReasons['room.searchNotOpened'] = '사람이 카카오톡 화면을 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'

@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.11.3' }
+function Get-KitVersion { '1.11.4' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {
@@ -112,6 +112,30 @@ function Test-KitLocalPath {
     try { $type = [System.IO.DriveType](& $DriveType $Path.Substring(0, 3)) }
     catch { return $false }
     return ($type -eq [System.IO.DriveType]::Fixed -or $type -eq [System.IO.DriveType]::Removable -or $type -eq [System.IO.DriveType]::Ram)
+}
+
+# 드라이브 루트부터 끝까지 이미 있는 단계에 링크(ReparsePoint: 정션·심볼릭 링크)가 있는가. 'none' 없음, 'link' 있음, 'unknown' 확인하지 못함.
+# -FullPath 는 정규화한 절대 경로(드라이브 문자로 시작)다. 아직 없는 단계부터는 볼 것이 없다.
+function Get-KitPathLinkState {
+    param([string]$FullPath)
+    $ErrorActionPreference = 'Stop'
+    try {
+        $step = $FullPath.Substring(0, 3)
+        foreach ($part in @($FullPath.Substring(3).Split('\') | Where-Object { $_ })) {
+            $step = [System.IO.Path]::Combine($step, $part)
+            try { $attr = [System.IO.File]::GetAttributes($step) }
+            catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return 'none' }
+            if ($attr -band [System.IO.FileAttributes]::ReparsePoint) { return 'link' }
+        }
+        return 'none'
+    }
+    catch { return 'unknown' }
+}
+
+# 링크가 하나도 없다고 확인된 경우에만 $true.
+function Test-KitNoLinkOnPath {
+    param([string]$FullPath)
+    return ((Get-KitPathLinkState -FullPath $FullPath) -ceq 'none')
 }
 
 # 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
