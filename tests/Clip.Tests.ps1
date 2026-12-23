@@ -46,7 +46,11 @@ function Use-ClipboardSandbox([scriptblock]$Body) {
         throw
     }
     finally {
-        try { Restore-ClipboardSnapshot -Snapshot $snapshot }
+        try {
+            # 키트의 쓰기는 번호를 확인해야만 되므로, 지금 번호를 읽고 그 사이에 안 바뀐 때만 되돌린다.
+            $now = (& $script:KitClipApi.Capture 0).Sequence
+            if ((Restore-ClipboardSnapshot -Snapshot $snapshot -ExpectSequence $now) -ceq 'changed') { throw 'clipboard changed while the test was putting it back' }
+        }
         catch {
             if ($null -ne $bodyError) {
                 $bodyType = $bodyError.Exception.GetType().Name
@@ -207,9 +211,11 @@ function New-FakeClipState {
         GetFail = 0; HideText = $null
         Formats = $null
         Extra = @(); Skipped = 0; CaptureNonText = $false; Token = $null; Seq = 10
-        SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; FailFrom = 0; PartialAt = 0
+        SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; FailFrom = 0
+        Refuse = @(); NoSequence = $false
         BeforeWrite = $null
-        LastFormats = @(); LastAllowEmpty = $null
+        LastFormats = @(); LastKitItems = @()
+        Published = (New-Object 'System.Collections.Generic.List[object]')
         Calls = (New-Object 'System.Collections.Generic.List[string]')
     }
     foreach ($k in $Override.Keys) {
@@ -220,8 +226,8 @@ function New-FakeClipState {
 }
 
 function New-FakeClipItem {
-    param([uint32]$Id = 0, [string]$Name, [byte[]]$Data)
-    return (New-Object 'KakaoKitClip+Item' -Property @{ Id = $Id; Name = $Name; Data = $Data })
+    param([uint32]$Id = 0, [string]$Name, [byte[]]$Data, [switch]$Required)
+    return (New-Object 'KakaoKitClip+Item' -Property @{ Id = $Id; Name = $Name; Data = $Data; Required = [bool]$Required })
 }
 
 # 다른 프로그램(사용자)이 새로 복사한 상황: 내 표식과 이전 형식이 모두 사라지고 번호가 오른다.
@@ -263,32 +269,50 @@ function New-FakeClipApi {
             param($MaxOtherBytes)
             [void]$st.Calls.Add('Capture')
             $items = @()
-            if ($st.HasText) { $items += (New-Object 'KakaoKitClip+Item' -Property @{ Id = [uint32]13; Data = [System.Text.Encoding]::Unicode.GetBytes([string]$st.Text + "`0") }) }
+            if ($st.HasText) { $items += (New-Object 'KakaoKitClip+Item' -Property @{ Id = [uint32]13; Data = [System.Text.Encoding]::Unicode.GetBytes([string]$st.Text + "`0"); Required = $true }) }
             $items += @($st.Extra)
             return [pscustomobject]@{ NonText = [bool]$st.CaptureNonText; Skipped = [int]$st.Skipped; Sequence = [uint32]$st.Seq; Formats = $items }
         }.GetNewClosure()
         Write                = {
-            param($Token, $ExpectSequence, $AllowEmpty, $Formats)
+            param($Token, $ExpectSequence, $Formats, $Recovery)
             [void]$st.Calls.Add('Write')
             if ($null -ne $st.SetKitError) { throw $st.SetKitError }
             if ($st.SetFail -gt 0) { $st.SetFail = $st.SetFail - 1; throw 'fake clipboard busy' }
             if ($st.FailFrom -gt 0 -and $st.SetCount -ge ($st.FailFrom - 1)) { throw 'fake clipboard busy' }
             if ($null -ne $st.BeforeWrite) { & $st.BeforeWrite $st }
-            # 진짜 접점과 같은 규칙: 복원(Token 있음)은 내 표식이 남아 있을 때만, 글 쓰기는 번호가 같을 때만.
+            $result = [pscustomobject]@{ Status = 0; Dropped = 0; Sequence = [uint32]0 }
+            # 진짜 접점과 같은 규칙: 복원(Token 있음)은 내 표식이 남아 있고 번호가 넣은 직후와 같을 때만(0 은 표식만), 그 밖의 쓰기는 번호가 확인될 때만.
             if ($null -ne $Token) {
                 $owned = ($null -ne $st.Token) -and ((@($st.Token) -join ',') -ceq (@($Token) -join ','))
-                $empty = (-not $st.HasText) -and (@($st.Extra).Count -eq 0)
-                if (-not $owned -and -not ($AllowEmpty -and $empty)) { return 1 }
+                if (-not ($owned -and ($ExpectSequence -eq 0 -or $st.Seq -eq $ExpectSequence))) { $result.Status = 1; return $result }
             }
-            elseif ($ExpectSequence -ne 0 -and $st.Seq -ne $ExpectSequence) { return 1 }
+            elseif ($ExpectSequence -eq 0 -or $st.Seq -ne $ExpectSequence) { $result.Status = 1; return $result }
             $st.SetCount = $st.SetCount + 1
-            $st.LastAllowEmpty = $AllowEmpty
-            if ($st.LostFrom -gt 0 -and $st.SetCount -ge $st.LostFrom) { return 0 }
-            $names = @(); $extra = @(); $text = $null; $mine = $null
-            foreach ($item in @($Formats)) {
-                if ($item.Id -eq 13) { $names += 'UnicodeText'; $text = ([System.Text.Encoding]::Unicode.GetString($item.Data) -split "`0")[0] }
-                elseif ($item.Name -ceq 'KakaoKitClipboardOwner') { $mine = $item.Data; $names += $item.Name }
-                else { $extra += $item; $names += $(if ($item.Name) { $item.Name } else { 'id' + $item.Id }) }
+            if ($st.LostFrom -gt 0 -and $st.SetCount -ge $st.LostFrom) { return $result }
+            if ($null -eq $Token) { $st.LastKitItems = @($Formats) }
+            # 순서대로 넣는다. Refuse('몇 번째 쓰기:시도:형식')에 든 형식은 안 들어간다. 필수 형식이면 지우고 recovery 를 쓰고, 그것도 안 되면 비운다.
+            $attempts = @(, @($Formats))
+            if ($null -ne $Recovery) { $attempts += , @($Recovery) }
+            $done = $false
+            for ($pass = 1; $pass -le $attempts.Count -and -not $done; $pass++) {
+                $used = $pass; $names = @(); $extra = @(); $text = $null; $mine = $null; $dropped = 0; $done = $true
+                foreach ($item in $attempts[$pass - 1]) {
+                    $name = $(if ($item.Id -eq 13) { 'UnicodeText' } elseif ($item.Name) { $item.Name } else { 'id' + $item.Id })
+                    if (@($st.Refuse) -contains ('{0}:{1}:{2}' -f $st.SetCount, $pass, $name)) {
+                        if ($item.Required) { $done = $false; break }
+                        $dropped++; continue
+                    }
+                    $names += $name
+                    if ($item.Id -eq 13) { $text = ([System.Text.Encoding]::Unicode.GetString($item.Data) -split "`0")[0] }
+                    elseif ($item.Name -ceq 'KakaoKitClipboardOwner') { $mine = $item.Data }
+                    else { $extra += $item }
+                }
+                [void]$st.Published.Add([object[]]$names)
+            }
+            if (-not $done) { $names = @(); $extra = @(); $text = $null; $mine = $null; $result.Status = 3 }
+            else {
+                if ($used -eq 2) { $result.Status = 2 }
+                $result.Dropped = $dropped
             }
             $st.LastFormats = $names
             $st.Extra = $extra
@@ -297,8 +321,12 @@ function New-FakeClipApi {
             $st.Text = [string]$text
             $st.Formats = $null
             $st.Seq = $st.Seq + 1
-            if ($st.PartialAt -eq $st.SetCount) { return 2 }
-            return 0
+            if ($result.Status -eq 0 -and $null -eq $Token) {
+                # 진짜처럼 닫을 때 번호가 한 번 더 오르고, 그 뒤의 번호를 알려 준다.
+                $st.Seq = $st.Seq + 1
+                if (-not $st.NoSequence) { $result.Sequence = [uint32]$st.Seq }
+            }
+            return $result
         }.GetNewClosure()
     }
 }
@@ -570,7 +598,7 @@ Describe 'Clip: 서식 보존과 새 복사 보호 (가짜 접점, 실제 클립
     }
 
     It 'warns when some format could not be saved, or could not be written back' {
-        foreach ($case in @(@{ Skipped = 1 }, @{ PartialAt = 2 })) {
+        foreach ($case in @(@{ Skipped = 1 }, @{ Refuse = @('2:1:HTML Format') })) {
             $script:warn.Clear()
             $st = New-RichState $case
             Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
@@ -579,17 +607,96 @@ Describe 'Clip: 서식 보존과 새 복사 보호 (가짜 접점, 실제 클립
         }
     }
 
-    It 'stops and restores when only part of the pasted text went in' {
-        $st = New-RichState @{ PartialAt = 1 }
+    It 'stops and puts the original back in the same write when the pasted text did not go in, and writes nothing afterwards' {
+        $st = New-RichState @{ Refuse = @('1:1:UnicodeText') }
         $flag = @{ ran = $false }
         Use-FakeClipboard -State $st -Body {
             $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { $flag.ran = $true } }
             $e.Data['kitReason'] | Should Be 'clip.setFailed'
         }
         $flag.ran | Should Be $false
-        $st.LastAllowEmpty | Should Be $true
+        (Get-FakeCallCount $st 'Write') | Should Be 1
         $st.Text | Should BeExactly 'ORIGINAL'
         (Get-ExtraText $st) | Should BeExactly $script:richExtra
+        $script:warn.Count | Should Be 0
+    }
+
+    It 'does not write again after a failed paste write even when the original could not go back either: empty stays empty, and it says so' {
+        $st = New-RichState @{ Refuse = @('1:1:UnicodeText', '1:2:UnicodeText') }
+        Use-FakeClipboard -State $st -Body {
+            $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { } }
+            $e.Data['kitReason'] | Should Be 'clip.setFailed'
+        }
+        (Get-FakeCallCount $st 'Write') | Should Be 1
+        $st.HasText | Should Be $false
+        @($st.Extra).Count | Should Be 0
+        ($script:warn -join ',') | Should BeExactly 'clip.restoreFailed'
+    }
+
+    It 'never publishes the text when an exclusion mark or the kit mark does not go in' {
+        foreach ($mark in 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard', 'ExcludeClipboardContentFromMonitorProcessing', 'KakaoKitClipboardOwner') {
+            $st = New-RichState @{ Refuse = @('1:1:' + $mark) }
+            Use-FakeClipboard -State $st -Body {
+                $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { } }
+                $e.Data['kitReason'] | Should Be 'clip.setFailed'
+            }
+            ($st.Published[0] -contains 'UnicodeText') | Should Be $false
+            $st.Text | Should BeExactly 'ORIGINAL'
+            (Get-ExtraText $st) | Should BeExactly $script:richExtra
+        }
+    }
+
+    It 'hands the writer the three exclusion marks and the kit mark before the text, all of them required' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        (@($st.LastKitItems | ForEach-Object { $(if ($_.Id -eq 13) { 'UnicodeText' } else { $_.Name }) }) -join ',') | Should BeExactly 'CanIncludeInClipboardHistory,CanUploadToCloudClipboard,ExcludeClipboardContentFromMonitorProcessing,KakaoKitClipboardOwner,UnicodeText'
+        @($st.LastKitItems | Where-Object { -not $_.Required }).Count | Should Be 0
+    }
+
+    It 'writes the original a second time in the same call when its text does not go in at restore' {
+        $st = New-RichState @{ Refuse = @('2:1:UnicodeText') }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        $st.Text | Should BeExactly 'ORIGINAL'
+        (Get-ExtraText $st) | Should BeExactly $script:richExtra
+        $script:warn.Count | Should Be 0
+    }
+
+    It 'never puts the original text back without its exclusion mark: it leaves the clipboard empty and says so' {
+        $mark = New-FakeClipItem -Name 'CanIncludeInClipboardHistory' -Data ([byte[]](0, 0, 0, 0)) -Required
+        $st = New-RichState @{ Extra = @($mark); Refuse = @('2:1:CanIncludeInClipboardHistory', '2:2:CanIncludeInClipboardHistory') }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        $st.HasText | Should Be $false
+        ($script:warn -join ',') | Should BeExactly 'clip.restoreFailed'
+    }
+
+    It 'does not restore when the clipboard changed although the kit mark is still there' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { $st.Seq = $st.Seq + 1 }) }
+        $st.Text | Should BeExactly 'PASTE-ME'
+        ($script:warn -join ',') | Should BeExactly 'clip.keptNew'
+    }
+
+    It 'writes nothing at all when the change number cannot be read for the first write' {
+        $st = New-RichState @{ Seq = 0 }
+        $flag = @{ ran = $false }
+        Use-FakeClipboard -State $st -Body {
+            $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { $flag.ran = $true } }
+            $e.Data['kitReason'] | Should Be 'clip.setFailed'
+        }
+        $flag.ran | Should Be $false
+        $st.SetCount | Should Be 0
+        $st.Text | Should BeExactly 'ORIGINAL'
+    }
+
+    It 'falls back to the kit mark alone when the number after the write could not be noted: restores, but never over a cleared clipboard' {
+        $st = New-RichState @{ NoSequence = $true }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        $st.Text | Should BeExactly 'ORIGINAL'
+        $script:warn.Count | Should Be 0
+        $st = New-RichState @{ NoSequence = $true }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { $st.HasText = $false; $st.Text = ''; $st.Extra = @(); $st.Token = $null; $st.Seq = $st.Seq + 1 }) }
+        $st.HasText | Should Be $false
+        ($script:warn -join ',') | Should BeExactly 'clip.keptNew'
     }
 
     It 'warns with clip.restoreFailed when the clipboard stays busy at restore time' {
@@ -645,7 +752,7 @@ function Get-KitSeamViolation {
     $L = 'System.Management.Automation.Language'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $banned = 'TryStatementAst', 'CatchClauseAst', 'IfStatementAst', 'SwitchStatementAst', 'WhileStatementAst', 'ForStatementAst', 'ForEachStatementAst', 'DoWhileStatementAst', 'DoUntilStatementAst', 'TrapStatementAst', 'BinaryExpressionAst', 'UnaryExpressionAst', 'CommandAst', 'ThrowStatementAst'
-    $expectedArgs = @{ Capture = '$MaxOtherBytes'; Write = '$Token|$ExpectSequence|$AllowEmpty|$Formats' }
+    $expectedArgs = @{ Capture = '$MaxOtherBytes'; Write = '$Token|$ExpectSequence|$Formats|$Recovery' }
     foreach ($n in @($FunctionAst.Body.FindAll({ param($x) $true }, $true))) {
         $short = $n.GetType().Name
         if ($banned -contains $short) { [void]$bad.Add($short + ' line ' + $n.Extent.StartLineNumber) }
@@ -763,7 +870,7 @@ Describe 'Clip: 접점 정적 검사 (제품이 클립보드에 닿는 곳은 �
             'function New-KitRealClipboardApi { return @{ A = { Start-Sleep -Milliseconds 1; [System.Windows.Forms.Clipboard]::Clear() } } }',
             'function New-KitRealClipboardApi { return @{ A = { [System.Windows.Forms.Clipboard]::GetText() | Out-Null } } }',
             'function New-KitRealClipboardApi { return @{ A = { param($Data) [System.Windows.Forms.Clipboard]::SetDataObject($Data, $false, 10, 100) } } }',
-            'function New-KitRealClipboardApi { return @{ A = { param($Token, $ExpectSequence, $AllowEmpty, $Formats) [KakaoKitClip]::Write($null, $ExpectSequence, $AllowEmpty, $Formats) } } }',
+            'function New-KitRealClipboardApi { return @{ A = { param($Token, $ExpectSequence, $Formats, $Recovery) [KakaoKitClip]::Write($null, $ExpectSequence, $Formats, $Recovery) } } }',
             'function New-KitRealClipboardApi { return @{ A = { try { [System.Windows.Forms.Clipboard]::Clear() } catch { } } } }',
             'function New-KitRealClipboardApi { return @{ A = { $x = 1; [System.Windows.Forms.Clipboard]::Clear() } } }'
         )
@@ -796,5 +903,81 @@ Describe 'Clip: 접점 정적 검사 (제품이 클립보드에 닿는 곳은 �
         while ($null -ne $inFunction) { if ($inFunction -is [System.Management.Automation.Language.FunctionDefinitionAst]) { $isNested = $true }; $inFunction = $inFunction.Parent }
         $isNested | Should Be $false
         $assigns[0].Right.Extent.Text | Should BeExactly 'New-KitRealClipboardApi'
+    }
+}
+
+# ===== 네이티브 동작: 따로 만든 창 스테이션의 클립보드에서 실제 Win32 호출로 확인 =====
+# 분류·필수 표시·부분 실패·되돌리기 조건은 C# 안에 있어 가짜 접점으로는 확인되지 않는다. 자식 프로세스를 새 창 스테이션에 띄워
+# 거기의 클립보드(사용자 것과 따로다)에서 돌린다. 자식은 자기 스테이션이 WinSta0 이면 아무것도 하지 않고 끝난다.
+. (Join-Path $here '_ClipStation.ps1')
+
+Describe 'Clip: 네이티브 동작 (따로 만든 창 스테이션의 클립보드, 사용자 클립보드 접촉 0)' {
+    $outFile = Join-Path $TestDrive 'clip-station.txt'
+    $run = Invoke-KitClipStation -Child (Join-Path $here '_ClipStationChild.ps1') -LibDir $kitLibDir -OutFile $outFile
+    $results = @{}
+    if (Test-Path -LiteralPath $outFile) {
+        foreach ($line in [System.IO.File]::ReadAllLines($outFile, [System.Text.Encoding]::UTF8)) {
+            $at = $line.IndexOf('=')
+            if ($at -gt 0) { $results[$line.Substring(0, $at)] = $line.Substring($at + 1) }
+        }
+    }
+    function Get-Result([string]$Name) { if ($results.ContainsKey($Name)) { return $results[$Name] } return ('missing; ' + $run + '; ' + $results['error']) }
+
+    It 'ran on its own window station and finished' {
+        $run | Should Match '^exit=0$'
+        (Get-Result 'isolated') | Should BeExactly 'True'
+        (Get-Result 'done') | Should BeExactly 'True'
+    }
+
+    It 'puts saved text, HTML, RTF, a private format and the exclusion marks back byte for byte' {
+        (Get-Result 'roundtrip.during') | Should BeExactly 'True'
+        (Get-Result 'roundtrip.same') | Should BeExactly 'True'
+        (Get-Result 'roundtrip.warnings') | Should BeExactly '0'
+    }
+
+    It 'leaves a clipboard that was cleared while the kit was working empty' {
+        (Get-Result 'cleared.empty') | Should BeExactly 'True'
+        (Get-Result 'cleared.warn') | Should BeExactly 'clip.keptNew'
+        (Get-Result 'cleared.nextRun') | Should BeExactly '0,0'
+    }
+
+    It 'refuses a first write without a change number, and a restore with another number or after clearing' {
+        (Get-Result 'guard.zero') | Should BeExactly '1'
+        (Get-Result 'guard.stale') | Should BeExactly '1'
+        (Get-Result 'guard.restoreOtherNumber') | Should BeExactly 'changed'
+        (Get-Result 'guard.restoreSameNumber') | Should BeExactly 'restored'
+        (Get-Result 'guard.restoreAfterClear') | Should BeExactly 'changed'
+        (Get-Result 'guard.stillEmpty') | Should BeExactly 'True'
+        (Get-Result 'guard.restoreAfterEmpty') | Should BeExactly 'changed'
+        (Get-Result 'guard.restoreAfterEmptyNoNumber') | Should BeExactly 'changed'
+        (Get-Result 'guard.emptyStays') | Should BeExactly 'True'
+    }
+
+    It 'does not publish the text when a required format before it fails, and puts the original back under the same lock' {
+        (Get-Result 'partial.status') | Should BeExactly '2'
+        (Get-Result 'partial.original') | Should BeExactly 'True'
+    }
+
+    It 'empties the clipboard when the original cannot be written either, and counts an optional format that did not go in' {
+        (Get-Result 'partial.both') | Should BeExactly '3'
+        (Get-Result 'partial.bothEmpty') | Should BeExactly 'True'
+        (Get-Result 'partial.optional') | Should BeExactly '0,1,True'
+    }
+
+    It 'keeps the exclusion marks first and required whatever the size limit, using the narrowest value for one it cannot read' {
+        (Get-Result 'marks.first') | Should BeExactly 'True'
+        (Get-Result 'marks.required') | Should BeExactly 'True'
+        (Get-Result 'marks.same') | Should BeExactly 'True'
+        (Get-Result 'marks.customDropped') | Should BeExactly 'True'
+        (Get-Result 'marks.unreadable') | Should BeExactly '0 0 0 0'
+    }
+
+    It 'classifies under the same lock: TIFF, RIFF, a private format alone or marks alone are refused without being read' {
+        (Get-Result 'kind.tiffWithText') | Should BeExactly 'True,0'
+        (Get-Result 'kind.riffWithText') | Should BeExactly 'True,0'
+        (Get-Result 'kind.privateOnly') | Should BeExactly 'True,0'
+        (Get-Result 'kind.marksOnly') | Should BeExactly 'True,0'
+        (Get-Result 'kind.ansiText') | Should BeExactly 'False'
+        (Get-Result 'kind.empty') | Should BeExactly 'False,0'
     }
 }

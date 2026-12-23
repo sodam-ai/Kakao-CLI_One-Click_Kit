@@ -2,6 +2,36 @@
   "note": "분리 뒤 설명서 줄 비교(Readme.Tests 의 '내용이 줄지 않았다')에서 허용하는 편집 목록. 파일(file, 저장소 기준 경로), 기준 사본에서 바로 앞 줄의 번호(afterLine, 그 파일이 맡은 장 안이어야 함), 지울 줄(remove), 더할 줄(add)을 적는다. 각 편집은 한 번만 적용된다. 기본은 비어 있다. 17장에는 둘 수 없다.",
   "ko": [
     {
+      "file": "docs/guide/ko/09-how.md",
+      "afterLine": 940,
+      "remove": [
+        "5. 보낼 글을 클립보드에 넣고 정말 들어갔는지 확인합니다."
+      ],
+      "add": [
+        "5. 저장한 뒤 바뀌지 않았으면 기록·동기화 제외 표시를 먼저, 그다음 보낼 글을 클립보드에 넣고 정말 들어갔는지 확인합니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1891,
+      "remove": [
+        "| `클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다. 클립보드를 비우거나 글자를 복사한 뒤 다시 해 주세요.` | 글이 아닌 것이 복사되어 있어 되돌릴 수 없습니다. | 클립보드를 비우거나 글자를 복사한 뒤 다시 실행하세요. |"
+      ],
+      "add": [
+        "| `클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다. 클립보드를 비우거나 글자를 복사한 뒤 다시 해 주세요.` | 이미지·파일·소리처럼 글이 아닌 것이 복사되어 있거나 글 없이 다른 자료만 있어 되돌릴 수 없습니다. | 클립보드를 비우거나 글자를 복사한 뒤 다시 실행하세요. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/16-faq.md",
+      "afterLine": 2041,
+      "remove": [
+        "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 이미지나 파일이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
+      ],
+      "add": [
+        "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 이미지·파일·소리처럼 글이 아닌 것이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
+      ]
+    },
+    {
       "file": "docs/guide/ko/07-usage.md",
       "afterLine": 546,
       "remove": [
@@ -343,7 +373,7 @@
         "<details>",
         "<summary>v1.11.2 (2026-12-23, 게시 예정): 복사해 둔 서식 되돌리기</summary>",
         "",
-        "키트가 클립보드를 잠깐 쓴 뒤 글자만 되돌려 복사해 둔 서식(HTML 등)이 사라지던 것을 고쳤습니다. 작업 중에 새로 복사한 것은 덮지 않고, 되돌리지 못한 것이 있으면 알려 줍니다. 실제 바탕 화면의 클립보드와 실제 카카오톡에서는 확인하지 않았습니다.",
+        "키트가 클립보드를 잠깐 쓴 뒤 글자만 되돌려 복사해 둔 서식(HTML 등)이 사라지던 것을 고쳤습니다. 작업 중에 새로 복사하거나 비운 것은 덮지 않고, 되돌리지 못한 것이 있으면 알려 줍니다. 실제 바탕 화면의 클립보드와 실제 카카오톡에서는 확인하지 않았습니다.",
         "</details>",
         "",
         "<details>",
@@ -1322,7 +1352,7 @@
         "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `시작.bat` 을 가리키지 않음 |"
       ],
       "add": [
-        "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `2_메뉴열기.bat` 을 가리키지 않음(실제 클립보드를 쓰는 시험으로, 클립보드에 이미지·파일·오디오가 있으면 건너뜀), 윈도우 클립보드 호출을 한 겹 접점(`New-KitRealClipboardApi`)으로 모은 뒤 가짜 접점으로 보존·복원·재시도·실패 안내를 실제 클립보드 접촉 없이 확인, 제품이 클립보드에 닿는 곳이 그 한 곳뿐임을 소스 전체에서 정적 검사, 서식 형식 보존·복원과 작업 중 새로 복사한 것을 덮지 않는 것(가짜 접점) |",
+        "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `2_메뉴열기.bat` 을 가리키지 않음(실제 클립보드를 쓰는 시험으로, 클립보드에 이미지·파일·오디오가 있으면 건너뜀), 윈도우 클립보드 호출을 한 겹 접점(`New-KitRealClipboardApi`)으로 모은 뒤 가짜 접점으로 보존·복원·재시도·실패 안내를 실제 클립보드 접촉 없이 확인, 제품이 클립보드에 닿는 곳이 그 한 곳뿐임을 소스 전체에서 정적 검사, 서식 형식 보존·복원과 작업 중 새로 복사하거나 비운 것을 덮지 않는 것, 부분 실패 때 원본 되돌리기(가짜 접점), 네이티브 읽기·쓰기는 따로 만든 창 스테이션의 클립보드에서 실제 동작으로 확인(`_ClipStation.ps1`·`_ClipStationChild.ps1`, 사용자 클립보드는 건드리지 않음) |",
         "| `TestAll.Tests.ps1` | # | `Test-All.ps1` 의 건너뜀 경고(`tools\\Get-KitSkipWarning.ps1`): 건너뜀이 0 이면 아무것도 더하지 않고, 있으면 `경고: 건너뜀 N: 통과로 세지 않음` 한 줄만 더하며, 건너뛴 시험이 모두 실제 클립보드 시험일 때만 이유를 덧붙이고, 실제 실행기에서 종료 코드는 건너뜀과 무관하고 실패는 1 |"
       ]
     },
@@ -2075,7 +2105,7 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.2`(2026-12-23, 병합 뒤 시험판 게시 예정). 클립보드를 잠깐 쓴 뒤 복사해 둔 서식(HTML·RTF 등)까지 되돌립니다. 작업 중 새로 복사한 것은 덮지 않고, 되돌리지 못한 것은 알립니다. 실제 바탕 화면의 클립보드와 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |",
+        "| 2026-12-23 | `v1.11.2`(2026-12-23, 병합 뒤 시험판 게시 예정). 클립보드를 잠깐 쓴 뒤 복사해 둔 서식(HTML·RTF 등)까지 되돌립니다. 작업 중 새로 복사하거나 비운 것은 덮지 않고, 되돌리지 못한 것은 알립니다. 실제 바탕 화면의 클립보드와 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |",
         "| 2026-12-23 | `v1.11.1`(2026-12-23 시험판 게시됨). 방 창이 안 열려 멈추면 다음에 할 일을 안내하고 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내(탭 확인 포함)만 더했습니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다. |",
         "| 2026-12-23 | `v1.11.0`(2026-12-23 시험판 게시됨). `read`·`search` 가 저장 시각과 개수를 함께 알려 주고, `read` 는 `--last` 가 없으면 새 메시지부터 100개만 보여 줍니다. PC 카카오톡에서 직접 저장한 대화를 가져오는 `kakao import`(사람만 실행)를 더했습니다. 다시 연 방의 확정 못 한 보내기에는 참고 표시가 붙을 수 있습니다(확정 아님). `search` 에 보낸 사람(`--sender`)·기간(`--since`) 조건을 더했고, 쓰지 않던 화면 글자 읽기 코드를 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |"
       ]
@@ -2189,7 +2219,7 @@
         "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문)."
       ],
       "add": [
-        "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문). 글을 복사해 둔 상태면 작업 뒤에 서식(HTML·RTF 등)까지 되돌립니다. 작업 중에 새로 복사한 것은 덮지 않으며, 되돌리지 못한 것이 있으면 알려 줍니다."
+        "4. 클립보드에 이미지·파일·소리를 복사해 둔 상태이거나 글 없이 다른 자료만 있으면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문). 글을 복사해 둔 상태면 작업 뒤에 서식(HTML·RTF 등)까지 되돌립니다. 작업 중에 새로 복사하거나 비운 것은 덮지 않으며, 되돌리지 못한 것이 있으면 알려 줍니다."
       ]
     },
     {
@@ -2199,7 +2229,7 @@
         "4. 클립보드 저장: 지금 복사해 둔 글(텍스트일 때만)을 안전하게 저장합니다."
       ],
       "add": [
-        "4. 클립보드 저장: 지금 복사해 둔 글과 그 서식 형식(HTML·RTF 등)을 메모리에 저장합니다. 이미지·파일이면 멈춥니다."
+        "4. 클립보드 저장: 지금 복사해 둔 글과 그 서식 형식(HTML·RTF 등)을 메모리에 저장합니다. 이미지·파일·소리이거나 글 없는 자료면 멈춥니다."
       ]
     },
     {
@@ -2209,7 +2239,7 @@
         "7. 클립보드를 원래대로 되돌리고 되돌려졌는지 확인합니다."
       ],
       "add": [
-        "7. 저장해 둔 형식을 클립보드에 되돌리고 글이 돌아왔는지 확인합니다. 그 사이 새로 복사한 것이 있으면 덮지 않고 알립니다."
+        "7. 저장해 둔 형식을 클립보드에 되돌리고 글이 돌아왔는지 확인합니다. 그 사이 새로 복사하거나 비웠으면 덮지 않고 알립니다."
       ]
     },
     {
@@ -2219,7 +2249,7 @@
         "| `Clip.ps1` | 클립보드의 글만 저장·교체·복원하고 확인합니다. | ✅ 부품 |"
       ],
       "add": [
-        "| `Clip.ps1` | 클립보드의 글과 서식 형식을 저장·교체·복원하고 확인합니다. 그 사이 새로 복사한 것은 덮지 않습니다. | ✅ 부품 |"
+        "| `Clip.ps1` | 클립보드의 글과 서식 형식을 저장·교체·복원하고 확인합니다. 그 사이 새로 복사하거나 비운 것은 덮지 않습니다. | ✅ 부품 |"
       ]
     },
     {
@@ -2229,7 +2259,7 @@
         "| 클립보드 보호 | 글(텍스트)만 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인 | ✅ |"
       ],
       "add": [
-        "| 클립보드 보호 | 글과 그 서식 형식 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인, 그 사이 새로 복사한 것은 덮지 않음 | ✅ |"
+        "| 클립보드 보호 | 글과 그 서식 형식 저장·복원, 이미지·파일·소리·글 없는 자료면 중단, 넣은 뒤와 복원한 뒤 확인, 기록·동기화 제외 표시 없이는 글을 올리지 않음, 그 사이 새로 복사하거나 비운 것은 덮지 않음 | ✅ |"
       ]
     },
     {
@@ -2239,7 +2269,7 @@
         "| 원래 클립보드 내용 | 사용자가 복사해 둔 글 | 메모리에만 | 아니오 | 작업 뒤 복원합니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). |"
       ],
       "add": [
-        "| 원래 클립보드 내용 | 사용자가 복사해 둔 글과 그 서식 형식 | 메모리에만 | 아니오 | 작업 뒤 복원합니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). 메타파일 같은 그림 핸들 형식과, 글이 아닌 자료가 합계 64MB 를 넘는 부분은 되돌리지 못하고 알립니다. |"
+        "| 원래 클립보드 내용 | 사용자가 복사해 둔 글과 그 서식 형식 | 메모리에만 | 아니오 | 키트가 써 넣은 상태가 그대로이면 작업 뒤 복원합니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). 원본에 붙어 있던 기록·동기화 제외 표시는 반드시 함께 되돌리고, 붙이지 못하면 원본 글도 올리지 않습니다. 메타파일 같은 그림 핸들 형식과, 글이 아닌 자료가 합계 64MB 를 넘는 부분은 되돌리지 못하고 알립니다. |"
       ]
     },
     {
@@ -2253,6 +2283,36 @@
     }
   ],
   "en": [
+    {
+      "file": "docs/guide/en/09-how.md",
+      "afterLine": 940,
+      "remove": [
+        "5. Put the text to send on the clipboard and confirm it really went in."
+      ],
+      "add": [
+        "5. If nothing changed since saving, put in the history and sync exclusion marks first, then the text to send, and confirm it really went in."
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1891,
+      "remove": [
+        "| `클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다. 클립보드를 비우거나 글자를 복사한 뒤 다시 해 주세요.` | Something that is not text is copied, so it cannot be restored. | Empty the clipboard or copy some text, then run it again. |"
+      ],
+      "add": [
+        "| `클립보드에 이미지나 파일이 들어 있어 작업하지 않았습니다. 클립보드를 비우거나 글자를 복사한 뒤 다시 해 주세요.` | Something that is not text, such as an image, file or sound, is copied, or there is only other data with no text, so it cannot be restored. | Empty the clipboard or copy some text, then run it again. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/16-faq.md",
+      "afterLine": 2041,
+      "remove": [
+        "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If an image or a file is copied, it cannot be put back, so the work stops."
+      ],
+      "add": [
+        "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If something that is not text, such as an image, file or sound, is copied, it cannot be put back, so the work stops."
+      ]
+    },
     {
       "file": "docs/guide/en/07-usage.md",
       "afterLine": 546,
@@ -2595,7 +2655,7 @@
         "<details>",
         "<summary>v1.11.2 (2026-12-23, to be published): putting copied formatting back</summary>",
         "",
-        "Fixed that after the kit borrowed the clipboard it put back only the letters, so the formatting you had copied (such as HTML) was lost. Something newly copied while the kit works is not overwritten, and you are told when something could not be put back. It has not been checked on the clipboard of the real desktop or on the real KakaoTalk.",
+        "Fixed that after the kit borrowed the clipboard it put back only the letters, so the formatting you had copied (such as HTML) was lost. Something newly copied or emptied while the kit works is not overwritten, and you are told when something could not be put back. It has not been checked on the clipboard of the real desktop or on the real KakaoTalk.",
         "</details>",
         "",
         "<details>",
@@ -3564,7 +3624,7 @@
         "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `시작.bat` |"
       ],
       "add": [
-        "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `2_메뉴열기.bat` (these use the real clipboard and are skipped when it holds an image, files or audio), then, with the Windows clipboard calls gathered into one thin seam (`New-KitRealClipboardApi`), checking with a fake seam the keeping, restoring, retrying and failure notices without touching the real clipboard, and a static check over all of `src` that the only place the product touches the clipboard is that one place, and keeping and putting back formats without overwriting something newly copied during the job (fake seam) |",
+        "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `2_메뉴열기.bat` (these use the real clipboard and are skipped when it holds an image, files or audio), then, with the Windows clipboard calls gathered into one thin seam (`New-KitRealClipboardApi`), checking with a fake seam the keeping, restoring, retrying and failure notices without touching the real clipboard, and a static check over all of `src` that the only place the product touches the clipboard is that one place, and keeping and putting back formats without overwriting something newly copied or emptied during the job, and putting the original back after a partial failure (fake seam), with the native reading and writing checked for real on the clipboard of a separately created window station (`_ClipStation.ps1`, `_ClipStationChild.ps1`; the user's clipboard is not touched) |",
         "| `TestAll.Tests.ps1` | # | The skip warning of `Test-All.ps1` (`tools\\Get-KitSkipWarning.ps1`): with 0 skipped it adds nothing, with skipped tests it adds exactly one line `경고: 건너뜀 N: 통과로 세지 않음`, it adds the reason only when every skipped test is a real clipboard test, and in the real runner the exit code does not depend on skips and a failure is 1 |"
       ]
     },
@@ -4317,7 +4377,7 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.2` (2026-12-23, pre-release to be published after merge). After the kit borrows the clipboard, copied formatting (HTML, RTF and so on) is put back too. Something newly copied while it works is not overwritten, and you are told when something could not be put back. Not checked on the clipboard of the real desktop or on the real KakaoTalk. # declared automated tests |",
+        "| 2026-12-23 | `v1.11.2` (2026-12-23, pre-release to be published after merge). After the kit borrows the clipboard, copied formatting (HTML, RTF and so on) is put back too. Something newly copied or emptied while it works is not overwritten, and you are told when something could not be put back. Not checked on the clipboard of the real desktop or on the real KakaoTalk. # declared automated tests |",
         "| 2026-12-23 | `v1.11.1` (published as a pre-release on 2026-12-23). A stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause has not been confirmed (likely: an open chat room was searched on the chat tab); this version only adds a record to help find it and guidance, including checking the tab. The new guidance and record were not checked on the real KakaoTalk. |",
         "| 2026-12-23 | `v1.11.0` (published as a pre-release on 2026-12-23). `read` and `search` also report the save time and counts, and without `--last`, `read` shows only the newest 100 messages. Added `kakao import` (only a person can run it) to bring in a chat you saved yourself in PC KakaoTalk. An unconfirmed send in a reopened room can carry a note (it is not a confirmation). `search` gained conditions for the sender (`--sender`) and the period (`--since`), and the unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk. # declared automated tests |"
       ]
@@ -4431,7 +4491,7 @@
         "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored)."
       ],
       "add": [
-        "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored). If you have copied text, its formatting (HTML, RTF and so on) is put back after the job too. Something newly copied during the job is not overwritten, and you are told when something could not be put back."
+        "4. If you have copied an image, a file or sound to the clipboard, or it holds only other data with no text, the job stops (because it could not be restored). If you have copied text, its formatting (HTML, RTF and so on) is put back after the job too. Something newly copied or emptied during the job is not overwritten, and you are told when something could not be put back."
       ]
     },
     {
@@ -4441,7 +4501,7 @@
         "4. Save the clipboard: safely keeps the text you currently have copied (only when it is text)."
       ],
       "add": [
-        "4. Save the clipboard: keeps in memory the text you currently have copied and its formats (HTML, RTF and so on). It stops if there is an image or a file."
+        "4. Save the clipboard: keeps in memory the text you currently have copied and its formats (HTML, RTF and so on). It stops if there is an image, a file or sound, or data with no text."
       ]
     },
     {
@@ -4451,7 +4511,7 @@
         "7. Put the clipboard back as it was and confirm it was restored."
       ],
       "add": [
-        "7. Put the saved formats back on the clipboard and confirm the text came back. If something new was copied meanwhile, it is not overwritten and you are told."
+        "7. Put the saved formats back on the clipboard and confirm the text came back. If something new was copied or the clipboard was emptied meanwhile, it is not overwritten and you are told."
       ]
     },
     {
@@ -4461,7 +4521,7 @@
         "| `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. | ✅ Parts |"
       ],
       "add": [
-        "| `Clip.ps1` | Saves, replaces and restores the clipboard text and its formats, and checks each step. Something newly copied meanwhile is not overwritten. | ✅ Parts |"
+        "| `Clip.ps1` | Saves, replaces and restores the clipboard text and its formats, and checks each step. Something newly copied or emptied meanwhile is not overwritten. | ✅ Parts |"
       ]
     },
     {
@@ -4471,7 +4531,7 @@
         "| Clipboard protection | Only text is saved and restored, a job stops if there is an image or file, and it is checked after putting text in and after restoring. | ✅ |"
       ],
       "add": [
-        "| Clipboard protection | Text and its formats are saved and restored, a job stops if there is an image or file, it is checked after putting text in and after restoring, and something newly copied meanwhile is not overwritten. | ✅ |"
+        "| Clipboard protection | Text and its formats are saved and restored, a job stops if there is an image, file, sound or data with no text, it is checked after putting text in and after restoring, text is not placed without the history and sync exclusion marks, and something newly copied or emptied meanwhile is not overwritten. | ✅ |"
       ]
     },
     {
@@ -4481,7 +4541,7 @@
         "| Original clipboard content | Text the user had copied | In memory only | No | It is restored after the work. It is not written to disk (checked by code search). |"
       ],
       "add": [
-        "| Original clipboard content | Text the user had copied and its formats | In memory only | No | It is restored after the work. It is not written to disk (checked by code search). Picture-handle formats such as metafiles, and the part of non-text data beyond 64MB in total, cannot be put back and you are told. |"
+        "| Original clipboard content | Text the user had copied and its formats | In memory only | No | It is restored after the work if what the kit wrote is still there unchanged. It is not written to disk (checked by code search). The history and sync exclusion marks that came with the original are always put back with it, and if they cannot be attached the original text is not placed either. Picture-handle formats such as metafiles, and the part of non-text data beyond 64MB in total, cannot be put back and you are told. |"
       ]
     },
     {

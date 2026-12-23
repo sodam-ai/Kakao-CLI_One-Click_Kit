@@ -6,11 +6,13 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.11.2 (2026-12-23, pre-release to be published after merge)
 
-These are the fixes after `v1.11.1`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.2`. There are 1662 declared automated tests. They were checked only with a fake seam and a separate test clipboard, not on the clipboard of the real desktop or on the real KakaoTalk.
+These are the fixes after `v1.11.1`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.2`. There are 1678 declared automated tests. They were checked only with a fake seam and a separate test clipboard, not on the clipboard of the real desktop or on the real KakaoTalk.
 
 - **Putting copied formatting back:** fixed that after `export`, `send` or `open` borrowed the clipboard, only the letters were put back and the formatting (such as HTML) was lost. The formats held in memory (HTML, RTF and program-specific formats) are now saved and put back.
-- **Something newly copied is not overwritten:** if something new was copied during the job, or the clipboard was emptied, nothing is put back and you are told. If it changes after saving and before the text is put in, it is saved again, and if it changes all three times the job stops without putting anything in.
-- **What cannot be put back:** picture-handle formats such as metafiles, and the part of non-text data beyond 64MB in total, are not put back and you are told. With an image, files or audio the job does not run, as before.
+- **Something newly copied or emptied is not overwritten:** if something new was copied during the job, or the clipboard was emptied, nothing is put back and you are told. If it changes after saving and before the text is put in, it is saved again, and if it changes all three times, or the Windows clipboard change number cannot be read, the job stops without putting anything in.
+- **If putting text in fails:** the marks asking to keep it out of history and sync are put in first, and the text is not placed if a mark does not go in. If something fails while writing, the original is put back on the spot, and if that fails too the clipboard is left empty and you are told.
+- **What cannot be put back:** picture-handle formats such as metafiles, and the part of non-text data beyond 64MB in total, are not put back and you are told. The history and sync exclusion marks that came with your copied content are kept regardless of that limit, and if a mark cannot be attached again, the original text is not placed either.
+- **When the job does not run:** with an image, files or audio it does not run, as before. It now also does not run when there is a TIFF or RIFF format, or only other data with no text.
 - Writing to the clipboard now calls the Windows functions directly. The mark asking to keep the pasted text out of the clipboard history is still attached. Exit codes, safety checks and the steps for opening a room are unchanged, and the two notices above may now appear among the warnings of a result.
 
 ## v1.11.1 (2026-12-23, pre-release published)

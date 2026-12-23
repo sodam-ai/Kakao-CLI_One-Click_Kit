@@ -2,7 +2,8 @@
 # 윈도우 클립보드 기록(Win+V)이나 캡처 도구가 변경 직후 클립보드를 잠깐 붙잡거나 빈 값으로 읽히게 하는 일이 실제로 있어서,
 # 모든 읽기·쓰기는 "읽혔는지 확인하고, 안 읽히면 재시도하고, 끝내 안 되면 중단"한다. (빈 값을 그대로 믿고 복원하면 사용자의 복사 내용이 지워진다)
 # 저장·복원은 글뿐 아니라 메모리에 담긴 형식(HTML·RTF 등)을 바이트 그대로 옮긴다. 메타파일 같은 그림 핸들 형식은 옮기지 못하고 알린다.
-# 키트의 모든 쓰기는 클립보드를 연 채로 "남이 바꾸지 않았는지" 확인한 뒤에만 한다: 작업 중에 새로 복사된 것은 덮지 않는다.
+# 키트의 모든 쓰기는 클립보드를 연 채로 "남이 바꾸지 않았는지" 확인한 뒤에만 한다: 작업 중에 새로 복사되거나 비워진 것은 덮지 않는다.
+# 기록·동기화 제외 표시 없이는 글을 올리지 않고, 쓰다가 실패하면 같은 잠금 안에서 원본을 되돌린다.
 Add-Type -AssemblyName System.Windows.Forms
 
 # 형식 열거·바이트 복사·확인 후 쓰기는 .NET Clipboard 클래스로 할 수 없어 Win32 로 한다. 부르는 곳은 아래 접점 함수뿐이다.
@@ -15,8 +16,11 @@ using System.Text;
 using System.Threading;
 
 public static class KakaoKitClip {
-    public sealed class Item { public uint Id; public string Name; public byte[] Data; }
+    public sealed class Item { public uint Id; public string Name; public byte[] Data; public bool Required; }
     public sealed class Snapshot { public uint Sequence; public bool NonText; public int Skipped; public Item[] Formats; }
+    // Status: 0 요청한 내용을 씀, 1 손대지 않음, 2 요청한 내용을 못 써서 recovery(원본)를 씀, 3 둘 다 못 써서 비워 둠.
+    public sealed class Result { public int Status; public int Dropped; public uint Sequence; }
+    sealed class Block { public uint Id; public IntPtr Handle; public bool Required; }
 
     [DllImport("user32.dll", SetLastError = true)] static extern bool OpenClipboard(IntPtr owner);
     [DllImport("user32.dll")] static extern bool CloseClipboard();
@@ -37,6 +41,7 @@ public static class KakaoKitClip {
     [DllImport("kernel32.dll", SetLastError = true)] static extern UIntPtr GlobalSize(IntPtr h);
 
     const string OwnerFormat = "KakaoKitClipboardOwner";
+    static readonly string[] MarkerNames = { "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard", "ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore" };
 
     // 보이지 않는 메시지 전용 창을 주인으로 삼아 연다(주인 없이 비우면 쓰기가 실패할 수 있다). 다른 프로그램이 잡고 있으면 잠깐 기다린다.
     static IntPtr Open() {
@@ -63,9 +68,25 @@ public static class KakaoKitClip {
         finally { GlobalUnlock(h); }
     }
 
-    // 지금 내용을 메모리로 옮긴다(읽기만). 그림·파일·소리가 있으면 내용을 읽지 않고 NonText 만 알린다.
+    // OLE 내부 장부와 키트 표식: 내용이 아니라서 저장하지 않고 '글 없는 자료' 판정에도 넣지 않는다(.NET 으로 비운 클립보드에도 장부는 남는다).
+    static bool IsBookkeeping(uint id) {
+        if (id < 0xC000) return false;
+        StringBuilder name = new StringBuilder(256);
+        GetClipboardFormatNameW(id, name, name.Capacity);
+        string n = name.ToString();
+        return n == "DataObject" || n == "Ole Private Data" || n == OwnerFormat;
+    }
+
+    // 지금 내용을 메모리로 옮긴다(읽기만). 분류와 저장을 같은 잠금 안에서 끝낸다.
+    // 그림·파일·소리가 있거나 글 없이 다른 자료만 있으면 내용을 읽지 않고 NonText 만 알린다.
     // 옮기지 않는 것: 메모리가 아닌 핸들 형식(Skipped 에 센다), OLE 내부 장부(세지 않는다), 글이 아닌 자료가 합계 상한을 넘는 것(센다).
     public static Snapshot Capture(long maxOtherBytes) {
+        List<uint> markers = new List<uint>();
+        foreach (string name in MarkerNames) {
+            uint marker = RegisterClipboardFormatW(name);
+            if (marker == 0) throw new InvalidOperationException("clipboard format");
+            markers.Add(marker);
+        }
         IntPtr window = Open();
         try {
             List<uint> ids = new List<uint>();
@@ -81,20 +102,25 @@ public static class KakaoKitClip {
             Snapshot snapshot = new Snapshot();
             List<Item> items = new List<Item>();
             foreach (uint id in ids) {
-                // CF_BITMAP, CF_DIB, CF_WAVE, CF_HDROP, CF_DIBV5
-                if (id == 2 || id == 8 || id == 12 || id == 15 || id == 17) { snapshot.NonText = true; }
+                // CF_BITMAP, CF_TIFF, CF_DIB, CF_RIFF, CF_WAVE, CF_HDROP, CF_DIBV5
+                if (id == 2 || id == 6 || id == 8 || id == 11 || id == 12 || id == 15 || id == 17) { snapshot.NonText = true; }
             }
+            // CF_TEXT, CF_OEMTEXT, CF_UNICODETEXT 가 하나도 없는 자료는 되돌릴 수 있다고 볼 수 없다.
+            if (ids.Exists(delegate(uint id) { return !IsBookkeeping(id); }) && !(ids.Contains(1) || ids.Contains(7) || ids.Contains(13))) { snapshot.NonText = true; }
             if (!snapshot.NonText) {
+                // 기록·동기화 제외 표시는 상한과 상관없이 반드시 남기고 맨 앞에 둔다. 못 읽으면 가장 좁은 값(0: 넣지 않음)으로 둔다.
+                foreach (uint id in ids) {
+                    if (!markers.Contains(id)) continue;
+                    byte[] data = ReadBytes(id, 65536);
+                    Item item = new Item();
+                    item.Id = id; item.Data = data != null ? data : new byte[4]; item.Required = true;
+                    items.Add(item);
+                }
                 long used = 0;
                 foreach (uint id in ids) {
-                    if (id >= 0xC000) {
-                        StringBuilder name = new StringBuilder(256);
-                        GetClipboardFormatNameW(id, name, name.Capacity);
-                        string n = name.ToString();
-                        if (n == "DataObject" || n == "Ole Private Data" || n == OwnerFormat) continue;
-                    }
+                    if (markers.Contains(id) || IsBookkeeping(id)) continue;
                     bool isText = id == 1 || id == 7 || id == 13 || id == 16;
-                    bool isMemory = isText || id == 4 || id == 5 || id == 6 || id == 10 || id == 11 || id >= 0xC000;
+                    bool isMemory = isText || id == 4 || id == 5 || id == 10 || id >= 0xC000;
                     if (!isMemory) { snapshot.Skipped++; continue; }
                     byte[] data = ReadBytes(id, isText ? int.MaxValue : maxOtherBytes - used);
                     // 글을 못 읽은 채로 바꾸면 되돌릴 수 없다: 중단한다.
@@ -102,7 +128,7 @@ public static class KakaoKitClip {
                     if (data == null) { snapshot.Skipped++; continue; }
                     if (!isText) used += data.LongLength;
                     Item item = new Item();
-                    item.Id = id; item.Data = data;
+                    item.Id = id; item.Data = data; item.Required = id == 13;
                     items.Add(item);
                 }
             }
@@ -121,44 +147,83 @@ public static class KakaoKitClip {
         return true;
     }
 
-    // 확인과 쓰기를 클립보드를 연 채로 한 번에 한다. 반환: 0 다 씀, 1 남이 바꿔서 손대지 않음, 2 일부 형식을 못 씀.
-    // ownerToken 이 있으면(복원) 내 표식이 남아 있을 때만, 없고 expectSequence 가 0 이 아니면(키트의 글 쓰기) 저장한 때와 번호가 같을 때만 쓴다.
-    public static int Write(byte[] ownerToken, uint expectSequence, bool allowEmpty, Item[] formats) {
-        List<uint> ids = new List<uint>();
-        List<IntPtr> handles = new List<IntPtr>();
+    // 비운 뒤에 메모리가 모자라 실패하지 않게, 클립보드를 건드리기 전에 모두 만든다. 만든 것은 all 에 모아 끝에 정리한다.
+    static List<Block> Prepare(Item[] formats, List<Block> all) {
+        List<Block> blocks = new List<Block>();
+        if (formats == null) return blocks;
+        foreach (Item item in formats) {
+            Block block = new Block();
+            block.Id = item.Id != 0 ? item.Id : RegisterClipboardFormatW(item.Name);
+            block.Required = item.Required;
+            if (block.Id == 0) throw new InvalidOperationException("clipboard format");
+            block.Handle = GlobalAlloc(2, new UIntPtr((ulong)item.Data.Length));
+            if (block.Handle == IntPtr.Zero) throw new InvalidOperationException("clipboard memory");
+            all.Add(block); blocks.Add(block);
+            IntPtr p = GlobalLock(block.Handle);
+            if (p == IntPtr.Zero) throw new InvalidOperationException("clipboard memory");
+            try { Marshal.Copy(item.Data, 0, p, item.Data.Length); }
+            finally { GlobalUnlock(block.Handle); }
+        }
+        return blocks;
+    }
+
+    // 순서대로 넣는다. 꼭 필요한(Required) 형식이 안 들어가면 그 뒤는 넣지 않고 false.
+    static bool Put(List<Block> blocks, ref int dropped) {
+        foreach (Block block in blocks) {
+            if (SetClipboardData(block.Id, block.Handle) != IntPtr.Zero) block.Handle = IntPtr.Zero;
+            else if (block.Required) return false;
+            else dropped++;
+        }
+        return true;
+    }
+
+    // 닫을 때 윈도우가 파생 형식을 더하며 번호가 올라가므로, 넣은 뒤 다시 열어 내 표식이 남아 있으면 그때 번호를 적는다. 못 적으면 0.
+    static uint WrittenSequence(Item[] formats) {
         try {
-            // 비운 뒤에 메모리가 모자라 실패하지 않게 먼저 모두 만든다.
-            if (formats != null) {
-                foreach (Item item in formats) {
-                    uint id = item.Id != 0 ? item.Id : RegisterClipboardFormatW(item.Name);
-                    if (id == 0) throw new InvalidOperationException("clipboard format");
-                    IntPtr h = GlobalAlloc(2, new UIntPtr((ulong)item.Data.Length));
-                    if (h == IntPtr.Zero) throw new InvalidOperationException("clipboard memory");
-                    ids.Add(id); handles.Add(h);
-                    IntPtr p = GlobalLock(h);
-                    if (p == IntPtr.Zero) throw new InvalidOperationException("clipboard memory");
-                    Marshal.Copy(item.Data, 0, p, item.Data.Length);
-                    GlobalUnlock(h);
-                }
+            foreach (Item item in formats) {
+                if (item.Name != OwnerFormat) continue;
+                IntPtr window = Open();
+                try { uint now = GetClipboardSequenceNumber(); return Owns(item.Data) ? now : 0; }
+                finally { Close(window); }
             }
+        }
+        catch (Exception) { }
+        return 0;
+    }
+
+    // 확인과 쓰기를 클립보드를 연 채로 한 번에 한다(그 사이에는 남이 바꿀 수 없다).
+    // 확인: ownerToken 이 있으면(복원) 내 표식이 남아 있고 번호가 넣은 직후와 같을 때만(번호를 못 적어 0 이면 표식만 본다).
+    //       없으면(키트의 글 쓰기) 저장한 때와 번호가 같다고 확인될 때만.
+    // 꼭 필요한 형식이 안 들어가면 지우고 recovery(원본)를 다시 쓴다. 그것도 안 되면 비워 둔다.
+    // 비운 뒤에는 예외를 던지지 않는다(던지면 호출부의 재시도가 이미 바뀐 클립보드를 다시 만진다).
+    public static Result Write(byte[] ownerToken, uint expectSequence, Item[] formats, Item[] recovery) {
+        List<Block> all = new List<Block>();
+        try {
+            List<Block> wanted = Prepare(formats, all);
+            List<Block> spare = Prepare(recovery, all);
+            Result result = new Result();
             IntPtr window = Open();
             try {
-                if (ownerToken != null) {
-                    if (!Owns(ownerToken) && !(allowEmpty && CountClipboardFormats() == 0)) return 1;
-                }
-                else if (expectSequence != 0 && GetClipboardSequenceNumber() != expectSequence) return 1;
+                uint now = GetClipboardSequenceNumber();
+                bool unchanged = ownerToken != null
+                    ? Owns(ownerToken) && (expectSequence == 0 || now == expectSequence)
+                    : expectSequence != 0 && now == expectSequence;
+                if (!unchanged) { result.Status = 1; return result; }
                 if (!EmptyClipboard()) throw new InvalidOperationException("clipboard empty");
-                int failed = 0;
-                for (int i = 0; i < ids.Count; i++) {
-                    if (SetClipboardData(ids[i], handles[i]) != IntPtr.Zero) handles[i] = IntPtr.Zero;
-                    else failed++;
+                int dropped = 0;
+                if (!Put(wanted, ref dropped)) {
+                    dropped = 0;
+                    if (recovery != null && EmptyClipboard() && Put(spare, ref dropped)) result.Status = 2;
+                    else { EmptyClipboard(); result.Status = 3; }
                 }
-                return failed == 0 ? 0 : 2;
+                result.Dropped = dropped;
             }
             finally { Close(window); }
+            if (result.Status == 0 && ownerToken == null) result.Sequence = WrittenSequence(formats);
+            return result;
         }
         finally {
-            foreach (IntPtr h in handles) { if (h != IntPtr.Zero) GlobalFree(h); }
+            foreach (Block block in all) { if (block.Handle != IntPtr.Zero) GlobalFree(block.Handle); }
         }
     }
 }
@@ -180,7 +245,7 @@ function New-KitRealClipboardApi {
         GetText              = { [System.Windows.Forms.Clipboard]::GetText() }
         GetDataObject        = { [System.Windows.Forms.Clipboard]::GetDataObject() }
         Capture              = { param($MaxOtherBytes) [KakaoKitClip]::Capture($MaxOtherBytes) }
-        Write                = { param($Token, $ExpectSequence, $AllowEmpty, $Formats) [KakaoKitClip]::Write($Token, $ExpectSequence, $AllowEmpty, $Formats) }
+        Write                = { param($Token, $ExpectSequence, $Formats, $Recovery) [KakaoKitClip]::Write($Token, $ExpectSequence, $Formats, $Recovery) }
     }
 }
 
@@ -284,34 +349,40 @@ function Get-ClipboardSnapshot {
 }
 
 # 글을 클립보드에 넣는다. 윈도우 클립보드 기록·클라우드 동기화에서 빼 달라는 표시(대화 내용이 기록에 남지 않게)와, 내가 넣었다는 표식(Token)을 함께 넣는다.
-# ExpectSequence 가 0 이 아니면 그때 뒤로 아무도 바꾸지 않았을 때만 넣는다. 반환: 0 넣음, 1 그 사이에 바뀌어 넣지 않음, 2 일부만 들어감.
+# 표시를 먼저 넣고 하나라도 안 들어가면 글은 올리지 않는다. ExpectSequence 때 뒤로 아무도 바꾸지 않았다고 확인될 때만 넣는다(0 이면 넣지 않는다).
+# 실패하면 Recovery(저장해 둔 원본)를 같은 잠금 안에서 되돌린다. 반환: 접점 Write 의 결과(Status, Dropped, Sequence).
 function Set-KitClipboardText {
     param(
         [Parameter(Mandatory)][string]$Text,
         [byte[]]$Token = [guid]::NewGuid().ToByteArray(),
-        [uint32]$ExpectSequence = 0
+        [uint32]$ExpectSequence = 0,
+        $Recovery = $null
     )
     $formats = New-Object 'System.Collections.Generic.List[KakaoKitClip+Item]'
-    $formats.Add((New-Object 'KakaoKitClip+Item' -Property @{ Name = 'KakaoKitClipboardOwner'; Data = $Token }))
     foreach ($name in 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard', 'ExcludeClipboardContentFromMonitorProcessing') {
-        $formats.Add((New-Object 'KakaoKitClip+Item' -Property @{ Name = $name; Data = [byte[]](0, 0, 0, 0) }))
+        $formats.Add((New-Object 'KakaoKitClip+Item' -Property @{ Name = $name; Data = [byte[]](0, 0, 0, 0); Required = $true }))
     }
-    $formats.Add((New-Object 'KakaoKitClip+Item' -Property @{ Id = [uint32]13; Data = [System.Text.Encoding]::Unicode.GetBytes($Text + "`0") }))
+    $formats.Add((New-Object 'KakaoKitClip+Item' -Property @{ Name = 'KakaoKitClipboardOwner'; Data = $Token; Required = $true }))
+    $formats.Add((New-Object 'KakaoKitClip+Item' -Property @{ Id = [uint32]13; Data = [System.Text.Encoding]::Unicode.GetBytes($Text + "`0"); Required = $true }))
     $items = $formats.ToArray()
-    return (Invoke-ClipboardRetry { & $script:KitClipApi.Write $null $ExpectSequence $false $items })
+    $spare = $null
+    if ($null -ne $Recovery) { $spare = [KakaoKitClip+Item[]]$Recovery }
+    return (Invoke-ClipboardRetry { & $script:KitClipApi.Write $null $ExpectSequence $items $spare })
 }
 
-# 저장해 둔 내용을 되돌린다. Token 을 주면 그 표식이 남아 있을 때만 되돌린다(AllowEmpty: 일부만 넣은 뒤 비어 있는 경우도 허용).
-# 반환: 'restored' 되돌림, 'partial' 되돌렸지만 일부 형식이 빠짐, 'changed' 남이 바꿔서 손대지 않음.
+# 저장해 둔 내용을 되돌린다. Token 을 주면 키트가 쓴 상태가 그대로일 때만(표식이 있고 번호가 ExpectSequence 와 같을 때) 되돌린다.
+# 첫 시도가 안 들어가면 같은 잠금 안에서 원본을 한 번 더 쓴다.
+# 반환: 'restored' 되돌림, 'partial' 되돌렸지만 일부 형식이 빠짐, 'changed' 남이 바꿔서 손대지 않음. 못 되돌리면 clip.restoreFailed 로 던진다.
 function Restore-ClipboardSnapshot {
-    param([Parameter(Mandatory)][hashtable]$Snapshot, [byte[]]$Token, [bool]$AllowEmpty = $false)
+    param([Parameter(Mandatory)][hashtable]$Snapshot, [byte[]]$Token, [uint32]$ExpectSequence = 0)
     $ErrorActionPreference = 'Stop'
-    $status = Invoke-ClipboardRetry { & $script:KitClipApi.Write $Token ([uint32]0) $AllowEmpty $Snapshot.Formats }
-    if ($status -eq 1) { return 'changed' }
+    $result = Invoke-ClipboardRetry { & $script:KitClipApi.Write $Token $ExpectSequence $Snapshot.Formats $Snapshot.Formats }
+    if ($result.Status -eq 1) { return 'changed' }
+    if ($result.Status -eq 3) { throw (New-ClipboardError -Key 'clip.restoreFailed') }
     if ($Snapshot.HasText) {
         if (-not (Wait-ClipboardText -Expected ([string]$Snapshot.Text) -TimeoutMs 2000)) { throw (New-ClipboardError -Key 'clip.restoreFailed') }
     }
-    if ($status -eq 2 -or $Snapshot.Skipped -gt 0) { return 'partial' }
+    if ($result.Dropped -gt 0 -or $Snapshot.Skipped -gt 0) { return 'partial' }
     return 'restored'
 }
 
@@ -330,18 +401,23 @@ function Use-TextClipboard {
     # 저장과 넣기 사이에 내용이 바뀌면 넣지 않고 새 내용을 다시 저장한다.
     for ($try = 1; $try -le 3; $try++) {
         $snapshot = Get-ClipboardSnapshot
-        $written = Set-KitClipboardText -Text $Text -Token $token -ExpectSequence $snapshot.Sequence
-        if ($written -ne 1) { break }
+        $written = Set-KitClipboardText -Text $Text -Token $token -ExpectSequence $snapshot.Sequence -Recovery $snapshot.Formats
+        if ($written.Status -ne 1) { break }
     }
-    if ($written -eq 1) { throw (New-ClipboardError -Key 'clip.setFailed') }
+    if ($written.Status -ne 0) {
+        # 넣지 못했다. 1 손대지 않음, 2 원본을 이미 되돌려 둠, 3 원본도 못 써서 비어 있음. 어느 쪽이든 뒤에 또 쓰지 않는다.
+        if ($written.Status -eq 2 -and ($written.Dropped -gt 0 -or $snapshot.Skipped -gt 0)) { Add-KitClipboardWarning -Key 'clip.formatsLost' }
+        if ($written.Status -eq 3) { Add-KitClipboardWarning -Key 'clip.restoreFailed' }
+        throw (New-ClipboardError -Key 'clip.setFailed')
+    }
     try {
         # 넣은 글이 정말 읽히는지 확인한다. 아니면 Ctrl+V가 엉뚱한 글을 붙여넣게 된다.
-        if ($written -ne 0 -or -not (Wait-ClipboardText -Expected $Text)) { throw (New-ClipboardError -Key 'clip.setFailed') }
+        if (-not (Wait-ClipboardText -Expected $Text)) { throw (New-ClipboardError -Key 'clip.setFailed') }
         return (& $Action)
     }
     finally {
         try {
-            $restored = Restore-ClipboardSnapshot -Snapshot $snapshot -Token $token -AllowEmpty ($written -eq 2)
+            $restored = Restore-ClipboardSnapshot -Snapshot $snapshot -Token $token -ExpectSequence $written.Sequence
             if ($restored -ceq 'changed') { Add-KitClipboardWarning -Key 'clip.keptNew' }
             elseif ($restored -ceq 'partial') { Add-KitClipboardWarning -Key 'clip.formatsLost' }
         }

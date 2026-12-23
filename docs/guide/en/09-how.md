@@ -20,10 +20,10 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 1. Check the allowed list: only a room whose name matches character for character passes.
 2. Open the room: not by clicking on the list by eye, but only through search. It stops if the main window is not on the chat list screen, if the search is not confirmed to be open, or if the title of the opened window differs from the room name.
 3. Gatekeeper check: whether the window belongs to KakaoTalk, whether the window title is exactly the room name, whether it is in front, whether a person touched the keyboard or mouse, and whether any key is held down (the Hangul/English key and the Hanja key are not counted).
-4. Save the clipboard: keeps in memory the text you currently have copied and its formats (HTML, RTF and so on). It stops if there is an image or a file.
-5. Put the text to send on the clipboard and confirm it really went in.
+4. Save the clipboard: keeps in memory the text you currently have copied and its formats (HTML, RTF and so on). It stops if there is an image, a file or sound, or data with no text.
+5. If nothing changed since saving, put in the history and sync exclusion marks first, then the text to send, and confirm it really went in.
 6. Paste with `Ctrl+V` and send with `Enter`.
-7. Put the saved formats back on the clipboard and confirm the text came back. If something new was copied meanwhile, it is not overwritten and you are told.
+7. Put the saved formats back on the clipboard and confirm the text came back. If something new was copied or the clipboard was emptied meanwhile, it is not overwritten and you are told.
 8. Leave only time, command, room name and result in the record (log). The message text is not kept.
 
 Why paste instead of typing: Korean text, emoji and long text then do not lose or change characters.
