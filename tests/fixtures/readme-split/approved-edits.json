@@ -42,7 +42,7 @@
         "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ],
       "add": [
-        "문서 기준일: 2026-12-23 · 키트 버전 1.11.0(병합 뒤 시험판 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 전송은 1건 도착만 확인했고 키트의 자동 판정은 불명이었습니다. `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
+        "문서 기준일: 2026-12-23 · 키트 버전 1.11.1(병합 뒤 시험판 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 전송은 1건 도착만 확인했고 키트의 자동 판정은 불명이었습니다. `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
         "",
         "**더블클릭 파일은 3개입니다. 지금 하려는 일에 맞는 것 하나만 여세요.**",
         "",
@@ -92,7 +92,7 @@
         "|---|---|",
         "| 저장소 주소 | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (브라우저 주소창에 붙여 넣고 Enter 를 누릅니다) |",
         "| 방법 1: 저장소 압축 파일 | 저장소 화면의 초록색 `Code` 단추 → `Download ZIP`. 저장소의 **현재 최신 상태** 전체입니다 |",
-        "| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 직전 시험판 v1.10.29(`v1.11.0` 바로 앞 버전)에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다. 다른 시험판의 첨부 상태는 확인하지 못했습니다 |",
+        "| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 직전 시험판 v1.11.0(`v1.11.1` 바로 앞 버전)에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다. 다른 시험판의 첨부 상태는 확인하지 못했습니다 |",
         "| 받은 뒤 | 압축을 완전히 푼 폴더에서 `2_메뉴열기.bat` 을 엽니다 |",
         "",
         "**키트 자체와 쓰기 위한 조건은 다릅니다.**",
@@ -338,10 +338,16 @@
         "<a id=\"history\"></a>",
         "## 바뀐 점 (업데이트 기록)",
         "",
-        "최근 버전만 줄여서 적었습니다. 전체 기록은 [CHANGELOG.md](CHANGELOG.md)와 [14장](docs/guide/ko/14-changelog.md)에 있습니다. 맨 위 v1.11.0 은 병합 뒤 시험판으로 게시할 예정이고, 아래 두 버전은 CHANGELOG 기준으로 2026-12-20 에 게시된 시험판입니다.",
+        "최근 버전만 줄여서 적었습니다. 전체 기록은 [CHANGELOG.md](CHANGELOG.md)와 [14장](docs/guide/ko/14-changelog.md)에 있습니다. 맨 위 v1.11.1 은 병합 뒤 시험판으로 게시할 예정이고, 아래 두 버전은 CHANGELOG 기준으로 게시된 시험판입니다.",
         "",
         "<details>",
-        "<summary>v1.11.0 (2026-12-23, 게시 예정): 직접 저장한 대화 가져오기와 검색 조건</summary>",
+        "<summary>v1.11.1 (2026-12-23, 게시 예정): 방 창이 안 열릴 때의 보완</summary>",
+        "",
+        "방 이름을 붙여넣은 뒤 0.8초 기다렸다가 클립보드(복사해 둔 글을 잠시 두는 곳)를 되돌립니다. 방 창이 안 열려 멈추면 다음에 할 일을 안내하고, 원인을 가릴 낱말을 기록에 남깁니다. 원인은 추정이며 실제 카카오톡에서는 확인하지 않았습니다.",
+        "</details>",
+        "",
+        "<details>",
+        "<summary>v1.11.0 (2026-12-23): 직접 저장한 대화 가져오기와 검색 조건</summary>",
         "",
         "PC 카카오톡에서 직접 저장한 대화 파일을 가져오는 `kakao import` 를 더했습니다(사람만 실행). 검색은 보낸 사람과 기간으로 좁힐 수 있고, `read`·`search` 는 저장 시각과 개수를 함께 알려 줍니다. 쓰지 않던 화면 글자 읽기 코드는 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다.",
         "</details>",
@@ -350,12 +356,6 @@
         "<summary>v1.10.27 (2026-12-20): 바로가기 안내 문장을 더 쉬운 말로</summary>",
         "",
         "등록에 성공했을 때 나오는 바탕 화면 바로가기 안내 한 줄을 더 쉬운 말로 고쳤습니다. 안전 규칙은 바뀌지 않았습니다.",
-        "</details>",
-        "",
-        "<details>",
-        "<summary>v1.10.26 (2026-12-20): 등록 성공 화면에 바로가기 안내 추가</summary>",
-        "",
-        "등록에 성공했을 때 바탕 화면 바로가기를 직접 만드는 방법을 한 줄로 안내합니다. 안전 규칙은 바뀌지 않았습니다.",
         "</details>",
         "",
         "<a id=\"external\"></a>",
@@ -382,7 +382,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.0"
+        "카카오톡 키트 1.11.1"
       ]
     },
     {
@@ -392,7 +392,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.0"
+        "카카오톡 키트 1.11.1"
       ]
     },
     {
@@ -442,7 +442,7 @@
         "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.13`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ],
       "add": [
-        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. 2026-12-23, `v1.11.0` 게시 전에 확인한 내용입니다. GitHub 의 Releases 에는 시험판 `v1.10.29`(2026-12-21)이 가장 최근 것으로 올라와 있었습니다. `v1.11.0` 은 병합 뒤 게시할 예정이며, 게시되면 `v1.10.29` 는 직전 시험판이 됩니다(그 앞의 `v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. 2026-12-23, `v1.11.1` 게시 전에 확인한 내용입니다. GitHub 의 Releases 에는 시험판 `v1.11.0`(2026-12-23)이 가장 최근 것으로 올라와 있었습니다. `v1.11.1` 은 병합 뒤 게시할 예정이며, 게시되면 `v1.11.0` 은 직전 시험판이 됩니다(그 앞의 `v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
     },
     {
@@ -535,7 +535,7 @@
         "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ],
       "add": [
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.11.0` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.11.0\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.11.1` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.11.1\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -545,7 +545,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.0"
+        "카카오톡 키트 1.11.1"
       ]
     },
     {
@@ -565,7 +565,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.11.0: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.11.1: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -982,7 +982,7 @@
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다. 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.11.0` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.11.1` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다(`kakao` 단독은 상태 줄을 위해 전역 등록 상태와 동의 날짜를 읽기만 하고 아무것도 쓰지 않습니다). 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ]
     },
@@ -1054,7 +1054,7 @@
         "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
       ],
       "add": [
-        "            -> \"카카오톡 키트 1.11.0\" 출력, 종료 코드 0"
+        "            -> \"카카오톡 키트 1.11.1\" 출력, 종료 코드 0"
       ]
     },
     {
@@ -1344,7 +1344,7 @@
         "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ],
       "add": [
-        "- 릴리스(Release): 2026-12-23, `v1.11.0` 게시 전 확인 기준입니다. `v1.11.0` 은 병합 뒤 게시할 예정이며, 게시되면 `v1.10.29` 는 직전 시험판이 됩니다. 확인한 때에 지금 게시된 가장 최근 시험판은 `v1.10.29`(2026-12-21)입니다(앞선 `v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+        "- 릴리스(Release): 2026-12-23, `v1.11.1` 게시 전 확인 기준입니다. `v1.11.1` 은 병합 뒤 게시할 예정이며, 게시되면 `v1.11.0` 은 직전 시험판이 됩니다. 확인한 때에 지금 게시된 가장 최근 시험판은 `v1.11.0`(2026-12-23)입니다(앞선 `v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     },
     {
@@ -1861,7 +1861,7 @@
         "| 작업 기록(로그) | 키트가 한 줄씩 기록: 시각, 명령, 방 이름, 결과 | `%LOCALAPPDATA%\\KakaoKit\\logs\\kakao.log` | 아니오 | 본문 없음. 보내기가 방 권한 확인 전에 멈추면 방 이름 칸은 `-` 입니다. `export`·`send`·`open` 이 멈추면 결과 끝에 `reason=코드` 가 붙습니다(미리 정한 영문 코드만이며 대화 내용·경로는 들어가지 않습니다). `open` 은 멈췄을 때만 줄을 남기고, 권한 확인 전에 멈추면 방 이름 칸은 `-` 입니다. `--json` 으로 실행하면 방 이름 칸은 늘 `-` 입니다. `send resolve` 로 표시를 지우면 `resolve sent=yes` 또는 `resolve sent=no` 와 개수 한 줄이, 확인됨 뒤에 표시를 못 지우면 `unresolvedClearSkipped` 경고 한 줄이 남습니다(둘 다 방 이름 칸 `-`). `open`·`export` 가 동의 전(종료 코드 5)이나 사람 전용(7)으로 멈추면 기록도 파일도 만들지 않습니다. 1MB가 넘으면 `.1`~`.3` 으로 밀고 가장 오래된 것을 지웁니다. 내보내기 뒤 낯선 창 경고가 뜨면 `stray-window` 로 시작하는 진단 줄이 하나 더 남습니다(창 개수, 저장 창이 남았는지, 앞의 두 창의 종류 이름·제목 유무·크기만이며 창 제목·방 이름은 넣지 않습니다). |"
       ],
       "add": [
-        "| 작업 기록(로그) | 키트가 한 줄씩 기록: 시각, 명령, 방 이름, 결과 | `%LOCALAPPDATA%\\KakaoKit\\logs\\kakao.log` | 아니오 | 본문 없음. 보내기가 방 권한 확인 전에 멈추면 방 이름 칸은 `-` 입니다. `export`·`send`·`open` 이 멈추면 결과 끝에 `reason=코드` 가 붙습니다(미리 정한 영문 코드만이며 대화 내용·경로는 들어가지 않습니다). `open` 은 멈췄을 때만 줄을 남기고, 권한 확인 전에 멈추면 방 이름 칸은 `-` 입니다. `--json` 으로 실행하면 방 이름 칸은 늘 `-` 입니다. `send resolve` 로 표시를 지우면 `resolve sent=yes` 또는 `resolve sent=no` 와 개수 한 줄이, 확인됨 뒤에 표시를 못 지우면 `unresolvedClearSkipped` 경고 한 줄이 남습니다(둘 다 방 이름 칸 `-`). `open`·`export` 가 동의 전(종료 코드 5)이나 사람 전용(7)으로 멈추면 기록도 파일도 만들지 않습니다. 1MB가 넘으면 `.1`~`.3` 으로 밀고 가장 오래된 것을 지웁니다. 내보내기 뒤 낯선 창 경고가 뜨면 `stray-window` 로 시작하는 진단 줄이 하나 더 남습니다(창 개수, 저장 창이 남았는지, 앞의 두 창의 종류 이름·제목 유무·크기만이며 창 제목·방 이름은 넣지 않습니다). `import` 기록에는 방 이름·파일 경로·대화 내용이 없고 개수만 남습니다. |"
+        "| 작업 기록(로그) | 키트가 한 줄씩 기록: 시각, 명령, 방 이름, 결과 | `%LOCALAPPDATA%\\KakaoKit\\logs\\kakao.log` | 아니오 | 본문 없음. 보내기가 방 권한 확인 전에 멈추면 방 이름 칸은 `-` 입니다. `export`·`send`·`open` 이 멈추면 결과 끝에 `reason=코드` 가 붙습니다(미리 정한 영문 코드만이며 대화 내용·경로는 들어가지 않습니다). 방 창이 안 열린 멈춤(`room.openTimeout`)에는 `screen`·`box`·`front`·`untitled`·`untouched` 낱말이 더 붙습니다(검색창 글은 방 이름과 비교만 하고 글 자체·방 이름·창 제목은 이 낱말에 담지 않습니다). `open` 은 멈췄을 때만 줄을 남기고, 권한 확인 전에 멈추면 방 이름 칸은 `-` 입니다. `--json` 으로 실행하면 방 이름 칸은 늘 `-` 입니다. `send resolve` 로 표시를 지우면 `resolve sent=yes` 또는 `resolve sent=no` 와 개수 한 줄이, 확인됨 뒤에 표시를 못 지우면 `unresolvedClearSkipped` 경고 한 줄이 남습니다(둘 다 방 이름 칸 `-`). `open`·`export` 가 동의 전(종료 코드 5)이나 사람 전용(7)으로 멈추면 기록도 파일도 만들지 않습니다. 1MB가 넘으면 `.1`~`.3` 으로 밀고 가장 오래된 것을 지웁니다. 내보내기 뒤 낯선 창 경고가 뜨면 `stray-window` 로 시작하는 진단 줄이 하나 더 남습니다(창 개수, 저장 창이 남았는지, 앞의 두 창의 종류 이름·제목 유무·크기만이며 창 제목·방 이름은 넣지 않습니다). `import` 기록에는 방 이름·파일 경로·대화 내용이 없고 개수만 남습니다. |"
       ]
     },
     {
@@ -2075,7 +2075,8 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.0`(2026-12-23, 병합 뒤 시험판 게시 예정). `read`·`search` 가 저장 시각과 개수를 함께 알려 주고, `read` 는 `--last` 가 없으면 새 메시지부터 100개만 보여 줍니다. PC 카카오톡에서 직접 저장한 대화를 가져오는 `kakao import`(사람만 실행)를 더했습니다. 다시 연 방의 확정 못 한 보내기에는 참고 표시가 붙을 수 있습니다(확정 아님). `search` 에 보낸 사람(`--sender`)·기간(`--since`) 조건을 더했고, 쓰지 않던 화면 글자 읽기 코드를 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |"
+        "| 2026-12-23 | `v1.11.1`(2026-12-23, 병합 뒤 시험판 게시 예정). 방 이름 붙여넣기 뒤 0.8초 기다렸다가 클립보드를 되돌리고, 방 창이 안 열려 멈추면 다음에 할 일을 안내하며 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 추정이며 실제 카카오톡에서는 확인하지 않았습니다. |",
+        "| 2026-12-23 | `v1.11.0`(2026-12-23 시험판 게시됨). `read`·`search` 가 저장 시각과 개수를 함께 알려 주고, `read` 는 `--last` 가 없으면 새 메시지부터 100개만 보여 줍니다. PC 카카오톡에서 직접 저장한 대화를 가져오는 `kakao import`(사람만 실행)를 더했습니다. 다시 연 방의 확정 못 한 보내기에는 참고 표시가 붙을 수 있습니다(확정 아님). `search` 에 보낸 사람(`--sender`)·기간(`--since`) 조건을 더했고, 쓰지 않던 화면 글자 읽기 코드를 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |"
       ]
     },
     {
@@ -2096,6 +2097,55 @@
       ],
       "add": [
         "| `Export.ps1` | 내보낸 파일을 방마다 보관하고(최근 3개, 30일 지난 것 삭제, 최신본 `latest.txt`) 보관해 둔 저장본(자동 최신본이나 가져온 파일 중 하나)에서 메시지를 읽습니다. 카카오톡을 조작하지 않습니다. 저장 창으로 내보내는 부분은 ⏳ 입니다. | ✅ 부품 (일부, 9단계) |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/12-security.md",
+      "afterLine": 1190,
+      "remove": [
+        "5. **붙여넣기 직후 클립보드 복원 타이밍**: 카카오톡이 붙여넣기를 끝내기 전에 복원하면 원래 클립보드 글이 대신 전송될 위험이 있습니다. 키트는 복원 전에 기다리며, 2026-11-20~21 의 시험에서는 보낸 글이 일치했습니다. 느린 PC에서도 충분한지는 확인하지 못했습니다."
+      ],
+      "add": [
+        "5. **붙여넣기 직후 클립보드 복원 타이밍**: 카카오톡이 붙여넣기를 끝내기 전에 복원하면 원래 클립보드 글이 대신 전송될 위험이 있습니다. 키트는 복원 전에 기다리며, 2026-11-20~21 의 시험에서는 보낸 글이 일치했습니다. 느린 PC에서도 충분한지는 확인하지 못했습니다. 방 열기도 방 이름을 붙여넣은 뒤 보내기처럼 0.8초 기다렸다가 복원합니다. 그 0.8초 사이에 사람이 다른 글을 복사하면, 되돌리기가 그 글을 덮어 원래 글로 바꿉니다(보내기와 같은 기존 방식)."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1913,
+      "remove": [
+        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>)` | Enter 를 누른 뒤 8초 안에 방 창이 생기지 않았습니다. | 방 창이 늦게 떴는지 직접 확인하세요. 방이 이미 열렸을 수 있습니다. |"
+      ],
+      "add": [
+        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>) 카카오톡 검색에 이 방 이름이 그대로 나오는지 확인하세요. 이름이 맞는데도 계속 안 열리면 카카오톡을 완전히 끝냈다가(작업 표시줄 오른쪽 아이콘에서 종료) 다시 켜 보세요. 대화를 저장할 때는 확인하느라 직접 연 방 창을 닫아 두세요.` | Enter 를 누른 뒤 8초 안에 방 창이 생기지 않았습니다. 원인은 확정하지 못했습니다. | 문구의 안내대로 카카오톡 검색에 방 이름이 그대로 나오는지 확인하고, 계속되면 카카오톡을 완전히 끝냈다가 다시 켜세요. 방을 직접 열어 둔 채 다시 실행하는 것은 해결책이 아닙니다(저장·보내기는 이미 열린 방이면 멈춥니다). 보내던 중에 이 일이 나면 첫 문장만 보이며, 같은 명령을 다시 실행하지 말고 방을 직접 확인하세요. `kakao.log` 의 `reason=room.openTimeout` 뒤에는 `screen`(메인 창 화면), `box`(검색창 글이 방 이름과 같은지: `match`·`other`·`empty`·`none`·`multi`·`unreadable`·`unknown`), `front`(맨 앞 창), `untitled`(제목 없는 새 창 수), `untouched`(사람이 손대지 않았는지)가 붙습니다. `box` 가 `other`·`empty` 면 붙여넣기 쪽을 의심할 수 있지만 추정입니다. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/18-dev.md",
+      "afterLine": 2247,
+      "remove": [
+        "| `Room.Tests.ps1` | # | 방 열기(가짜 부품만 씀): 허용 목록이 먼저, 이미 열린 창 재사용, 열기 전 화면 확인(채팅 목록이 아니면 입력 없이 멈춤, 남은 검색은 Esc 한 번으로 먼저 닫고 안 닫히면 멈춤, 검색이 열리지 않으면 Enter 없음), 붙여넣은 직후 전체 선택 없음, 정해진 순서(Ctrl+F → 붙여넣기 → 검색 열림 확인 → Enter 한 번 → Esc 한 번), 연 뒤 제목 확인, 성공하든 멈추든 검색을 닫음(못 닫으면 경고만), 키트가 연 창만 닫기, 소스에 쓰는 키는 Ctrl+F·Ctrl+V·Enter·Esc 뿐이고 Esc 는 한 곳이며 마우스 클릭과 화면 글자 읽기(OCR)가 없음, 첫 키 직전 맨 앞 확인(안 되면 클릭을 기다리고, 기다린 뒤에는 허용·창 목록·화면을 처음부터 다시 읽으며 그 전에는 키 0, 기다리는 동안 사람이 연 창은 닫지 않음, 손 뗄 때까지 기다리는 사이 화면이 바뀌어도 첫 키 직전에 화면을 한 번 더 읽어 채팅 목록이 아니면 키 0으로 멈춤), 창 목록을 손 뗄 때까지 기다린 뒤와 Enter 직전에 다시 대조함, 그 사이 사람이 연 창은 닫지 않고 키트가 연 것으로 치지 않음, Enter 뒤에 사람이 손댔거나 제목 있는 새 창이 둘 이상이면 아무 창도 닫지 않고 멈춤(제목 없는 창은 개수에서 제외), 제목이 다른 새 창은 하나뿐이어도 닫지 않고 멈춤(방 창이 늦게 나타나도 같음) |"
+      ],
+      "add": [
+        "| `Room.Tests.ps1` | # | 방 열기(가짜 부품만 씀): 허용 목록이 먼저, 이미 열린 창 재사용, 열기 전 화면 확인(채팅 목록이 아니면 입력 없이 멈춤, 남은 검색은 Esc 한 번으로 먼저 닫고 안 닫히면 멈춤, 검색이 열리지 않으면 Enter 없음), 붙여넣은 직후 전체 선택 없음, 정해진 순서(Ctrl+F → 붙여넣기 → 검색 열림 확인 → Enter 한 번 → Esc 한 번), 연 뒤 제목 확인, 성공하든 멈추든 검색을 닫음(못 닫으면 경고만), 키트가 연 창만 닫기, 소스에 쓰는 키는 Ctrl+F·Ctrl+V·Enter·Esc 뿐이고 Esc 는 한 곳이며 마우스 클릭과 화면 글자 읽기(OCR)가 없음, 첫 키 직전 맨 앞 확인(안 되면 클릭을 기다리고, 기다린 뒤에는 허용·창 목록·화면을 처음부터 다시 읽으며 그 전에는 키 0, 기다리는 동안 사람이 연 창은 닫지 않음, 손 뗄 때까지 기다리는 사이 화면이 바뀌어도 첫 키 직전에 화면을 한 번 더 읽어 채팅 목록이 아니면 키 0으로 멈춤), 창 목록을 손 뗄 때까지 기다린 뒤와 Enter 직전에 다시 대조함, 그 사이 사람이 연 창은 닫지 않고 키트가 연 것으로 치지 않음, Enter 뒤에 사람이 손댔거나 제목 있는 새 창이 둘 이상이면 아무 창도 닫지 않고 멈춤(제목 없는 창은 개수에서 제외), 제목이 다른 새 창은 하나뿐이어도 닫지 않고 멈춤(방 창이 늦게 나타나도 같음) , 붙여넣은 글이 도착할 시간을 둔 뒤 클립보드 복원, 방 창이 안 열렸을 때의 기록 낱말(읽기만 하고 방 이름·검색창 글은 남기지 않으며 멈춤·종료 코드는 그대로) |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/18-dev.md",
+      "afterLine": 2241,
+      "remove": [
+        "| `InputProbe.Tests.ps1` | # | 입력란 읽기 전용 판정: 비었음(없음·안내 문구 \"메시지 입력\"·줄바꿈 한 번)과 초안과 모름 구분, 두 읽기 결과 합치기, 못 읽어도 던지지 않고 모름, 소스에 쓰기·클릭·키·포커스 변경이 없고 읽은 글을 화면·기록·파일에 내지 않음, 입력란 포커스 읽기(HasKeyboardFocus 만 읽고 포커스 변경·클릭·키 없음, 못 읽으면 거짓), 메인 창 화면 판정(채팅 목록·검색 열림·그 밖·모름, 이름 뒤 번호 무시, 읽기만 함, 못 읽어도 던지지 않음), 로그인·잠금 화면은 가정한 구조 이름으로 모름 판정(실제 앱에서 읽은 값이 아님) |"
+      ],
+      "add": [
+        "| `InputProbe.Tests.ps1` | # | 입력란 읽기 전용 판정: 비었음(없음·안내 문구 \"메시지 입력\"·줄바꿈 한 번)과 초안과 모름 구분, 두 읽기 결과 합치기, 못 읽어도 던지지 않고 모름, 소스에 쓰기·클릭·키·포커스 변경이 없고 읽은 글을 화면·기록·파일에 내지 않음, 입력란 포커스 읽기(HasKeyboardFocus 만 읽고 포커스 변경·클릭·키 없음, 못 읽으면 거짓), 메인 창 화면 판정(채팅 목록·검색 열림·그 밖·모름, 이름 뒤 번호 무시, 읽기만 함, 못 읽어도 던지지 않음), 로그인·잠금 화면은 가정한 구조 이름으로 모름 판정(실제 앱에서 읽은 값이 아님) , 검색창 글 판정은 정해 둔 낱말만 돌려주고 못 읽어도 던지지 않음 |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/09-how.md",
+      "afterLine": 964,
+      "remove": [],
+      "add": [
+        "방 이름을 붙여넣은 뒤에는 0.8초 기다렸다가 클립보드를 되돌립니다. 카카오톡이 글을 읽기 전에 되돌리는 빈틈을 줄이기 위해서이며, 느린 PC 에서 충분한지는 확인하지 못했습니다. 방 창이 끝내 안 열리면 화면 상태를 나타내는 정해 둔 낱말만 기록에 남깁니다(방 이름·검색창 글·대화는 남기지 않고, 이 낱말로 `Enter` 를 정하지도 않습니다).",
+        ""
       ]
     }
   ],
@@ -2141,7 +2191,7 @@
         "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ],
       "add": [
-        "Document date: 2026-12-23 · kit version 1.11.0 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
+        "Document date: 2026-12-23 · kit version 1.11.1 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
         "",
         "**There are 3 double-click files. Open only the one that matches what you want to do now.**",
         "",
@@ -2191,7 +2241,7 @@
         "|---|---|",
         "| Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |",
         "| Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |",
-        "| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the previous pre-release v1.10.29 (the one just before `v1.11.0`) has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |",
+        "| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the previous pre-release v1.11.0 (the one just before `v1.11.1`) has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |",
         "| After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |",
         "",
         "**The kit itself and what you need to use it are different.**",
@@ -2437,10 +2487,16 @@
         "<a id=\"history\"></a>",
         "## What changed (update history)",
         "",
-        "Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.0 at the top is to be published as a pre-release after merge, and the two versions below it are pre-releases published on 2026-12-20 according to the CHANGELOG.",
+        "Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.1 at the top is to be published as a pre-release after merge, and the two versions below it are published pre-releases according to the CHANGELOG.",
         "",
         "<details>",
-        "<summary>v1.11.0 (2026-12-23, to be published): importing a chat you saved yourself, and search conditions</summary>",
+        "<summary>v1.11.1 (2026-12-23, to be published): when a room window does not open</summary>",
+        "",
+        "After pasting the room name, the kit now waits 0.8 seconds before restoring the clipboard (where copied text is held). When it stops because the room window did not open, it says what to do next and writes words to the log that help find the cause. The cause is a guess and this has not been checked on the real KakaoTalk.",
+        "</details>",
+        "",
+        "<details>",
+        "<summary>v1.11.0 (2026-12-23): importing a chat you saved yourself, and search conditions</summary>",
         "",
         "Added `kakao import`, which brings in a chat file you saved yourself in PC KakaoTalk (only a person can run it). Search can be narrowed by sender and period, and `read` and `search` also report the save time and counts. The unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk.",
         "</details>",
@@ -2449,12 +2505,6 @@
         "<summary>v1.10.27 (2026-12-20): easier wording for the shortcut note</summary>",
         "",
         "The one-line note about making a desktop shortcut, shown after a successful registration, now uses easier words. No safety rule changed.",
-        "</details>",
-        "",
-        "<details>",
-        "<summary>v1.10.26 (2026-12-20): shortcut note added to the registration success screen</summary>",
-        "",
-        "After a successful registration, one line tells you how to make a desktop shortcut yourself. No safety rule changed.",
         "</details>",
         "",
         "<a id=\"external\"></a>",
@@ -2481,7 +2531,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.0"
+        "카카오톡 키트 1.11.1"
       ]
     },
     {
@@ -2491,7 +2541,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.0"
+        "카카오톡 키트 1.11.1"
       ]
     },
     {
@@ -2541,7 +2591,7 @@
         "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.13` (2026-12-18) as the latest (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ],
       "add": [
-        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. Checked on 2026-12-23, before `v1.11.0` was published: the Releases page on GitHub has the pre-release `v1.10.29` (2026-12-21) as the newest one. `v1.11.0` is to be published after merge, and once it is, `v1.10.29` is the previous pre-release (the earlier `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. Checked on 2026-12-23, before `v1.11.1` was published: the Releases page on GitHub has the pre-release `v1.11.0` (2026-12-23) as the newest one. `v1.11.1` is to be published after merge, and once it is, `v1.11.0` is the previous pre-release (the earlier `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ]
     },
     {
@@ -2634,7 +2684,7 @@
         "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ],
       "add": [
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.11.0` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.11.0\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.11.1` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.11.1\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
@@ -2644,7 +2694,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.0"
+        "카카오톡 키트 1.11.1"
       ]
     },
     {
@@ -2664,7 +2714,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.11.0: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.11.1: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -3081,7 +3131,7 @@
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0. A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.11.0` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.11.1` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0 (`kakao` alone only reads the global registration state and the consent date for its status line, and writes nothing). A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ]
     },
@@ -3153,7 +3203,7 @@
         "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
       ],
       "add": [
-        "            -> prints \"카카오톡 키트 1.11.0\", exit code 0"
+        "            -> prints \"카카오톡 키트 1.11.1\", exit code 0"
       ]
     },
     {
@@ -3433,7 +3483,7 @@
         "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ],
       "add": [
-        "- Release: checked on 2026-12-23, before `v1.11.0` was published. `v1.11.0` is to be published after merge, and once it is, `v1.10.29` is the previous pre-release. At the time of that check, the latest pre-release published now is `v1.10.29` (2026-12-21) (the earlier `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+        "- Release: checked on 2026-12-23, before `v1.11.1` was published. `v1.11.1` is to be published after merge, and once it is, `v1.11.0` is the previous pre-release. At the time of that check, the latest pre-release published now is `v1.11.0` (2026-12-23) (the earlier `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     },
     {
@@ -3950,7 +4000,7 @@
         "| Work record (log) | The kit writes one line each: time, command, room name, result | `%LOCALAPPDATA%\\KakaoKit\\logs\\kakao.log` | No | No message text. When sending stops before the room permission check, the room name column is `-`. When `export`, `send` or `open` stops, `reason=code` is added at the end of the result (a fixed English code only; no chat text and no paths). `open` writes a line only when it stops, and its room name column is `-` if it stopped before the permission check. With `--json` the room name column is always `-`. Removing a mark with `send resolve` leaves one line with `resolve sent=yes` or `resolve sent=no` and a count, and if a mark cannot be removed after a confirmed result one `unresolvedClearSkipped` warning line is left (both with `-` in the room name column). When `open` or `export` stops before consent (exit 5) or as person-only (exit 7), no log line and no file is created. When it exceeds 1 MB it shifts to `.1`-`.3` and the oldest is deleted. When the unfamiliar-window warning appears after an export, one more diagnostic line starting with `stray-window` is written (only the window count, whether the save window remained, and the type name, whether there is a title, and the size of the first two windows; no window title or room name). |"
       ],
       "add": [
-        "| Work record (log) | The kit writes one line each: time, command, room name, result | `%LOCALAPPDATA%\\KakaoKit\\logs\\kakao.log` | No | No message text. When sending stops before the room permission check, the room name column is `-`. When `export`, `send` or `open` stops, `reason=code` is added at the end of the result (a fixed English code only; no chat text and no paths). `open` writes a line only when it stops, and its room name column is `-` if it stopped before the permission check. With `--json` the room name column is always `-`. Removing a mark with `send resolve` leaves one line with `resolve sent=yes` or `resolve sent=no` and a count, and if a mark cannot be removed after a confirmed result one `unresolvedClearSkipped` warning line is left (both with `-` in the room name column). When `open` or `export` stops before consent (exit 5) or as person-only (exit 7), no log line and no file is created. When it exceeds 1 MB it shifts to `.1`-`.3` and the oldest is deleted. When the unfamiliar-window warning appears after an export, one more diagnostic line starting with `stray-window` is written (only the window count, whether the save window remained, and the type name, whether there is a title, and the size of the first two windows; no window title or room name). An `import` line has no room name, file path or chat text, only the count. |"
+        "| Work record (log) | The kit writes one line each: time, command, room name, result | `%LOCALAPPDATA%\\KakaoKit\\logs\\kakao.log` | No | No message text. When sending stops before the room permission check, the room name column is `-`. When `export`, `send` or `open` stops, `reason=code` is added at the end of the result (a fixed English code only; no chat text and no paths). A stop because the room window did not open (`room.openTimeout`) also gets the words `screen`, `box`, `front`, `untitled` and `untouched` (the search box text is only compared with the room name; the text itself, the room name and window titles are not put into these words). `open` writes a line only when it stops, and its room name column is `-` if it stopped before the permission check. With `--json` the room name column is always `-`. Removing a mark with `send resolve` leaves one line with `resolve sent=yes` or `resolve sent=no` and a count, and if a mark cannot be removed after a confirmed result one `unresolvedClearSkipped` warning line is left (both with `-` in the room name column). When `open` or `export` stops before consent (exit 5) or as person-only (exit 7), no log line and no file is created. When it exceeds 1 MB it shifts to `.1`-`.3` and the oldest is deleted. When the unfamiliar-window warning appears after an export, one more diagnostic line starting with `stray-window` is written (only the window count, whether the save window remained, and the type name, whether there is a title, and the size of the first two windows; no window title or room name). An `import` line has no room name, file path or chat text, only the count. |"
       ]
     },
     {
@@ -4164,7 +4214,8 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.0` (2026-12-23, pre-release to be published after merge). `read` and `search` also report the save time and counts, and without `--last`, `read` shows only the newest 100 messages. Added `kakao import` (only a person can run it) to bring in a chat you saved yourself in PC KakaoTalk. An unconfirmed send in a reopened room can carry a note (it is not a confirmation). `search` gained conditions for the sender (`--sender`) and the period (`--since`), and the unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk. # declared automated tests |"
+        "| 2026-12-23 | `v1.11.1` (2026-12-23, pre-release to be published after merge). The clipboard is restored 0.8 seconds after pasting the room name, and a stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause is a guess and it was not checked on the real KakaoTalk. |",
+        "| 2026-12-23 | `v1.11.0` (published as a pre-release on 2026-12-23). `read` and `search` also report the save time and counts, and without `--last`, `read` shows only the newest 100 messages. Added `kakao import` (only a person can run it) to bring in a chat you saved yourself in PC KakaoTalk. An unconfirmed send in a reopened room can carry a note (it is not a confirmation). `search` gained conditions for the sender (`--sender`) and the period (`--since`), and the unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk. # declared automated tests |"
       ]
     },
     {
@@ -4185,6 +4236,55 @@
       ],
       "add": [
         "| `Export.ps1` | Keeps exported files per room (the 3 newest, snapshots older than 30 days deleted, the latest copy as `latest.txt`) and reads messages from a kept copy (the automatic latest one or the imported file). It does not operate KakaoTalk. Exporting through the save window is ⏳. | ✅ Parts (partly, step 9) |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/12-security.md",
+      "afterLine": 1190,
+      "remove": [
+        "5. **Timing of restoring the clipboard right after pasting**: if the clipboard is restored before KakaoTalk finishes pasting, the original clipboard text could be sent instead. The kit waits before restoring, and in the tests of 2026-11-20 to 21 the sent text matched. Whether the wait is enough on a slow PC was not checked."
+      ],
+      "add": [
+        "5. **Timing of restoring the clipboard right after pasting**: if the clipboard is restored before KakaoTalk finishes pasting, the original clipboard text could be sent instead. The kit waits before restoring, and in the tests of 2026-11-20 to 21 the sent text matched. Whether the wait is enough on a slow PC was not checked. Opening a room now also waits 0.8 seconds after pasting the room name, as sending does. If you copy other text during those 0.8 seconds, the restore overwrites it with the earlier text (the same way sending already works)."
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1913,
+      "remove": [
+        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>)` | The room window did not appear within 8 seconds after the Enter. | Check by yourself whether the room window appeared late. The room may already have been opened. |"
+      ],
+      "add": [
+        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>) 카카오톡 검색에 이 방 이름이 그대로 나오는지 확인하세요. 이름이 맞는데도 계속 안 열리면 카카오톡을 완전히 끝냈다가(작업 표시줄 오른쪽 아이콘에서 종료) 다시 켜 보세요. 대화를 저장할 때는 확인하느라 직접 연 방 창을 닫아 두세요.` | The room window did not appear within 8 seconds after the Enter. The cause has not been confirmed. (The message says: check that KakaoTalk search shows the room name as it is; if it keeps failing, quit KakaoTalk completely and start it again; keep room windows you opened yourself closed when saving a chat.) | Follow the message. Running again with the room opened by hand is not a fix (saving and sending stop when the room is already open). If this happens while sending, only the first sentence is shown; do not run the same command again, check the room yourself. In `kakao.log`, `reason=room.openTimeout` is followed by `screen` (main window screen), `box` (whether the search box text equals the room name: `match`, `other`, `empty`, `none`, `multi`, `unreadable`, `unknown`), `front` (front window), `untitled` (number of new windows without a title) and `untouched` (whether nobody touched the PC). `box` being `other` or `empty` may point to the paste, but that is a guess. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/18-dev.md",
+      "afterLine": 2247,
+      "remove": [
+        "| `Room.Tests.ps1` | # | Opening a room (fake parts only): the allowed list first, reusing an already-open window, the screen check before opening (no input when it is not the chat list; a left-over search is closed first with one Esc and it stops if that does not close it; no Enter when the search did not open), no select-all right after pasting, the documented order (Ctrl+F -> paste -> check the search is open -> one Enter -> one Esc), the title check after opening, closing the search whether it succeeds or stops (only a warning if it cannot), closing only a window the kit opened, the only keys in the source are Ctrl+F, Ctrl+V, Enter and Esc with Esc in a single place, and there is no mouse click or on-screen text reading (OCR), and the check just before the first key (if the window is not in front it waits for a click; after the wait it re-reads the allow list, windows and screen from scratch with no key before that; a window the person opened meanwhile is never closed; the screen is read once more right before the first key, so a tab switched during the hands-off wait stops it with no key), the window list compared again after the hands-off wait and right before Enter, a window a person opened meanwhile is neither closed nor counted as the kit's, and nothing is closed if a person touched the computer after Enter or more than one new window with a title appeared (untitled windows are left out of this count), and a single new window with a different title is not closed either (also when the room window appears late) |"
+      ],
+      "add": [
+        "| `Room.Tests.ps1` | # | Opening a room (fake parts only): the allowed list first, reusing an already-open window, the screen check before opening (no input when it is not the chat list; a left-over search is closed first with one Esc and it stops if that does not close it; no Enter when the search did not open), no select-all right after pasting, the documented order (Ctrl+F -> paste -> check the search is open -> one Enter -> one Esc), the title check after opening, closing the search whether it succeeds or stops (only a warning if it cannot), closing only a window the kit opened, the only keys in the source are Ctrl+F, Ctrl+V, Enter and Esc with Esc in a single place, and there is no mouse click or on-screen text reading (OCR), and the check just before the first key (if the window is not in front it waits for a click; after the wait it re-reads the allow list, windows and screen from scratch with no key before that; a window the person opened meanwhile is never closed; the screen is read once more right before the first key, so a tab switched during the hands-off wait stops it with no key), the window list compared again after the hands-off wait and right before Enter, a window a person opened meanwhile is neither closed nor counted as the kit's, and nothing is closed if a person touched the computer after Enter or more than one new window with a title appeared (untitled windows are left out of this count), and a single new window with a different title is not closed either (also when the room window appears late) , keeping the pasted text on the clipboard long enough before restoring it, and the log words for a room window that did not open (read only, no room name or search text, the stop and exit code unchanged) |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/18-dev.md",
+      "afterLine": 2241,
+      "remove": [
+        "| `InputProbe.Tests.ps1` | # | Read-only input-box check: empty (nothing, the placeholder \"메시지 입력\", one line break) vs draft vs unknown, merging the two readings, never throwing when it cannot read, and the source has no writes, clicks, keys or focus changes and never puts the text it reads on screen, in a log or in a file, reading the input box's keyboard focus (reads only HasKeyboardFocus, no focus change, click or key; false when it cannot read), judging the main-window screen (chat list, search open, other, unknown; the number after the name is ignored; read only; never throws when it cannot read), and the assumed login and lock screen structure names judged unknown (assumed, not read from the real app) |"
+      ],
+      "add": [
+        "| `InputProbe.Tests.ps1` | # | Read-only input-box check: empty (nothing, the placeholder \"메시지 입력\", one line break) vs draft vs unknown, merging the two readings, never throwing when it cannot read, and the source has no writes, clicks, keys or focus changes and never puts the text it reads on screen, in a log or in a file, reading the input box's keyboard focus (reads only HasKeyboardFocus, no focus change, click or key; false when it cannot read), judging the main-window screen (chat list, search open, other, unknown; the number after the name is ignored; read only; never throws when it cannot read), and the assumed login and lock screen structure names judged unknown (assumed, not read from the real app) , and the search-box check answers only with fixed words and never throws when it cannot read |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/09-how.md",
+      "afterLine": 964,
+      "remove": [],
+      "add": [
+        "After pasting the room name it waits 0.8 seconds before restoring the clipboard. This narrows the gap where the clipboard is restored before KakaoTalk has read the text; whether it is enough on a slow PC was not checked. If the room window still does not open, only fixed words that describe the screen are written to the log (no room name, search box text or chat, and these words do not decide whether `Enter` is pressed).",
+        ""
       ]
     }
   ]
