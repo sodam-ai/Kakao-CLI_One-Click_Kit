@@ -70,17 +70,28 @@ function Copy-ExportFileAtomic {
     $target = [System.IO.Path]::GetFullPath($To)
     $tmp = [System.IO.Path]::GetFullPath((New-KitExportTempPath -Dir ([System.IO.Path]::GetDirectoryName($target))))
     Assert-KitExportNoLink -Path $tmp
-    $bytes = [System.IO.File]::ReadAllBytes($From)
+    $source = New-Object System.IO.FileStream($From, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
     $created = $false
     try {
         $out = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
         $created = $true
-        try { $out.Write($bytes, 0, $bytes.Length) }
+        try { $source.CopyTo($out) }
         finally { $out.Dispose() }
-        if ([System.IO.File]::Exists($target)) { [System.IO.File]::Replace($tmp, $target, [System.Management.Automation.Language.NullString]::Value) }
+        if ([System.IO.File]::Exists($target)) {
+            # Replace 는 읽기 전용 파일을 바꾸지 못한다. 그 속성만 풀고, 바꾸지 못하면 되돌린다.
+            $info = New-Object System.IO.FileInfo($target)
+            $readOnly = $info.IsReadOnly
+            if ($readOnly) { $info.IsReadOnly = $false }
+            try { [System.IO.File]::Replace($tmp, $target, [System.Management.Automation.Language.NullString]::Value) }
+            catch {
+                if ($readOnly) { try { $info.IsReadOnly = $true } catch { } }
+                throw
+            }
+        }
         else { [System.IO.File]::Move($tmp, $target) }
     }
     finally {
+        $source.Dispose()
         if ($created -and [System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
     }
 }
@@ -132,6 +143,36 @@ function Remove-LeftoverExportTemps {
     catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
 }
 
+# 방 폴더 이름(-12자리)과 겹치지 않는 임시 이름. 같은 상위 폴더라 이름 바꾸기만으로 옮겨진다.
+function New-KitExportStagingPath {
+    param([string]$Dir)
+    return [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($Dir), 'kitroom-' + [guid]::NewGuid().ToString('N') + '.new')
+}
+
+# 이번 호출이 방 폴더를 직접 만들었을 때만 $true. 먼저 있던 폴더(방금 남이 만든 것 포함)는 손대지 않는다.
+function New-KitExportRoomDir {
+    param([string]$Dir)
+    $ErrorActionPreference = 'Stop'
+    if (Test-Path -LiteralPath $Dir) {
+        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+        return $false
+    }
+    [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($Dir))
+    $staging = New-KitExportStagingPath -Dir $Dir
+    New-Item -ItemType Directory -Path $staging | Out-Null
+    try {
+        # 옮길 자리에 무엇이든 있으면 Move 는 실패한다.
+        [System.IO.Directory]::Move($staging, $Dir)
+        return $true
+    }
+    catch {
+        # 지우는 것은 방금 만든 빈 임시 폴더뿐이다.
+        try { [System.IO.Directory]::Delete($staging) } catch { }
+        if (Test-Path -LiteralPath $Dir -PathType Container) { return $false }
+        throw
+    }
+}
+
 # 내보낸 파일 하나를 그 방의 보관함에 넣는다. 원본 파일은 건드리지 않는다(임시 파일 정리는 부른 쪽이 한다).
 # 파일이 카카오톡 내보내기가 아니거나 머리글의 방 이름이 -Room 과 글자 그대로 다르면 아무것도 쓰지 않고 멈춘다
 # (다른 방의 대화가 이 방의 이름으로 보관되어 AI 읽기 권한을 통해 새는 것을 막는다).
@@ -148,21 +189,19 @@ function Update-ExportStore {
         # 폴더를 만들기 전에 링크를 먼저 본다(링크 너머에 폴더가 생기지 않게). 만든 뒤에 한 번 더 본다.
         Assert-KitExportStoreNoLink -Dir $dir -Snapshot $snapshot
         $newDataDir = -not (Test-Path -LiteralPath (Get-KitPaths).DataDir)
-        $newRoom = -not (Test-Path -LiteralPath $dir)
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        if (-not (Test-Path -LiteralPath $dir)) {
+            # 새 방인데 목록을 읽거나 쓸 수 없으면 폴더를 만들기 전에 멈춘다. 만든 뒤에 멈추면 다음에는 목록 없이 복사된다.
+            $manifest = (Get-KitPaths).ManifestFile
+            [void](Read-KitManifest -Path $manifest)
+            if ((Test-Path -LiteralPath $manifest) -and (Get-Item -LiteralPath $manifest -Force).IsReadOnly) { throw 'manifest' }
+        }
+        $newRoom = New-KitExportRoomDir -Dir $dir
         Assert-KitExportStoreNoLink -Dir $dir -Snapshot $snapshot
         if ($newRoom) {
             # 방 이름은 적지 않고 폴더 이름 끝의 해시 12자리만 적는다. 지우기 기록(manifest)에 적힌 것을 읽어 확인하기 전에는 대화를 복사하지 않는다.
             $item = 'export:' + $dir.Substring($dir.Length - 12)
-            try {
-                Add-KitManifestItem -Item $item -CreatedDataDir $newDataDir
-                if ((Read-KitManifest -Path (Get-KitPaths).ManifestFile).Items -cnotcontains $item) { throw 'manifest' }
-            }
-            catch {
-                # 방금 만든 빈 폴더는 되돌린다(남기면 다음에는 이미 있던 폴더로 보여 기록에 적히지 않는다). 비어 있을 때만 지워진다.
-                try { [System.IO.Directory]::Delete($dir) } catch { }
-                throw
-            }
+            Add-KitManifestItem -Item $item -CreatedDataDir $newDataDir
+            if ((Read-KitManifest -Path (Get-KitPaths).ManifestFile).Items -cnotcontains $item) { throw 'manifest' }
         }
         Copy-ExportFileAtomic -From $SourcePath -To $snapshot
         Copy-ExportFileAtomic -From $snapshot -To $latest

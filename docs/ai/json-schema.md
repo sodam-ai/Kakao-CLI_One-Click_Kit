@@ -237,7 +237,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `items[].folders` | number | 방 폴더 수. `item` 이 `exports` 일 때만 있음 |
 | `keptFiles` | number | 남길 파일 수 |
 | `leftoverFiles` | number | 지난 제거가 남긴 임시 파일 수 |
-| `exportTempFiles` | number | 방 폴더에 남은 내보내기·가져오기 임시 파일(`kitexport-` 로 시작) 수. `keptFiles` 에도 들어 있으며 자동으로 지우지 않음 |
+| `exportTempFiles` | number | 정상 `manifest.json` 에서 유일하게 맞는 방 폴더 안에 남은 내보내기·가져오기 임시 파일(`kitexport-` 로 시작) 수. 목록이 없거나 손상되면 0. `keptFiles` 에도 들어 있으며 자동으로 지우지 않음 |
 | `deleted` | number | 늘 0 |
 
 ```json

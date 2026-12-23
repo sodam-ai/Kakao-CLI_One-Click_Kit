@@ -353,10 +353,32 @@ Describe 'Export: 임시 파일과 보관 목록 순서' {
         Use-TempHome {
             [void][System.IO.Directory]::CreateDirectory((Get-KitPaths).DataDir)
             [System.IO.File]::WriteAllText((Get-KitPaths).ManifestFile, 'not json')
-            $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
-            $e.Data['kitReason'] | Should Be 'export.storeFailed'
-            Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $false
+            # 다시 실행해도 같다: 첫 실행이 방 폴더를 남기면 다음에는 이미 있던 폴더로 보여 목록 없이 복사하게 된다.
+            foreach ($attempt in 1, 2) {
+                $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                $e.Data['kitReason'] | Should Be 'export.storeFailed'
+                Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $false
+            }
             [System.IO.File]::ReadAllText((Get-KitPaths).ManifestFile) | Should Be 'not json'
+        }
+    }
+
+    It '보관 목록이 읽기 전용이라 쓸 수 없으면 방 폴더를 만들기 전에 멈추고 다시 해도 멈춘다' {
+        Use-TempHome {
+            [void][System.IO.Directory]::CreateDirectory((Get-KitPaths).DataDir)
+            Add-KitManifestItem -Item 'config' -CreatedDataDir $true
+            $list = (Get-KitPaths).ManifestFile
+            $before = [System.IO.File]::ReadAllText($list)
+            [System.IO.File]::SetAttributes($list, [System.IO.FileAttributes]::ReadOnly)
+            try {
+                foreach ($attempt in 1, 2) {
+                    $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                    $e.Data['kitReason'] | Should Be 'export.storeFailed'
+                    Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $false
+                }
+                [System.IO.File]::ReadAllText($list) | Should Be $before
+            }
+            finally { [System.IO.File]::SetAttributes($list, [System.IO.FileAttributes]::Normal) }
         }
     }
 
@@ -365,7 +387,92 @@ Describe 'Export: 임시 파일과 보관 목록 순서' {
             function Add-KitManifestItem { param([string]$Item, [bool]$CreatedDataDir) }
             $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
             $e.Data['kitReason'] | Should Be 'export.storeFailed'
-            Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $false
+            # 만든 빈 폴더는 지우지 않는다(경로로 지우면 그 사이 남의 것이 됐을 수 있다). 대화는 복사하지 않는다.
+            Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $true
+            @(Get-ChildItem -LiteralPath (Get-ExportRoomDir -Room '테스트방') -Force).Count | Should Be 0
+        }
+    }
+
+    It '없다고 본 뒤에 남이 방 폴더를 만들면 내가 만든 것으로 목록에 적지 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            function New-KitExportStagingPath {
+                param([string]$Dir)
+                [void][System.IO.Directory]::CreateDirectory($Dir)
+                [System.IO.File]::WriteAllText((Join-Path $Dir 'theirs.txt'), 'theirs')
+                return (Join-Path (Split-Path -Parent $Dir) 'staging-for-test.new')
+            }
+            $r = Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base
+            Test-Path -LiteralPath $r.Latest | Should Be $true
+            Test-Path -LiteralPath (Get-KitPaths).ManifestFile | Should Be $false
+            [System.IO.File]::ReadAllText((Join-Path $roomDir 'theirs.txt')) | Should Be 'theirs'
+            @(Get-ChildItem -LiteralPath (Get-KitPaths).ExportsDir -Force).Count | Should Be 1
+        }
+    }
+
+    It '방 폴더를 만들 때 쓰는 임시 이름은 방 폴더 모양(-12자리)으로 끝나지 않고 성공하면 남지 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            $staging = New-KitExportStagingPath -Dir $roomDir
+            (Split-Path -Parent $staging) | Should Be (Split-Path -Parent $roomDir)
+            (Split-Path -Leaf $staging) | Should Not Match '-[0-9a-f]{12}\z'
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+            (@(Get-ChildItem -LiteralPath (Get-KitPaths).ExportsDir -Force | ForEach-Object { $_.Name }) -join ',') | Should Be (Split-Path -Leaf $roomDir)
+        }
+    }
+
+    It '보관 복사는 파일 전체를 메모리에 올리지 않고 스트림으로 하며 바이트가 그대로다' {
+        Use-TempHome {
+            $code = (Get-Command Copy-ExportFileAtomic).Definition
+            $code | Should Not Match 'ReadAllBytes'
+            $code | Should Match 'CopyTo'
+            $dir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($dir)
+            $bytes = New-Object byte[] (3MB + 7)
+            (New-Object System.Random 7).NextBytes($bytes)
+            $from = Join-Path $dir 'from.bin'
+            $to = Join-Path $dir 'to.bin'
+            [System.IO.File]::WriteAllBytes($from, $bytes)
+            Copy-ExportFileAtomic -From $from -To $to
+            (Get-FileHash -LiteralPath $to).Hash | Should Be (Get-FileHash -LiteralPath $from).Hash
+        }
+    }
+
+    It 'latest.txt 가 읽기 전용이어도 새 내용으로 바꾼다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $latest = Join-Path $roomDir 'latest.txt'
+            [System.IO.File]::WriteAllText($latest, 'old')
+            [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::ReadOnly)
+            try {
+                Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+                [System.IO.File]::ReadAllText($latest).Contains('테스트방') | Should Be $true
+                (Get-Item -LiteralPath $latest).IsReadOnly | Should Be $false
+                @(Get-ChildItem -LiteralPath $roomDir -Filter '*.tmp').Count | Should Be 0
+            }
+            finally { [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::Normal) }
+        }
+    }
+
+    It '읽기 전용 latest.txt 를 바꾸지 못하면 읽기 전용 속성을 되돌린다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $latest = Join-Path $roomDir 'latest.txt'
+            [System.IO.File]::WriteAllText($latest, 'old')
+            [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::ReadOnly)
+            $lock = [System.IO.File]::Open($latest, 'Open', 'Read', 'Read')
+            try {
+                $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                $e.Data['kitReason'] | Should Be 'export.storeFailed'
+                [System.IO.File]::ReadAllText($latest) | Should Be 'old'
+                (Get-Item -LiteralPath $latest).IsReadOnly | Should Be $true
+            }
+            finally {
+                $lock.Dispose()
+                [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::Normal)
+            }
         }
     }
 
