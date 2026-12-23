@@ -81,31 +81,6 @@ Describe 'InputProbe: 읽기만 한다는 약속 (소스 검사)' {
     }
 }
 
-# 검색창 글은 방 창이 안 열렸을 때의 기록에만 쓴다. 글 자체는 돌려주지 않고 정해 둔 낱말만 돌려준다.
-Describe 'InputProbe: 검색창 글 판정 (정해 둔 낱말만, 기록용)' {
-    It 'says match only for exactly the room name (a trailing line break is ignored, nothing else)' {
-        ConvertTo-SearchBoxState -Texts @('테스트방') -Expected '테스트방' | Should Be 'match'
-        ConvertTo-SearchBoxState -Texts @("테스트방`r`n") -Expected '테스트방' | Should Be 'match'
-        foreach ($near in '테스트방 ', ' 테스트방', '테스트', '테스트방1', '다른 글') {
-            ConvertTo-SearchBoxState -Texts @($near) -Expected '테스트방' | Should Be 'other'
-        }
-        ConvertTo-SearchBoxState -Texts @('Test') -Expected 'test' | Should Be 'other'
-    }
-
-    It 'never guesses: no box, more than one box, an unreadable box or an empty box each have their own word' {
-        ConvertTo-SearchBoxState -Texts @() -Expected '테스트방' | Should Be 'none'
-        ConvertTo-SearchBoxState -Texts @('테스트방', '테스트방') -Expected '테스트방' | Should Be 'multi'
-        ConvertTo-SearchBoxState -Texts @($null) -Expected '테스트방' | Should Be 'unreadable'
-        ConvertTo-SearchBoxState -Texts @(5) -Expected '5' | Should Be 'unreadable'
-        ConvertTo-SearchBoxState -Texts @('') -Expected '테스트방' | Should Be 'empty'
-        ConvertTo-SearchBoxState -Texts @("`r`n") -Expected '테스트방' | Should Be 'empty'
-    }
-
-    It 'never throws and answers unreadable for handles that are not a window' {
-        foreach ($h in 0, -5, 999999999) { Get-KakaoSearchBoxState -Hwnd $h -Expected '테스트방' | Should Be 'unreadable' }
-    }
-}
-
 # 입력란에 키보드 포커스가 있는지 "읽기만" 한다(UI 자동화의 HasKeyboardFocus 속성). 포커스를 옮기는 SetFocus·클릭·키는 쓰지 않는다.
 Describe 'InputProbe: 입력란 포커스 읽기 (③-a, 읽기만)' {
     It 'returns false (never throws) for handles that are not a window' {

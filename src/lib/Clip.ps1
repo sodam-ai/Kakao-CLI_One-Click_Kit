@@ -118,6 +118,25 @@ function Restore-ClipboardSnapshot {
     else { [void](Invoke-ClipboardRetry { & $script:KitClipApi.Clear }) }
 }
 
+# 되돌려도 되는지 읽기만 한다: 'ours'(키트가 넣은 글 그대로) | 'changed'(다른 글) | 'empty'(글이 없음) | 'unknown'(한 번도 못 읽음).
+# 잠깐 비어 보이거나 바쁠 수 있어 Get-ClipboardSnapshot 처럼 20번까지 다시 읽는다.
+function Get-ClipboardHoldState {
+    param([Parameter(Mandatory)][string]$Expected)
+    $emptyRead = $false
+    for ($i = 0; $i -lt 20; $i++) {
+        try {
+            $now = [string](& $script:KitClipApi.GetText)
+            if ([string]::Equals($now, $Expected, [System.StringComparison]::Ordinal)) { return 'ours' }
+            if ($now.Length -gt 0) { return 'changed' }
+            $emptyRead = $true
+        }
+        catch { }
+        Start-Sleep -Milliseconds 50
+    }
+    if ($emptyRead) { return 'empty' }
+    return 'unknown'
+}
+
 function Use-TextClipboard {
     param(
         [Parameter(Mandatory)][string]$Text,
@@ -125,16 +144,24 @@ function Use-TextClipboard {
     )
     $ErrorActionPreference = 'Stop'
     $snapshot = Get-ClipboardSnapshot
+    $placed = $false
     try {
         Set-KitClipboardText -Text $Text
         # 넣은 글이 정말 읽히는지 확인한다. 아니면 Ctrl+V가 엉뚱한 글을 붙여넣게 된다.
         if (-not (Wait-ClipboardText -Expected $Text)) { throw (New-ClipboardError -Key 'clip.setFailed') }
+        $placed = $true
         return (& $Action)
     }
     finally {
-        try { Restore-ClipboardSnapshot -Snapshot $snapshot }
-        catch {
-            if (Get-Command Add-KitWarning -ErrorAction SilentlyContinue) { Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') -Key 'clip.restoreFailed' }
+        # 키트가 넣은 글이 그대로일 때만 되돌린다. 그 사이 다른 것이 복사되었으면 덮어쓰지 않는다.
+        $hold = Get-ClipboardHoldState -Expected $Text
+        $failed = $false
+        if ($hold -ceq 'ours') {
+            try { Restore-ClipboardSnapshot -Snapshot $snapshot }
+            catch { $failed = $true }
         }
+        # 끝내 못 읽었거나, 글을 넣다가 실패했는데 클립보드가 비어 원래 글이 사라졌으면 알린다.
+        elseif ($hold -ceq 'unknown' -or ($hold -ceq 'empty' -and -not $placed -and $snapshot.HasText)) { $failed = $true }
+        if ($failed -and (Get-Command Add-KitWarning -ErrorAction SilentlyContinue)) { Add-KitWarning -Warning (Get-Msg -Key 'clip.restoreFailed') -Key 'clip.restoreFailed' }
     }
 }

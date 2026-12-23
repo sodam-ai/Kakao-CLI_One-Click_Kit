@@ -98,11 +98,15 @@ function Get-KitStopReason {
     $code = $code -replace '[^A-Za-z0-9_.:-]', '?'
     if ($code.Length -gt 60) { $code = $code.Substring(0, 60) }
     $out = 'reason=' + $code
-    # 맨 앞 확인 정지(focus.required)일 때: 지점·시도 횟수·맨 앞 프로세스 이름. 방 창 안 열림(room.openTimeout)일 때: 화면·검색창·맨 앞 상태 낱말.
-    # 어느 쪽에도 제목·방 이름·본문은 없다.
-    foreach ($pair in @(@('kitFocusSite', 'site'), @('kitFocusTries', 'tries'), @('kitFocusFront', 'front'), @('kitPopupClass', 'popup'), @('kitPopupSize', 'size'), @('kitPopupOwner', 'owner'), @('kitRoomEnabled', 'roomEnabled'), @('kitPopupMs', 'popupMs'), @('kitPopupRaised', 'raised'), @('kitPopupEnd', 'end'), @('kitRoomScreen', 'screen'), @('kitRoomBox', 'box'), @('kitRoomFront', 'front'), @('kitRoomUntitled', 'untitled'), @('kitRoomUntouched', 'untouched'))) {
+    # 맨 앞 확인 정지(focus.required)일 때: 지점·시도 횟수·맨 앞 프로세스 이름. 방 창 안 열림(room.openTimeout)일 때: 화면 낱말·창 수·예/아니오.
+    # 어느 쪽에도 제목·방 이름·본문은 없다. 방 창 안 열림의 칸은 아래 정해 둔 값만 통과하고, 그 밖의 글은 'unknown' 으로 바꾼다.
+    $roomWords = @{ kitRoomScreen = @('chat-list', 'chat-search'); kitRoomFrontWait = @('yes', 'no') }
+    foreach ($pair in @(@('kitFocusSite', 'site'), @('kitFocusTries', 'tries'), @('kitFocusFront', 'front'), @('kitPopupClass', 'popup'), @('kitPopupSize', 'size'), @('kitPopupOwner', 'owner'), @('kitRoomEnabled', 'roomEnabled'), @('kitPopupMs', 'popupMs'), @('kitPopupRaised', 'raised'), @('kitPopupEnd', 'end'), @('kitRoomScreen', 'screen'), @('kitRoomUntitled', 'untitled'), @('kitRoomFrontWait', 'frontWait'))) {
         if ($Exception.Data.Contains($pair[0])) {
-            $v = ([string]$Exception.Data[$pair[0]]) -replace '[^A-Za-z0-9_.-]', '?'
+            $v = [string]$Exception.Data[$pair[0]]
+            if ($roomWords.ContainsKey($pair[0]) -and $roomWords[$pair[0]] -cnotcontains $v) { $v = 'unknown' }
+            if ($pair[0] -ceq 'kitRoomUntitled' -and $v -cnotmatch '\A[0-9]{1,3}\z') { $v = 'unknown' }
+            $v = $v -replace '[^A-Za-z0-9_.-]', '?'
             if ($v.Length -gt 40) { $v = $v.Substring(0, 40) }
             $out += (' ' + $pair[1] + '=' + $v)
         }

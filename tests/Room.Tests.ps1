@@ -733,9 +733,9 @@ function Use-TextClipboard { param(`$Text, [scriptblock]`$Action) & `$Action }
         finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }
 
-    It 'PasteText keeps the room name on the clipboard until the paste had time to land, and FrontState answers with one fixed word' {
+    It 'PasteText keeps the room name on the clipboard until the paste had time to land' {
         # 붙여넣기 키는 카카오톡이 글을 읽기 전에 돌아온다. 기다리기 전에 클립보드를 되돌리면 다른 글이 붙을 수 있다.
-        # 키 전송·클립보드·기다림·맨 앞 창 읽기는 모두 가짜라 실제 입력과 클립보드 접근이 없다.
+        # 키 전송·클립보드·기다림은 모두 가짜라 실제 입력과 클립보드 접근이 없다.
         $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('room-paste-' + [guid]::NewGuid().ToString('N') + '.ps1')
         $body = @"
 `$ErrorActionPreference = 'Stop'
@@ -747,93 +747,77 @@ function Start-Sleep { param(`$Milliseconds, `$Seconds) `$script:seq += ('sleep:
 `$p = Get-DefaultRoomProvider
 & `$p.PasteText 1 'abc' 'title'
 'SEQ=' + (`$script:seq -join ',')
-`$words = @()
-foreach (`$case in @(@(0, ''), @(10, 'KakaoTalk'), @(77, 'kakaotalk'), @(77, 'notepad'))) {
-    `$script:front = if (`$case[0] -eq 0) { `$null } else { [pscustomobject]@{ Hwnd = `$case[0]; ProcessName = `$case[1] } }
-    function Get-KakaoFrontInfo { `$script:front }
-    `$words += [string](& `$p.FrontState 10)
-}
-'FRONT=' + (`$words -join ',')
 "@
         try {
             [System.IO.File]::WriteAllText($tmp, $body, (New-Object System.Text.UTF8Encoding($true)))
             $out = (& powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -Command "& '$tmp'" 2>&1 | Out-String)
             $out | Should Match 'SEQ=set,key:Ctrl\+V,sleep:800,restore\s'
-            $out | Should Match 'FRONT=none,main,kakao,other'
         }
         finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }
 }
 
-Describe 'Room: 방 창이 안 열렸을 때의 기록 단서 (읽기만, 방 이름·본문 없음)' {
-    It 'adds fixed words about the screen to the timeout stop, reads them before the search is closed, and changes no key, close or exit code' {
+Describe 'Room: 방 창이 안 열렸을 때의 기록 단서 (이미 가진 값만, 방 이름·본문 없음)' {
+    It 'adds the screen, the untitled window count and the front wait to the timeout stop without any extra reading or key' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
             $f.WindowsQueue.Enqueue(@($MainWin))
-            $f.Provider.SearchBox = { param($hwnd, $expected) [void]$f.Calls.Add(('SearchBox:{0}:{1}' -f $hwnd, $expected)); 'other' }.GetNewClosure()
-            $f.Provider.FrontState = { param($main) [void]$f.Calls.Add(('FrontState:{0}' -f $main)); 'main' }.GetNewClosure()
             $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
             $e.ExitCode | Should Be 3
             $e.Data['kitReason'] | Should Be 'room.openTimeout'
-            Get-KitStopReason $e | Should Be 'reason=room.openTimeout screen=chat-search box=other front=main untitled=0 untouched=yes'
-            @(Get-Calls $f 'SearchBox:*')[0] | Should Be 'SearchBox:10:테스트방'
-            $f.Calls.IndexOf('SearchBox:10:테스트방') | Should BeLessThan $f.Calls.IndexOf('Esc:10:카카오톡')
+            Get-KitStopReason $e | Should Be 'reason=room.openTimeout screen=chat-list untitled=0 frontWait=no'
+            # 단서 때문에 사람 손 확인 같은 읽기를 더 하지 않는다.
+            @(Get-Calls $f 'Untouched').Count | Should Be 0
             (Get-InputCalls $f) -join ',' | Should Be 'OpenSearch:10:카카오톡,Paste:10:테스트방:카카오톡,Enter:10:카카오톡,Esc:10:카카오톡'
         }
     }
 
-    It 'counts the new windows that still have no title and says when the person touched the PC' {
+    It 'says the timeout came after waiting for the person to click the main window' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
-            $f.Untouched = $false
+            $f.WindowsQueue.Enqueue(@($MainWin))
+            $f.Front = $false
+            $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+            @(Get-Calls $f 'WaitFg:*').Count | Should Be 1
+            Get-KitStopReason $e | Should Be 'reason=room.openTimeout screen=chat-list untitled=0 frontWait=yes'
+        }
+    }
+
+    It 'counts the new windows that still have no title and closes none of them' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-FakeRoomProvider
             foreach ($i in 1..3) { $f.WindowsQueue.Enqueue(@($MainWin)) }
             $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 41 '')))
             $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
             $e.ExitCode | Should Be 3
             $e.Data['kitRoomUntitled'] | Should Be '1'
-            $e.Data['kitRoomUntouched'] | Should Be 'no'
             @(Get-Calls $f 'Close:*').Count | Should Be 0
         }
     }
 
-    It 'says unknown for a reading that is missing, fails or is not a real answer, and keeps the original stop' {
-        Use-TempHome {
-            Set-TestRooms @((New-TestRoom '테스트방'))
-            foreach ($mode in 'missing', 'throws', 'notBool') {
-                $f = New-FakeRoomProvider
-                $f.WindowsQueue.Enqueue(@($MainWin))
-                if ($mode -eq 'throws') {
-                    $f.Provider.SearchBox = { param($hwnd, $expected) throw 'box broke' }
-                    $f.Provider.FrontState = { param($main) throw 'front broke' }
-                    $f.Provider.InputUntouched = { throw 'input broke' }
-                }
-                if ($mode -eq 'notBool') { $f.Provider.InputUntouched = { 'False' } }
-                $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
-                $e.ExitCode | Should Be 3
-                $e.Data['kitReason'] | Should Be 'room.openTimeout'
-                $e.Data['kitRoomUntouched'] | Should Be $(if ($mode -eq 'missing') { 'yes' } else { 'unknown' })
-                $e.Data['kitRoomBox'] | Should Be 'unknown'
-                $e.Data['kitRoomFront'] | Should Be 'unknown'
-                @(Get-Calls $f 'Enter:*').Count | Should Be 1
-                @(Get-Calls $f 'Esc:*').Count | Should Be 1
-                @(Get-Calls $f 'Close:*').Count | Should Be 0
-            }
+    It 'lets only the fixed words and numbers into the log reason, even when the values are plain English' {
+        $e = New-Object System.Exception('x')
+        $e.Data['kitReason'] = 'room.openTimeout'
+        foreach ($bad in 'MySecretRoom', 'Chat-List', 'chat-list MySecretRoom', "chat-list`nMySecretRoom", '') {
+            foreach ($k in 'kitRoomScreen', 'kitRoomUntitled', 'kitRoomFrontWait') { $e.Data[$k] = $bad }
+            Get-KitStopReason $e | Should BeExactly 'reason=room.openTimeout screen=unknown untitled=unknown frontWait=unknown'
         }
+        $e.Data['kitRoomScreen'] = 'chat-search'; $e.Data['kitRoomUntitled'] = '12'; $e.Data['kitRoomFrontWait'] = 'yes'
+        Get-KitStopReason $e | Should BeExactly 'reason=room.openTimeout screen=chat-search untitled=12 frontWait=yes'
     }
 
-    It 'never puts the room name or the search text into the log reason' {
+    It 'a provider that answers the screen reading with other English text stops before any key and leaves that text out of the log' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))
             $f = New-FakeRoomProvider
             $f.WindowsQueue.Enqueue(@($MainWin))
-            $f.Provider.SearchBox = { param($hwnd, $expected) ('비밀 ' + $expected) }
-            $f.Provider.FrontState = { param($main) ('C:\개인\' + ('x' * 100)) }
+            $f.Provider.MainScreen = { param($hwnd) 'MySecretRoom' }
             $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
-            $reason = Get-KitStopReason $e
-            $reason | Should Not Match '[가-힣\\]'
-            $reason | Should Not Match 'x{41}'
+            Get-KitStopReason $e | Should Not Match 'MySecretRoom'
+            @(Get-InputCalls $f).Count | Should Be 0
         }
     }
 }

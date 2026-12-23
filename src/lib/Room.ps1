@@ -42,14 +42,6 @@ function Get-DefaultRoomProvider {
                 Start-Sleep -Milliseconds $script:RoomPasteSettleMs } }
         # 메인 창 화면을 구조 이름으로 읽는다(읽기만, 배율·창 크기와 무관): 'chat-list' / 'chat-search' / 'other' / 'unknown'.
         MainScreen     = { param($hwnd) Get-KakaoMainScreen -Hwnd ([long]$hwnd) }
-        # 아래 둘은 방 창이 안 열렸을 때 기록에 남길 단서만 읽는다(Add-KitRoomTimeoutClues). 결과는 정해 둔 낱말 하나뿐이다.
-        SearchBox      = { param($hwnd, $expected) Get-KakaoSearchBoxState -Hwnd ([long]$hwnd) -Expected $expected }
-        FrontState     = { param($main)
-            $front = Get-KakaoFrontInfo
-            if ($null -eq $front) { 'none' }
-            elseif ([long]$front.Hwnd -eq [long]$main) { 'main' }
-            elseif ([string]$front.ProcessName -ieq 'KakaoTalk') { 'kakao' }
-            else { 'other' } }
         # 검색 닫기: Esc 한 번. 가드가 메인 창 제목("카카오톡")일 때만 보낸다. 부르는 곳은 Close-KakaoMainSearch 하나뿐이고, 거기서 검색이 열려 있다고 읽힌 뒤에만 부른다.
         CloseSearch    = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Esc' -ExpectedTitle $title }
         CloseWindow    = { param($hwnd, $title, $preClose) if ($null -ne $preClose) { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title -PreClose $preClose } else { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title } }
@@ -85,35 +77,6 @@ function Read-KitRoomWindows {
     $mains = @($windows | Where-Object { Test-SameRoomName $_.Title $script:RoomMainTitle })
     if ($mains.Count -ne 1) { throw (New-KitError -Key 'room.mainNotFound' -ExitCode 3) }
     return [pscustomobject]@{ Existing = $null; Main = [long]$mains[0].Hwnd; Hwnds = @($windows | ForEach-Object { [long]$_.Hwnd }) }
-}
-
-# 방 창이 안 열렸을 때 원인을 가릴 단서를 예외에 붙인다(kakao.log 에만 간다). 정해 둔 낱말과 개수만 담고, 방 이름·창 제목·검색창 글·대화는 담지 않는다.
-# 읽기만 한다(키·클릭·창 닫기 없음). 읽지 못한 칸은 'unknown' 이고, 어떤 실패도 원래의 멈춤을 바꾸지 않는다. 검색을 닫기 전에 불러야 한다.
-function Add-KitRoomTimeoutClues {
-    param(
-        [Parameter(Mandatory)][System.Exception]$Exception,
-        [Parameter(Mandatory)][long]$Main,
-        [Parameter(Mandatory)][string]$Title,
-        [int]$UntitledCount,
-        [Parameter(Mandatory)][hashtable]$Provider
-    )
-    $screen = 'unknown'
-    try { $screen = [string](& $Provider.MainScreen $Main) } catch { $screen = 'unknown' }
-    $box = 'unknown'
-    try { if ($Provider.ContainsKey('SearchBox')) { $box = [string](& $Provider.SearchBox $Main $Title) } } catch { $box = 'unknown' }
-    $front = 'unknown'
-    try { if ($Provider.ContainsKey('FrontState')) { $front = [string](& $Provider.FrontState $Main) } } catch { $front = 'unknown' }
-    $untouched = 'unknown'
-    try {
-        $answer = @(& $Provider.InputUntouched)
-        if ($answer.Count -eq 1 -and $answer[0] -is [bool]) { $untouched = if ($answer[0]) { 'yes' } else { 'no' } }
-    }
-    catch { $untouched = 'unknown' }
-    $Exception.Data['kitRoomScreen'] = $screen
-    $Exception.Data['kitRoomBox'] = $box
-    $Exception.Data['kitRoomFront'] = $front
-    $Exception.Data['kitRoomUntitled'] = [string]$UntitledCount
-    $Exception.Data['kitRoomUntouched'] = $untouched
 }
 
 # 방을 연다. 돌려주는 값: Hwnd, Title(설정에 저장된 방 이름), OpenedByKit(키트가 연 창이면 참).
@@ -202,8 +165,11 @@ function Open-KakaoRoom {
         if ($hit.Count -gt 1) { throw (New-KitError -Key 'room.ambiguousWindows' -FormatArgs @($title) -ExitCode 2) }
         if ($hit.Count -eq 0) {
             $timeout = New-KitError -Key 'room.openTimeout' -FormatArgs @($title) -ExitCode 3
-            # 여기까지 왔으면 새 창은 제목 없는 창뿐이다(방 이름 창·다른 제목의 창은 위에서 걸렸다).
-            Add-KitRoomTimeoutClues -Exception $timeout -Main $main -Title $title -UntitledCount $new.Count -Provider $Provider
+            # 기록(kakao.log)용 단서. 이미 가진 값만 붙인다(카카오톡을 새로 읽지 않는다). Get-KitStopReason 이 정해 둔 값만 통과시킨다.
+            # 화면: 첫 키 직전에 읽은 화면 / 제목 없는 새 창 수(이름 있는 새 창은 위에서 걸렸다) / 맨 앞 클릭을 기다린 뒤였는지.
+            $timeout.Data['kitRoomScreen'] = $screen
+            $timeout.Data['kitRoomUntitled'] = [string]$new.Count
+            $timeout.Data['kitRoomFrontWait'] = if ($AfterFrontWait) { 'yes' } else { 'no' }
             throw $timeout
         }
         return [pscustomobject]@{ Hwnd = [long]$hit[0].Hwnd; Title = $title; OpenedByKit = $true }

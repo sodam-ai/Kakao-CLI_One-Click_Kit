@@ -6,11 +6,12 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.11.1 (2026-12-23, pre-release to be published after merge)
 
-These are the fixes after `v1.11.0`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.1`. There are 1652 declared automated tests. They have not been checked on the real KakaoTalk.
+These are the fixes after `v1.11.0`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.1`. There are 1655 declared automated tests. They have not been checked on the real KakaoTalk.
 
-- **A 0.8 second wait after pasting when opening a room:** the clipboard used to be restored right after the room name was pasted, so a slow KakaoTalk could paste the restored text instead. That this is why a room did not open is a guess. Text you copy during those 0.8 seconds is overwritten by the restore (the same way as sending).
+- **A 0.8 second wait after pasting when opening a room:** the clipboard used to be restored right after the room name was pasted, so a slow KakaoTalk could paste the restored text instead. That this is why a room did not open is a guess.
+- **What you copy during a job is not overwritten:** the earlier content is put back only while the clipboard still holds the text the kit put there. If you copy other text, an image or a file during the job, nothing is restored and your new copy stays (the text you had copied before does not come back). Opening a room, sending and saving a chat all work this way. If the clipboard cannot be read at all, nothing is written and a warning is shown.
 - **More guidance when a room window does not open:** check that KakaoTalk search shows the room name as it is, quit KakaoTalk completely and start it again, and keep room windows you opened yourself closed when saving. A stop while sending uses only a fixed sentence that does not suggest trying again.
-- **Clue words in the log:** `kakao.log` now adds `screen`, `box`, `front`, `untitled` and `untouched` after `reason=room.openTimeout`. No room name, window title, search box text or chat. Reading the search box is used only for the log, not to decide whether to press `Enter`.
+- **Clue words in the log:** `kakao.log` now adds `screen` (the screen read just before the first key: `chat-list` or `chat-search`), `untitled` (number of new windows without a title) and `frontWait` (whether the kit had waited for a click on KakaoTalk: `yes` or `no`) after `reason=room.openTimeout`. These hold only fixed words and numbers: no room name, window title, search box text or chat. KakaoTalk is not read again to build them. The room name column that log lines already had in person mode is a different column from these words and is unchanged (`-` with `--json`).
 - Exit codes, `--json` fields and safety checks are unchanged.
 
 ## v1.11.0 (2026-12-23, pre-release published)

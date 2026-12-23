@@ -9,7 +9,7 @@
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but only one real send has been checked (2026-12-22, 1 PC, KakaoTalk 26.11.0.5380): the message arrived, yet the kit itself could not judge it as confirmed. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-23 · kit version 1.11.1 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1652 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-23 · kit version 1.11.1 (pre-release to be published after merge, [what changed](CHANGELOG.en.md)) · 1655 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **There are 3 double-click files. Open only the one that matches what you want to do now.**
 
@@ -306,7 +306,7 @@ Only the latest versions are shortened here. The full history is in [CHANGELOG.e
 <details>
 <summary>v1.11.1 (2026-12-23, to be published): when a room window does not open</summary>
 
-After pasting the room name, the kit now waits 0.8 seconds before restoring the clipboard (where copied text is held). When it stops because the room window did not open, it says what to do next and writes words to the log that help find the cause. The cause is a guess and this has not been checked on the real KakaoTalk.
+After pasting the room name, the kit now waits 0.8 seconds before restoring the clipboard (where copied text is held). If you copy something else in the meantime, it is not overwritten. When it stops because the room window did not open, it says what to do next and writes words to the log that help find the cause. The cause is a guess and this has not been checked on the real KakaoTalk.
 </details>
 
 <details>
