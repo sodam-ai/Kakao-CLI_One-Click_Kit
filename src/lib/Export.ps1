@@ -28,18 +28,71 @@ function Get-ExportRoomDir {
     return [System.IO.Path]::Combine((Get-KitPaths).ExportsDir, ($clean + '-' + $hex))
 }
 
-# 같은 폴더 안에서 임시 이름으로 복사한 뒤 이름을 바꿔 넣는다(중간에 멈춰도 반쯤 쓴 파일이 이름을 차지하지 않는다).
+# 보관 위치의 한 자리에 링크(정션·심볼릭 링크)가 있거나 확인하지 못하면 멈춘다(링크 너머에 대화를 쓰거나 지우지 않게). 정규화한 절대 경로로 본다.
+function Assert-KitExportNoLink {
+    param([string]$Path)
+    $ErrorActionPreference = 'Stop'
+    $state = 'unknown'
+    try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($Path))) } catch { }
+    if ($state -ceq 'link') { throw (New-KitError -Key 'export.storeLinked' -ExitCode 3) }
+    if ($state -cne 'none') { throw (New-KitError -Key 'export.storeUnverified' -ExitCode 3) }
+}
+
+# 한 방의 보관 위치 전체: 데이터 폴더부터 방 폴더까지, latest.txt, 스냅샷 이름의 자리(-Snapshot 으로 받은 이번에 쓸 것과 정리에서 지울 수 있는 것).
+function Assert-KitExportStoreNoLink {
+    param([string]$Dir, [string]$Snapshot = '')
+    $ErrorActionPreference = 'Stop'
+    Assert-KitExportNoLink -Path $Dir
+    $targets = @([System.IO.Path]::Combine($Dir, 'latest.txt'))
+    if ($Snapshot) { $targets += $Snapshot }
+    try {
+        if ([System.IO.Directory]::Exists($Dir)) {
+            foreach ($entry in [System.IO.Directory]::GetFileSystemEntries($Dir)) {
+                if ($script:ReSnapshotName.IsMatch([System.IO.Path]::GetFileName($entry))) { $targets += $entry }
+            }
+        }
+    }
+    catch { throw (New-KitError -Key 'export.storeUnverified' -ExitCode 3) }
+    foreach ($target in $targets) { Assert-KitExportNoLink -Path $target }
+}
+
+# 방 폴더의 임시 파일 이름: 호출마다 새로 만든다(가져오기도 같이 쓴다). uninstall 은 이 모양의 파일을 지우지 않고 개수만 알린다.
+function New-KitExportTempPath {
+    param([string]$Dir)
+    return [System.IO.Path]::Combine($Dir, 'kitexport-' + [guid]::NewGuid().ToString('N') + '.tmp')
+}
+
+# 같은 폴더의 새 임시 파일(CreateNew: 이미 있으면 실패)에 쓴 뒤 한 번에 제자리에 넣는다(중간에 멈춰도 반쯤 쓴 파일이 이름을 차지하지 않는다).
+# 있던 파일의 내용에는 쓰지 않는다(그 자리가 하드 링크여도 건너편 파일은 그대로다). 지우는 것은 이번 호출이 만든 임시 파일 하나뿐이다.
 function Copy-ExportFileAtomic {
     param([string]$From, [string]$To)
     $ErrorActionPreference = 'Stop'
-    $tmp = $To + '.tmp'
+    $target = [System.IO.Path]::GetFullPath($To)
+    $tmp = [System.IO.Path]::GetFullPath((New-KitExportTempPath -Dir ([System.IO.Path]::GetDirectoryName($target))))
+    Assert-KitExportNoLink -Path $tmp
+    $source = New-Object System.IO.FileStream($From, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    $created = $false
     try {
-        [System.IO.File]::Copy($From, $tmp, $true)
-        Move-Item -LiteralPath $tmp -Destination $To -Force
+        $out = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+        $created = $true
+        try { $source.CopyTo($out) }
+        finally { $out.Dispose() }
+        if ([System.IO.File]::Exists($target)) {
+            # Replace 는 읽기 전용 파일을 바꾸지 못한다. 그 속성만 풀고, 바꾸지 못하면 되돌린다.
+            $info = New-Object System.IO.FileInfo($target)
+            $readOnly = $info.IsReadOnly
+            if ($readOnly) { $info.IsReadOnly = $false }
+            try { [System.IO.File]::Replace($tmp, $target, [System.Management.Automation.Language.NullString]::Value) }
+            catch {
+                if ($readOnly) { try { $info.IsReadOnly = $true } catch { } }
+                throw
+            }
+        }
+        else { [System.IO.File]::Move($tmp, $target) }
     }
-    catch {
-        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-        throw
+    finally {
+        $source.Dispose()
+        if ($created -and [System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
     }
 }
 
@@ -62,6 +115,10 @@ function Remove-ExpiredExportSnapshots {
     for ($i = 0; $i -lt $sorted.Count; $i++) {
         if ([string]::Equals($sorted[$i].Path, $Keep, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
         if ($i -ge $script:ExportKeepCount -or $sorted[$i].Time -lt $cutoff) {
+            # 지우기 직전에 다시 본다. 링크이거나 확인하지 못하면 남긴다.
+            $state = 'unknown'
+            try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($sorted[$i].Path))) } catch { }
+            if ($state -cne 'none') { continue }
             Remove-Item -LiteralPath $sorted[$i].Path -Force
             $removed++
         }
@@ -86,6 +143,36 @@ function Remove-LeftoverExportTemps {
     catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
 }
 
+# 방 폴더 이름(-12자리)과 겹치지 않는 임시 이름. 같은 상위 폴더라 이름 바꾸기만으로 옮겨진다.
+function New-KitExportStagingPath {
+    param([string]$Dir)
+    return [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($Dir), 'kitroom-' + [guid]::NewGuid().ToString('N') + '.new')
+}
+
+# 이번 호출이 방 폴더를 직접 만들었을 때만 $true. 먼저 있던 폴더(방금 남이 만든 것 포함)는 손대지 않는다.
+function New-KitExportRoomDir {
+    param([string]$Dir)
+    $ErrorActionPreference = 'Stop'
+    if (Test-Path -LiteralPath $Dir) {
+        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+        return $false
+    }
+    [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($Dir))
+    $staging = New-KitExportStagingPath -Dir $Dir
+    New-Item -ItemType Directory -Path $staging | Out-Null
+    try {
+        # 옮길 자리에 무엇이든 있으면 Move 는 실패한다.
+        [System.IO.Directory]::Move($staging, $Dir)
+        return $true
+    }
+    catch {
+        # 지우는 것은 방금 만든 빈 임시 폴더뿐이다.
+        try { [System.IO.Directory]::Delete($staging) } catch { }
+        if (Test-Path -LiteralPath $Dir -PathType Container) { return $false }
+        throw
+    }
+}
+
 # 내보낸 파일 하나를 그 방의 보관함에 넣는다. 원본 파일은 건드리지 않는다(임시 파일 정리는 부른 쪽이 한다).
 # 파일이 카카오톡 내보내기가 아니거나 머리글의 방 이름이 -Room 과 글자 그대로 다르면 아무것도 쓰지 않고 멈춘다
 # (다른 방의 대화가 이 방의 이름으로 보관되어 AI 읽기 권한을 통해 새는 것을 막는다).
@@ -99,16 +186,31 @@ function Update-ExportStore {
     $snapshot = [System.IO.Path]::Combine($dir, 'snapshot-' + $stamp + '.txt')
     $latest = [System.IO.Path]::Combine($dir, 'latest.txt')
     try {
+        # 폴더를 만들기 전에 링크를 먼저 본다(링크 너머에 폴더가 생기지 않게). 만든 뒤에 한 번 더 본다.
+        Assert-KitExportStoreNoLink -Dir $dir -Snapshot $snapshot
         $newDataDir = -not (Test-Path -LiteralPath (Get-KitPaths).DataDir)
-        $newRoom = -not (Test-Path -LiteralPath $dir)
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        if (-not (Test-Path -LiteralPath $dir)) {
+            # 새 방인데 목록을 읽거나 쓸 수 없으면 폴더를 만들기 전에 멈춘다. 만든 뒤에 멈추면 다음에는 목록 없이 복사된다.
+            $manifest = (Get-KitPaths).ManifestFile
+            [void](Read-KitManifest -Path $manifest)
+            if ((Test-Path -LiteralPath $manifest) -and (Get-Item -LiteralPath $manifest -Force).IsReadOnly) { throw 'manifest' }
+        }
+        $newRoom = New-KitExportRoomDir -Dir $dir
+        Assert-KitExportStoreNoLink -Dir $dir -Snapshot $snapshot
+        if ($newRoom) {
+            # 방 이름은 적지 않고 폴더 이름 끝의 해시 12자리만 적는다. 지우기 기록(manifest)에 적힌 것을 읽어 확인하기 전에는 대화를 복사하지 않는다.
+            $item = 'export:' + $dir.Substring($dir.Length - 12)
+            Add-KitManifestItem -Item $item -CreatedDataDir $newDataDir
+            if ((Read-KitManifest -Path (Get-KitPaths).ManifestFile).Items -cnotcontains $item) { throw 'manifest' }
+        }
         Copy-ExportFileAtomic -From $SourcePath -To $snapshot
-        # 방 이름은 적지 않고 폴더 이름 끝의 해시 12자리만 적는다.
-        if ($newRoom) { Add-KitManifestItem -Item ('export:' + $dir.Substring($dir.Length - 12)) -CreatedDataDir $newDataDir }
         Copy-ExportFileAtomic -From $snapshot -To $latest
         $removed = Remove-ExpiredExportSnapshots -Dir $dir -Keep $snapshot -Now $Now
     }
-    catch { throw (New-KitError -Key 'export.storeFailed' -ExitCode 3) }
+    catch {
+        if ($_.Exception.Data['kitReason'] -in 'export.storeLinked', 'export.storeUnverified') { throw }
+        throw (New-KitError -Key 'export.storeFailed' -ExitCode 3)
+    }
     return [pscustomobject]@{ Snapshot = $snapshot; Latest = $latest; Removed = $removed }
 }
 

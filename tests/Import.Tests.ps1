@@ -633,6 +633,21 @@ Describe 'import: 재검토에서 지적된 것' {
         }
     }
 
+    It '가져오기의 임시 파일도 내보내기와 같은 새 이름 규칙을 쓰고, 그 이름이 이미 있으면 덮지 않는다' {
+        Use-TempHome {
+            function Enter-KitLock { }
+            $dir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($dir)
+            $taken = [System.IO.Path]::Combine($dir, 'kitexport-' + ('c' * 32) + '.tmp')
+            [System.IO.File]::WriteAllText($taken, '남의 글')
+            function New-KitExportTempPath { param([string]$Dir) return [System.IO.Path]::Combine($Dir, 'kitexport-' + ('c' * 32) + '.tmp') }
+            $e = Get-ThrownError { $null = Save-ImportedExport -Dir $dir -Bytes ([byte[]](1, 2, 3)) -ExpectedId '' }
+            $e.Data['kitReason'] | Should Be 'import.storeFailed'
+            [System.IO.File]::ReadAllText($taken) | Should Be '남의 글'
+            @(Get-ChildItem -LiteralPath $dir -File).Count | Should Be 1
+        }
+    }
+
     It '자동 저장본의 저장 시각을 모르면 더 새것이라고 말하지 않는다' {
         Use-TempHome {
             Set-ImportRooms @((New-ImportRoom '테스트방'))

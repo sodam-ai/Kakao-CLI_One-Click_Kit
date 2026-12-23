@@ -174,6 +174,328 @@ Describe 'Export: Update-ExportStore (보관 3개, 30일)' {
     }
 }
 
+# 링크(연결 지점) 시험용. 링크 너머 폴더는 시험 폴더 안에 두고, 끝나면 링크만 먼저 지운다(Use-TempHome 의 재귀 삭제가 따라가지 않게).
+function New-TestOutside {
+    $o = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'outside')
+    [void][System.IO.Directory]::CreateDirectory($o)
+    return $o
+}
+function New-TestJunction([string]$Link, [string]$Target) {
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $Link))
+    New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null
+}
+function Remove-TestJunction([string]$Link) { if (Test-Path -LiteralPath $Link) { [System.IO.Directory]::Delete($Link) } }
+function Get-TestEntries([string]$Dir) { return @(Get-ChildItem -LiteralPath $Dir -Recurse -Force) }
+
+Describe 'Export: 보관 위치에 링크가 있으면 쓰지 않는다' {
+    It '방 폴더·exports 폴더·데이터 폴더가 링크면 storeLinked 로 멈추고 링크 너머에 아무것도 만들지 않는다' {
+        foreach ($place in 'room', 'exports', 'data') {
+            Use-TempHome {
+                $outside = New-TestOutside
+                $link = switch ($place) { 'room' { Get-ExportRoomDir -Room '테스트방' } 'exports' { (Get-KitPaths).ExportsDir } 'data' { (Get-KitPaths).DataDir } }
+                New-TestJunction $link $outside
+                try {
+                    $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                    $e.Data['kitReason'] | Should Be 'export.storeLinked'
+                    $e.ExitCode | Should Be 3
+                    $e.Message | Should Be (Get-Msg -Key 'export.storeLinked')
+                    @(Get-TestEntries $outside).Count | Should Be 0
+                }
+                finally { Remove-TestJunction $link }
+            }
+        }
+    }
+
+    It 'latest.txt·이번 초의 snapshot·정리 대상 이름의 snapshot 자리가 링크면 아무것도 쓰거나 지우지 않는다' {
+        foreach ($name in 'latest.txt', 'snapshot-20261102-120000.txt', 'snapshot-20200101-000000.txt') {
+            Use-TempHome {
+                $outside = New-TestOutside
+                $roomDir = Get-ExportRoomDir -Room '테스트방'
+                $link = Join-Path $roomDir $name
+                New-TestJunction $link $outside
+                try {
+                    $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                    $e.Data['kitReason'] | Should Be 'export.storeLinked'
+                    @(Get-TestEntries $outside).Count | Should Be 0
+                    (@(Get-ChildItem -LiteralPath $roomDir -Force | ForEach-Object { $_.Name }) -join ',') | Should Be $name
+                }
+                finally { Remove-TestJunction $link }
+            }
+        }
+    }
+
+    It '링크인지 확인하지 못하면 storeUnverified 로 멈추고 폴더도 만들지 않는다' {
+        Use-TempHome {
+            function Get-KitPathLinkState { param([string]$FullPath) return 'unknown' }
+            $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+            $e.Data['kitReason'] | Should Be 'export.storeUnverified'
+            $e.ExitCode | Should Be 3
+            $e.Message | Should Be (Get-Msg -Key 'export.storeUnverified')
+            Test-Path -LiteralPath (Get-KitPaths).DataDir | Should Be $false
+        }
+    }
+
+    It '폴더를 만든 뒤에도 다시 본다: 만든 뒤에 링크로 확인되면 파일도 목록도 쓰지 않는다' {
+        Use-TempHome {
+            function Get-KitPathLinkState {
+                param([string]$FullPath)
+                if (Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방')) { return 'link' }
+                return 'none'
+            }
+            $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+            $e.Data['kitReason'] | Should Be 'export.storeLinked'
+            @(Get-ChildItem -LiteralPath (Get-ExportRoomDir -Room '테스트방') -Force).Count | Should Be 0
+            Test-Path -LiteralPath (Get-KitPaths).ManifestFile | Should Be $false
+        }
+    }
+
+    It '정리할 때 지우기 직전에 다시 보고, 링크이거나 확인하지 못하는 snapshot 은 지우지 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            foreach ($n in 'snapshot-20200101-000000.txt', 'snapshot-20200102-000000.txt') { [System.IO.File]::WriteAllText((Join-Path $roomDir $n), 'old') }
+            function Get-KitPathLinkState {
+                param([string]$FullPath)
+                if ($FullPath.EndsWith('snapshot-20200101-000000.txt')) { return 'link' }
+                if ($FullPath.EndsWith('snapshot-20200102-000000.txt')) { return 'unknown' }
+                return 'none'
+            }
+            (Remove-ExpiredExportSnapshots -Dir $roomDir -Keep '' -Now $base) | Should Be 0
+            @(Get-ChildItem -LiteralPath $roomDir -File).Count | Should Be 2
+        }
+    }
+
+    It '링크가 없으면 판정은 none, 있으면 link 다' {
+        Use-TempHome {
+            $outside = New-TestOutside
+            $link = Join-Path (Get-KitPaths).DataDir 'linked'
+            (Get-KitPathLinkState -FullPath $outside) | Should BeExactly 'none'
+            (Get-KitPathLinkState -FullPath (Join-Path $outside 'missing\file.txt')) | Should BeExactly 'none'
+            New-TestJunction $link $outside
+            try {
+                (Get-KitPathLinkState -FullPath $link) | Should BeExactly 'link'
+                (Get-KitPathLinkState -FullPath (Join-Path $link 'file.txt')) | Should BeExactly 'link'
+            }
+            finally { Remove-TestJunction $link }
+        }
+    }
+}
+
+Describe 'Export: 임시 파일과 보관 목록 순서' {
+    It '임시 파일 이름은 호출마다 새로 만드는 kitexport-<32자리 16진수>.tmp 다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            $a = New-KitExportTempPath -Dir $roomDir
+            $b = New-KitExportTempPath -Dir $roomDir
+            (Split-Path -Parent $a) | Should Be $roomDir
+            (Split-Path -Leaf $a) | Should MatchExactly '\Akitexport-[0-9a-f]{32}\.tmp\z'
+            $a | Should Not Be $b
+        }
+    }
+
+    It '예전 고정 이름(.txt.tmp)의 파일은 덮어쓰지도 지우지도 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $old = @((Join-Path $roomDir 'latest.txt.tmp'), (Join-Path $roomDir 'snapshot-20261102-120000.txt.tmp'))
+            foreach ($p in $old) { [System.IO.File]::WriteAllText($p, 'mine') }
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+            foreach ($p in $old) { [System.IO.File]::ReadAllText($p) | Should Be 'mine' }
+        }
+    }
+
+    It '임시 파일 이름이 이미 있으면 덮어쓰지 않고 실패하며 그 파일을 지우지 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $taken = Join-Path $roomDir ('kitexport-' + ('c' * 32) + '.tmp')
+            [System.IO.File]::WriteAllText($taken, 'mine')
+            function New-KitExportTempPath { param([string]$Dir) return (Join-Path $Dir ('kitexport-' + ('c' * 32) + '.tmp')) }
+            $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+            $e.Data['kitReason'] | Should Be 'export.storeFailed'
+            [System.IO.File]::ReadAllText($taken) | Should Be 'mine'
+            @(Get-ChildItem -LiteralPath $roomDir -File).Count | Should Be 1
+        }
+    }
+
+    It '바꿔 넣기에 실패하면 이번에 만든 임시 파일만 지운다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $latest = Join-Path $roomDir 'latest.txt'
+            $other = 'kitexport-' + ('a' * 32) + '.tmp'
+            [System.IO.File]::WriteAllText($latest, 'old')
+            [System.IO.File]::WriteAllText((Join-Path $roomDir $other), 'keep')
+            $lock = [System.IO.File]::Open($latest, 'Open', 'Read', 'Read')
+            try { $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base } }
+            finally { $lock.Dispose() }
+            $e.Data['kitReason'] | Should Be 'export.storeFailed'
+            [System.IO.File]::ReadAllText($latest) | Should Be 'old'
+            (@(Get-ChildItem -LiteralPath $roomDir -Filter '*.tmp' | ForEach-Object { $_.Name }) -join ',') | Should Be $other
+        }
+    }
+
+    It 'latest.txt 가 밖의 파일과 하드 링크여도 그 파일 내용에는 쓰지 않는다' {
+        Use-TempHome {
+            $outside = New-TestOutside
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $other = Join-Path $outside 'other.txt'
+            [System.IO.File]::WriteAllText($other, 'mine')
+            New-Item -ItemType HardLink -Path (Join-Path $roomDir 'latest.txt') -Target $other | Out-Null
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+            [System.IO.File]::ReadAllText($other) | Should Be 'mine'
+            [System.IO.File]::ReadAllText((Join-Path $roomDir 'latest.txt')).Contains('테스트방') | Should Be $true
+        }
+    }
+
+    It '새 방 폴더는 보관 목록에 적힌 것을 확인하기 전에는 복사하지 않는다(목록이 깨진 경우)' {
+        Use-TempHome {
+            [void][System.IO.Directory]::CreateDirectory((Get-KitPaths).DataDir)
+            [System.IO.File]::WriteAllText((Get-KitPaths).ManifestFile, 'not json')
+            # 다시 실행해도 같다: 첫 실행이 방 폴더를 남기면 다음에는 이미 있던 폴더로 보여 목록 없이 복사하게 된다.
+            foreach ($attempt in 1, 2) {
+                $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                $e.Data['kitReason'] | Should Be 'export.storeFailed'
+                Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $false
+            }
+            [System.IO.File]::ReadAllText((Get-KitPaths).ManifestFile) | Should Be 'not json'
+        }
+    }
+
+    It '보관 목록이 읽기 전용이라 쓸 수 없으면 방 폴더를 만들기 전에 멈추고 다시 해도 멈춘다' {
+        Use-TempHome {
+            [void][System.IO.Directory]::CreateDirectory((Get-KitPaths).DataDir)
+            Add-KitManifestItem -Item 'config' -CreatedDataDir $true
+            $list = (Get-KitPaths).ManifestFile
+            $before = [System.IO.File]::ReadAllText($list)
+            [System.IO.File]::SetAttributes($list, [System.IO.FileAttributes]::ReadOnly)
+            try {
+                foreach ($attempt in 1, 2) {
+                    $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                    $e.Data['kitReason'] | Should Be 'export.storeFailed'
+                    Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $false
+                }
+                [System.IO.File]::ReadAllText($list) | Should Be $before
+            }
+            finally { [System.IO.File]::SetAttributes($list, [System.IO.FileAttributes]::Normal) }
+        }
+    }
+
+    It '새 방 폴더는 보관 목록에 적힌 것을 확인하기 전에는 복사하지 않는다(적기가 조용히 실패한 경우)' {
+        Use-TempHome {
+            function Add-KitManifestItem { param([string]$Item, [bool]$CreatedDataDir) }
+            $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+            $e.Data['kitReason'] | Should Be 'export.storeFailed'
+            # 만든 빈 폴더는 지우지 않는다(경로로 지우면 그 사이 남의 것이 됐을 수 있다). 대화는 복사하지 않는다.
+            Test-Path -LiteralPath (Get-ExportRoomDir -Room '테스트방') | Should Be $true
+            @(Get-ChildItem -LiteralPath (Get-ExportRoomDir -Room '테스트방') -Force).Count | Should Be 0
+        }
+    }
+
+    It '없다고 본 뒤에 남이 방 폴더를 만들면 내가 만든 것으로 목록에 적지 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            function New-KitExportStagingPath {
+                param([string]$Dir)
+                [void][System.IO.Directory]::CreateDirectory($Dir)
+                [System.IO.File]::WriteAllText((Join-Path $Dir 'theirs.txt'), 'theirs')
+                return (Join-Path (Split-Path -Parent $Dir) 'staging-for-test.new')
+            }
+            $r = Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base
+            Test-Path -LiteralPath $r.Latest | Should Be $true
+            Test-Path -LiteralPath (Get-KitPaths).ManifestFile | Should Be $false
+            [System.IO.File]::ReadAllText((Join-Path $roomDir 'theirs.txt')) | Should Be 'theirs'
+            @(Get-ChildItem -LiteralPath (Get-KitPaths).ExportsDir -Force).Count | Should Be 1
+        }
+    }
+
+    It '방 폴더를 만들 때 쓰는 임시 이름은 방 폴더 모양(-12자리)으로 끝나지 않고 성공하면 남지 않는다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            $staging = New-KitExportStagingPath -Dir $roomDir
+            (Split-Path -Parent $staging) | Should Be (Split-Path -Parent $roomDir)
+            (Split-Path -Leaf $staging) | Should Not Match '-[0-9a-f]{12}\z'
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+            (@(Get-ChildItem -LiteralPath (Get-KitPaths).ExportsDir -Force | ForEach-Object { $_.Name }) -join ',') | Should Be (Split-Path -Leaf $roomDir)
+        }
+    }
+
+    It '보관 복사는 파일 전체를 메모리에 올리지 않고 스트림으로 하며 바이트가 그대로다' {
+        Use-TempHome {
+            $code = (Get-Command Copy-ExportFileAtomic).Definition
+            $code | Should Not Match 'ReadAllBytes'
+            $code | Should Match 'CopyTo'
+            $dir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($dir)
+            $bytes = New-Object byte[] (3MB + 7)
+            (New-Object System.Random 7).NextBytes($bytes)
+            $from = Join-Path $dir 'from.bin'
+            $to = Join-Path $dir 'to.bin'
+            [System.IO.File]::WriteAllBytes($from, $bytes)
+            Copy-ExportFileAtomic -From $from -To $to
+            (Get-FileHash -LiteralPath $to).Hash | Should Be (Get-FileHash -LiteralPath $from).Hash
+        }
+    }
+
+    It 'latest.txt 가 읽기 전용이어도 새 내용으로 바꾼다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $latest = Join-Path $roomDir 'latest.txt'
+            [System.IO.File]::WriteAllText($latest, 'old')
+            [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::ReadOnly)
+            try {
+                Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+                [System.IO.File]::ReadAllText($latest).Contains('테스트방') | Should Be $true
+                (Get-Item -LiteralPath $latest).IsReadOnly | Should Be $false
+                @(Get-ChildItem -LiteralPath $roomDir -Filter '*.tmp').Count | Should Be 0
+            }
+            finally { [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::Normal) }
+        }
+    }
+
+    It '읽기 전용 latest.txt 를 바꾸지 못하면 읽기 전용 속성을 되돌린다' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            [void][System.IO.Directory]::CreateDirectory($roomDir)
+            $latest = Join-Path $roomDir 'latest.txt'
+            [System.IO.File]::WriteAllText($latest, 'old')
+            [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::ReadOnly)
+            $lock = [System.IO.File]::Open($latest, 'Open', 'Read', 'Read')
+            try {
+                $e = Get-ThrownError { Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base }
+                $e.Data['kitReason'] | Should Be 'export.storeFailed'
+                [System.IO.File]::ReadAllText($latest) | Should Be 'old'
+                (Get-Item -LiteralPath $latest).IsReadOnly | Should Be $true
+            }
+            finally {
+                $lock.Dispose()
+                [System.IO.File]::SetAttributes($latest, [System.IO.FileAttributes]::Normal)
+            }
+        }
+    }
+
+    It '목록에 없이 이미 있던 방 폴더는 새로 적지 않고 지금처럼 보관한다' {
+        Use-TempHome {
+            [void][System.IO.Directory]::CreateDirectory((Get-ExportRoomDir -Room '테스트방'))
+            $r = Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base
+            Test-Path -LiteralPath $r.Latest | Should Be $true
+            Test-Path -LiteralPath (Get-KitPaths).ManifestFile | Should Be $false
+        }
+    }
+
+    It '새 방 폴더는 방 이름 없이 해시만 보관 목록에 적는다' {
+        Use-TempHome {
+            Update-ExportStore -Room '테스트방' -SourcePath $sample -Now $base | Out-Null
+            $dir1 = Get-ExportRoomDir -Room '테스트방'
+            $m = Read-KitManifest -Path (Get-KitPaths).ManifestFile
+            ($m.Items -ccontains ('export:' + $dir1.Substring($dir1.Length - 12))) | Should Be $true
+            $m.CreatedDataDir | Should Be $true
+        }
+    }
+}
+
 Describe 'Export: Read-KakaoRoom' {
     It 'says in Korean that nothing is stored yet when there is no export' {
         Use-TempHome {

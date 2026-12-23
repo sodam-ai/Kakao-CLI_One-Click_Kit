@@ -85,6 +85,8 @@ function Invoke-ExportCommand {
         if (-not (Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir))) {
             throw (New-KitError -Key 'export.pathNotAscii' -ExitCode 3)
         }
+        # 데이터 폴더까지의 길에 링크가 있거나 확인하지 못해도 기록을 쓰기 전에 멈춘다(기록 폴더가 링크 너머에 생긴다).
+        Assert-KitExportNoLink -Path ([string](Get-KitPaths).DataDir)
         $logAllowed = $true
 
         $o = ConvertFrom-ExportArgv -Argv $Argv
@@ -109,6 +111,8 @@ function Invoke-ExportCommand {
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
         # -Json 실행은 방 이름을 기록하지 않는다(늘 '-').
         if (-not $Json) { $logRoom = [string]$room.name }
+        # 카카오톡을 건드리기 전에 이 방의 보관 위치를 본다(방을 연 뒤에 거절하면 읽음 표시만 남는다). 저장할 때 다시 본다.
+        Assert-KitExportStoreNoLink -Dir (Get-ExportRoomDir -Room ([string]$room.name))
 
         if ([string](& $Provider.Mode) -cne 'full') {
             if ($caller -cne 'human') { throw (New-KitError -Key 'export.unverifiedAi' -ExitCode 4) }

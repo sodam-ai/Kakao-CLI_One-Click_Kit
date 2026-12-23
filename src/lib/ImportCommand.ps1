@@ -53,23 +53,6 @@ function Resolve-ImportSourcePath {
     return $full
 }
 
-# 드라이브 루트부터 끝까지 이미 있는 단계에 링크(ReparsePoint)가 하나도 없으면 $true. 확인하지 못하면 $false.
-function Test-KitNoLinkOnPath {
-    param([string]$FullPath)
-    $ErrorActionPreference = 'Stop'
-    try {
-        $step = $FullPath.Substring(0, 3)
-        foreach ($part in @($FullPath.Substring(3).Split('\') | Where-Object { $_ })) {
-            $step = [System.IO.Path]::Combine($step, $part)
-            try { $attr = [System.IO.File]::GetAttributes($step) }
-            catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return $true }
-            if ($attr -band [System.IO.FileAttributes]::ReparsePoint) { return $false }
-        }
-        return $true
-    }
-    catch { return $false }
-}
-
 # 원본을 읽기 전용으로 한 번만 열어 바이트를 가져온다. 검사·해석·저장은 모두 이 바이트로 한다(경로를 다시 열지 않는다).
 function Read-ImportBytes {
     param([string]$Path, [long]$MaxBytes = $script:ImportMaxBytes)
@@ -192,12 +175,7 @@ function Get-ImportedSummary {
 # 같은 바이트를 방 폴더의 임시 파일(호출마다 새 이름)에 쓴 뒤 한 번에 imported.txt 자리에 넣는다.
 # 지우기 기록(manifest)에 적힌 것을 확인하기 전에는 대화를 쓰지 않는다(기록에 없는 대화 사본이 남지 않게).
 # 지우는 것은 이번 호출이 만든 임시 파일 하나뿐이다. 이름이 닮은 다른 파일은 누구 것인지 알 수 없어 건드리지 않는다.
-# 쓰는 도중에 강제 종료되면 임시 파일이 남고, uninstall 도 지우지 않는다.
-function New-ImportTempPath {
-    param([string]$Dir)
-    return [System.IO.Path]::Combine($Dir, 'imported.txt.' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.tmp')
-}
-
+# 쓰는 도중에 강제 종료되면 임시 파일(New-KitExportTempPath 의 이름)이 남는다. uninstall 은 지우지 않고 개수만 알린다.
 # -ExpectedId 는 사람이 확인할 때 본 imported.txt 의 식별값이다. 잠금 안에서 다르면 아무것도 쓰지 않고 $false.
 function Save-ImportedExport {
     param([string]$Dir, [byte[]]$Bytes, [AllowEmptyString()][string]$ExpectedId)
@@ -208,7 +186,7 @@ function Save-ImportedExport {
         try {
             $paths = Get-KitPaths
             $target = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($Dir, 'imported.txt'))
-            $tmp = [System.IO.Path]::GetFullPath((New-ImportTempPath -Dir $Dir))
+            $tmp = [System.IO.Path]::GetFullPath((New-KitExportTempPath -Dir $Dir))
             # 폴더를 만들기 전에 링크를 먼저 본다(링크 너머에 폴더가 생기지 않게). 만든 뒤에 한 번 더 본다.
             if (-not (Test-KitNoLinkOnPath -FullPath $target) -or -not (Test-KitNoLinkOnPath -FullPath $tmp)) { throw 'link' }
             if ((Get-ImportedFileId -Path $target) -cne $ExpectedId) { return $false }

@@ -253,6 +253,11 @@ function Invoke-KakaoCommand {
         $dataDirOk = $false
         try { $dataDirOk = Test-ExportDataDirLocal -Path ([string](Get-KitPaths).DataDir) } catch { }
         if (-not $dataDirOk) { return (Write-KitFailure -Key 'export.pathNotAscii' -Json:(Test-InfoJsonRequest -Argv $Argv)) }
+        # 데이터 폴더까지의 길에 링크가 있거나 확인하지 못해도 같은 때에 멈춘다(동의 확인의 기록이 링크 너머에 생기지 않게).
+        $linkState = 'unknown'
+        try { $linkState = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath([string](Get-KitPaths).DataDir))) } catch { }
+        if ($linkState -ceq 'link') { return (Write-KitFailure -Key 'export.storeLinked' -Json:(Test-InfoJsonRequest -Argv $Argv)) }
+        if ($linkState -cne 'none') { return (Write-KitFailure -Key 'export.storeUnverified' -Json:(Test-InfoJsonRequest -Argv $Argv)) }
     }
     # 판정 순서(첫 번째로 맞는 것이 이긴다): 1 명령 모양(모르는 명령·틀린 옵션은 사용법 오류 1, 동의 확인보다 먼저) → 2 도움말(--help·-h·help <명령>·--version 은 맨 앞에서 처리, 동의 면제) → 3 사람 전용 + --json 은 7(동의 확인보다 먼저, 기록·폴더 0)
     # → 4 동의 없음 5(면제 목록에 없는 명령만. 조회만 하는 명령은 면제, 기록·폴더 0) → 5 방 단위 허용·모드 6 → 6 나머지 안전장치 2·3·4.
@@ -574,8 +579,8 @@ catch {
     $logResult = 'type=' + $errorType
     if ($null -ne $compileStage) { $logResult += ' stage=' + $compileStage + ' kind=compile' }
     try {
-        # 내보내기 경로가 거절되거나 확인되지 않으면 초기 로드 오류도 그곳에 쓰지 않는다.
-        if ($args[0] -ne 'export' -or (Test-ExportDataDirLocal -Path (Get-KitPaths).DataDir)) {
+        # 내보내기 경로가 거절되거나 확인되지 않으면(링크 포함) 초기 로드 오류도 그곳에 쓰지 않는다.
+        if ($args[0] -ne 'export' -or ((Test-ExportDataDirLocal -Path (Get-KitPaths).DataDir) -and (Test-KitNoLinkOnPath -FullPath ([System.IO.Path]::GetFullPath((Get-KitPaths).DataDir))))) {
             . (Join-Path $PSScriptRoot 'lib\Log.ps1')
             Write-KitLog -Level 'error' -Command 'cli' -Result $logResult
         }

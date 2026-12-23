@@ -722,6 +722,124 @@ function Invoke-XJson([string[]]$Argv, [hashtable]$Provider) {
     @{ Exit = $all[-1]; Extra = $all.Count - 1; Lines = $lines.Count; Out = $out.ToString(); Err = $err.ToString(); Json = ($lines[0] | ConvertFrom-Json) }
 }
 
+# 데이터 폴더(또는 그 아래 한 곳)를 링크(연결 지점)로 만든다. 링크 너머 폴더는 시험 폴더 안에 둔다.
+function New-XLink([string]$Link) {
+    $o = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'outside')
+    [void][System.IO.Directory]::CreateDirectory($o)
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $Link))
+    New-Item -ItemType Junction -Path $Link -Target $o | Out-Null
+    return $o
+}
+function Remove-XLink([string]$Link) { if (Test-Path -LiteralPath $Link) { [System.IO.Directory]::Delete($Link) } }
+# 링크 너머의 폴더·파일 목록과 내용 해시. 명령 전후가 같으면 기록도 임시 파일도 쓰지 않은 것이다.
+function Get-XTree([string]$Dir) {
+    return (@(Get-ChildItem -LiteralPath $Dir -Recurse -Force | Sort-Object FullName | ForEach-Object {
+                if ($_.PSIsContainer) { $_.FullName } else { $_.FullName + '|' + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+            }) -join "`n")
+}
+
+Describe 'ExportCommand: 보관 위치에 링크가 있으면 카카오톡을 건드리기 전에 멈춘다' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    It '데이터 폴더가 링크면 exit 3, 호출 0, 링크 너머에 기록·임시 파일 0(화면·--json 안내만)' {
+        Use-TempHome {
+            $link = $env:KAKAO_KIT_HOME
+            $outside = New-XLink $link
+            try {
+                Set-XRooms @((New-XRoom 'open' $true))
+                $f = New-FakeExportFlow
+                $before = Get-XTree $outside
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 3
+                $r.Out.Contains((Get-Msg -Key 'export.storeLinked')) | Should Be $true
+                $f.Calls.Count | Should Be 0
+                (Get-XTree $outside) | Should BeExactly $before
+                $j = Invoke-XJson @('테스트방') $f.Provider
+                $j.Exit | Should Be 3
+                $j.Json.code | Should BeExactly 'export.storeLinked'
+                $j.Json.retry | Should BeExactly 'never'
+                $j.Json.next | Should BeNullOrEmpty
+                $f.Calls.Count | Should Be 0
+                (Get-XTree $outside) | Should BeExactly $before
+            }
+            finally { Remove-XLink $link }
+        }
+    }
+
+    It '방 폴더가 링크면 방을 열기 전에 exit 3, 호출 0, 링크 너머에 아무것도 쓰지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $link = Get-ExportRoomDir -Room '테스트방'
+            $outside = New-XLink $link
+            try {
+                $f = New-FakeExportFlow
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 3
+                $r.Out.Contains((Get-Msg -Key 'export.storeLinked')) | Should Be $true
+                $f.Calls.Count | Should Be 0
+                @(Get-ChildItem -LiteralPath $outside -Force).Count | Should Be 0
+            }
+            finally { Remove-XLink $link }
+        }
+    }
+
+    It '링크인지 확인하지 못하면 다른 문구(storeUnverified)로 exit 3, 호출 0, 기록 0' {
+        Use-TempHome {
+            function Get-KitPathLinkState { param([string]$FullPath) return 'unknown' }
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 3
+            $r.Out.Contains((Get-Msg -Key 'export.storeUnverified')) | Should Be $true
+            $r.Out.Contains((Get-Msg -Key 'export.storeLinked')) | Should Be $false
+            $f.Calls.Count | Should Be 0
+            @(Get-TestLogLines).Count | Should Be 0
+        }
+    }
+
+    It '새 프로세스의 kakao export 는 링크인 데이터 폴더에서 동의 확인보다 먼저 멈춘다(--json 도)' {
+        Use-TempHome {
+            $link = $env:KAKAO_KIT_HOME
+            $outside = New-XLink $link
+            try {
+                $before = Get-XTree $outside
+                $r = Invoke-TestRouterProcess 'export 테스트방'
+                Assert-ChildExit $r 3
+                $r.Out.Contains((Get-Msg -Key 'export.storeLinked')) | Should Be $true
+                $j = Invoke-TestRouterProcess 'export 테스트방 --json'
+                Assert-ChildExit $j 3
+                ($j.Out | ConvertFrom-Json).code | Should BeExactly 'export.storeLinked'
+                (Get-XTree $outside) | Should BeExactly $before
+            }
+            finally { Remove-XLink $link }
+        }
+    }
+
+    It '부품을 읽다 실패해도 링크인 데이터 폴더에는 오류 기록을 쓰지 않는다' {
+        Use-TempHome {
+            $copy = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'kitcopy'
+            [void][System.IO.Directory]::CreateDirectory($copy)
+            Copy-Item -LiteralPath (Join-Path $kitRoot 'src') -Destination $copy -Recurse
+            [System.IO.File]::WriteAllText((Join-Path $copy 'src\lib\Help.ps1'), "throw 'broken part'", (New-Object System.Text.UTF8Encoding($true)))
+            $link = $env:KAKAO_KIT_HOME
+            $outside = New-XLink $link
+            try {
+                $old = [Console]::OutputEncoding
+                try {
+                    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+                    $null = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $copy 'src\kakao.ps1') export 테스트방
+                    $code = $LASTEXITCODE
+                }
+                finally { [Console]::OutputEncoding = $old }
+                $code | Should Be 3
+                @(Get-ChildItem -LiteralPath $outside -Recurse -Force).Count | Should Be 0
+            }
+            finally { Remove-XLink $link }
+        }
+    }
+}
+
 Describe 'ExportCommand: --json 결과' {
     # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
     BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
