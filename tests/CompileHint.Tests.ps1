@@ -87,9 +87,9 @@ Describe 'CompileHint: 도우미 Add-KitCompiledType' {
         $env:TEMP | Should BeExactly $tempBefore
         $env:TMP | Should BeExactly $tmpBefore
     }
-    It '고정 목록에 없는 낱말은 "-" 로 적고, 있는 네 낱말은 그대로 적는다' {
+    It '고정 목록에 없는 낱말은 "-" 로 적고, 있는 다섯 낱말은 그대로 적는다' {
         function Add-Type { throw (New-Object System.InvalidOperationException 'x') }
-        foreach ($pair in @(@('Win32', 'Win32'), @('HomeCheck', 'HomeCheck'), @('SendCommand', 'SendCommand'), @('UninstallRun', 'UninstallRun'), @(('C:\' + $script:FakeSecret), '-'), @('win32', '-'), @('Win32 ', '-'))) {
+        foreach ($pair in @(@('Win32', 'Win32'), @('HomeCheck', 'HomeCheck'), @('SendCommand', 'SendCommand'), @('UninstallRun', 'UninstallRun'), @('Clip', 'Clip'), @(('C:\' + $script:FakeSecret), '-'), @('win32', '-'), @('Win32 ', '-'))) {
             $caught = $null
             try { Add-KitCompiledType -Stage $pair[0] -Definition @{ TypeDefinition = 'x' } } catch { $caught = $_.Exception }
             (Get-KitCompileStage -Exception $caught) | Should BeExactly $pair[1]
@@ -338,7 +338,7 @@ Describe 'CompileHint: home check' {
 }
 
 Describe 'CompileHint: 폴더 전체 점검과 문구' {
-    It '컴파일형 Add-Type 은 도우미 한 곳에만 있고, 어셈블리 로드형 11곳은 그대로이며, 도우미 호출 5곳은 고정 낱말을 쓴다' {
+    It '컴파일형 Add-Type 은 도우미 한 곳에만 있고, 어셈블리 로드형 11곳은 그대로이며, 도우미 호출 6곳은 고정 낱말을 쓴다' {
         $code = @{}
         $srcRoot = (Join-Path $kitRoot 'src')
         foreach ($f in Get-ChildItem -LiteralPath $srcRoot -Recurse -Filter '*.ps1' -File) {
@@ -358,7 +358,7 @@ Describe 'CompileHint: 폴더 전체 점검과 문구' {
         $compile[0] | Should Be 'lib\Paths.ps1: try { Add-Type @Definition }'
         $assembly.Count | Should Be 9
         (@($assembly | Group-Object | Sort-Object Name | ForEach-Object { $_.Name + ':' + $_.Count }) -join ',') | Should BeExactly 'lib\Clip.ps1:1,lib\Exporter.ps1:2,lib\InputProbe.ps1:6'
-        (@($helperCalls | Sort-Object) -join ',') | Should BeExactly 'lib\HomeCheck.ps1=HomeCheck,lib\SendCommand.ps1=SendCommand,lib\UninstallRun.ps1=UninstallRun,lib\Win32.ps1=Win32,lib\Win32.ps1=Win32'
+        (@($helperCalls | Sort-Object) -join ',') | Should BeExactly 'lib\Clip.ps1=Clip,lib\HomeCheck.ps1=HomeCheck,lib\SendCommand.ps1=SendCommand,lib\UninstallRun.ps1=UninstallRun,lib\Win32.ps1=Win32,lib\Win32.ps1=Win32'
     }
     It '도우미는 재시도·TEMP/TMP 변경·임시 파일·자식 프로세스·레지스트리를 쓰지 않는다(원문 점검)' {
         $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'Paths.ps1'), [System.Text.Encoding]::UTF8)

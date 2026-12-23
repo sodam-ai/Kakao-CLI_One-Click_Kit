@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 # 시험은 사용자의 실제 클립보드를 잠깐 빌려 쓴다. 이미지·파일이 들어 있으면 잃지 않도록 시험을 건너뛴다.
-# 주의: 복원은 글(텍스트)만 되돌리므로, 원래 클립보드에 글과 함께 서식(HTML·RTF 등)이 들어 있었다면 서식은 사라지고 글만 돌아온다.
+# 복원은 메모리에 담긴 형식(HTML·RTF 등)까지 되돌린다. 메타파일 같은 그림 핸들 형식과 합계 상한을 넘는 자료는 돌아오지 않는다.
 $skipClip = ([System.Windows.Forms.Clipboard]::ContainsImage() -or [System.Windows.Forms.Clipboard]::ContainsFileDropList() -or [System.Windows.Forms.Clipboard]::ContainsAudio())
 
 # 이 PC에서는 윈도우 클립보드 기록·캡처 도구가 변경 직후 클립보드를 잠깐 붙잡아 읽기가 일시적으로 빈 값이 된다.
@@ -204,10 +204,12 @@ function New-FakeClipState {
         Image = $false; Files = $false; Audio = $false
         HasText = $false; Text = ''
         TextSeq = (New-Object 'System.Collections.Generic.List[string]')
-        GetFail = 0
+        GetFail = 0; HideText = $null
         Formats = $null
-        SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; ClearFail = 0
-        LastFormats = @()
+        Extra = @(); Skipped = 0; CaptureNonText = $false; Token = $null; Seq = 10
+        SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; FailFrom = 0; PartialAt = 0
+        BeforeWrite = $null
+        LastFormats = @(); LastAllowEmpty = $null
         Calls = (New-Object 'System.Collections.Generic.List[string]')
     }
     foreach ($k in $Override.Keys) {
@@ -215,6 +217,22 @@ function New-FakeClipState {
         else { $st[$k] = $Override[$k] }
     }
     return $st
+}
+
+function New-FakeClipItem {
+    param([uint32]$Id = 0, [string]$Name, [byte[]]$Data)
+    return (New-Object 'KakaoKitClip+Item' -Property @{ Id = $Id; Name = $Name; Data = $Data })
+}
+
+# 다른 프로그램(사용자)이 새로 복사한 상황: 내 표식과 이전 형식이 모두 사라지고 번호가 오른다.
+function Set-FakeUserCopy {
+    param([hashtable]$State, [string]$Text)
+    $State.Text = $Text
+    $State.HasText = $true
+    $State.Extra = @()
+    $State.Formats = $null
+    $State.Token = $null
+    $State.Seq = $State.Seq + 1
 }
 
 function New-FakeClipApi {
@@ -229,6 +247,7 @@ function New-FakeClipApi {
             [void]$st.Calls.Add('GetText')
             if ($st.GetFail -gt 0) { $st.GetFail = $st.GetFail - 1; throw 'fake clipboard busy' }
             if ($st.TextSeq.Count -gt 0) { $v = $st.TextSeq[0]; $st.TextSeq.RemoveAt(0); return $v }
+            if ($null -ne $st.HideText -and $st.Text -ceq $st.HideText) { return '' }
             if ($st.HasText) { return $st.Text }
             return ''
         }.GetNewClosure()
@@ -240,23 +259,46 @@ function New-FakeClipApi {
             Add-Member -InputObject $o -MemberType ScriptMethod -Name GetFormats -Value { $f }.GetNewClosure()
             return $o
         }.GetNewClosure()
-        SetDataObject        = {
-            param($Data)
-            [void]$st.Calls.Add('SetDataObject')
+        Capture              = {
+            param($MaxOtherBytes)
+            [void]$st.Calls.Add('Capture')
+            $items = @()
+            if ($st.HasText) { $items += (New-Object 'KakaoKitClip+Item' -Property @{ Id = [uint32]13; Data = [System.Text.Encoding]::Unicode.GetBytes([string]$st.Text + "`0") }) }
+            $items += @($st.Extra)
+            return [pscustomobject]@{ NonText = [bool]$st.CaptureNonText; Skipped = [int]$st.Skipped; Sequence = [uint32]$st.Seq; Formats = $items }
+        }.GetNewClosure()
+        Write                = {
+            param($Token, $ExpectSequence, $AllowEmpty, $Formats)
+            [void]$st.Calls.Add('Write')
             if ($null -ne $st.SetKitError) { throw $st.SetKitError }
             if ($st.SetFail -gt 0) { $st.SetFail = $st.SetFail - 1; throw 'fake clipboard busy' }
+            if ($st.FailFrom -gt 0 -and $st.SetCount -ge ($st.FailFrom - 1)) { throw 'fake clipboard busy' }
+            if ($null -ne $st.BeforeWrite) { & $st.BeforeWrite $st }
+            # 진짜 접점과 같은 규칙: 복원(Token 있음)은 내 표식이 남아 있을 때만, 글 쓰기는 번호가 같을 때만.
+            if ($null -ne $Token) {
+                $owned = ($null -ne $st.Token) -and ((@($st.Token) -join ',') -ceq (@($Token) -join ','))
+                $empty = (-not $st.HasText) -and (@($st.Extra).Count -eq 0)
+                if (-not $owned -and -not ($AllowEmpty -and $empty)) { return 1 }
+            }
+            elseif ($ExpectSequence -ne 0 -and $st.Seq -ne $ExpectSequence) { return 1 }
             $st.SetCount = $st.SetCount + 1
-            if ($st.LostFrom -gt 0 -and $st.SetCount -ge $st.LostFrom) { return }
-            $st.LastFormats = @($Data.GetFormats())
-            $st.Text = $Data.GetText()
-            $st.HasText = $true
-        }.GetNewClosure()
-        Clear                = {
-            [void]$st.Calls.Add('Clear')
-            if ($st.ClearFail -gt 0) { $st.ClearFail = $st.ClearFail - 1; throw 'fake clipboard busy' }
-            $st.HasText = $false
-            $st.Text = ''
+            $st.LastAllowEmpty = $AllowEmpty
+            if ($st.LostFrom -gt 0 -and $st.SetCount -ge $st.LostFrom) { return 0 }
+            $names = @(); $extra = @(); $text = $null; $mine = $null
+            foreach ($item in @($Formats)) {
+                if ($item.Id -eq 13) { $names += 'UnicodeText'; $text = ([System.Text.Encoding]::Unicode.GetString($item.Data) -split "`0")[0] }
+                elseif ($item.Name -ceq 'KakaoKitClipboardOwner') { $mine = $item.Data; $names += $item.Name }
+                else { $extra += $item; $names += $(if ($item.Name) { $item.Name } else { 'id' + $item.Id }) }
+            }
+            $st.LastFormats = $names
+            $st.Extra = $extra
+            $st.Token = $mine
+            $st.HasText = ($null -ne $text)
+            $st.Text = [string]$text
             $st.Formats = $null
+            $st.Seq = $st.Seq + 1
+            if ($st.PartialAt -eq $st.SetCount) { return 2 }
+            return 0
         }.GetNewClosure()
     }
 }
@@ -296,8 +338,8 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
         }
         ($st.Text -ceq 'ORIGINAL') | Should Be $true
         $st.HasText | Should Be $true
-        (Get-FakeCallCount $st 'Clear') | Should Be 0
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 2
+        ($st.LastFormats -contains 'UnicodeText') | Should Be $true
+        (Get-FakeCallCount $st 'Write') | Should Be 2
     }
 
     It 'treats text that stays empty for 20 reads as an empty clipboard: nothing to keep, so it is cleared afterwards' {
@@ -306,8 +348,8 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
             [void](Use-TextClipboard -Text 'PASTE-ME' -Action { })
         }
         $st.HasText | Should Be $false
-        (Get-FakeCallCount $st 'Clear') | Should Be 1
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
+        @($st.LastFormats).Count | Should Be 0
+        (Get-FakeCallCount $st 'Write') | Should Be 2
         # 빈 글 20번 읽기 + 붙여넣은 글이 읽히는지 확인하는 1번.
         (Get-FakeCallCount $st 'GetText') | Should Be 21
     }
@@ -340,7 +382,7 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
             $e.GetType().Name | Should Be 'KakaoClipboardException'
             $e.Data['kitReason'] | Should Be 'clip.busy'
         }
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 5
+        (Get-FakeCallCount $st 'Write') | Should Be 5
     }
 
     It 'does not retry when the kit itself refused (exception of the kit passes through at once)' {
@@ -351,7 +393,7 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
             $e.GetType().Name | Should Be 'KakaoClipboardException'
             $e.Data['kitReason'] | Should Be 'clip.nonText'
         }
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
+        (Get-FakeCallCount $st 'Write') | Should Be 1
     }
 
     foreach ($case in @(
@@ -370,8 +412,7 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
                 $e.Data['kitReason'] | Should Be 'clip.nonText'
             }
             $flag.ran | Should Be $false
-            (Get-FakeCallCount $st 'SetDataObject') | Should Be 0
-            (Get-FakeCallCount $st 'Clear') | Should Be 0
+            (Get-FakeCallCount $st 'Write') | Should Be 0
         }
     }
 
@@ -388,7 +429,7 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
     }
 
     It 'stops with clip.setFailed when the pasted text never reads back, and never runs the action' {
-        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; LostFrom = 1 }
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; HideText = 'PASTE-ME' }
         $flag = @{ ran = $false }
         $warn = New-Object 'System.Collections.Generic.List[string]'
         function Add-KitWarning { param($Warning, $Key) [void]$warn.Add($Key) }
@@ -397,7 +438,7 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
             $e.Data['kitReason'] | Should Be 'clip.setFailed'
         }
         $flag.ran | Should Be $false
-        # 쓴 글이 사라졌을 뿐 원래 글은 그대로이므로 복원은 성공하고 경고는 없다.
+        # 넣은 글이 읽히지 않을 뿐 내 표식은 남아 있으므로 복원은 성공하고 경고는 없다.
         ($st.Text -ceq 'ORIGINAL') | Should Be $true
         $warn.Count | Should Be 0
     }
@@ -425,7 +466,7 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
                     foreach ($n in 'Messages.ko', 'Paths', 'Errors', 'Clip') { . (Join-Path $lib ($n + '.ps1')) }
                     $calls = New-Object 'System.Collections.Generic.List[string]'
                     $fake = @{}
-                    foreach ($name in 'ContainsImage', 'ContainsFileDropList', 'ContainsAudio', 'ContainsText', 'GetText', 'GetDataObject', 'SetDataObject', 'Clear') {
+                    foreach ($name in 'ContainsImage', 'ContainsFileDropList', 'ContainsAudio', 'ContainsText', 'GetText', 'GetDataObject', 'Capture', 'Write') {
                         $fake[$name] = { [void]$calls.Add('touched'); $false }.GetNewClosure()
                     }
                     $script:KitClipApi = $fake
@@ -440,17 +481,143 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
     }
 }
 
+Describe 'Clip: 서식 보존과 새 복사 보호 (가짜 접점, 실제 클립보드 접촉 0)' {
+    $script:html = [System.Text.Encoding]::UTF8.GetBytes('<b>굵게</b>')
+    $script:rtf = [System.Text.Encoding]::ASCII.GetBytes('{\rtf1 x}')
+    function New-RichState {
+        param([hashtable]$Override = @{})
+        $base = @{ HasText = $true; Text = 'ORIGINAL'; Extra = @((New-FakeClipItem -Name 'HTML Format' -Data $script:html), (New-FakeClipItem -Name 'Rich Text Format' -Data $script:rtf)) }
+        foreach ($k in $Override.Keys) { $base[$k] = $Override[$k] }
+        return (New-FakeClipState $base)
+    }
+    function Get-ExtraText([hashtable]$State) { return (@($State.Extra | ForEach-Object { $_.Name + '=' + (@($_.Data) -join ' ') }) -join '|') }
+    $script:richExtra = 'HTML Format=' + (@($script:html) -join ' ') + '|Rich Text Format=' + (@($script:rtf) -join ' ')
+
+    BeforeEach {
+        $script:warn = New-Object 'System.Collections.Generic.List[string]'
+        function global:Add-KitWarning { param($Warning, $Key) [void]$script:warn.Add($Key) }
+    }
+    AfterEach { Remove-Item -LiteralPath 'function:\Add-KitWarning' -ErrorAction SilentlyContinue }
+
+    It 'puts every saved format back byte for byte after the paste, with no warning' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        $st.Text | Should BeExactly 'ORIGINAL'
+        (Get-ExtraText $st) | Should BeExactly $script:richExtra
+        $script:warn.Count | Should Be 0
+    }
+
+    It 'puts every saved format back when the action throws' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body { { Use-TextClipboard -Text 'PASTE-ME' -Action { throw 'boom' } } | Should Throw 'boom' }
+        $st.Text | Should BeExactly 'ORIGINAL'
+        (Get-ExtraText $st) | Should BeExactly $script:richExtra
+    }
+
+    It 'never overwrites something newly copied while the kit was working, says so once, and still returns the action result' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body {
+            $r = Use-TextClipboard -Text 'PASTE-ME' -Action { Set-FakeUserCopy -State $st -Text 'USER-NEW'; 'ACTION-OK' }
+            $r | Should BeExactly 'ACTION-OK'
+        }
+        $st.Text | Should BeExactly 'USER-NEW'
+        @($st.Extra).Count | Should Be 0
+        ($script:warn -join ',') | Should BeExactly 'clip.keptNew'
+    }
+
+    It 'never overwrites a new copy when the action throws either' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body { { Use-TextClipboard -Text 'PASTE-ME' -Action { Set-FakeUserCopy -State $st -Text 'USER-NEW'; throw 'boom' } } | Should Throw 'boom' }
+        $st.Text | Should BeExactly 'USER-NEW'
+        ($script:warn -join ',') | Should BeExactly 'clip.keptNew'
+    }
+
+    It 'does not put the old content back when the clipboard was emptied during the action' {
+        $st = New-RichState
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { $st.HasText = $false; $st.Text = ''; $st.Extra = @(); $st.Token = $null }) }
+        $st.HasText | Should Be $false
+        ($script:warn -join ',') | Should BeExactly 'clip.keptNew'
+    }
+
+    It 'takes the saved copy again when something new is copied between saving and writing, and restores that newer one' {
+        $st = New-RichState @{ BeforeWrite = { param($s) $s.BeforeWrite = $null; Set-FakeUserCopy -State $s -Text 'BETWEEN' } }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        $st.Text | Should BeExactly 'BETWEEN'
+        (Get-FakeCallCount $st 'Capture') | Should Be 2
+        $script:warn.Count | Should Be 0
+    }
+
+    It 'stops before typing, and writes nothing, when the content keeps changing (3 tries)' {
+        $st = New-RichState @{ BeforeWrite = { param($s) Set-FakeUserCopy -State $s -Text 'BUSY-COPY' } }
+        $flag = @{ ran = $false }
+        Use-FakeClipboard -State $st -Body {
+            $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { $flag.ran = $true } }
+            $e.Data['kitReason'] | Should Be 'clip.setFailed'
+        }
+        $flag.ran | Should Be $false
+        $st.Text | Should BeExactly 'BUSY-COPY'
+        $st.SetCount | Should Be 0
+        (Get-FakeCallCount $st 'Write') | Should Be 3
+    }
+
+    It 'refuses when a picture or file appears between the first check and the saving read' {
+        $st = New-RichState @{ CaptureNonText = $true }
+        Use-FakeClipboard -State $st -Body {
+            $e = Get-ThrownError { Use-TextClipboard -Text 'X' -Action { } }
+            $e.Data['kitReason'] | Should Be 'clip.nonText'
+        }
+        (Get-FakeCallCount $st 'Write') | Should Be 0
+    }
+
+    It 'warns when some format could not be saved, or could not be written back' {
+        foreach ($case in @(@{ Skipped = 1 }, @{ PartialAt = 2 })) {
+            $script:warn.Clear()
+            $st = New-RichState $case
+            Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+            $st.Text | Should BeExactly 'ORIGINAL'
+            ($script:warn -join ',') | Should BeExactly 'clip.formatsLost'
+        }
+    }
+
+    It 'stops and restores when only part of the pasted text went in' {
+        $st = New-RichState @{ PartialAt = 1 }
+        $flag = @{ ran = $false }
+        Use-FakeClipboard -State $st -Body {
+            $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { $flag.ran = $true } }
+            $e.Data['kitReason'] | Should Be 'clip.setFailed'
+        }
+        $flag.ran | Should Be $false
+        $st.LastAllowEmpty | Should Be $true
+        $st.Text | Should BeExactly 'ORIGINAL'
+        (Get-ExtraText $st) | Should BeExactly $script:richExtra
+    }
+
+    It 'warns with clip.restoreFailed when the clipboard stays busy at restore time' {
+        $st = New-RichState @{ FailFrom = 2 }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        ($script:warn -join ',') | Should BeExactly 'clip.restoreFailed'
+        (Get-FakeCallCount $st 'Write') | Should Be 6
+    }
+
+    It 'keeps the other formats but writes no empty text back when the text is empty' {
+        $st = New-RichState @{ Text = '' }
+        Use-FakeClipboard -State $st -Body { [void](Use-TextClipboard -Text 'PASTE-ME' -Action { }) }
+        $st.HasText | Should Be $false
+        (Get-ExtraText $st) | Should BeExactly $script:richExtra
+    }
+}
+
 # ===== 정적 검사: 제품이 클립보드에 닿는 곳은 접점 정의 함수 한 곳뿐 =====
 # 글자 검색이 아니라 구문 트리(AST)로 본다: 주석·문자열 속 글은 걸리지 않고, 형식 표현식·명령 이름·정적 호출만 본다.
 # 한계: 문자열로 이름을 만들어 부르는 우회(iex, 문자열 형식 이름 등)는 정적으로 못 잡는다. 코드 검토로 막는다.
 function Find-KitClipboardContact {
     param([Parameter(Mandatory)]$Ast)
     $L = 'System.Management.Automation.Language'
-    $typeRx = '(?i)(^|\.)Clipboard$'
+    $typeRx = '(?i)(^|\.)(Clipboard|KakaoKitClip)$'
     $typeStrRx = '(?i)^(System\.)?Windows\.(Forms\.)?Clipboard$'
     $apiRx = '(?i)\b(OpenClipboard|GetClipboardData|SetClipboardData|EmptyClipboard|AddClipboardFormatListener)\b'
     $cmdRx = '(?i)^((Get|Set|Clear|Out)-Clipboard|clip(\.exe)?|.*[\\/]clip(\.exe)?)$'
-    $methods = @('ContainsImage', 'ContainsFileDropList', 'ContainsAudio', 'ContainsText', 'ContainsData', 'GetText', 'GetImage', 'GetFileDropList', 'GetAudioStream', 'GetData', 'GetDataObject', 'SetText', 'SetImage', 'SetFileDropList', 'SetAudio', 'SetData', 'SetDataObject', 'Clear')
+    $methods = @('ContainsImage', 'ContainsFileDropList', 'ContainsAudio', 'ContainsText', 'ContainsData', 'GetText', 'GetImage', 'GetFileDropList', 'GetAudioStream', 'GetData', 'GetDataObject', 'SetText', 'SetImage', 'SetFileDropList', 'SetAudio', 'SetData', 'SetDataObject', 'Clear', 'Capture', 'Write')
     $found = New-Object 'System.Collections.Generic.List[object]'
     foreach ($n in @($Ast.FindAll({ param($x) $true }, $true))) {
         $kind = $null
@@ -478,7 +645,7 @@ function Get-KitSeamViolation {
     $L = 'System.Management.Automation.Language'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $banned = 'TryStatementAst', 'CatchClauseAst', 'IfStatementAst', 'SwitchStatementAst', 'WhileStatementAst', 'ForStatementAst', 'ForEachStatementAst', 'DoWhileStatementAst', 'DoUntilStatementAst', 'TrapStatementAst', 'BinaryExpressionAst', 'UnaryExpressionAst', 'CommandAst', 'ThrowStatementAst'
-    $expectedArgs = @{ SetDataObject = '$Data|$true|10|100' }
+    $expectedArgs = @{ Capture = '$MaxOtherBytes'; Write = '$Token|$ExpectSequence|$AllowEmpty|$Formats' }
     foreach ($n in @($FunctionAst.Body.FindAll({ param($x) $true }, $true))) {
         $short = $n.GetType().Name
         if ($banned -contains $short) { [void]$bad.Add($short + ' line ' + $n.Extent.StartLineNumber) }
@@ -505,7 +672,7 @@ function Get-KitParsedAst {
 }
 
 Describe 'Clip: 접점 정적 검사 (제품이 클립보드에 닿는 곳은 한 곳뿐)' {
-    $seamNames = 'ContainsImage', 'ContainsFileDropList', 'ContainsAudio', 'ContainsText', 'GetText', 'GetDataObject', 'SetDataObject', 'Clear'
+    $seamNames = 'ContainsImage', 'ContainsFileDropList', 'ContainsAudio', 'ContainsText', 'GetText', 'GetDataObject', 'Capture', 'Write'
 
     It 'the detector sees every way of touching the clipboard (spaces, case, variable receivers, commands, Win32 names)' {
         $samples = @(
@@ -523,6 +690,8 @@ Describe 'Clip: 접점 정적 검사 (제품이 클립보드에 닿는 곳은 �
             'C:\Windows\System32\clip.exe',
             '''x'' | clip',
             '[type]''System.Windows.Forms.Clipboard''',
+            '[KakaoKitClip]::Write($null, 0, $false, $x)',
+            '$k::Capture(1)',
             'Add-Type -TypeDefinition ''public class X { [DllImport("user32")] static extern bool OpenClipboard(IntPtr h); }'''
         )
         foreach ($code in $samples) {
@@ -550,24 +719,33 @@ Describe 'Clip: 접점 정적 검사 (제품이 클립보드에 닿는 곳은 �
         }
     }
 
-    It 'in all of src, every clipboard touch lies inside New-KitRealClipboardApi in Clip.ps1, and that function calls all 8 methods' {
+    It 'in all of src, every clipboard touch lies inside New-KitRealClipboardApi in Clip.ps1 (or the one native type definition there), and that function calls all 8 methods' {
         $files = @(Get-ChildItem -LiteralPath (Join-Path $kitRoot 'src') -Recurse -File -Include '*.ps1', '*.psm1')
         $files.Count | Should BeGreaterThan 20
         $clipPath = (Join-Path $kitRoot 'src\lib\Clip.ps1')
         $outside = New-Object 'System.Collections.Generic.List[string]'
         $inside = New-Object 'System.Collections.Generic.List[string]'
+        $definitions = 0
         foreach ($f in $files) {
             $ast = Get-KitParsedAst -Path $f.FullName
             $fn = $null
-            if ($f.FullName -ieq $clipPath) { $fn = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -ceq 'New-KitRealClipboardApi' }, $true) }
+            $native = @()
+            if ($f.FullName -ieq $clipPath) {
+                $fn = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -ceq 'New-KitRealClipboardApi' }, $true)
+                # Win32 형식 정의(C# 원문)는 컴파일 도우미 호출 한 곳에만 있다. 원문 속 이름만 허용하고, 부르는 곳은 접점 안이어야 한다.
+                $native = @($ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] -and $x.GetCommandName() -ceq 'Add-KitCompiledType' }, $true))
+                $definitions += $native.Count
+            }
             foreach ($h in @(Find-KitClipboardContact -Ast $ast)) {
                 if ($null -ne $fn -and $h.Start -ge $fn.Extent.StartOffset -and $h.End -le $fn.Extent.EndOffset) {
                     if ($h.Node.Parent -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) { [void]$inside.Add($h.Node.Parent.Member.Value) }
                 }
+                elseif ($native.Count -eq 1 -and $h.Kind -ceq 'string-name' -and $h.Start -ge $native[0].Extent.StartOffset -and $h.End -le $native[0].Extent.EndOffset) { }
                 else { [void]$outside.Add($f.Name + ':' + $h.Line + ' ' + $h.Kind) }
             }
         }
         ($outside -join ', ') | Should BeExactly ''
+        $definitions | Should Be 1
         foreach ($name in $seamNames) { ($inside -contains $name) | Should Be $true }
     }
 
@@ -585,6 +763,7 @@ Describe 'Clip: 접점 정적 검사 (제품이 클립보드에 닿는 곳은 �
             'function New-KitRealClipboardApi { return @{ A = { Start-Sleep -Milliseconds 1; [System.Windows.Forms.Clipboard]::Clear() } } }',
             'function New-KitRealClipboardApi { return @{ A = { [System.Windows.Forms.Clipboard]::GetText() | Out-Null } } }',
             'function New-KitRealClipboardApi { return @{ A = { param($Data) [System.Windows.Forms.Clipboard]::SetDataObject($Data, $false, 10, 100) } } }',
+            'function New-KitRealClipboardApi { return @{ A = { param($Token, $ExpectSequence, $AllowEmpty, $Formats) [KakaoKitClip]::Write($null, $ExpectSequence, $AllowEmpty, $Formats) } } }',
             'function New-KitRealClipboardApi { return @{ A = { try { [System.Windows.Forms.Clipboard]::Clear() } catch { } } } }',
             'function New-KitRealClipboardApi { return @{ A = { $x = 1; [System.Windows.Forms.Clipboard]::Clear() } } }'
         )

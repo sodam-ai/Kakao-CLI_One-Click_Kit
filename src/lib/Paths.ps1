@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.11.1' }
+function Get-KitVersion { '1.11.2' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {
@@ -39,7 +39,7 @@ function Convert-KitCallText {
 # C# 를 컴파일하는 Add-Type(-TypeDefinition·-MemberDefinition)은 모두 이 도우미를 거친다(시험이 폴더 전체에서 강제한다). 컴파일은 한 번만 하고, 재시도·임시 폴더(TEMP/TMP) 변경·임시 파일 쓰기·자식 프로세스는 없다.
 # 실패하면 첫 예외를 그대로 다시 던지고, 예외의 Data 에 어디서 컴파일에 실패했는지(고정 낱말)만 덧붙인다. 경로·원문은 덧붙이지 않는다.
 # 부르는 쪽(맨 위 catch, home 점검)이 이 표시를 보고 "임시 폴더를 쓸 수 없는 경우가 흔합니다" 안내만 더한다.
-$script:KitCompileStages = @('Win32', 'HomeCheck', 'SendCommand', 'UninstallRun')
+$script:KitCompileStages = @('Win32', 'Clip', 'HomeCheck', 'SendCommand', 'UninstallRun')
 function Add-KitCompiledType {
     param([Parameter(Mandatory)][string]$Stage, [Parameter(Mandatory)][hashtable]$Definition)
     $ErrorActionPreference = 'Stop'
@@ -51,7 +51,7 @@ function Add-KitCompiledType {
     }
 }
 
-# 예외(또는 그 안쪽 예외)가 컴파일 실패 표시를 달고 있으면 고정 낱말(Win32·HomeCheck·SendCommand·UninstallRun, 모르면 '-')을, 아니면 $null 을 돌려준다.
+# 예외(또는 그 안쪽 예외)가 컴파일 실패 표시를 달고 있으면 고정 낱말(Win32·Clip·HomeCheck·SendCommand·UninstallRun, 모르면 '-')을, 아니면 $null 을 돌려준다.
 function Get-KitCompileStage {
     param($Exception)
     $e = $Exception
