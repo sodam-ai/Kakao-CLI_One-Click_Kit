@@ -205,7 +205,7 @@ function New-FakeClipState {
         HasText = $false; Text = ''
         TextSeq = (New-Object 'System.Collections.Generic.List[string]')
         GetFail = 0
-        Formats = $null
+        Formats = $null; DataNull = $false; DataFail = 0
         SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; ClearFail = 0
         LastFormats = @()
         Calls = (New-Object 'System.Collections.Generic.List[string]')
@@ -234,10 +234,16 @@ function New-FakeClipApi {
         }.GetNewClosure()
         GetDataObject        = {
             [void]$st.Calls.Add('GetDataObject')
-            if ($null -eq $st.Formats) { return $null }
-            $f = @($st.Formats)
+            if ($st.DataFail -gt 0) { $st.DataFail = $st.DataFail - 1; throw 'fake clipboard busy' }
+            if ($st.DataNull) { return $null }
+            # Formats 를 정하지 않았으면 실제처럼: 글이 있으면 글 형식들, 없으면 데이터 없음.
+            if ($null -eq $st.Formats -and -not $st.HasText) { return $null }
+            $f = @(if ($null -eq $st.Formats) { 'UnicodeText'; 'Text' } else { $st.Formats })
             $o = New-Object psobject
-            Add-Member -InputObject $o -MemberType ScriptMethod -Name GetFormats -Value { $f }.GetNewClosure()
+            $calls = $st.Calls
+            Add-Member -InputObject $o -MemberType ScriptMethod -Name GetFormats -Value { param($convert) [void]$calls.Add('GetFormats:' + $convert); $f }.GetNewClosure()
+            # 내용을 읽는 길도 달아 둔다. 제품이 부르면 기록이 남는다(형식 이름만 읽어야 한다).
+            foreach ($member in 'GetData', 'GetText') { Add-Member -InputObject $o -MemberType ScriptMethod -Name $member -Value { [void]$calls.Add('DataRead'); 'x' }.GetNewClosure() }
             return $o
         }.GetNewClosure()
         SetDataObject        = {
@@ -437,6 +443,134 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
             $out[1] | Should Be 0
         }
         finally { $rs.Dispose() }
+    }
+}
+
+# 실제 클립보드 대신 가짜로 도는 서식 알림 시험. 키트는 서식을 되살리지 않고 알리기만 한다.
+Describe 'Clip: 서식이 사라질 때 알림 (실제 클립보드 접촉 0)' {
+    function Invoke-NoticeCase {
+        param([hashtable]$State, [scriptblock]$Action = { 'ACTION-OK' })
+        $keys = New-Object 'System.Collections.Generic.List[string]'
+        function Add-KitWarning { param($Warning, $Key) [void]$keys.Add($Key) }
+        $case = @{ Result = $null; Error = $null; Keys = $keys }
+        Use-FakeClipboard -State $State -Body {
+            try { $case.Result = Use-TextClipboard -Text 'PASTE-ME' -Action $Action } catch { $case.Error = $_.Exception }
+        }
+        return $case
+    }
+
+    foreach ($name in 'HTML Format', 'Rich Text Format', 'Csv', 'SomeApp Private Format') {
+        It ('warns once when the copied text also carries ' + $name + ', and still restores the text only') {
+            $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'Text', $name) }
+            $case = Invoke-NoticeCase -State $st
+            $case.Result | Should BeExactly 'ACTION-OK'
+            @($case.Keys).Count | Should Be 1
+            $case.Keys[0] | Should BeExactly 'clip.formatLost'
+            ($st.Text -ceq 'ORIGINAL') | Should Be $true
+            (Get-FakeCallCount $st 'SetDataObject') | Should Be 2
+        }
+    }
+
+    It 'does not warn for text, the forms Windows makes from text, and clipboard markers' {
+        $names = @('UnicodeText', 'Text', 'System.String', 'OEMText', 'Locale', 'DataObject', 'Ole Private Data',
+            'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard', 'ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore')
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = $names }
+        $case = Invoke-NoticeCase -State $st
+        @($case.Keys).Count | Should Be 0
+    }
+
+    It 'reads only the format names, without conversion, before the first write and never reads the data' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'HTML Format') }
+        [void](Invoke-NoticeCase -State $st)
+        (Get-FakeCallCount $st 'DataRead') | Should Be 0
+        (Get-FakeCallCount $st 'GetFormats:False') | Should Be 1
+        ($st.Calls.IndexOf('GetFormats:False') -lt $st.Calls.IndexOf('SetDataObject')) | Should Be $true
+    }
+
+    foreach ($case in @(
+            @{ Name = 'the format list cannot be read'; State = @{ DataFail = 1000 } },
+            @{ Name = 'no data object comes back'; State = @{ DataNull = $true } },
+            @{ Name = 'the format list is empty'; State = @{ Formats = @() } }
+        )) {
+        It ('says it could not check when ' + $case.Name + ', and the work goes on') {
+            $override = @{ HasText = $true; Text = 'ORIGINAL' }
+            foreach ($k in $case.State.Keys) { $override[$k] = $case.State[$k] }
+            $st = New-FakeClipState $override
+            $run = Invoke-NoticeCase -State $st
+            $run.Error | Should Be $null
+            $run.Result | Should BeExactly 'ACTION-OK'
+            @($run.Keys).Count | Should Be 1
+            $run.Keys[0] | Should BeExactly 'clip.formatUnknown'
+            ($st.Text -ceq 'ORIGINAL') | Should Be $true
+        }
+    }
+
+    It 'tries a busy format read again and then warns from what it read' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; DataFail = 2; Formats = @('UnicodeText', 'HTML Format') }
+        $case = Invoke-NoticeCase -State $st
+        @($case.Keys).Count | Should Be 1
+        $case.Keys[0] | Should BeExactly 'clip.formatLost'
+        (Get-FakeCallCount $st 'GetDataObject') | Should Be 3
+    }
+
+    It 'neither reads the formats nor warns when there is no copied text' {
+        $st = New-FakeClipState
+        $case = Invoke-NoticeCase -State $st
+        @($case.Keys).Count | Should Be 0
+        # 비어 있는지 확인하는 2번(스냅숏)뿐이고, 알림용 읽기는 없다.
+        (Get-FakeCallCount $st 'GetDataObject') | Should Be 2
+        (Get-FakeCallCount $st 'GetFormats:False') | Should Be 0
+    }
+
+    It 'does not warn when the kit refused and never wrote the clipboard' {
+        $st = New-FakeClipState @{ Image = $true; HasText = $true; Text = 'ORIGINAL'; Formats = @('Bitmap', 'HTML Format') }
+        $case = Invoke-NoticeCase -State $st
+        $case.Error.Data['kitReason'] | Should Be 'clip.nonText'
+        @($case.Keys).Count | Should Be 0
+        (Get-FakeCallCount $st 'SetDataObject') | Should Be 0
+    }
+
+    It 'still warns when the action fails after the clipboard was written' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'HTML Format') }
+        $case = Invoke-NoticeCase -State $st -Action { throw 'boom' }
+        $case.Error.Message | Should Match 'boom'
+        @($case.Keys).Count | Should Be 1
+        $case.Keys[0] | Should BeExactly 'clip.formatLost'
+    }
+
+    It 'warns when the pasted text did not stick but the plain original was written back' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; LostFrom = 1; Formats = @('UnicodeText', 'HTML Format') }
+        $case = Invoke-NoticeCase -State $st
+        $case.Error.Data['kitReason'] | Should Be 'clip.setFailed'
+        @($case.Keys).Count | Should Be 1
+        $case.Keys[0] | Should BeExactly 'clip.formatLost'
+    }
+
+    It 'gives only the restore warning, not "text is left", when the original cannot be written back' {
+        foreach ($state in @(@{ LostFrom = 2 }, @{ SetFail = 1000 })) {
+            $override = @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'HTML Format') }
+            foreach ($k in $state.Keys) { $override[$k] = $state[$k] }
+            $st = New-FakeClipState $override
+            $case = Invoke-NoticeCase -State $st
+            @($case.Keys).Count | Should Be 1
+            $case.Keys[0] | Should BeExactly 'clip.restoreFailed'
+        }
+    }
+
+    It 'keeps one notice in the real warning list after several clipboard uses in one run' {
+        . (Join-Path $kitLibDir 'Log.ps1')
+        Clear-KitWarnings
+        try {
+            $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'HTML Format') }
+            Use-FakeClipboard -State $st -Body {
+                Use-TextClipboard -Text 'FIRST' -Action { }
+                Use-TextClipboard -Text 'SECOND' -Action { }
+            }
+            @(Get-KitWarnings).Count | Should Be 1
+            (@(Get-KitWarnings)[0] -ceq (Get-Msg -Key 'clip.formatLost')) | Should Be $true
+            @(Get-KitWarningEntries)[0].Key | Should BeExactly 'clip.formatLost'
+        }
+        finally { Clear-KitWarnings }
     }
 }
 

@@ -23,7 +23,7 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 4. Save the clipboard: safely keeps the text you currently have copied (only when it is text).
 5. Put the text to send on the clipboard and confirm it really went in.
 6. Paste with `Ctrl+V` and send with `Enter`.
-7. Put the clipboard back as it was and confirm it was restored.
+7. Put the clipboard back as it was and confirm it was restored. Only the letters are put back, so formatting can be lost, and you are told when that happens.
 8. Leave only time, command, room name and result in the record (log). The message text is not kept.
 
 Why paste instead of typing: Korean text, emoji and long text then do not lose or change characters.

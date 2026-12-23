@@ -3,10 +3,10 @@
 
 ### What you can do now
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.11.1` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.11.1","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.11.2` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.11.2","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.11.1
+카카오톡 키트 1.11.2
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -14,7 +14,7 @@
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.11.1: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.11.2: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -647,7 +647,7 @@ on(켜기) 또는 off(끄기)를 입력하세요
 1. Testing is done only in a room where I am alone.
 2. Do not touch the keyboard or mouse while it works. If you do, the safety device stops the job.
 3. No command can currently send to a room registered as an ordinary room (`normal`) (this applies to people too, and there is no command to unlock it). A room of the `open` kind is treated as one that can be sent to, so check yourself whether it is an open chat with other people in it.
-4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored).
+4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored). If you have copied text, only the letters are put back after the job. The formatting (HTML, RTF and so on) can be lost, and you are told when that happens.
 5. Only one room and one message at a time. It stops if, by the PC clock, less than 2 seconds have passed since the start of the previous recorded send attempt (one that passed the earlier checks and had its attempt number recorded); no gap between the moments the keys actually go out is guaranteed, and because both these 2 seconds and the 90 seconds below are measured by the PC clock, a clock that is moved forward can let a send through although that much time has not really passed. Length is at most 1000 characters. The same text is not sent to the same room again within 90 seconds (because two identical messages in one minute can make the sent-message check wrong). This applies only to sends the kit knows from its own record; the exceptions and limits are in the 2026-11-26 entry in chapter 14.
 6. Opening an ordinary room may show a "read" mark to the others. `kakao open` tells you before opening an ordinary room. Telling you when the room is added to the allowed list is ⏳ planned.
 7. Changing the allowed list and giving consent must be done by a person, and cannot be done by automated execution.

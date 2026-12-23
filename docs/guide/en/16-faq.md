@@ -51,7 +51,7 @@ In KakaoTalk `Esc` closes a chat window, so it was blocked for a long time. On 2
 
 **Q13. Why paste instead of typing the text?**
 
-So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If an image or a file is copied, it cannot be put back, so the work stops.
+So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. Only the letters are put back, though, so formatting (HTML, RTF and so on) can be lost, and you are told when that happens. If an image or a file is copied, it cannot be put back, so the work stops.
 
 **Q14. `2_메뉴열기.bat` closes immediately.**
 

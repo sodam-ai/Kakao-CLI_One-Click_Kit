@@ -2,6 +2,75 @@
   "note": "분리 뒤 설명서 줄 비교(Readme.Tests 의 '내용이 줄지 않았다')에서 허용하는 편집 목록. 파일(file, 저장소 기준 경로), 기준 사본에서 바로 앞 줄의 번호(afterLine, 그 파일이 맡은 장 안이어야 함), 지울 줄(remove), 더할 줄(add)을 적는다. 각 편집은 한 번만 적용된다. 기본은 비어 있다. 17장에는 둘 수 없다.",
   "ko": [
     {
+      "file": "docs/guide/ko/16-faq.md",
+      "afterLine": 2041,
+      "remove": [
+        "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 이미지나 파일이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
+      ],
+      "add": [
+        "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 다만 글자만 되돌리므로 서식(HTML·RTF 등)은 사라질 수 있고, 그때는 알려 줍니다. 이미지나 파일이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1894,
+      "remove": [],
+      "add": [
+        "| `복사해 둔 글의 서식은 되살리지 못하고 글자만 남습니다.` | 작업이 끝난 뒤 글자만 되돌렸습니다. 작업 전에 HTML·RTF 같은 서식 형식이 있었습니다. 작업은 계속 진행됐습니다. | 서식이 필요하면 원본에서 다시 복사하세요. |",
+        "| `복사해 둔 글에 서식이 있었는지 확인하지 못했습니다. 서식은 사라지고 글자만 남았을 수 있습니다.` | 작업 전에 클립보드의 형식 이름을 읽지 못했습니다. 작업은 계속 진행됐습니다. | 서식이 필요하면 원본에서 다시 복사하세요. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/12-security.md",
+      "afterLine": 1142,
+      "remove": [
+        "| 클립보드 보호 | 글(텍스트)만 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인 | ✅ |"
+      ],
+      "add": [
+        "| 클립보드 보호 | 글(텍스트)만 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인, 서식은 사라질 수 있고 그때는 알림(형식 이름만 확인) | ✅ |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/12-security.md",
+      "afterLine": 1172,
+      "remove": [
+        "| 원래 클립보드 내용 | 사용자가 복사해 둔 글 | 메모리에만 | 아니오 | 작업 뒤 복원합니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). |"
+      ],
+      "add": [
+        "| 원래 클립보드 내용 | 사용자가 복사해 둔 글 | 메모리에만 | 아니오 | 작업 뒤 글자만 복원합니다. 서식은 사라질 수 있고 그때는 알립니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/11-architecture.md",
+      "afterLine": 1103,
+      "remove": [
+        "| `Clip.ps1` | 클립보드의 글만 저장·교체·복원하고 확인합니다. | ✅ 부품 |"
+      ],
+      "add": [
+        "| `Clip.ps1` | 클립보드의 글만 저장·교체·복원하고 확인합니다. 서식이 사라질 수 있으면 알립니다. | ✅ 부품 |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/09-how.md",
+      "afterLine": 942,
+      "remove": [
+        "7. 클립보드를 원래대로 되돌리고 되돌려졌는지 확인합니다."
+      ],
+      "add": [
+        "7. 클립보드를 원래대로 되돌리고 되돌려졌는지 확인합니다. 되돌리는 것은 글자뿐이라 서식은 사라질 수 있고, 그때는 알려 줍니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/07-usage.md",
+      "afterLine": 835,
+      "remove": [
+        "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문)."
+      ],
+      "add": [
+        "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문). 글을 복사해 둔 상태면 작업 뒤에 글자만 되돌립니다. 서식(HTML·RTF 등)은 사라질 수 있고, 그때는 알려 줍니다."
+      ]
+    },
+    {
       "file": "docs/guide/ko/07-usage.md",
       "afterLine": 546,
       "remove": [
@@ -42,7 +111,7 @@
         "문서 기준일: 2026-12-18 · 키트 버전 1.10.13(시험판 게시됨, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 카카오톡에 보낸 확인과 `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요."
       ],
       "add": [
-        "문서 기준일: 2026-12-23 · 키트 버전 1.11.1(병합 뒤 시험판 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 전송은 1건 도착만 확인했고 키트의 자동 판정은 불명이었습니다. `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
+        "문서 기준일: 2026-12-23 · 키트 버전 1.11.2(병합 뒤 시험판 게시 예정, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(실제 전송은 1건 도착만 확인했고 키트의 자동 판정은 불명이었습니다. `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
         "",
         "**더블클릭 파일은 3개입니다. 지금 하려는 일에 맞는 것 하나만 여세요.**",
         "",
@@ -92,7 +161,7 @@
         "|---|---|",
         "| 저장소 주소 | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (브라우저 주소창에 붙여 넣고 Enter 를 누릅니다) |",
         "| 방법 1: 저장소 압축 파일 | 저장소 화면의 초록색 `Code` 단추 → `Download ZIP`. 저장소의 **현재 최신 상태** 전체입니다 |",
-        "| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 직전 시험판 v1.11.0(`v1.11.1` 바로 앞 버전)에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다. 다른 시험판의 첨부 상태는 확인하지 못했습니다 |",
+        "| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 직전 시험판 v1.11.1(`v1.11.2` 바로 앞 버전)에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다. 다른 시험판의 첨부 상태는 확인하지 못했습니다 |",
         "| 받은 뒤 | 압축을 완전히 푼 폴더에서 `2_메뉴열기.bat` 을 엽니다 |",
         "",
         "**키트 자체와 쓰기 위한 조건은 다릅니다.**",
@@ -338,10 +407,16 @@
         "<a id=\"history\"></a>",
         "## 바뀐 점 (업데이트 기록)",
         "",
-        "최근 버전만 줄여서 적었습니다. 전체 기록은 [CHANGELOG.md](CHANGELOG.md)와 [14장](docs/guide/ko/14-changelog.md)에 있습니다. 맨 위 v1.11.1 은 병합 뒤 시험판으로 게시할 예정이고, 아래 두 버전은 CHANGELOG 기준으로 게시된 시험판입니다.",
+        "최근 버전만 줄여서 적었습니다. 전체 기록은 [CHANGELOG.md](CHANGELOG.md)와 [14장](docs/guide/ko/14-changelog.md)에 있습니다. 맨 위 v1.11.2 는 병합 뒤 시험판으로 게시할 예정이고, 아래 두 버전은 CHANGELOG 기준으로 게시된 시험판입니다.",
         "",
         "<details>",
-        "<summary>v1.11.1 (2026-12-23, 게시 예정): 방 창이 안 열릴 때의 보완</summary>",
+        "<summary>v1.11.2 (2026-12-23, 게시 예정): 복사해 둔 서식이 사라질 때 알림</summary>",
+        "",
+        "키트는 클립보드를 잠깐 쓴 뒤 글자만 되돌리므로 복사해 둔 서식(HTML·RTF 등)은 사라질 수 있고, 이제 그때는 알려 줍니다. 서식을 되살리는 기능은 없습니다. 실제 클립보드와 실제 카카오톡에서는 확인하지 않았습니다.",
+        "</details>",
+        "",
+        "<details>",
+        "<summary>v1.11.1 (2026-12-23): 방 창이 안 열릴 때의 보완</summary>",
         "",
         "방 창이 안 열린 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내만 더했습니다. 방 창이 안 열려 멈추면 방 종류에 맞는 탭인지 확인하기 등 다음에 할 일을 알려 주고, 원인을 살필 때 쓸 낱말을 기록에 남깁니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다.",
         "</details>",
@@ -350,12 +425,6 @@
         "<summary>v1.11.0 (2026-12-23): 직접 저장한 대화 가져오기와 검색 조건</summary>",
         "",
         "PC 카카오톡에서 직접 저장한 대화 파일을 가져오는 `kakao import` 를 더했습니다(사람만 실행). 검색은 보낸 사람과 기간으로 좁힐 수 있고, `read`·`search` 는 저장 시각과 개수를 함께 알려 줍니다. 쓰지 않던 화면 글자 읽기 코드는 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다.",
-        "</details>",
-        "",
-        "<details>",
-        "<summary>v1.10.27 (2026-12-20): 바로가기 안내 문장을 더 쉬운 말로</summary>",
-        "",
-        "등록에 성공했을 때 나오는 바탕 화면 바로가기 안내 한 줄을 더 쉬운 말로 고쳤습니다. 안전 규칙은 바뀌지 않았습니다.",
         "</details>",
         "",
         "<a id=\"external\"></a>",
@@ -382,7 +451,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.1"
+        "카카오톡 키트 1.11.2"
       ]
     },
     {
@@ -392,7 +461,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.1"
+        "카카오톡 키트 1.11.2"
       ]
     },
     {
@@ -442,7 +511,7 @@
         "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `시작.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. GitHub 의 Releases 에는 시험판 `v1.10.13`(2026-12-18)이 가장 최근 것으로 올라와 있습니다(그 앞의 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ],
       "add": [
-        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. 2026-12-23, `v1.11.1` 게시 전에 확인한 내용입니다. GitHub 의 Releases 에는 시험판 `v1.11.0`(2026-12-23)이 가장 최근 것으로 올라와 있었습니다. `v1.11.1` 은 병합 뒤 게시할 예정이며, 게시되면 `v1.11.0` 은 직전 시험판이 됩니다(그 앞의 `v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
+        "자동 업데이트는 없습니다. `kakao update` 는 바꾸는 방법만 안내하고, 아무것도 내려받거나 실행하지 않습니다. 새 폴더를 받았다면 그 폴더의 `2_메뉴열기.bat` 을 실행하면 됩니다. 저장소를 `gh repo clone` 으로 받았다면 그 폴더 안에서 `git pull` 을 실행해 최신으로 맞출 수 있습니다. 기본 설정에서는 설정·동의·기록이 프로그램 폴더가 아니라 `%LOCALAPPDATA%\\KakaoKit` 에 따로 저장되므로 프로그램 폴더를 바꿔도 남습니다. 환경 변수 `KAKAO_KIT_HOME` 을 프로그램 폴더 안으로 지정했다면, 예전 폴더를 지우기 전에 그 자료를 먼저 옮겨 두세요. 받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. 2026-12-23, `v1.11.2` 게시 전에 확인한 내용입니다. GitHub 의 Releases 에는 시험판 `v1.11.1`(2026-12-23)이 가장 최근 것으로 올라와 있었습니다. `v1.11.2` 는 병합 뒤 게시할 예정이며, 게시되면 `v1.11.1` 은 직전 시험판이 됩니다(그 앞의 `v1.11.0`(2026-12-23)·`v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 올렸습니다). 그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
     },
     {
@@ -535,7 +604,7 @@
         "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.10.13` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ],
       "add": [
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.11.1` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.11.1\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.11.2` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.11.2\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -545,7 +614,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.1"
+        "카카오톡 키트 1.11.2"
       ]
     },
     {
@@ -565,7 +634,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.11.1: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.11.2: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -982,7 +1051,7 @@
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다. 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.11.1` 과 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
+        "| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.11.2` 와 \"새 버전을 확인하지 않는다\"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |",
         "| `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다(`kakao` 단독은 상태 줄을 위해 전역 등록 상태와 동의 날짜를 읽기만 하고 아무것도 쓰지 않습니다). 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |"
       ]
     },
@@ -1054,7 +1123,7 @@
         "            -> \"카카오톡 키트 1.10.13\" 출력, 종료 코드 0"
       ],
       "add": [
-        "            -> \"카카오톡 키트 1.11.1\" 출력, 종료 코드 0"
+        "            -> \"카카오톡 키트 1.11.2\" 출력, 종료 코드 0"
       ]
     },
     {
@@ -1322,7 +1391,7 @@
         "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `시작.bat` 을 가리키지 않음 |"
       ],
       "add": [
-        "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `2_메뉴열기.bat` 을 가리키지 않음(실제 클립보드를 쓰는 시험으로, 클립보드에 이미지·파일·오디오가 있으면 건너뜀), 윈도우 클립보드 호출을 한 겹 접점(`New-KitRealClipboardApi`)으로 모은 뒤 가짜 접점으로 보존·복원·재시도·실패 안내를 실제 클립보드 접촉 없이 확인, 제품이 클립보드에 닿는 곳이 그 한 곳뿐임을 소스 전체에서 정적 검사 |",
+        "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `2_메뉴열기.bat` 을 가리키지 않음(실제 클립보드를 쓰는 시험으로, 클립보드에 이미지·파일·오디오가 있으면 건너뜀), 윈도우 클립보드 호출을 한 겹 접점(`New-KitRealClipboardApi`)으로 모은 뒤 가짜 접점으로 보존·복원·재시도·실패 안내를 실제 클립보드 접촉 없이 확인, 서식이 사라질 수 있을 때의 알림(형식 이름만 읽음, 읽기 실패, 복원 실패, 중복 없음)도 가짜 접점으로 확인, 제품이 클립보드에 닿는 곳이 그 한 곳뿐임을 소스 전체에서 정적 검사 |",
         "| `TestAll.Tests.ps1` | # | `Test-All.ps1` 의 건너뜀 경고(`tools\\Get-KitSkipWarning.ps1`): 건너뜀이 0 이면 아무것도 더하지 않고, 있으면 `경고: 건너뜀 N: 통과로 세지 않음` 한 줄만 더하며, 건너뛴 시험이 모두 실제 클립보드 시험일 때만 이유를 덧붙이고, 실제 실행기에서 종료 코드는 건너뜀과 무관하고 실패는 1 |"
       ]
     },
@@ -1344,7 +1413,7 @@
         "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ],
       "add": [
-        "- 릴리스(Release): 2026-12-23, `v1.11.1` 게시 전 확인 기준입니다. `v1.11.1` 은 병합 뒤 게시할 예정이며, 게시되면 `v1.11.0` 은 직전 시험판이 됩니다. 확인한 때에 지금 게시된 가장 최근 시험판은 `v1.11.0`(2026-12-23)입니다(앞선 `v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+        "- 릴리스(Release): 2026-12-23, `v1.11.2` 게시 전 확인 기준입니다. `v1.11.2` 는 병합 뒤 게시할 예정이며, 게시되면 `v1.11.1` 은 직전 시험판이 됩니다. 확인한 때에 지금 게시된 가장 최근 시험판은 `v1.11.1`(2026-12-23)입니다(앞선 `v1.11.0`(2026-12-23)·`v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     },
     {
@@ -2075,7 +2144,8 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.1`(2026-12-23, 병합 뒤 시험판 게시 예정). 방 창이 안 열려 멈추면 다음에 할 일을 안내하고 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내(탭 확인 포함)만 더했습니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다. |",
+        "| 2026-12-23 | `v1.11.2`(2026-12-23, 병합 뒤 시험판 게시 예정). 클립보드를 잠깐 쓴 뒤에는 글자만 되돌리므로 복사해 둔 서식(HTML·RTF 등)은 사라질 수 있고, 이제 그때는 알려 줍니다. 서식을 되살리는 기능은 없습니다. 실제 클립보드와 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |",
+        "| 2026-12-23 | `v1.11.1`(2026-12-23 시험판 게시됨). 방 창이 안 열려 멈추면 다음에 할 일을 안내하고 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내(탭 확인 포함)만 더했습니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다. |",
         "| 2026-12-23 | `v1.11.0`(2026-12-23 시험판 게시됨). `read`·`search` 가 저장 시각과 개수를 함께 알려 주고, `read` 는 `--last` 가 없으면 새 메시지부터 100개만 보여 줍니다. PC 카카오톡에서 직접 저장한 대화를 가져오는 `kakao import`(사람만 실행)를 더했습니다. 다시 연 방의 확정 못 한 보내기에는 참고 표시가 붙을 수 있습니다(확정 아님). `search` 에 보낸 사람(`--sender`)·기간(`--since`) 조건을 더했고, 쓰지 않던 화면 글자 읽기 코드를 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |"
       ]
     },
@@ -2184,6 +2254,75 @@
   ],
   "en": [
     {
+      "file": "docs/guide/en/16-faq.md",
+      "afterLine": 2041,
+      "remove": [
+        "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If an image or a file is copied, it cannot be put back, so the work stops."
+      ],
+      "add": [
+        "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. Only the letters are put back, though, so formatting (HTML, RTF and so on) can be lost, and you are told when that happens. If an image or a file is copied, it cannot be put back, so the work stops."
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1894,
+      "remove": [],
+      "add": [
+        "| `복사해 둔 글의 서식은 되살리지 못하고 글자만 남습니다.` (The formatting of the copied text could not be brought back; only the letters remain.) | Only the letters were put back after the job. Before the job there was a formatted version such as HTML or RTF. The job went on. | If you need the formatting, copy it again from the source. |",
+        "| `복사해 둔 글에 서식이 있었는지 확인하지 못했습니다. 서식은 사라지고 글자만 남았을 수 있습니다.` (It could not be checked whether the copied text had formatting. The formatting may be gone, leaving only the letters.) | The format names on the clipboard could not be read before the job. The job went on. | If you need the formatting, copy it again from the source. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/12-security.md",
+      "afterLine": 1142,
+      "remove": [
+        "| Clipboard protection | Only text is saved and restored, a job stops if there is an image or file, and it is checked after putting text in and after restoring. | ✅ |"
+      ],
+      "add": [
+        "| Clipboard protection | Only text is saved and restored, a job stops if there is an image or file, and it is checked after putting text in and after restoring. Formatting can be lost, and you are told when that happens (only the format names are checked). | ✅ |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/12-security.md",
+      "afterLine": 1172,
+      "remove": [
+        "| Original clipboard content | Text the user had copied | In memory only | No | It is restored after the work. It is not written to disk (checked by code search). |"
+      ],
+      "add": [
+        "| Original clipboard content | Text the user had copied | In memory only | No | Only the letters are restored after the work. Formatting can be lost, and you are told when that happens. It is not written to disk (checked by code search). |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/11-architecture.md",
+      "afterLine": 1103,
+      "remove": [
+        "| `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. | ✅ Parts |"
+      ],
+      "add": [
+        "| `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. Says when formatting can be lost. | ✅ Parts |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/09-how.md",
+      "afterLine": 942,
+      "remove": [
+        "7. Put the clipboard back as it was and confirm it was restored."
+      ],
+      "add": [
+        "7. Put the clipboard back as it was and confirm it was restored. Only the letters are put back, so formatting can be lost, and you are told when that happens."
+      ]
+    },
+    {
+      "file": "docs/guide/en/07-usage.md",
+      "afterLine": 835,
+      "remove": [
+        "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored)."
+      ],
+      "add": [
+        "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored). If you have copied text, only the letters are put back after the job. The formatting (HTML, RTF and so on) can be lost, and you are told when that happens."
+      ]
+    },
+    {
       "file": "docs/guide/en/07-usage.md",
       "afterLine": 546,
       "remove": [
@@ -2224,7 +2363,7 @@
         "Document date: 2026-12-18 · kit version 1.10.13 (pre-release published, [what changed](CHANGELOG.md)) · # declared automated tests (Nobody has yet confirmed a real send on KakaoTalk or that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart)."
       ],
       "add": [
-        "Document date: 2026-12-23 · kit version 1.11.1 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
+        "Document date: 2026-12-23 · kit version 1.11.2 (pre-release to be published after merge, [what changed](CHANGELOG.md)) · # declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
         "",
         "**There are 3 double-click files. Open only the one that matches what you want to do now.**",
         "",
@@ -2274,7 +2413,7 @@
         "|---|---|",
         "| Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |",
         "| Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |",
-        "| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the previous pre-release v1.11.0 (the one just before `v1.11.1`) has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |",
+        "| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the previous pre-release v1.11.1 (the one just before `v1.11.2`) has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |",
         "| After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |",
         "",
         "**The kit itself and what you need to use it are different.**",
@@ -2520,10 +2659,16 @@
         "<a id=\"history\"></a>",
         "## What changed (update history)",
         "",
-        "Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.1 at the top is to be published as a pre-release after merge, and the two versions below it are published pre-releases according to the CHANGELOG.",
+        "Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.2 at the top is to be published as a pre-release after merge, and the two versions below it are published pre-releases according to the CHANGELOG.",
         "",
         "<details>",
-        "<summary>v1.11.1 (2026-12-23, to be published): when a room window does not open</summary>",
+        "<summary>v1.11.2 (2026-12-23, to be published): a notice when copied formatting can be lost</summary>",
+        "",
+        "After the kit borrows the clipboard it puts back only the letters, so the formatting you had copied (HTML, RTF and so on) can be lost, and now you are told when that happens. It does not bring the formatting back. It has not been checked on the real clipboard or on the real KakaoTalk.",
+        "</details>",
+        "",
+        "<details>",
+        "<summary>v1.11.1 (2026-12-23): when a room window does not open</summary>",
         "",
         "Why a room window did not open has not been confirmed (likely: an open chat room was searched on the chat tab). This version only adds a record to help find the cause and guidance: when it stops because the room window did not open, it says what to do next, such as checking that the tab matches the room, and writes words to the log that help look into it. The new guidance and record have not been checked on the real KakaoTalk.",
         "</details>",
@@ -2532,12 +2677,6 @@
         "<summary>v1.11.0 (2026-12-23): importing a chat you saved yourself, and search conditions</summary>",
         "",
         "Added `kakao import`, which brings in a chat file you saved yourself in PC KakaoTalk (only a person can run it). Search can be narrowed by sender and period, and `read` and `search` also report the save time and counts. The unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk.",
-        "</details>",
-        "",
-        "<details>",
-        "<summary>v1.10.27 (2026-12-20): easier wording for the shortcut note</summary>",
-        "",
-        "The one-line note about making a desktop shortcut, shown after a successful registration, now uses easier words. No safety rule changed.",
         "</details>",
         "",
         "<a id=\"external\"></a>",
@@ -2564,7 +2703,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.1"
+        "카카오톡 키트 1.11.2"
       ]
     },
     {
@@ -2574,7 +2713,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.1"
+        "카카오톡 키트 1.11.2"
       ]
     },
     {
@@ -2624,7 +2763,7 @@
         "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `시작.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. The Releases page on GitHub has the pre-release `v1.10.13` (2026-12-18) as the latest (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ],
       "add": [
-        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. Checked on 2026-12-23, before `v1.11.1` was published: the Releases page on GitHub has the pre-release `v1.11.0` (2026-12-23) as the newest one. `v1.11.1` is to be published after merge, and once it is, `v1.11.0` is the previous pre-release (the earlier `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
+        "There is no automatic update. `kakao update` only tells you how to change versions; it downloads and runs nothing. If you receive a new folder, run `2_메뉴열기.bat` in that folder. If you got the repository with `gh repo clone`, you can run `git pull` inside that folder to bring it up to date. With the default settings, settings, consent and records are stored not in the program folder but in `%LOCALAPPDATA%\\KakaoKit`, so they remain even if you replace the program folder. If you pointed the environment variable `KAKAO_KIT_HOME` inside the program folder, move that data elsewhere before you delete the old folder. To see whether what you received is the latest, check the document date and the number of tests at the top of this document. Checked on 2026-12-23, before `v1.11.2` was published: the Releases page on GitHub has the pre-release `v1.11.1` (2026-12-23) as the newest one. `v1.11.2` is to be published after merge, and once it is, `v1.11.1` is the previous pre-release (the earlier `v1.11.0` (2026-12-23), `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean)."
       ]
     },
     {
@@ -2717,7 +2856,7 @@
         "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.10.13` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.10.13\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ],
       "add": [
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.11.1` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.11.1\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.11.2` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.11.2\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
@@ -2727,7 +2866,7 @@
         "카카오톡 키트 1.10.13"
       ],
       "add": [
-        "카카오톡 키트 1.11.1"
+        "카카오톡 키트 1.11.2"
       ]
     },
     {
@@ -2747,7 +2886,7 @@
         "카카오톡 키트 1.10.13: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ],
       "add": [
-        "카카오톡 키트 1.11.1: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
+        "카카오톡 키트 1.11.2: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요."
       ]
     },
     {
@@ -3164,7 +3303,7 @@
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0. A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ],
       "add": [
-        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.11.1` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
+        "| `kakao version [--json]` | ✅ Available | Shows the kit version. Default output is `카카오톡 키트 1.11.2` plus one line saying it does not check for a new version; the `data` of `--json` is `kitVersion` and `updateCheck` (`manual`). `kakao --version` has the same output and exit code and needs no consent. Extra arguments such as `kakao version extra` return exit code 1 even without `--json`. | 1 |",
         "| `kakao help [<command> [<sub-command>]] [--json]` | ✅ Available | Shows the commands you can use. `kakao` alone (the getting-started guide), `kakao <command> --help` and `-h` come from the same help table. It needs no consent, does not touch KakaoTalk, the settings, the records or any file, and exits 0 (`kakao` alone only reads the global registration state and the consent date for its status line, and writes nothing). A command or sub-command that help does not know, or too many words, is exit code 1. | 11 |"
       ]
     },
@@ -3236,7 +3375,7 @@
         "            -> prints \"카카오톡 키트 1.10.13\", exit code 0"
       ],
       "add": [
-        "            -> prints \"카카오톡 키트 1.11.1\", exit code 0"
+        "            -> prints \"카카오톡 키트 1.11.2\", exit code 0"
       ]
     },
     {
@@ -3494,7 +3633,7 @@
         "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `시작.bat` |"
       ],
       "add": [
-        "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `2_메뉴열기.bat` (these use the real clipboard and are skipped when it holds an image, files or audio), then, with the Windows clipboard calls gathered into one thin seam (`New-KitRealClipboardApi`), checking with a fake seam the keeping, restoring, retrying and failure notices without touching the real clipboard, and a static check over all of `src` that the only place the product touches the clipboard is that one place |",
+        "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `2_메뉴열기.bat` (these use the real clipboard and are skipped when it holds an image, files or audio), then, with the Windows clipboard calls gathered into one thin seam (`New-KitRealClipboardApi`), checking with a fake seam the keeping, restoring, retrying and failure notices without touching the real clipboard, also with the fake seam the notice for formatting that can be lost (only format names are read, read failure, restore failure, no duplicates), and a static check over all of `src` that the only place the product touches the clipboard is that one place |",
         "| `TestAll.Tests.ps1` | # | The skip warning of `Test-All.ps1` (`tools\\Get-KitSkipWarning.ps1`): with 0 skipped it adds nothing, with skipped tests it adds exactly one line `경고: 건너뜀 N: 통과로 세지 않음`, it adds the reason only when every skipped test is a real clipboard test, and in the real runner the exit code does not depend on skips and a failure is 1 |"
       ]
     },
@@ -3516,7 +3655,7 @@
         "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ],
       "add": [
-        "- Release: checked on 2026-12-23, before `v1.11.1` was published. `v1.11.1` is to be published after merge, and once it is, `v1.11.0` is the previous pre-release. At the time of that check, the latest pre-release published now is `v1.11.0` (2026-12-23) (the earlier `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+        "- Release: checked on 2026-12-23, before `v1.11.2` was published. `v1.11.2` is to be published after merge, and once it is, `v1.11.1` is the previous pre-release. At the time of that check, the latest pre-release published now is `v1.11.1` (2026-12-23) (the earlier `v1.11.0` (2026-12-23), `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     },
     {
@@ -4247,7 +4386,8 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.1` (2026-12-23, pre-release to be published after merge). A stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause has not been confirmed (likely: an open chat room was searched on the chat tab); this version only adds a record to help find it and guidance, including checking the tab. The new guidance and record were not checked on the real KakaoTalk. |",
+        "| 2026-12-23 | `v1.11.2` (2026-12-23, pre-release to be published after merge). After the kit borrows the clipboard it puts back only the letters, so copied formatting (HTML, RTF and so on) can be lost, and now you are told when that happens. It does not bring the formatting back. Not checked on the real clipboard or on the real KakaoTalk. # declared automated tests |",
+        "| 2026-12-23 | `v1.11.1` (published as a pre-release on 2026-12-23). A stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause has not been confirmed (likely: an open chat room was searched on the chat tab); this version only adds a record to help find it and guidance, including checking the tab. The new guidance and record were not checked on the real KakaoTalk. |",
         "| 2026-12-23 | `v1.11.0` (published as a pre-release on 2026-12-23). `read` and `search` also report the save time and counts, and without `--last`, `read` shows only the newest 100 messages. Added `kakao import` (only a person can run it) to bring in a chat you saved yourself in PC KakaoTalk. An unconfirmed send in a reopened room can carry a note (it is not a confirmation). `search` gained conditions for the sender (`--sender`) and the period (`--since`), and the unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk. # declared automated tests |"
       ]
     },
