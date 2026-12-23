@@ -205,7 +205,7 @@ function New-FakeClipState {
         HasText = $false; Text = ''
         TextSeq = (New-Object 'System.Collections.Generic.List[string]')
         GetFail = 0
-        Formats = $null; DataNull = $false; DataFail = 0
+        Formats = $null; DataNull = $false; DataFail = 0; OnFormats = $null
         SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; ClearFail = 0
         LastFormats = @()
         Calls = (New-Object 'System.Collections.Generic.List[string]')
@@ -241,7 +241,9 @@ function New-FakeClipApi {
             $f = @(if ($null -eq $st.Formats) { 'UnicodeText'; 'Text' } else { $st.Formats })
             $o = New-Object psobject
             $calls = $st.Calls
-            Add-Member -InputObject $o -MemberType ScriptMethod -Name GetFormats -Value { param($convert) [void]$calls.Add('GetFormats:' + $convert); $f }.GetNewClosure()
+            $state = $st
+            # OnFormats: 알림용 형식 조회(변환 없음) 중에 사용자가 새로 복사하는 상황을 흉내 낸다.
+            Add-Member -InputObject $o -MemberType ScriptMethod -Name GetFormats -Value { param($convert) [void]$calls.Add('GetFormats:' + $convert); if ($false -eq $convert -and $null -ne $state.OnFormats) { & $state.OnFormats $state }; $f }.GetNewClosure()
             # 내용을 읽는 길도 달아 둔다. 제품이 부르면 기록이 남는다(형식 이름만 읽어야 한다).
             foreach ($member in 'GetData', 'GetText') { Add-Member -InputObject $o -MemberType ScriptMethod -Name $member -Value { [void]$calls.Add('DataRead'); 'x' }.GetNewClosure() }
             return $o
@@ -446,8 +448,8 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
     }
 }
 
-# 실제 클립보드 대신 가짜로 도는 서식 알림 시험. 키트는 서식을 되살리지 않고 알리기만 한다.
-Describe 'Clip: 서식이 사라질 때 알림 (실제 클립보드 접촉 0)' {
+# 실제 클립보드 대신 가짜로 도는 추가 형식 알림 시험. 키트는 그 형식을 되살리지 않고 알리기만 한다.
+Describe 'Clip: 글 외 추가 형식 알림 (실제 클립보드 접촉 0)' {
     function Invoke-NoticeCase {
         param([hashtable]$State, [scriptblock]$Action = { 'ACTION-OK' })
         $keys = New-Object 'System.Collections.Generic.List[string]'
@@ -513,13 +515,47 @@ Describe 'Clip: 서식이 사라질 때 알림 (실제 클립보드 접촉 0)' {
         (Get-FakeCallCount $st 'GetDataObject') | Should Be 3
     }
 
-    It 'neither reads the formats nor warns when there is no copied text' {
+    It 'does not warn when there is no copied text' {
         $st = New-FakeClipState
         $case = Invoke-NoticeCase -State $st
+        $case.Result | Should BeExactly 'ACTION-OK'
         @($case.Keys).Count | Should Be 0
-        # 비어 있는지 확인하는 2번(스냅숏)뿐이고, 알림용 읽기는 없다.
-        (Get-FakeCallCount $st 'GetDataObject') | Should Be 2
-        (Get-FakeCallCount $st 'GetFormats:False') | Should Be 0
+    }
+
+    It 'reads the formats before the last check, so only that check comes before the first write' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; DataFail = 2; Formats = @('UnicodeText', 'HTML Format') }
+        [void](Invoke-NoticeCase -State $st)
+        $first = $st.Calls.IndexOf('SetDataObject')
+        ((@($st.Calls)[0..($first - 1)]) -join ',') | Should BeExactly 'GetDataObject,GetDataObject,GetDataObject,GetFormats:False,ContainsImage,ContainsFileDropList,ContainsAudio,ContainsText,GetText'
+    }
+
+    It 'keeps a text copied while the formats are being read' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'HTML Format'); OnFormats = { param($s) $s.Text = 'NEW-COPY' } }
+        $case = Invoke-NoticeCase -State $st
+        $case.Result | Should BeExactly 'ACTION-OK'
+        $st.Text | Should BeExactly 'NEW-COPY'
+    }
+
+    It 'does not overwrite an image copied while the formats are being read' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; Formats = @('UnicodeText', 'HTML Format'); OnFormats = { param($s) $s.Image = $true; $s.HasText = $false } }
+        $case = Invoke-NoticeCase -State $st
+        $case.Error.Data['kitReason'] | Should Be 'clip.nonText'
+        (Get-FakeCallCount $st 'SetDataObject') | Should Be 0
+        (Get-FakeCallCount $st 'Clear') | Should Be 0
+        @($case.Keys).Count | Should Be 0
+    }
+
+    It 'warns when every paste write fails and only the write-back in the cleanup succeeds' {
+        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; SetFail = 5; Formats = @('UnicodeText', 'HTML Format') }
+        $ran = @{ Action = $false }
+        $case = Invoke-NoticeCase -State $st -Action { $ran.Action = $true }
+        $case.Error.Data['kitReason'] | Should Be 'clip.busy'
+        $ran.Action | Should Be $false
+        (Get-FakeCallCount $st 'SetDataObject') | Should Be 6
+        $st.SetCount | Should Be 1
+        $st.Text | Should BeExactly 'ORIGINAL'
+        @($case.Keys).Count | Should Be 1
+        $case.Keys[0] | Should BeExactly 'clip.formatLost'
     }
 
     It 'does not warn when the kit refused and never wrote the clipboard' {

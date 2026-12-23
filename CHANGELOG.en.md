@@ -6,10 +6,10 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 ## v1.11.2 (2026-12-23, pre-release to be published after merge)
 
-These are the fixes after `v1.11.1`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.2`. There are 1659 declared automated tests. They were checked only with a fake clipboard seam, not on the real clipboard or on the real KakaoTalk.
+These are the fixes after `v1.11.1`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.2`. There are 1663 declared automated tests. They were checked only with a fake clipboard seam, not on the real clipboard or on the real KakaoTalk.
 
-- **You are told when formatting can be lost:** after borrowing the clipboard the kit puts back only the letters, so the formatting of copied text (HTML, RTF and so on) can be lost. If there was formatting besides text before the job and the letters were put back, it says `복사해 둔 글의 서식은 되살리지 못하고 글자만 남습니다.` (the formatting could not be brought back; only the letters remain), on screen and in `warnings` of `--json`. It also tells you when it could not check whether there was formatting. It does not bring formatting back.
-- **Only format names are checked:** for this notice the kit reads only the list of format names on the clipboard; it neither reads nor records the content of those formats. Any name not on its plain-text list counts as formatting, so the notice can appear even when there was no formatting.
+- **You are told when extra formats may not be restored:** after borrowing the clipboard the kit puts back only the letters, so extra formats besides text in what you had copied (formatting, table data, app-specific data and so on) may not be restored. If there were such formats before the job and the letters were put back, it says `복사해 둔 내용의 글 외 추가 형식은 되살리지 못할 수 있습니다.` (extra formats besides text may not be restored), on screen and in `warnings` of `--json`. It also tells you when it could not check whether there were any. Check the result to see whether the job itself succeeded. It does not bring those formats back.
+- **Only format names are checked:** for this notice the kit reads only the list of format names on the clipboard; it neither reads nor records their content. Any name not on its plain-text list counts as an extra format. The names are checked just before the text is saved, so if you copy something new in that short gap, the notice may not match it.
 
 ## v1.11.1 (2026-12-23, pre-release published)
 

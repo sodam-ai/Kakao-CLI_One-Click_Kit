@@ -8,7 +8,7 @@
         "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 이미지나 파일이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
       ],
       "add": [
-        "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 다만 글자만 되돌리므로 서식(HTML·RTF 등)은 사라질 수 있고, 그때는 알려 줍니다. 이미지나 파일이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
+        "한글·이모지·긴 글도 글자가 빠지거나 바뀌지 않게 하려는 것입니다. 대신 내가 복사해 둔 글을 잠깐 쓰므로, 끝나면 원래대로 되돌립니다. 다만 글자만 되돌리므로 글 외 추가 형식(서식 등)은 되살리지 못할 수 있고, 그런 형식이 있었으면 알려 줍니다. 이미지나 파일이 복사되어 있으면 되돌릴 수 없어서 작업을 멈춥니다."
       ]
     },
     {
@@ -16,8 +16,8 @@
       "afterLine": 1894,
       "remove": [],
       "add": [
-        "| `복사해 둔 글의 서식은 되살리지 못하고 글자만 남습니다.` | 작업이 끝난 뒤 글자만 되돌렸습니다. 작업 전에 HTML·RTF 같은 서식 형식이 있었습니다. 작업은 계속 진행됐습니다. | 서식이 필요하면 원본에서 다시 복사하세요. |",
-        "| `복사해 둔 글에 서식이 있었는지 확인하지 못했습니다. 서식은 사라지고 글자만 남았을 수 있습니다.` | 작업 전에 클립보드의 형식 이름을 읽지 못했습니다. 작업은 계속 진행됐습니다. | 서식이 필요하면 원본에서 다시 복사하세요. |"
+        "| `복사해 둔 내용의 글 외 추가 형식은 되살리지 못할 수 있습니다.` | 글자를 되돌려 쓴 뒤에 나오는 안내입니다. 작업 전 클립보드에 글 외 추가 형식(서식, 표 자료, 프로그램 전용 자료 등)이 있었습니다. 작업이 성공했는지는 결과를 따로 보세요. | 그 형식이 필요하면 원본에서 다시 복사하세요. |",
+        "| `복사해 둔 내용에 글 외 추가 형식이 있었는지 확인하지 못했습니다. 있었다면 되살리지 못할 수 있습니다.` | 작업 전에 클립보드의 형식 이름을 확인하지 못했습니다. 작업이 성공했는지는 결과를 따로 보세요. | 추가 형식이 필요하면 원본에서 다시 복사하세요. |"
       ]
     },
     {
@@ -27,7 +27,7 @@
         "| 클립보드 보호 | 글(텍스트)만 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인 | ✅ |"
       ],
       "add": [
-        "| 클립보드 보호 | 글(텍스트)만 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인, 서식은 사라질 수 있고 그때는 알림(형식 이름만 확인) | ✅ |"
+        "| 클립보드 보호 | 글(텍스트)만 저장·복원, 이미지·파일이면 중단, 넣은 뒤와 복원한 뒤 확인, 글 외 추가 형식은 되살리지 못할 수 있고 있었으면 알림(형식 이름만 확인) | ✅ |"
       ]
     },
     {
@@ -37,7 +37,7 @@
         "| 원래 클립보드 내용 | 사용자가 복사해 둔 글 | 메모리에만 | 아니오 | 작업 뒤 복원합니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). |"
       ],
       "add": [
-        "| 원래 클립보드 내용 | 사용자가 복사해 둔 글 | 메모리에만 | 아니오 | 작업 뒤 글자만 복원합니다. 서식은 사라질 수 있고 그때는 알립니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). |"
+        "| 원래 클립보드 내용 | 사용자가 복사해 둔 글 | 메모리에만 | 아니오 | 작업 뒤 글자만 복원합니다. 글 외 추가 형식은 되살리지 못할 수 있고, 있었으면 알립니다. 디스크에 쓰지 않습니다(코드 검색으로 확인). |"
       ]
     },
     {
@@ -47,7 +47,7 @@
         "| `Clip.ps1` | 클립보드의 글만 저장·교체·복원하고 확인합니다. | ✅ 부품 |"
       ],
       "add": [
-        "| `Clip.ps1` | 클립보드의 글만 저장·교체·복원하고 확인합니다. 서식이 사라질 수 있으면 알립니다. | ✅ 부품 |"
+        "| `Clip.ps1` | 클립보드의 글만 저장·교체·복원하고 확인합니다. 글 외 추가 형식을 되살리지 못할 수 있으면 알립니다. | ✅ 부품 |"
       ]
     },
     {
@@ -57,7 +57,7 @@
         "7. 클립보드를 원래대로 되돌리고 되돌려졌는지 확인합니다."
       ],
       "add": [
-        "7. 클립보드를 원래대로 되돌리고 되돌려졌는지 확인합니다. 되돌리는 것은 글자뿐이라 서식은 사라질 수 있고, 그때는 알려 줍니다."
+        "7. 클립보드를 원래대로 되돌리고 되돌려졌는지 확인합니다. 되돌리는 것은 글자뿐이라 글 외 추가 형식은 되살리지 못할 수 있고, 그런 형식이 있었으면 알려 줍니다."
       ]
     },
     {
@@ -67,7 +67,7 @@
         "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문)."
       ],
       "add": [
-        "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문). 글을 복사해 둔 상태면 작업 뒤에 글자만 되돌립니다. 서식(HTML·RTF 등)은 사라질 수 있고, 그때는 알려 줍니다."
+        "4. 클립보드에 이미지나 파일을 복사해 둔 상태이면 작업을 멈춥니다(원래대로 되돌릴 수 없기 때문). 글을 복사해 둔 상태면 작업 뒤에 글자만 되돌립니다. 글 외 추가 형식(서식 등)은 되살리지 못할 수 있고, 그런 형식이 있었으면 알려 줍니다."
       ]
     },
     {
@@ -410,9 +410,9 @@
         "최근 버전만 줄여서 적었습니다. 전체 기록은 [CHANGELOG.md](CHANGELOG.md)와 [14장](docs/guide/ko/14-changelog.md)에 있습니다. 맨 위 v1.11.2 는 병합 뒤 시험판으로 게시할 예정이고, 아래 두 버전은 CHANGELOG 기준으로 게시된 시험판입니다.",
         "",
         "<details>",
-        "<summary>v1.11.2 (2026-12-23, 게시 예정): 복사해 둔 서식이 사라질 때 알림</summary>",
+        "<summary>v1.11.2 (2026-12-23, 게시 예정): 글 외 추가 형식을 되살리지 못할 수 있을 때 알림</summary>",
         "",
-        "키트는 클립보드를 잠깐 쓴 뒤 글자만 되돌리므로 복사해 둔 서식(HTML·RTF 등)은 사라질 수 있고, 이제 그때는 알려 줍니다. 서식을 되살리는 기능은 없습니다. 실제 클립보드와 실제 카카오톡에서는 확인하지 않았습니다.",
+        "키트는 클립보드를 잠깐 쓴 뒤 글자만 되돌리므로 복사해 둔 내용의 글 외 추가 형식(서식 등)은 되살리지 못할 수 있고, 그런 형식이 있었으면 이제 알려 줍니다. 그 형식을 되살리는 기능은 없습니다. 실제 클립보드와 실제 카카오톡에서는 확인하지 않았습니다.",
         "</details>",
         "",
         "<details>",
@@ -1391,7 +1391,7 @@
         "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `시작.bat` 을 가리키지 않음 |"
       ],
       "add": [
-        "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `2_메뉴열기.bat` 을 가리키지 않음(실제 클립보드를 쓰는 시험으로, 클립보드에 이미지·파일·오디오가 있으면 건너뜀), 윈도우 클립보드 호출을 한 겹 접점(`New-KitRealClipboardApi`)으로 모은 뒤 가짜 접점으로 보존·복원·재시도·실패 안내를 실제 클립보드 접촉 없이 확인, 서식이 사라질 수 있을 때의 알림(형식 이름만 읽음, 읽기 실패, 복원 실패, 중복 없음)도 가짜 접점으로 확인, 제품이 클립보드에 닿는 곳이 그 한 곳뿐임을 소스 전체에서 정적 검사 |",
+        "| `Clip.Tests.ps1` | # | 클립보드 저장·교체·복원, 이미지·파일이면 중단, STA 안내가 `2_메뉴열기.bat` 을 가리키지 않음(실제 클립보드를 쓰는 시험으로, 클립보드에 이미지·파일·오디오가 있으면 건너뜀), 윈도우 클립보드 호출을 한 겹 접점(`New-KitRealClipboardApi`)으로 모은 뒤 가짜 접점으로 보존·복원·재시도·실패 안내를 실제 클립보드 접촉 없이 확인, 글 외 추가 형식 알림(형식 이름만 읽음, 읽기 실패, 복원 실패, 중복 없음, 형식을 읽는 사이의 새 복사, 마지막 검사와 첫 쓰기 사이에 다른 호출 없음)도 가짜 접점으로 확인, 제품이 클립보드에 닿는 곳이 그 한 곳뿐임을 소스 전체에서 정적 검사 |",
         "| `TestAll.Tests.ps1` | # | `Test-All.ps1` 의 건너뜀 경고(`tools\\Get-KitSkipWarning.ps1`): 건너뜀이 0 이면 아무것도 더하지 않고, 있으면 `경고: 건너뜀 N: 통과로 세지 않음` 한 줄만 더하며, 건너뛴 시험이 모두 실제 클립보드 시험일 때만 이유를 덧붙이고, 실제 실행기에서 종료 코드는 건너뜀과 무관하고 실패는 1 |"
       ]
     },
@@ -2144,7 +2144,7 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.2`(2026-12-23, 병합 뒤 시험판 게시 예정). 클립보드를 잠깐 쓴 뒤에는 글자만 되돌리므로 복사해 둔 서식(HTML·RTF 등)은 사라질 수 있고, 이제 그때는 알려 줍니다. 서식을 되살리는 기능은 없습니다. 실제 클립보드와 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |",
+        "| 2026-12-23 | `v1.11.2`(2026-12-23, 병합 뒤 시험판 게시 예정). 클립보드를 잠깐 쓴 뒤에는 글자만 되돌리므로 복사해 둔 내용의 글 외 추가 형식(서식 등)은 되살리지 못할 수 있고, 그런 형식이 있었으면 이제 알려 줍니다. 그 형식을 되살리는 기능은 없습니다. 실제 클립보드와 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |",
         "| 2026-12-23 | `v1.11.1`(2026-12-23 시험판 게시됨). 방 창이 안 열려 멈추면 다음에 할 일을 안내하고 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내(탭 확인 포함)만 더했습니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다. |",
         "| 2026-12-23 | `v1.11.0`(2026-12-23 시험판 게시됨). `read`·`search` 가 저장 시각과 개수를 함께 알려 주고, `read` 는 `--last` 가 없으면 새 메시지부터 100개만 보여 줍니다. PC 카카오톡에서 직접 저장한 대화를 가져오는 `kakao import`(사람만 실행)를 더했습니다. 다시 연 방의 확정 못 한 보내기에는 참고 표시가 붙을 수 있습니다(확정 아님). `search` 에 보낸 사람(`--sender`)·기간(`--since`) 조건을 더했고, 쓰지 않던 화면 글자 읽기 코드를 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |"
       ]
@@ -2260,7 +2260,7 @@
         "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. If an image or a file is copied, it cannot be put back, so the work stops."
       ],
       "add": [
-        "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. Only the letters are put back, though, so formatting (HTML, RTF and so on) can be lost, and you are told when that happens. If an image or a file is copied, it cannot be put back, so the work stops."
+        "So that Korean text, emoji and long text do not lose or change characters. In exchange it briefly uses the text you had copied, and puts it back when finished. Only the letters are put back, though, so extra formats besides text (formatting and so on) may not be restored, and you are told when there were such formats. If an image or a file is copied, it cannot be put back, so the work stops."
       ]
     },
     {
@@ -2268,8 +2268,8 @@
       "afterLine": 1894,
       "remove": [],
       "add": [
-        "| `복사해 둔 글의 서식은 되살리지 못하고 글자만 남습니다.` (The formatting of the copied text could not be brought back; only the letters remain.) | Only the letters were put back after the job. Before the job there was a formatted version such as HTML or RTF. The job went on. | If you need the formatting, copy it again from the source. |",
-        "| `복사해 둔 글에 서식이 있었는지 확인하지 못했습니다. 서식은 사라지고 글자만 남았을 수 있습니다.` (It could not be checked whether the copied text had formatting. The formatting may be gone, leaving only the letters.) | The format names on the clipboard could not be read before the job. The job went on. | If you need the formatting, copy it again from the source. |"
+        "| `복사해 둔 내용의 글 외 추가 형식은 되살리지 못할 수 있습니다.` (Extra formats besides text in what you had copied may not be restored.) | Shown after the letters have been put back. Before the job the clipboard held extra formats besides text (formatting, table data, app-specific data and so on). Check the result to see whether the job succeeded. | If you need those formats, copy again from the source. |",
+        "| `복사해 둔 내용에 글 외 추가 형식이 있었는지 확인하지 못했습니다. 있었다면 되살리지 못할 수 있습니다.` (It could not be checked whether what you had copied had extra formats besides text. If it did, they may not be restored.) | The format names on the clipboard could not be checked before the job. Check the result to see whether the job succeeded. | If you need extra formats, copy again from the source. |"
       ]
     },
     {
@@ -2279,7 +2279,7 @@
         "| Clipboard protection | Only text is saved and restored, a job stops if there is an image or file, and it is checked after putting text in and after restoring. | ✅ |"
       ],
       "add": [
-        "| Clipboard protection | Only text is saved and restored, a job stops if there is an image or file, and it is checked after putting text in and after restoring. Formatting can be lost, and you are told when that happens (only the format names are checked). | ✅ |"
+        "| Clipboard protection | Only text is saved and restored, a job stops if there is an image or file, and it is checked after putting text in and after restoring. Extra formats besides text may not be restored, and you are told when there were any (only the format names are checked). | ✅ |"
       ]
     },
     {
@@ -2289,7 +2289,7 @@
         "| Original clipboard content | Text the user had copied | In memory only | No | It is restored after the work. It is not written to disk (checked by code search). |"
       ],
       "add": [
-        "| Original clipboard content | Text the user had copied | In memory only | No | Only the letters are restored after the work. Formatting can be lost, and you are told when that happens. It is not written to disk (checked by code search). |"
+        "| Original clipboard content | Text the user had copied | In memory only | No | Only the letters are restored after the work. Extra formats besides text may not be restored, and you are told when there were any. It is not written to disk (checked by code search). |"
       ]
     },
     {
@@ -2299,7 +2299,7 @@
         "| `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. | ✅ Parts |"
       ],
       "add": [
-        "| `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. Says when formatting can be lost. | ✅ Parts |"
+        "| `Clip.ps1` | Saves, replaces and restores only the clipboard text, and checks each step. Says when extra formats may not be restored. | ✅ Parts |"
       ]
     },
     {
@@ -2309,7 +2309,7 @@
         "7. Put the clipboard back as it was and confirm it was restored."
       ],
       "add": [
-        "7. Put the clipboard back as it was and confirm it was restored. Only the letters are put back, so formatting can be lost, and you are told when that happens."
+        "7. Put the clipboard back as it was and confirm it was restored. Only the letters are put back, so extra formats besides text may not be restored, and you are told when there were such formats."
       ]
     },
     {
@@ -2319,7 +2319,7 @@
         "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored)."
       ],
       "add": [
-        "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored). If you have copied text, only the letters are put back after the job. The formatting (HTML, RTF and so on) can be lost, and you are told when that happens."
+        "4. If you have copied an image or a file to the clipboard, the job stops (because it could not be restored). If you have copied text, only the letters are put back after the job. Extra formats besides text (formatting and so on) may not be restored, and you are told when there were such formats."
       ]
     },
     {
@@ -2662,9 +2662,9 @@
         "Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.2 at the top is to be published as a pre-release after merge, and the two versions below it are published pre-releases according to the CHANGELOG.",
         "",
         "<details>",
-        "<summary>v1.11.2 (2026-12-23, to be published): a notice when copied formatting can be lost</summary>",
+        "<summary>v1.11.2 (2026-12-23, to be published): a notice when extra copied formats may not be restored</summary>",
         "",
-        "After the kit borrows the clipboard it puts back only the letters, so the formatting you had copied (HTML, RTF and so on) can be lost, and now you are told when that happens. It does not bring the formatting back. It has not been checked on the real clipboard or on the real KakaoTalk.",
+        "After the kit borrows the clipboard it puts back only the letters, so extra formats besides text in what you had copied (formatting and so on) may not be restored, and now you are told when there were such formats. It does not bring those formats back. It has not been checked on the real clipboard or on the real KakaoTalk.",
         "</details>",
         "",
         "<details>",
@@ -3633,7 +3633,7 @@
         "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `시작.bat` |"
       ],
       "add": [
-        "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `2_메뉴열기.bat` (these use the real clipboard and are skipped when it holds an image, files or audio), then, with the Windows clipboard calls gathered into one thin seam (`New-KitRealClipboardApi`), checking with a fake seam the keeping, restoring, retrying and failure notices without touching the real clipboard, also with the fake seam the notice for formatting that can be lost (only format names are read, read failure, restore failure, no duplicates), and a static check over all of `src` that the only place the product touches the clipboard is that one place |",
+        "| `Clip.Tests.ps1` | # | Saving, replacing and restoring the clipboard, stopping on an image or file, the STA notice does not point to `2_메뉴열기.bat` (these use the real clipboard and are skipped when it holds an image, files or audio), then, with the Windows clipboard calls gathered into one thin seam (`New-KitRealClipboardApi`), checking with a fake seam the keeping, restoring, retrying and failure notices without touching the real clipboard, also with the fake seam the notice about extra formats besides text (only format names are read, read failure, restore failure, no duplicates, a new copy while the formats are read, no other call between the last check and the first write), and a static check over all of `src` that the only place the product touches the clipboard is that one place |",
         "| `TestAll.Tests.ps1` | # | The skip warning of `Test-All.ps1` (`tools\\Get-KitSkipWarning.ps1`): with 0 skipped it adds nothing, with skipped tests it adds exactly one line `경고: 건너뜀 N: 통과로 세지 않음`, it adds the reason only when every skipped test is a real clipboard test, and in the real runner the exit code does not depend on skips and a failure is 1 |"
       ]
     },
@@ -4386,7 +4386,7 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.2` (2026-12-23, pre-release to be published after merge). After the kit borrows the clipboard it puts back only the letters, so copied formatting (HTML, RTF and so on) can be lost, and now you are told when that happens. It does not bring the formatting back. Not checked on the real clipboard or on the real KakaoTalk. # declared automated tests |",
+        "| 2026-12-23 | `v1.11.2` (2026-12-23, pre-release to be published after merge). After the kit borrows the clipboard it puts back only the letters, so extra formats besides text in what you had copied (formatting and so on) may not be restored, and now you are told when there were such formats. It does not bring those formats back. Not checked on the real clipboard or on the real KakaoTalk. # declared automated tests |",
         "| 2026-12-23 | `v1.11.1` (published as a pre-release on 2026-12-23). A stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause has not been confirmed (likely: an open chat room was searched on the chat tab); this version only adds a record to help find it and guidance, including checking the tab. The new guidance and record were not checked on the real KakaoTalk. |",
         "| 2026-12-23 | `v1.11.0` (published as a pre-release on 2026-12-23). `read` and `search` also report the save time and counts, and without `--last`, `read` shows only the newest 100 messages. Added `kakao import` (only a person can run it) to bring in a chat you saved yourself in PC KakaoTalk. An unconfirmed send in a reopened room can carry a note (it is not a confirmation). `search` gained conditions for the sender (`--sender`) and the period (`--since`), and the unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk. # declared automated tests |"
       ]
