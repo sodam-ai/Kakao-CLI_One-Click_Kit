@@ -174,7 +174,7 @@ foreach ($k in 'send.draftFound', 'send.draftNotConfirmed', 'send.draftRecheck',
 foreach ($k in 'send.baselineFailed', 'send.keyTooLate', 'send.tooSoon', 'error.configBusy') {
     $script:KitNoNextReasons[$k] = '잠시 뒤 다시 하는 것이 전부이고, 보내기 명령은 next 에 넣지 않는다.'
 }
-$script:KitNoNextReasons['room.unknownScreen'] = '사람이 카카오톡 메인 창을 채팅 탭으로 바꿔야 한다(문구에 적혀 있다).'
+$script:KitNoNextReasons['room.unknownScreen'] = '사람이 카카오톡 메인 창을 채팅·오픈채팅 탭으로 바꿔야 한다(문구에 적혀 있다).'
 $script:KitNoNextReasons['room.searchNotOpened'] = '사람이 카카오톡 화면을 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'
 $script:KitNoNextReasons['export.stopped'] = '멈춘 원인이 화면 상태라 사람이 정리한 뒤 다시 해야 한다(공용 꼬리로 안내).'
 $script:KitNoNextReasons['send.resolve.changed'] = '사람이 방을 다시 확인해야 하며, 확인 뒤의 명령은 문구가 말한 그 명령 그대로다.'

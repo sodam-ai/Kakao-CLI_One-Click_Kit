@@ -522,6 +522,25 @@ Describe 'Room: 연 뒤 확인' {
         }
     }
 
+    # 방 창의 제목은 글자 그대로 같을 때만 그 방이다. 비슷한 이름의 창이 이미 열려 있고 검색 첫 결과가 그 방이면 Enter 는 그 창으로 가서 새 창이 생기지 않는다.
+    It 'does not take an already open window with a similar title for the room: times out, closes nothing, and says to check the tab' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($similar in '테스트방 2', '테스트방 ', ' 테스트방', '테스트', '(2) 테스트방') {
+                $f = New-FakeRoomProvider
+                $f.WindowsQueue.Enqueue(@($MainWin, (New-Win 30 $similar)))
+                $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+                $e.ExitCode | Should Be 3
+                $e.Data['kitReason'] | Should Be 'room.openTimeout'
+                $e.Message | Should Be (Get-Msg -Key 'room.openTimeout' -FormatArgs @('테스트방'))
+                $e.Message | Should Match '오픈채팅 탭으로'
+                @(Get-Calls $f 'Enter:*').Count | Should Be 1
+                @(Get-Calls $f 'Close:*').Count | Should Be 0
+                (Get-Calls $f 'Esc:*').Count | Should Be 1
+            }
+        }
+    }
+
     It 'refuses (exit 2) and closes no window when two new windows both have the room name, but still closes the search' {
         Use-TempHome {
             Set-TestRooms @((New-TestRoom '테스트방'))

@@ -343,7 +343,7 @@
         "<details>",
         "<summary>v1.11.1 (2026-12-23, 게시 예정): 방 창이 안 열릴 때의 보완</summary>",
         "",
-        "방 창이 안 열린 원인은 확인하지 못했습니다. 이번 판은 원인을 가릴 기록과 안내만 더했습니다. 방 창이 안 열려 멈추면 다음에 할 일을 알려 주고, 원인을 살필 때 쓸 낱말을 기록에 남깁니다. 실제 카카오톡에서는 확인하지 않았습니다.",
+        "방 창이 안 열린 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내만 더했습니다. 방 창이 안 열려 멈추면 방 종류에 맞는 탭인지 확인하기 등 다음에 할 일을 알려 주고, 원인을 살필 때 쓸 낱말을 기록에 남깁니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다.",
         "</details>",
         "",
         "<details>",
@@ -2075,7 +2075,7 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.1`(2026-12-23, 병합 뒤 시험판 게시 예정). 방 창이 안 열려 멈추면 다음에 할 일을 안내하고 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 확인하지 못했고 이번 판은 원인을 가릴 기록과 안내만 더했습니다. 실제 카카오톡에서는 확인하지 않았습니다. |",
+        "| 2026-12-23 | `v1.11.1`(2026-12-23, 병합 뒤 시험판 게시 예정). 방 창이 안 열려 멈추면 다음에 할 일을 안내하고 `kakao.log` 에 단서 낱말을 남깁니다. 원인은 확정하지 못했습니다(유력: 오픈채팅방을 채팅 탭에서 찾음). 이번 판은 원인을 가릴 기록과 안내(탭 확인 포함)만 더했습니다. 새 안내와 기록은 실제 카카오톡에서 확인하지 않았습니다. |",
         "| 2026-12-23 | `v1.11.0`(2026-12-23 시험판 게시됨). `read`·`search` 가 저장 시각과 개수를 함께 알려 주고, `read` 는 `--last` 가 없으면 새 메시지부터 100개만 보여 줍니다. PC 카카오톡에서 직접 저장한 대화를 가져오는 `kakao import`(사람만 실행)를 더했습니다. 다시 연 방의 확정 못 한 보내기에는 참고 표시가 붙을 수 있습니다(확정 아님). `search` 에 보낸 사람(`--sender`)·기간(`--since`) 조건을 더했고, 쓰지 않던 화면 글자 읽기 코드를 지웠습니다. 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 #개 |"
       ]
     },
@@ -2106,7 +2106,7 @@
         "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>)` | Enter 를 누른 뒤 8초 안에 방 창이 생기지 않았습니다. | 방 창이 늦게 떴는지 직접 확인하세요. 방이 이미 열렸을 수 있습니다. |"
       ],
       "add": [
-        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>) 카카오톡 검색에 이 방 이름이 그대로 나오는지 확인하세요. 이름이 맞는데도 계속 안 열리면 카카오톡을 완전히 끝냈다가(작업 표시줄 오른쪽 아이콘에서 종료) 다시 켜 보세요. 대화를 저장할 때는 확인하느라 직접 연 방 창을 닫아 두세요.` | Enter 를 누른 뒤 8초 안에 방 창이 생기지 않았습니다. 원인은 확정하지 못했습니다. | 문구의 안내대로 카카오톡 검색에 방 이름이 그대로 나오는지 확인하고, 계속되면 카카오톡을 완전히 끝냈다가 다시 켜세요. 방을 직접 열어 둔 채 다시 실행하는 것은 해결책이 아닙니다(저장·보내기는 이미 열린 방이면 멈춥니다). 보내던 중에 이 일이 나면 첫 문장만 보이며, 같은 명령을 다시 실행하지 말고 방을 직접 확인하세요. `kakao.log` 의 `reason=room.openTimeout` 뒤에는 `screen`(첫 키 직전에 읽은 메인 창 화면: `chat-list`·`chat-search`), `untitled`(제목 없는 새 창 수), `frontWait`(카카오톡 클릭을 기다린 뒤였으면 `yes`, 아니면 `no`)가 붙습니다. 이 낱말로 원인을 알 수는 없습니다. |"
+        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>) 오픈채팅방인데 카카오톡이 채팅 탭이면 오픈채팅 탭으로(일반 방인데 오픈채팅 탭이면 채팅 탭으로) 바꾼 뒤 다시 해 보세요. 그 탭의 검색에 이 방 이름이 그대로 나오는지도 확인하세요. 이름이 맞는데도 계속 안 열리면 카카오톡을 완전히 끝냈다가(작업 표시줄 오른쪽 아이콘에서 종료) 다시 켜 보세요. 대화를 저장할 때는 확인하느라 직접 연 방 창을 닫아 두세요.` | Enter 를 누른 뒤 8초 안에 방 창이 생기지 않았습니다. 원인은 확정하지 못했습니다. 2026-12-23 실제 화면에서는, 오픈채팅 탭이 따로 있는 카카오톡의 채팅 탭 검색에 오픈채팅방이 나오지 않았습니다. 이름이 비슷한 다른 방의 창이 이미 열려 있고 그 방이 첫 검색 결과여도 새 창이 생기지 않아 이렇게 멈출 수 있습니다(가능성이며 실제 카카오톡에서는 확인하지 않았습니다). | 문구의 안내대로 방 종류에 맞는 탭으로 바꾸고, 그 탭의 검색에 방 이름이 그대로 나오는지 확인하세요. 키트는 채팅 탭과 오픈채팅 탭을 구별하거나 바꾸지 못합니다. 이름이 비슷한 방 창이 열려 있으면 닫으세요. 계속되면 카카오톡을 완전히 끝냈다가 다시 켜세요. 방을 직접 열어 둔 채 다시 실행하는 것은 해결책이 아닙니다(저장·보내기는 이미 열린 방이면 멈춥니다). 보내던 중에 이 일이 나면 첫 문장만 보이며, 같은 명령을 다시 실행하지 말고 방을 직접 확인하세요. `kakao.log` 의 `reason=room.openTimeout` 뒤에는 `screen`(첫 키 직전에 읽은 메인 창 화면: `chat-list`·`chat-search`), `untitled`(제목 없는 새 창 수), `frontWait`(카카오톡 클릭을 기다린 뒤였으면 `yes`, 아니면 `no`)가 붙습니다. 이 낱말로 원인을 알 수는 없습니다. |"
       ]
     },
     {
@@ -2122,10 +2122,63 @@
     {
       "file": "docs/guide/ko/09-how.md",
       "afterLine": 964,
-      "remove": [],
+      "remove": [
+        "방을 열면 상대에게 \"읽음\" 표시가 뜰 수 있어 되돌릴 수 없으므로, 확인하지 못하면 열지 않는 것이 이 부품의 기본 규칙입니다. 2026-11-15 부터 화면 글자 읽기(OCR)와 고정 픽셀 위치를 쓰지 않습니다. 이전에는 화면 배율·창 크기에 따라 글자 위치가 달라(같은 창이 150%에서는 588x753, 100%에서는 392x502) 기준과 다르면 열지 못하고 멈췄습니다. 지금은 카카오톡 창 안의 화면 이름(채팅 탭은 `ChatRoomListView`, 검색이 열리면 목록 이름이 `SearchListCtrl` 로 바뀜, 친구 탭은 `ContactListView`)을 읽으므로 배율과 창 크기에 상관없습니다. 대신 \"검색 결과가 정확히 1건인가\" 확인은 없어졌습니다. 비슷한 이름의 다른 방이 첫 결과이면 그 방이 열려 \"읽음\"이 뜰 수 있고, 그때는 열린 창의 제목이 달라 멈추고 글은 보내지 않으며, 그 창은 키트가 열었다고 확인할 수 없어 닫지 않습니다(직접 닫아 주세요). 이 PC의 100% 배율 채팅 탭에서만 확인했고(1회), 다른 배율·탭·일반 방은 확인하지 못했습니다."
+      ],
       "add": [
-        "방 창이 안 열리는 원인은 확인하지 못했습니다. 키트는 다음에 할 일을 안내하고, 원인을 가릴 수 있도록 이미 알고 있던 값으로 정해 둔 낱말과 창 수만 기록에 덧붙입니다(검색창 글은 읽지 않고, 이 단서 칸에는 방 이름·대화를 넣지 않습니다. 사람 모드 기록의 기존 방 이름 칸은 그대로입니다).",
-        ""
+        "방 창이 안 열리는 원인은 확정하지 못했습니다. 2026-12-23 실제 화면에서, 오픈채팅 탭이 따로 있는 카카오톡은 채팅 탭 검색에 오픈채팅방이 나오지 않았습니다(유력한 원인이지만, 방 창이 안 열렸던 때 어느 탭이었는지는 기록이 없습니다). 두 탭은 화면 이름이 같아 키트가 구별하지도 바꾸지도 못하므로, 방 종류에 맞는 탭은 사람이 골라 두어야 합니다. 키트는 다음에 할 일을 안내하고, 원인을 가릴 수 있도록 이미 알고 있던 값으로 정해 둔 낱말과 창 수만 기록에 덧붙입니다(검색창 글은 읽지 않고, 이 단서 칸에는 방 이름·대화를 넣지 않습니다. 사람 모드 기록의 기존 방 이름 칸은 그대로입니다).",
+        "",
+        "방을 열면 상대에게 \"읽음\" 표시가 뜰 수 있어 되돌릴 수 없으므로, 확인하지 못하면 열지 않는 것이 이 부품의 기본 규칙입니다. 2026-11-15 부터 화면 글자 읽기(OCR)와 고정 픽셀 위치를 쓰지 않습니다. 이전에는 화면 배율·창 크기에 따라 글자 위치가 달라(같은 창이 150%에서는 588x753, 100%에서는 392x502) 기준과 다르면 열지 못하고 멈췄습니다. 지금은 카카오톡 창 안의 화면 이름(채팅 탭과 오픈채팅 탭은 `ChatRoomListView`, 검색이 열리면 목록 이름이 `SearchListCtrl` 로 바뀜, 친구 탭은 `ContactListView`)을 읽으므로 배율과 창 크기에 상관없습니다. 대신 \"검색 결과가 정확히 1건인가\" 확인은 없어졌습니다. 비슷한 이름의 다른 방이 첫 결과이면 그 방이 열려 \"읽음\"이 뜰 수 있고, 그때는 열린 창의 제목이 달라 멈추고 글은 보내지 않으며, 그 창은 키트가 열었다고 확인할 수 없어 닫지 않습니다(직접 닫아 주세요). 방 열기만 따로 확인한 것은 이 PC의 100% 배율 채팅 탭 1회이고, 2026-12-23 에는 오픈채팅 탭에서 저장(방 열기 포함) 1회가 성공했습니다. 다른 배율·친구 탭·일반 방은 확인하지 못했습니다."
+      ]
+    },
+    {
+      "file": "README.md",
+      "afterLine": 288,
+      "remove": [
+        "**선택 사항, 주의:** `.\\kakao.cmd open --room \"<방 이름>\" --human` 은 카카오톡에 **실제로 키를 보내** 방을 열고 확인한 뒤 닫습니다. 카카오톡을 채팅 탭에 두고, 실행한 뒤에는 키보드와 마우스에서 손을 떼세요. 방을 열면 \"읽음\" 표시가 뜰 수 있습니다. 실제 확인은 몇 번뿐이므로 나 혼자만 있는 방에서만 하세요. 하지 않아도 위의 설정에는 영향이 없습니다."
+      ],
+      "add": [
+        "**선택 사항, 주의:** `.\\kakao.cmd open --room \"<방 이름>\" --human` 은 카카오톡에 **실제로 키를 보내** 방을 열고 확인한 뒤 닫습니다. 카카오톡을 채팅 탭에 두고(오픈채팅 탭이 따로 있고 방이 오픈채팅이면 오픈채팅 탭), 실행한 뒤에는 키보드와 마우스에서 손을 떼세요. 방을 열면 \"읽음\" 표시가 뜰 수 있습니다. 실제 확인은 몇 번뿐이므로 나 혼자만 있는 방에서만 하세요. 하지 않아도 위의 설정에는 영향이 없습니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/02-status.md",
+      "afterLine": 115,
+      "remove": [
+        "| 7 | 방 열기 | ✅ `kakao open` 명령 연결됨. 실제 카카오톡 확인은 횟수가 적어 안정성은 미확인입니다(2026-11-12 150% 모니터에서 전체 흐름 1회, 2026-11-15 100% 배율 채팅 탭에서 부품 1회와 명령 1회). 지금 방식은 화면 글자 읽기(OCR)와 고정 위치를 쓰지 않고 창 안의 화면 이름(구조)을 읽습니다. 오픈채팅 탭·친구 탭·일반 방은 확인하지 못했습니다(자세한 이력은 14장) |"
+      ],
+      "add": [
+        "| 7 | 방 열기 | ✅ `kakao open` 명령 연결됨. 실제 카카오톡 확인은 횟수가 적어 안정성은 미확인입니다(2026-11-12 150% 모니터에서 전체 흐름 1회, 2026-11-15 100% 배율 채팅 탭에서 부품 1회와 명령 1회, 2026-12-23 오픈채팅 탭에서 저장(방 열기 포함) 1회). 지금 방식은 화면 글자 읽기(OCR)와 고정 위치를 쓰지 않고 창 안의 화면 이름(구조)을 읽습니다. 친구 탭·일반 방은 확인하지 못했습니다. 키트는 채팅 탭과 오픈채팅 탭을 구별하지 못합니다(자세한 이력은 14장) |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/12-security.md",
+      "afterLine": 1193,
+      "remove": [
+        "8. **화면 이름(구조)에 기대는 판정**: 방 열기는 카카오톡 26.9.2.5342 의 창 안 화면 이름(`ChatRoomListView`, `SearchListCtrl` 등)을 읽어 화면을 판정합니다. 카카오톡이 바뀌어 이름이 달라지면 확인하지 못해 열지 않고 멈춥니다(안전한 쪽). 이름은 이 PC 의 100% 배율 채팅 탭과 친구 탭에서 읽었고 오픈채팅 탭과 다른 배율에서는 읽어 보지 못했습니다. 일반 방(1:1·단체방)도 확인하지 못했습니다."
+      ],
+      "add": [
+        "8. **화면 이름(구조)에 기대는 판정**: 방 열기는 카카오톡 26.9.2.5342 의 창 안 화면 이름(`ChatRoomListView`, `SearchListCtrl` 등)을 읽어 화면을 판정합니다. 카카오톡이 바뀌어 이름이 달라지면 확인하지 못해 열지 않고 멈춥니다(안전한 쪽). 이름은 이 PC 의 100% 배율 채팅 탭과 친구 탭에서 읽었습니다. 오픈채팅 탭은 채팅 탭과 화면 이름이 같아 키트가 둘을 구별하지 못합니다(2026-12-23 확인). 다른 배율에서는 읽어 보지 못했습니다. 일반 방(1:1·단체방)도 확인하지 못했습니다."
+      ]
+    },
+    {
+      "file": "docs/guide/ko/15-troubleshooting.md",
+      "afterLine": 1907,
+      "remove": [
+        "| `카카오톡 메인 창이 확인된 채팅 목록 화면이 아니어서 방을 열지 않았습니다. 지금은 채팅 탭에서만 열 수 있습니다. 카카오톡 메인 창을 채팅 탭으로 바꾼 뒤 다시 하세요. 아무것도 입력하지 않았습니다.` | 메인 창의 화면 이름(구조)이 채팅 목록으로 읽히지 않았습니다(친구 탭이거나, 읽지 못한 화면이거나, 카카오톡이 바뀐 경우). 확인하지 못한 화면에서는 `Ctrl+F` 가 무엇을 하는지 알 수 없어 첫 입력 전에 멈춥니다. | 카카오톡 메인 창을 채팅 탭으로 바꾼 뒤 다시 실행하세요. 채팅 탭인데도 나오면 카카오톡 버전이 바뀌어 화면 이름이 달라진 것일 수 있습니다. |"
+      ],
+      "add": [
+        "| `카카오톡 메인 창이 확인된 채팅 목록 화면이 아니어서 방을 열지 않았습니다. 지금은 채팅·오픈채팅 탭에서만 열 수 있습니다. 카카오톡 메인 창을 채팅 탭(오픈채팅방이면 오픈채팅 탭)으로 바꾼 뒤 다시 하세요. 아무것도 입력하지 않았습니다.` | 메인 창의 화면 이름(구조)이 채팅 목록으로 읽히지 않았습니다(친구 탭이거나, 읽지 못한 화면이거나, 카카오톡이 바뀐 경우). 확인하지 못한 화면에서는 `Ctrl+F` 가 무엇을 하는지 알 수 없어 첫 입력 전에 멈춥니다. | 카카오톡 메인 창을 채팅 탭(오픈채팅방이면 오픈채팅 탭)으로 바꾼 뒤 다시 실행하세요. 그 탭인데도 나오면 카카오톡 버전이 바뀌어 화면 이름이 달라진 것일 수 있습니다. |"
+      ]
+    },
+    {
+      "file": "docs/guide/ko/16-faq.md",
+      "afterLine": 2069,
+      "remove": [
+        "일부만 했습니다. 2026-11-12 에 150% 모니터에서 전체 흐름 1회, 2026-11-15 에 100% 배율 채팅 탭에서 지금 방식(`Enter` 로 열기)의 부품 1회와 `kakao open` 명령 1회를 확인했습니다. 시험은 모두 나 혼자 있는 시험용 방이었고, 오픈채팅 탭·친구 탭·일반 방(1:1·단체방)과 반복 안정성은 확인하지 못했습니다."
+      ],
+      "add": [
+        "일부만 했습니다. 2026-11-12 에 150% 모니터에서 전체 흐름 1회, 2026-11-15 에 100% 배율 채팅 탭에서 지금 방식(`Enter` 로 열기)의 부품 1회와 `kakao open` 명령 1회를 확인했습니다. 이 두 날짜의 시험은 모두 나 혼자 있는 시험용 방이었습니다. 2026-12-23 에는 오픈채팅 탭에서 저장(방 열기 포함) 1회가 성공했습니다. 친구 탭·일반 방(1:1·단체방)과 반복 안정성은 확인하지 못했습니다."
       ]
     }
   ],
@@ -2472,7 +2525,7 @@
         "<details>",
         "<summary>v1.11.1 (2026-12-23, to be published): when a room window does not open</summary>",
         "",
-        "Why a room window did not open has not been found. This version only adds a record to help find the cause and guidance: when it stops because the room window did not open, it says what to do next and writes words to the log that help look into it. This has not been checked on the real KakaoTalk.",
+        "Why a room window did not open has not been confirmed (likely: an open chat room was searched on the chat tab). This version only adds a record to help find the cause and guidance: when it stops because the room window did not open, it says what to do next, such as checking that the tab matches the room, and writes words to the log that help look into it. The new guidance and record have not been checked on the real KakaoTalk.",
         "</details>",
         "",
         "<details>",
@@ -4194,7 +4247,7 @@
       "afterLine": 1280,
       "remove": [],
       "add": [
-        "| 2026-12-23 | `v1.11.1` (2026-12-23, pre-release to be published after merge). A stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause has not been found; this version only adds a record to help find it and guidance. It was not checked on the real KakaoTalk. |",
+        "| 2026-12-23 | `v1.11.1` (2026-12-23, pre-release to be published after merge). A stop because the room window did not open now says what to do next and leaves clue words in `kakao.log`. The cause has not been confirmed (likely: an open chat room was searched on the chat tab); this version only adds a record to help find it and guidance, including checking the tab. The new guidance and record were not checked on the real KakaoTalk. |",
         "| 2026-12-23 | `v1.11.0` (published as a pre-release on 2026-12-23). `read` and `search` also report the save time and counts, and without `--last`, `read` shows only the newest 100 messages. Added `kakao import` (only a person can run it) to bring in a chat you saved yourself in PC KakaoTalk. An unconfirmed send in a reopened room can carry a note (it is not a confirmation). `search` gained conditions for the sender (`--sender`) and the period (`--since`), and the unused on-screen text reading code was removed. It has not been checked on the real KakaoTalk. # declared automated tests |"
       ]
     },
@@ -4225,7 +4278,7 @@
         "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>)` | The room window did not appear within 8 seconds after the Enter. | Check by yourself whether the room window appeared late. The room may already have been opened. |"
       ],
       "add": [
-        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>) 카카오톡 검색에 이 방 이름이 그대로 나오는지 확인하세요. 이름이 맞는데도 계속 안 열리면 카카오톡을 완전히 끝냈다가(작업 표시줄 오른쪽 아이콘에서 종료) 다시 켜 보세요. 대화를 저장할 때는 확인하느라 직접 연 방 창을 닫아 두세요.` | The room window did not appear within 8 seconds after the Enter. The cause has not been confirmed. (The message says: check that KakaoTalk search shows the room name as it is; if it keeps failing, quit KakaoTalk completely and start it again; keep room windows you opened yourself closed when saving a chat.) | Follow the message. Running again with the room opened by hand is not a fix (saving and sending stop when the room is already open). If this happens while sending, only the first sentence is shown; do not run the same command again, check the room yourself. In `kakao.log`, `reason=room.openTimeout` is followed by `screen` (the main window screen read just before the first key: `chat-list` or `chat-search`), `untitled` (number of new windows without a title) and `frontWait` (`yes` if the kit had waited for a click on KakaoTalk, otherwise `no`). These words do not tell what the cause was. |"
+        "| `방 창이 시간 안에 열리지 않았습니다. 아무 창도 닫지 않았습니다. (방: <방 이름>) 오픈채팅방인데 카카오톡이 채팅 탭이면 오픈채팅 탭으로(일반 방인데 오픈채팅 탭이면 채팅 탭으로) 바꾼 뒤 다시 해 보세요. 그 탭의 검색에 이 방 이름이 그대로 나오는지도 확인하세요. 이름이 맞는데도 계속 안 열리면 카카오톡을 완전히 끝냈다가(작업 표시줄 오른쪽 아이콘에서 종료) 다시 켜 보세요. 대화를 저장할 때는 확인하느라 직접 연 방 창을 닫아 두세요.` | The room window did not appear within 8 seconds after the Enter. The cause has not been confirmed. On the real screen on 2026-12-23, in a KakaoTalk with a separate open-chat tab, searching on the chat tab did not show the open chat room. It can also stop this way when a window of another room with a similar name is already open and that room is the first search result, because no new window appears (a possibility, not checked on the real KakaoTalk). (The message says: if the room is an open chat and KakaoTalk is on the chat tab, switch to the open-chat tab (for an ordinary room on the open-chat tab, switch to the chat tab) and try again; check that the search on that tab shows the room name as it is; if it keeps failing, quit KakaoTalk completely and start it again; keep room windows you opened yourself closed when saving a chat.) | Follow the message. The kit can neither tell the chat tab from the open-chat tab nor switch between them. Close any open window of a room with a similar name. Running again with the room opened by hand is not a fix (saving and sending stop when the room is already open). If this happens while sending, only the first sentence is shown; do not run the same command again, check the room yourself. In `kakao.log`, `reason=room.openTimeout` is followed by `screen` (the main window screen read just before the first key: `chat-list` or `chat-search`), `untitled` (number of new windows without a title) and `frontWait` (`yes` if the kit had waited for a click on KakaoTalk, otherwise `no`). These words do not tell what the cause was. |"
       ]
     },
     {
@@ -4241,10 +4294,63 @@
     {
       "file": "docs/guide/en/09-how.md",
       "afterLine": 964,
-      "remove": [],
+      "remove": [
+        "Opening a room can show a \"read\" mark to the other person and cannot be undone, so not opening unless it is sure is this part's basic rule. Since 2026-11-15 it uses neither on-screen text reading (OCR) nor fixed pixel positions. Before that, the position of the text depended on the display scaling and the window size (the same window is 588x753 at 150% and 392x502 at 100%), so it stopped without opening whenever they differed from the reference. Now it reads the screen names inside the KakaoTalk window (the chat tab is `ChatRoomListView`, the list name changes to `SearchListCtrl` when a search is open, the friends tab is `ContactListView`), so scaling and window size do not matter. In return, the check \"the search result is exactly 1 row\" is gone. If another room with a similar name is the first result, that room can be opened and show a \"read\" mark; in that case it stops because the title differs and sends no message, and it does not close that window because it cannot confirm that the kit opened it (close it yourself). It was checked only on the chat tab at 100% scaling on this PC (once); other scalings, tabs and ordinary rooms were not checked."
+      ],
       "add": [
-        "Why a room window does not open has not been found. The kit says what to do next and, to help find the cause, adds only fixed words and a window count, taken from values it already had, to the log (the search box is not read, and these clue words hold no room name or chat; the room name column that person-mode log lines already had is unchanged).",
-        ""
+        "Why a room window does not open has not been confirmed. On the real screen on 2026-12-23, a KakaoTalk with a separate open-chat tab did not show the open chat room when searching on the chat tab (the likely cause, but which tab was selected when the room window did not open was not recorded). The two tabs have the same screen names, so the kit can neither tell them apart nor switch between them; a person has to have the tab that matches the room selected. The kit says what to do next and, to help find the cause, adds only fixed words and a window count, taken from values it already had, to the log (the search box is not read, and these clue words hold no room name or chat; the room name column that person-mode log lines already had is unchanged).",
+        "",
+        "Opening a room can show a \"read\" mark to the other person and cannot be undone, so not opening unless it is sure is this part's basic rule. Since 2026-11-15 it uses neither on-screen text reading (OCR) nor fixed pixel positions. Before that, the position of the text depended on the display scaling and the window size (the same window is 588x753 at 150% and 392x502 at 100%), so it stopped without opening whenever they differed from the reference. Now it reads the screen names inside the KakaoTalk window (the chat and open-chat tabs are `ChatRoomListView`, the list name changes to `SearchListCtrl` when a search is open, the friends tab is `ContactListView`), so scaling and window size do not matter. In return, the check \"the search result is exactly 1 row\" is gone. If another room with a similar name is the first result, that room can be opened and show a \"read\" mark; in that case it stops because the title differs and sends no message, and it does not close that window because it cannot confirm that the kit opened it (close it yourself). Opening alone was checked once, on the chat tab at 100% scaling on this PC, and on 2026-12-23 one save (which includes opening the room) succeeded on the open-chat tab; other scalings, the friends tab and ordinary rooms were not checked."
+      ]
+    },
+    {
+      "file": "README.en.md",
+      "afterLine": 288,
+      "remove": [
+        "**Optional, with caution:** `.\\kakao.cmd open --room \"<room name>\" --human` **really sends keys** to KakaoTalk: it opens the room, checks it and closes it. Leave KakaoTalk on the chat tab and take your hands off the keyboard and mouse after running it. Opening a room may show a \"read\" mark. It has been checked on the real app only a few times, so do it only with a room that contains only you. Skipping it does not affect the setup above."
+      ],
+      "add": [
+        "**Optional, with caution:** `.\\kakao.cmd open --room \"<room name>\" --human` **really sends keys** to KakaoTalk: it opens the room, checks it and closes it. Leave KakaoTalk on the chat tab (the open-chat tab if there is a separate one and the room is an open chat) and take your hands off the keyboard and mouse after running it. Opening a room may show a \"read\" mark. It has been checked on the real app only a few times, so do it only with a room that contains only you. Skipping it does not affect the setup above."
+      ]
+    },
+    {
+      "file": "docs/guide/en/15-troubleshooting.md",
+      "afterLine": 1907,
+      "remove": [
+        "| `카카오톡 메인 창이 확인된 채팅 목록 화면이 아니어서 방을 열지 않았습니다. 지금은 채팅 탭에서만 열 수 있습니다. 카카오톡 메인 창을 채팅 탭으로 바꾼 뒤 다시 하세요. 아무것도 입력하지 않았습니다.` (The KakaoTalk main window is not on a confirmed chat list screen, so the room was not opened. For now it can be opened only from the chat tab. Switch the main window to the chat tab and try again. Nothing was typed.) | The screen names inside the main window were not read as the chat list (the friends tab, a screen that could not be read, or KakaoTalk has changed). On a screen it could not confirm, it cannot know what `Ctrl+F` does, so it stops before the first input. | Switch the KakaoTalk main window to the chat tab and run again. If it still appears on the chat tab, KakaoTalk may have changed and the screen names may differ. |"
+      ],
+      "add": [
+        "| `카카오톡 메인 창이 확인된 채팅 목록 화면이 아니어서 방을 열지 않았습니다. 지금은 채팅·오픈채팅 탭에서만 열 수 있습니다. 카카오톡 메인 창을 채팅 탭(오픈채팅방이면 오픈채팅 탭)으로 바꾼 뒤 다시 하세요. 아무것도 입력하지 않았습니다.` (The KakaoTalk main window is not on a confirmed chat list screen, so the room was not opened. For now it can be opened only from the chat or open-chat tab. Switch the main window to the chat tab (the open-chat tab for an open chat room) and try again. Nothing was typed.) | The screen names inside the main window were not read as the chat list (the friends tab, a screen that could not be read, or KakaoTalk has changed). On a screen it could not confirm, it cannot know what `Ctrl+F` does, so it stops before the first input. | Switch the KakaoTalk main window to the chat tab (the open-chat tab for an open chat room) and run again. If it still appears on that tab, KakaoTalk may have changed and the screen names may differ. |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/02-status.md",
+      "afterLine": 115,
+      "remove": [
+        "| 7 | Opening a room | ✅ Connected to the `kakao open` command. It has been checked on the real KakaoTalk only a few times, so stability is unconfirmed (the whole flow once on a 150% monitor on 2026-11-12; on 2026-11-15, on the chat tab at 100% scaling, the part once and the command once). The current method uses no on-screen text reading (OCR) and no fixed positions; it reads the screen names (structure) inside the window. The open-chat tab, the friends tab and ordinary rooms were not checked (the detailed history is in Chapter 14) |"
+      ],
+      "add": [
+        "| 7 | Opening a room | ✅ Connected to the `kakao open` command. It has been checked on the real KakaoTalk only a few times, so stability is unconfirmed (the whole flow once on a 150% monitor on 2026-11-12; on 2026-11-15, on the chat tab at 100% scaling, the part once and the command once; on 2026-12-23, one save, which includes opening the room, on the open-chat tab). The current method uses no on-screen text reading (OCR) and no fixed positions; it reads the screen names (structure) inside the window. The friends tab and ordinary rooms were not checked. The kit cannot tell the chat tab from the open-chat tab (the detailed history is in Chapter 14) |"
+      ]
+    },
+    {
+      "file": "docs/guide/en/12-security.md",
+      "afterLine": 1193,
+      "remove": [
+        "8. **A decision that leans on screen names (structure)**: opening a room reads the screen names inside the window of KakaoTalk 26.9.2.5342 (`ChatRoomListView`, `SearchListCtrl` and so on) to judge the screen. If KakaoTalk changes and the names differ, it cannot confirm and stops without opening (the safe side). The names were read on the chat tab and the friends tab at 100% scaling on this PC, and not on the open-chat tab or at other scalings. Ordinary rooms (1:1 and group chats) were not checked either."
+      ],
+      "add": [
+        "8. **A decision that leans on screen names (structure)**: opening a room reads the screen names inside the window of KakaoTalk 26.9.2.5342 (`ChatRoomListView`, `SearchListCtrl` and so on) to judge the screen. If KakaoTalk changes and the names differ, it cannot confirm and stops without opening (the safe side). The names were read on the chat tab and the friends tab at 100% scaling on this PC. The open-chat tab has the same screen names as the chat tab, so the kit cannot tell the two apart (checked 2026-12-23). The names were not read at other scalings. Ordinary rooms (1:1 and group chats) were not checked either."
+      ]
+    },
+    {
+      "file": "docs/guide/en/16-faq.md",
+      "afterLine": 2069,
+      "remove": [
+        "Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. All tests used a test room containing only the owner; the open-chat tab, the friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked."
+      ],
+      "add": [
+        "Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. The tests on those two dates used a test room containing only the owner. On 2026-12-23 one save (which includes opening the room) succeeded on the open-chat tab. The friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked."
       ]
     }
   ]

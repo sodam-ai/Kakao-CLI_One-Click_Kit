@@ -29,7 +29,7 @@ function Get-DefaultRoomProvider {
         # 첫 결과를 여는 Enter 하나. 2026-11-15 에 실제로 확인했다: 클릭 없이 Enter 로 방 창이 열린다(200ms).
         # 키 하나도 가드를 거친다(대상 창·제목·맨 앞·사람 손 확인).
         PressEnter     = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Enter' -ExpectedTitle $title }
-        # 검색을 Ctrl+F 로 연다(좌표 클릭 없음). 채팅 탭에서 검색이 열리는 것을 2026-11-15 에 구조 읽기로 확인했다(다른 탭은 미확인이라 열지 않는다).
+        # 검색을 Ctrl+F 로 연다(좌표 클릭 없음). 채팅 탭에서 검색이 열리는 것을 2026-11-15 에 구조 읽기로 확인했다(친구 탭처럼 채팅 목록으로 읽히지 않는 화면에서는 열지 않는다. 오픈채팅 탭은 채팅 탭과 화면 이름이 같아 구별하지 못한다).
         OpenSearch     = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+F' -ExpectedTitle $title }
         PasteText      = { param($hwnd, $text, $title)
             # .GetNewClosure() 를 쓰지 않는다: 닫힌 블록은 전역 함수만 보여서, 라이브러리를 스크립트 안에서 불러온 실제 실행에서는 Send-KeyCombo 를 못 찾는다(S5 에서 확인).
