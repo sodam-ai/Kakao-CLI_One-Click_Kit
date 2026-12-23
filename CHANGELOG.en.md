@@ -4,9 +4,17 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
-## v1.11.0 (2026-12-23, pre-release to be published after merge)
+## v1.11.1 (2026-12-23, pre-release to be published after merge)
 
-These are the changes after `v1.10.29`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.0`. There are 1644 declared automated tests. They have not been checked on the real KakaoTalk.
+These are the fixes after `v1.11.0`. They are not published yet and are to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.1`. There are 1650 declared automated tests. Why a room window did not open has not been confirmed. The likely cause is the tab: on the real screen on 2026-12-23, searching on the chat tab did not show the open chat room, and 1 save succeeded on the open-chat tab. Which tab was selected when the room window did not open was not recorded. This version only adds a record to help find the cause and guidance; it cannot tell the tabs apart or switch them. The new guidance and record have not been checked on the real KakaoTalk.
+
+- **More guidance when a room window does not open:** check that the tab matches the room (the open-chat tab for an open chat room), check that KakaoTalk search shows the room name as it is, quit KakaoTalk completely and start it again, and keep room windows you opened yourself closed when saving. A stop while sending uses only a fixed sentence that does not suggest trying again. The guidance for an unconfirmed main window screen now says the chat or open-chat tab instead of only the chat tab.
+- **Clue words in the log:** `kakao.log` now adds `screen` (the screen read just before the first key: `chat-list` or `chat-search`), `untitled` (number of new windows without a title) and `frontWait` (whether the kit had waited for a click on KakaoTalk: `yes` or `no`) after `reason=room.openTimeout`. These hold only fixed words and numbers: no room name, window title, search box text or chat. KakaoTalk is not read again to build them. The room name column that log lines already had in person mode is a different column from these words and is unchanged (`-` with `--json`).
+- Exit codes, `--json` fields, safety checks, the steps for opening a room and the clipboard behaviour are unchanged.
+
+## v1.11.0 (2026-12-23, pre-release published)
+
+These are the changes after `v1.10.29`, published as a pre-release on 2026-12-23 (tag `v1.11.0` = commit `503e340ad85c522c1a1ddc6434eb50a3acfeb559`). The kit version shown on screen is `카카오톡 키트 1.11.0`. There are 1644 declared automated tests. They have not been checked on the real KakaoTalk.
 
 - **Behaviour change:** without `--last`, `read` now shows only the newest 100 messages (also when only `--since` is given). When only part is shown, it tells you how many messages match; put that number in `--last N` to see them all.
 - `read` and `search` look not at the KakaoTalk screen but at a kept copy (either the automatic copy or the imported file). With the result they now show the time it was saved, the number of messages in the kept copy, the number shown, and whether the result was cut.

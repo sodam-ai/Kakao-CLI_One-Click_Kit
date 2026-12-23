@@ -755,7 +755,7 @@ Describe '압축 시험(가짜 카카오톡)' {
         $send += New-SimCase "no-input-focus $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.noInputFocus'; Cut = '카카오톡 방 창의 글 쓰는 곳을 직접 한 번 누른 뒤 다시 하세요.'; World = @{ FocusOk = $false } }
         $send += New-SimCase "baseline-fails $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.baselineFailed'; Cut = '잠시 뒤 다시 하세요.'; World = @{ BaselineFails = $true } }
         $send += New-SimCase "room-already-open $($way.Label)" $way.Base @{ Exit = '2'; Msg = 'send.alreadyOpen'; Cut = '그 방 창을 닫고 다시 하세요(키트가 연 창에만 보냅니다).'; RoomLeft = 1; Before = { param($w) [void]$w.Windows.Add((New-SimWindow 210 $script:SimRoom)) } }
-        $send += New-SimCase "logged-out $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'room.unknownScreen'; Cut = '카카오톡 메인 창을 채팅 탭으로 바꾼 뒤 다시 하세요.'; World = @{ Login = 'loggedOut' } }
+        $send += New-SimCase "logged-out $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'room.unknownScreen'; Cut = '카카오톡 메인 창을 채팅 탭(오픈채팅방이면 오픈채팅 탭)으로 바꾼 뒤 다시 하세요.'; World = @{ Login = 'loggedOut' } }
         $send += New-SimCase "not-running $($way.Label)" $way.Base @{ Exit = '3'; NoKeys = $true; Msg = 'room.mainNotFound'; Before = { param($w) $w.Windows.Clear() } }
         $send += New-SimCase "covered-click $($way.Label)" $way.Base @{ Exit = '0'; Sent = 1; World = @{ Covered = @([long]100); Fg = [long]1; ClickAfterMs = 3000 } }
         $send += New-SimCase "covered-timeout $($way.Label)" $way.Base @{ Exit = '2'; NoKeys = $true; Msg = 'guard.clickWaitTimeout'; Reason = 'guard.clickWaitTimeout'; World = @{ Covered = @([long]100); Fg = [long]1 } }

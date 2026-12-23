@@ -79,7 +79,7 @@ Because without reading you cannot confirm that a sent message really went throu
 
 **Q20. Has opening a room been tested in real KakaoTalk?**
 
-Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. All tests used a test room containing only the owner; the open-chat tab, the friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked.
+Only partly. The whole flow was checked once on a 150% monitor on 2026-11-12, and on 2026-11-15, on the chat tab at 100% scaling, the part with the current method (opening with `Enter`) was checked once and the `kakao open` command once. The tests on those two dates used a test room containing only the owner. On 2026-12-23 one save (which includes opening the room) succeeded on the open-chat tab. The friends tab, ordinary rooms (one-to-one and group) and repeat stability were not checked.
 
 **Q21. Does the kit read text on my screen (OCR)?**
 
