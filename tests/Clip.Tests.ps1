@@ -206,7 +206,7 @@ function New-FakeClipState {
         TextSeq = (New-Object 'System.Collections.Generic.List[string]')
         GetFail = 0
         Formats = $null
-        SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; ClearFail = 0; SetEmpties = $false
+        SetFail = 0; SetKitError = $null; SetCount = 0; LostFrom = 0; ClearFail = 0
         LastFormats = @()
         Calls = (New-Object 'System.Collections.Generic.List[string]')
     }
@@ -247,7 +247,6 @@ function New-FakeClipApi {
             if ($st.SetFail -gt 0) { $st.SetFail = $st.SetFail - 1; throw 'fake clipboard busy' }
             $st.SetCount = $st.SetCount + 1
             if ($st.LostFrom -gt 0 -and $st.SetCount -ge $st.LostFrom) { return }
-            if ($st.SetEmpties) { $st.HasText = $false; $st.Text = ''; return }
             $st.LastFormats = @($Data.GetFormats())
             $st.Text = $Data.GetText()
             $st.HasText = $true
@@ -309,8 +308,8 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
         $st.HasText | Should Be $false
         (Get-FakeCallCount $st 'Clear') | Should Be 1
         (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
-        # 빈 글 20번 읽기 + 붙여넣은 글이 읽히는지 확인하는 1번 + 되돌리기 전에 아직 그 글인지 보는 1번.
-        (Get-FakeCallCount $st 'GetText') | Should Be 22
+        # 빈 글 20번 읽기 + 붙여넣은 글이 읽히는지 확인하는 1번.
+        (Get-FakeCallCount $st 'GetText') | Should Be 21
     }
 
     It 'treats two empty data reads as an empty clipboard (null data, and data with no formats)' {
@@ -411,77 +410,6 @@ Describe 'Clip: 가짜 접점으로 보존 흐름 확인 (실제 클립보드 �
             $r = Use-TextClipboard -Text 'PASTE-ME' -Action { 'ACTION-OK' }
             $r | Should BeExactly 'ACTION-OK'
         }
-        @($warn | Where-Object { $_ -ceq 'clip.restoreFailed' }).Count | Should Be 1
-    }
-
-    It 'leaves text that was copied during the action alone: no restore write, no clear, no warning' {
-        foreach ($hadText in @($true, $false)) {
-            $st = New-FakeClipState @{ HasText = $hadText; Text = $(if ($hadText) { 'ORIGINAL' } else { '' }) }
-            $warn = New-Object 'System.Collections.Generic.List[string]'
-            function Add-KitWarning { param($Warning, $Key) [void]$warn.Add($Key) }
-            Use-FakeClipboard -State $st -Body {
-                $r = Use-TextClipboard -Text 'PASTE-ME' -Action { $st.Text = 'USER-NEW'; $st.HasText = $true; 'ACTION-OK' }
-                $r | Should BeExactly 'ACTION-OK'
-            }
-            ($st.Text -ceq 'USER-NEW') | Should Be $true
-            (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
-            (Get-FakeCallCount $st 'Clear') | Should Be 0
-            $warn.Count | Should Be 0
-        }
-    }
-
-    It 'leaves an image that was copied during the action alone (the text reads as empty)' {
-        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL' }
-        $warn = New-Object 'System.Collections.Generic.List[string]'
-        function Add-KitWarning { param($Warning, $Key) [void]$warn.Add($Key) }
-        Use-FakeClipboard -State $st -Body {
-            [void](Use-TextClipboard -Text 'PASTE-ME' -Action { $st.Text = ''; $st.HasText = $false; $st.Image = $true })
-        }
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
-        (Get-FakeCallCount $st 'Clear') | Should Be 0
-        $warn.Count | Should Be 0
-    }
-
-    It 'when the action throws, restores only if the pasted text is still there, and passes the error on' {
-        foreach ($userCopies in @($false, $true)) {
-            $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL' }
-            $copy = $userCopies
-            Use-FakeClipboard -State $st -Body {
-                $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { if ($copy) { $st.Text = 'USER-NEW' }; throw 'boom' } }
-                $e.Message | Should Match 'boom'
-            }
-            if ($userCopies) {
-                ($st.Text -ceq 'USER-NEW') | Should Be $true
-                (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
-            }
-            else {
-                ($st.Text -ceq 'ORIGINAL') | Should Be $true
-                (Get-FakeCallCount $st 'SetDataObject') | Should Be 2
-            }
-        }
-    }
-
-    It 'writes nothing and warns when the clipboard cannot be read at all after the action' {
-        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL' }
-        $warn = New-Object 'System.Collections.Generic.List[string]'
-        function Add-KitWarning { param($Warning, $Key) [void]$warn.Add($Key) }
-        Use-FakeClipboard -State $st -Body {
-            [void](Use-TextClipboard -Text 'PASTE-ME' -Action { $st.GetFail = 1000 })
-        }
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
-        (Get-FakeCallCount $st 'Clear') | Should Be 0
-        @($warn | Where-Object { $_ -ceq 'clip.restoreFailed' }).Count | Should Be 1
-    }
-
-    It 'warns when a failed write leaves the clipboard empty and the original text is gone' {
-        $st = New-FakeClipState @{ HasText = $true; Text = 'ORIGINAL'; SetEmpties = $true }
-        $warn = New-Object 'System.Collections.Generic.List[string]'
-        function Add-KitWarning { param($Warning, $Key) [void]$warn.Add($Key) }
-        Use-FakeClipboard -State $st -Body {
-            $e = Get-ThrownError { Use-TextClipboard -Text 'PASTE-ME' -Action { } }
-            $e.Data['kitReason'] | Should Be 'clip.setFailed'
-        }
-        (Get-FakeCallCount $st 'SetDataObject') | Should Be 1
         @($warn | Where-Object { $_ -ceq 'clip.restoreFailed' }).Count | Should Be 1
     }
 

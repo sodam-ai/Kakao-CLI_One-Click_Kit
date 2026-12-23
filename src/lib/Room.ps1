@@ -11,9 +11,6 @@
 $script:RoomMainTitle = '카카오톡'
 # 검색은 돋보기 좌표를 누르지 않고 Ctrl+F 로 연다: 같은 좌표가 탭에 따라 다른 버튼(친구 탭=친구 추가, 채팅 탭=새 채팅)이라 S5 에서 사고가 났다(D-25).
 # 방은 마우스 클릭 없이 연다: Enter 하나로 첫 결과가 열린다(2026-11-15 확인). 클릭 좌표는 쓰지 않는다.
-# 붙여넣기 키를 보낸 뒤 클립보드를 되돌리기 전에 기다리는 시간. 키 보내기는 카카오톡이 글을 읽기 전에 끝나므로, 바로 되돌리면
-# 느린 카카오톡이 되돌린 뒤의 글(사람이 원래 복사해 둔 글)을 붙여넣을 수 있다. 보내기(SendSettleMs)와 같은 800ms.
-$script:RoomPasteSettleMs = 800
 $script:RoomResultRenderMs = 1200   # 붙여넣은 뒤 검색 결과가 그려질 때까지 기다리는 시간
 $script:RoomSearchCloseMs = 600     # Esc 를 보낸 뒤 화면이 바뀌기를 기다리는 시간
 $script:RoomPollCount = 40          # 방 창이 열리기를 기다리는 횟수
@@ -37,9 +34,7 @@ function Get-DefaultRoomProvider {
         PasteText      = { param($hwnd, $text, $title)
             # .GetNewClosure() 를 쓰지 않는다: 닫힌 블록은 전역 함수만 보여서, 라이브러리를 스크립트 안에서 불러온 실제 실행에서는 Send-KeyCombo 를 못 찾는다(S5 에서 확인).
             # 여기서는 $hwnd·$title 이 호출 스택으로 보이므로 닫지 않아도 된다.
-            Use-TextClipboard -Text $text -Action {
-                Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title
-                Start-Sleep -Milliseconds $script:RoomPasteSettleMs } }
+            Use-TextClipboard -Text $text -Action { Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title } }
         # 메인 창 화면을 구조 이름으로 읽는다(읽기만, 배율·창 크기와 무관): 'chat-list' / 'chat-search' / 'other' / 'unknown'.
         MainScreen     = { param($hwnd) Get-KakaoMainScreen -Hwnd ([long]$hwnd) }
         # 검색 닫기: Esc 한 번. 가드가 메인 창 제목("카카오톡")일 때만 보낸다. 부르는 곳은 Close-KakaoMainSearch 하나뿐이고, 거기서 검색이 열려 있다고 읽힌 뒤에만 부른다.

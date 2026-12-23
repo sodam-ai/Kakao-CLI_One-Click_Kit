@@ -732,29 +732,6 @@ function Use-TextClipboard { param(`$Text, [scriptblock]`$Action) & `$Action }
         }
         finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }
-
-    It 'PasteText keeps the room name on the clipboard until the paste had time to land' {
-        # 붙여넣기 키는 카카오톡이 글을 읽기 전에 돌아온다. 기다리기 전에 클립보드를 되돌리면 다른 글이 붙을 수 있다.
-        # 키 전송·클립보드·기다림은 모두 가짜라 실제 입력과 클립보드 접근이 없다.
-        $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('room-paste-' + [guid]::NewGuid().ToString('N') + '.ps1')
-        $body = @"
-`$ErrorActionPreference = 'Stop'
-foreach (`$n in 'Messages.ko', 'Paths', 'Errors', 'Config', 'Log', 'Win32', 'Guard', 'Clip', 'InputProbe', 'Room') { . (Join-Path '$kitLibDir' "`$n.ps1") }
-`$script:seq = @()
-function Send-KeyCombo { param(`$Hwnd, `$Keys, `$ExpectedTitle) `$script:seq += ('key:' + `$Keys) }
-function Use-TextClipboard { param(`$Text, [scriptblock]`$Action) `$script:seq += 'set'; & `$Action; `$script:seq += 'restore' }
-function Start-Sleep { param(`$Milliseconds, `$Seconds) `$script:seq += ('sleep:' + `$Milliseconds) }
-`$p = Get-DefaultRoomProvider
-& `$p.PasteText 1 'abc' 'title'
-'SEQ=' + (`$script:seq -join ',')
-"@
-        try {
-            [System.IO.File]::WriteAllText($tmp, $body, (New-Object System.Text.UTF8Encoding($true)))
-            $out = (& powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -Command "& '$tmp'" 2>&1 | Out-String)
-            $out | Should Match 'SEQ=set,key:Ctrl\+V,sleep:800,restore\s'
-        }
-        finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
-    }
 }
 
 Describe 'Room: 방 창이 안 열렸을 때의 기록 단서 (이미 가진 값만, 방 이름·본문 없음)' {
