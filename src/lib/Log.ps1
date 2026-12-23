@@ -98,8 +98,9 @@ function Get-KitStopReason {
     $code = $code -replace '[^A-Za-z0-9_.:-]', '?'
     if ($code.Length -gt 60) { $code = $code.Substring(0, 60) }
     $out = 'reason=' + $code
-    # 맨 앞 확인 정지(focus.required)일 때만: 지점·시도 횟수·맨 앞 프로세스 이름. 제목·방 이름·본문은 어디에도 없다.
-    foreach ($pair in @(@('kitFocusSite', 'site'), @('kitFocusTries', 'tries'), @('kitFocusFront', 'front'), @('kitPopupClass', 'popup'), @('kitPopupSize', 'size'), @('kitPopupOwner', 'owner'), @('kitRoomEnabled', 'roomEnabled'), @('kitPopupMs', 'popupMs'), @('kitPopupRaised', 'raised'), @('kitPopupEnd', 'end'))) {
+    # 맨 앞 확인 정지(focus.required)일 때: 지점·시도 횟수·맨 앞 프로세스 이름. 방 창 안 열림(room.openTimeout)일 때: 화면·검색창·맨 앞 상태 낱말.
+    # 어느 쪽에도 제목·방 이름·본문은 없다.
+    foreach ($pair in @(@('kitFocusSite', 'site'), @('kitFocusTries', 'tries'), @('kitFocusFront', 'front'), @('kitPopupClass', 'popup'), @('kitPopupSize', 'size'), @('kitPopupOwner', 'owner'), @('kitRoomEnabled', 'roomEnabled'), @('kitPopupMs', 'popupMs'), @('kitPopupRaised', 'raised'), @('kitPopupEnd', 'end'), @('kitRoomScreen', 'screen'), @('kitRoomBox', 'box'), @('kitRoomFront', 'front'), @('kitRoomUntitled', 'untitled'), @('kitRoomUntouched', 'untouched'))) {
         if ($Exception.Data.Contains($pair[0])) {
             $v = ([string]$Exception.Data[$pair[0]]) -replace '[^A-Za-z0-9_.-]', '?'
             if ($v.Length -gt 40) { $v = $v.Substring(0, 40) }

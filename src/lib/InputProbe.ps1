@@ -121,6 +121,62 @@ function Get-KakaoMainScreen {
     catch { return 'unknown' }
 }
 
+# 메인 창 검색창의 글이 방 이름과 같은지 "읽기만" 해서 정해 둔 낱말 하나로 돌려준다. 읽은 글은 돌려주지도 남기지도 않는다.
+# 방 창이 안 열렸을 때의 기록에만 쓰고, Enter 를 보낼지 정하는 데는 쓰지 않는다: 실제 카카오톡에서 이 컨트롤을 읽어 확인한 적이 없다.
+# 결과: 'match'(방 이름과 같음) / 'other'(다른 글) / 'empty' / 'none'(검색창 후보 없음) / 'multi'(후보 둘 이상) / 'unreadable'.
+$script:KakaoSearchBoxClassName = 'Edit'
+
+function ConvertTo-SearchBoxState {
+    param([AllowNull()]$Texts, [AllowNull()][string]$Expected)
+    $list = @($Texts)
+    if ($list.Count -eq 0) { return 'none' }
+    if ($list.Count -gt 1) { return 'multi' }
+    if ($list[0] -isnot [string]) { return 'unreadable' }
+    $text = ([string]$list[0]).TrimEnd([char]13, [char]10)
+    if ($text.Length -eq 0) { return 'empty' }
+    if ([string]::Equals($text, $Expected, [System.StringComparison]::Ordinal)) { return 'match' }
+    return 'other'
+}
+
+# 메인 창 아래에서 화면에 보이는 입력 칸(Edit)을 찾아 위 판정을 한다. 속성 읽기만 한다. 어떤 실패도 던지지 않고 'unreadable' 을 돌려준다.
+function Get-KakaoSearchBoxState {
+    param([long]$Hwnd, [string]$Expected)
+    $ErrorActionPreference = 'Stop'
+    try {
+        if ($Hwnd -le 0) { return 'unreadable' }
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle([System.IntPtr]$Hwnd)
+        if ($null -eq $root) { return 'unreadable' }
+        $texts = New-Object System.Collections.ArrayList
+        $stack = New-Object System.Collections.Stack
+        $stack.Push(@($root, 0))
+        $visited = 0
+        while ($stack.Count -gt 0 -and $visited -lt 400) {
+            $item = $stack.Pop()
+            $el = $item[0]; $depth = [int]$item[1]
+            $visited++
+            $cls = [string]$el.Current.ClassName
+            if ($cls.StartsWith('Chrome_', [System.StringComparison]::Ordinal) -or $cls.StartsWith('Afx:', [System.StringComparison]::Ordinal)) { continue }
+            if ([string]::Equals($cls, $script:KakaoSearchBoxClassName, [System.StringComparison]::Ordinal) -and -not $el.Current.IsOffscreen) {
+                $text = $null
+                $pattern = $null
+                if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { $text = [string]$pattern.Current.Value }
+                elseif ($el.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) { $text = [string]$pattern.DocumentRange.GetText(5000) }
+                [void]$texts.Add($text)
+            }
+            if ($depth -ge 6) { continue }
+            $child = $walker.GetFirstChild($el)
+            while ($null -ne $child) { $stack.Push(@($child, ($depth + 1))); $child = $walker.GetNextSibling($child) }
+        }
+        # 다 훑지 못했으면 후보가 없거나 하나라고 말하지 않는다.
+        if ($stack.Count -gt 0) { return 'unreadable' }
+        return (ConvertTo-SearchBoxState -Texts $texts.ToArray() -Expected $Expected)
+    }
+    catch { return 'unreadable' }
+}
+
 # 방 창(핸들)의 입력란이 지금 키보드 포커스를 갖고 있는지 "읽기만" 한다(HasKeyboardFocus 속성). 포커스를 옮기거나 누르거나 쓰지 않는다.
 # 입력란이 정확히 하나이고 포커스가 있다고 읽힐 때만 $true 다. 못 읽거나 애매하면 $false(= 입력하지 않는 쪽). 어떤 실패도 던지지 않는다.
 # 2026-11-15 확인(5342): 키트가 Enter 로 연 새 방 창은 입력란이 이미 키보드 포커스를 갖고 있었다(클릭 불필요).

@@ -11,6 +11,9 @@
 $script:RoomMainTitle = '카카오톡'
 # 검색은 돋보기 좌표를 누르지 않고 Ctrl+F 로 연다: 같은 좌표가 탭에 따라 다른 버튼(친구 탭=친구 추가, 채팅 탭=새 채팅)이라 S5 에서 사고가 났다(D-25).
 # 방은 마우스 클릭 없이 연다: Enter 하나로 첫 결과가 열린다(2026-11-15 확인). 클릭 좌표는 쓰지 않는다.
+# 붙여넣기 키를 보낸 뒤 클립보드를 되돌리기 전에 기다리는 시간. 키 보내기는 카카오톡이 글을 읽기 전에 끝나므로, 바로 되돌리면
+# 느린 카카오톡이 되돌린 뒤의 글(사람이 원래 복사해 둔 글)을 붙여넣을 수 있다. 보내기(SendSettleMs)와 같은 800ms.
+$script:RoomPasteSettleMs = 800
 $script:RoomResultRenderMs = 1200   # 붙여넣은 뒤 검색 결과가 그려질 때까지 기다리는 시간
 $script:RoomSearchCloseMs = 600     # Esc 를 보낸 뒤 화면이 바뀌기를 기다리는 시간
 $script:RoomPollCount = 40          # 방 창이 열리기를 기다리는 횟수
@@ -34,9 +37,19 @@ function Get-DefaultRoomProvider {
         PasteText      = { param($hwnd, $text, $title)
             # .GetNewClosure() 를 쓰지 않는다: 닫힌 블록은 전역 함수만 보여서, 라이브러리를 스크립트 안에서 불러온 실제 실행에서는 Send-KeyCombo 를 못 찾는다(S5 에서 확인).
             # 여기서는 $hwnd·$title 이 호출 스택으로 보이므로 닫지 않아도 된다.
-            Use-TextClipboard -Text $text -Action { Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title } }
+            Use-TextClipboard -Text $text -Action {
+                Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title
+                Start-Sleep -Milliseconds $script:RoomPasteSettleMs } }
         # 메인 창 화면을 구조 이름으로 읽는다(읽기만, 배율·창 크기와 무관): 'chat-list' / 'chat-search' / 'other' / 'unknown'.
         MainScreen     = { param($hwnd) Get-KakaoMainScreen -Hwnd ([long]$hwnd) }
+        # 아래 둘은 방 창이 안 열렸을 때 기록에 남길 단서만 읽는다(Add-KitRoomTimeoutClues). 결과는 정해 둔 낱말 하나뿐이다.
+        SearchBox      = { param($hwnd, $expected) Get-KakaoSearchBoxState -Hwnd ([long]$hwnd) -Expected $expected }
+        FrontState     = { param($main)
+            $front = Get-KakaoFrontInfo
+            if ($null -eq $front) { 'none' }
+            elseif ([long]$front.Hwnd -eq [long]$main) { 'main' }
+            elseif ([string]$front.ProcessName -ieq 'KakaoTalk') { 'kakao' }
+            else { 'other' } }
         # 검색 닫기: Esc 한 번. 가드가 메인 창 제목("카카오톡")일 때만 보낸다. 부르는 곳은 Close-KakaoMainSearch 하나뿐이고, 거기서 검색이 열려 있다고 읽힌 뒤에만 부른다.
         CloseSearch    = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Esc' -ExpectedTitle $title }
         CloseWindow    = { param($hwnd, $title, $preClose) if ($null -ne $preClose) { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title -PreClose $preClose } else { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title } }
@@ -72,6 +85,35 @@ function Read-KitRoomWindows {
     $mains = @($windows | Where-Object { Test-SameRoomName $_.Title $script:RoomMainTitle })
     if ($mains.Count -ne 1) { throw (New-KitError -Key 'room.mainNotFound' -ExitCode 3) }
     return [pscustomobject]@{ Existing = $null; Main = [long]$mains[0].Hwnd; Hwnds = @($windows | ForEach-Object { [long]$_.Hwnd }) }
+}
+
+# 방 창이 안 열렸을 때 원인을 가릴 단서를 예외에 붙인다(kakao.log 에만 간다). 정해 둔 낱말과 개수만 담고, 방 이름·창 제목·검색창 글·대화는 담지 않는다.
+# 읽기만 한다(키·클릭·창 닫기 없음). 읽지 못한 칸은 'unknown' 이고, 어떤 실패도 원래의 멈춤을 바꾸지 않는다. 검색을 닫기 전에 불러야 한다.
+function Add-KitRoomTimeoutClues {
+    param(
+        [Parameter(Mandatory)][System.Exception]$Exception,
+        [Parameter(Mandatory)][long]$Main,
+        [Parameter(Mandatory)][string]$Title,
+        [int]$UntitledCount,
+        [Parameter(Mandatory)][hashtable]$Provider
+    )
+    $screen = 'unknown'
+    try { $screen = [string](& $Provider.MainScreen $Main) } catch { $screen = 'unknown' }
+    $box = 'unknown'
+    try { if ($Provider.ContainsKey('SearchBox')) { $box = [string](& $Provider.SearchBox $Main $Title) } } catch { $box = 'unknown' }
+    $front = 'unknown'
+    try { if ($Provider.ContainsKey('FrontState')) { $front = [string](& $Provider.FrontState $Main) } } catch { $front = 'unknown' }
+    $untouched = 'unknown'
+    try {
+        $answer = @(& $Provider.InputUntouched)
+        if ($answer.Count -eq 1 -and $answer[0] -is [bool]) { $untouched = if ($answer[0]) { 'yes' } else { 'no' } }
+    }
+    catch { $untouched = 'unknown' }
+    $Exception.Data['kitRoomScreen'] = $screen
+    $Exception.Data['kitRoomBox'] = $box
+    $Exception.Data['kitRoomFront'] = $front
+    $Exception.Data['kitRoomUntitled'] = [string]$UntitledCount
+    $Exception.Data['kitRoomUntouched'] = $untouched
 }
 
 # 방을 연다. 돌려주는 값: Hwnd, Title(설정에 저장된 방 이름), OpenedByKit(키트가 연 창이면 참).
@@ -140,7 +182,7 @@ function Open-KakaoRoom {
         & $Provider.PressEnter $main $mainTitle
 
         # 방 창은 1~3초 늦게 생긴다. 새로 생긴 창만 본다. 제목이 아직 없는 새 창은 만드는 중일 수 있으므로 기다리고 닫지 않는다.
-        $hit = @(); $others = @()
+        $new = @(); $hit = @(); $others = @()
         for ($i = 0; $i -lt $script:RoomPollCount; $i++) {
             & $Provider.Sleep $script:RoomPollSleepMs
             $new = @(@(& $Provider.Windows) | Where-Object { $beforeHwnds -notcontains [long]$_.Hwnd })
@@ -158,7 +200,12 @@ function Open-KakaoRoom {
             }
         }
         if ($hit.Count -gt 1) { throw (New-KitError -Key 'room.ambiguousWindows' -FormatArgs @($title) -ExitCode 2) }
-        if ($hit.Count -eq 0) { throw (New-KitError -Key 'room.openTimeout' -FormatArgs @($title) -ExitCode 3) }
+        if ($hit.Count -eq 0) {
+            $timeout = New-KitError -Key 'room.openTimeout' -FormatArgs @($title) -ExitCode 3
+            # 여기까지 왔으면 새 창은 제목 없는 창뿐이다(방 이름 창·다른 제목의 창은 위에서 걸렸다).
+            Add-KitRoomTimeoutClues -Exception $timeout -Main $main -Title $title -UntitledCount $new.Count -Provider $Provider
+            throw $timeout
+        }
         return [pscustomobject]@{ Hwnd = [long]$hit[0].Hwnd; Title = $title; OpenedByKit = $true }
     }
     finally {
