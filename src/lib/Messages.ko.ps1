@@ -382,6 +382,7 @@ $script:KitMessages = @{
     'search.limitInvalid'  = '검색 결과 수(--limit)는 1 이상 100 이하의 정수만 됩니다.'
     'search.truncated'     = '새 메시지부터 {0}개만 보여 줍니다(찾은 것 전체 {1}개). 더 보려면 --limit 을 늘리세요(최대 {2}).'
     'export.handsOff'      = '지금부터 작업이 끝날 때까지 키보드와 마우스에 손대지 마세요. 손을 대면 멈춥니다.'
+    'export.noticeWait'    = '카카오톡의 작은 창이 함께 떠서 사라지기를 최대 30초 기다립니다. 컴퓨터를 만지지 마세요.'
     'export.unverifiedAi'  = '시험해 본 적 없는 카카오톡 버전이라 AI 는 대화를 내보낼 수 없습니다. 사람이 --human 으로 경고를 확인해야 합니다. 아무것도 입력하지 않았습니다.'
     'export.unverifiedWarn' = '주의: 시험해 본 적 없는 카카오톡 버전입니다. 확인되지 않는 화면이 나오면 중간에 멈춥니다.'
     'export.unverifiedAsk' = '그래도 계속하려면 y, 그만두려면 아무 키나 누르고 Enter'

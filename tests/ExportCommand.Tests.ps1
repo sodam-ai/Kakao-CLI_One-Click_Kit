@@ -844,6 +844,44 @@ Describe 'ExportCommand: --json 결과' {
     # 셸에 KAKAO_NON_INTERACTIVE 가 켜져 있어도 이 묶음은 비운 채 시작하고, 끝나면 원래 값으로 되돌린다.
     BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
     AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+    It '저장 창과 함께 작은 창이 떴다 사라지면 --json 도 한 줄로 성공하고, 대기 안내는 표준 오류에만 나오며 기록에 창 제목이 없다' {
+        Use-TempHome {
+            function Test-InputRedirected { return $false }
+            Set-XRooms @((New-XRoom 'normal' $true))
+            $f = New-FakeExportFlow
+            # 작은 창(30)과 그림자(31): Ctrl+S 뒤 가짜 시계 1초까지만 보인다.
+            $f.Now = [long]0
+            $f.Popup = [pscustomobject]@{ Hwnd = [long]30; Title = ''; Class = 'EVA_Window_Dblclk'; ProcessName = 'KakaoTalk' }
+            $f.Shadow = [pscustomobject]@{ Hwnd = [long]31; Title = '그림자-제목-표식'; Class = 'KakaoTalkShadowWndClass'; ProcessName = 'KakaoTalk' }
+            $x = $f.Provider.Exporter
+            $base = $x.Windows
+            $x.Windows = { $list = @(& $base); if ($f.Phase -eq 1 -and $f.Now -lt 1000) { $list += $f.Popup; $list += $f.Shadow }; $list }.GetNewClosure()
+            $x.Sleep = { param($ms) $f.Now += $ms }.GetNewClosure()
+            $x.NowMs = { $f.Now }.GetNewClosure()
+            $x.Front = { [pscustomobject]@{ Hwnd = [long]9; Class = '#32770' } }
+            $x.ProcessId = { param($h) 500 }
+            $x.Screen = { param($h) [pscustomobject]@{ Left = 0; Top = 0; Right = 2560; Bottom = 1392; Primary = $true } }
+            $x.Scale = { param($h) 1.0 }
+            $x.Facts = {
+                param($h, $readTitle)
+                if ($h -eq 30) { [pscustomobject]@{ Hwnd = $h; ProcessId = 500; Class = 'EVA_Window_Dblclk'; Title = ''; Owner = [long]0; Left = 2200; Top = 1200; Width = 310; Height = 130 } }
+                else { [pscustomobject]@{ Hwnd = $h; ProcessId = 500; Class = 'KakaoTalkShadowWndClass'; Title = $null; Owner = [long]0; Left = 2196; Top = 1196; Width = 318; Height = 138 } }
+            }
+            $x.LogNotice = { param($line) Write-KitLog -Level 'info' -Command 'export' -Result $line }
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 0
+            $r.Extra | Should Be 0
+            $r.Lines | Should Be 1
+            $r.Json.data.stored | Should Be $true
+            $r.Err.Contains((Get-Msg -Key 'export.noticeWait')) | Should Be $true
+            $r.Out | Should Not Match ([regex]::Escape((Get-Msg -Key 'export.noticeWait')))
+            ($r.Out + $r.Err) | Should Not Match '표식|테스트방'
+            $lines = @(Get-TestLogLines)
+            @($lines | Where-Object { $_ -match '\| info \| export \| - \| notice-wait ms=\d+ end=gone$' }).Count | Should Be 1
+            ($lines -join "`n") | Should Not Match '표식|테스트방|본문-표식'
+        }
+    }
+
     It 'prints one JSON line with the message count only; the hands-off notice goes to standard error and no room name or message text appears' {
         Use-TempHome {
             function Test-InputRedirected { return $false }

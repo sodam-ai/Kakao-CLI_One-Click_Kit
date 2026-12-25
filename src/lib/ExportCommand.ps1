@@ -140,6 +140,7 @@ function Invoke-ExportCommand {
             $exportStoreRoom = [string]$opened.Title
             $exportParams = @{ Room = $exportStoreRoom; ExpectedHwnd = [long]$opened.Hwnd; OnExportFile = { param($file) [void](Update-ExportStore -Room $exportStoreRoom -SourcePath $file) } }
             if ($null -ne $Provider.Exporter) { $exportParams.Provider = $Provider.Exporter }
+            $exportParams.WaitNotice = $true   # 저장 창과 함께 뜬 작은 창은 입력 없이 사라지기를 기다린다(kakao export 만)
             $messages = @(Export-KakaoRoomMessages @exportParams)
         }
         catch {
