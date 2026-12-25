@@ -48,6 +48,8 @@ public static class KakaoWin32 {
     [DllImport("user32.dll")] static extern IntPtr GetThreadDpiAwarenessContext();
     [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO info);
 
     // 입력 결과 코드: 0 성공, 1 카카오톡 창 아님, 2 제목 다름, 3 맨 앞 아님, 4 사람 손 감지(또는 기준 없음), 5 다른 키 눌림,
     // 6 허용되지 않은 키 조합, 7 클릭 자리가 다른 창에 가림, 8 마우스 위치가 바뀜, 9 입력 전달 실패, 10 잘못된 인자
@@ -135,6 +137,15 @@ public static class KakaoWin32 {
             if (GetDpiForMonitor(m, 0, out x, out y) != 0) return 0; // 0 = MDT_EFFECTIVE_DPI, 반환 0 = S_OK
             return (int)x;
         } catch (EntryPointNotFoundException) { return 0; } catch (DllNotFoundException) { return 0; }
+    }
+    // 창이 놓인 모니터의 작업 영역(왼쪽, 위, 오른쪽, 아래)과 주 모니터 여부(1/0). 창이 어느 모니터에도 없거나 못 읽으면 null. 읽기만 한다.
+    public static int[] MonitorWork(long h) {
+        IntPtr m = MonitorFromWindow(new IntPtr(h), 0);
+        if (m == IntPtr.Zero) return null;
+        MONITORINFO i = new MONITORINFO();
+        i.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        if (!GetMonitorInfoW(m, ref i)) return null;
+        return new int[] { i.rcWork.Left, i.rcWork.Top, i.rcWork.Right, i.rcWork.Bottom, (int)(i.dwFlags & 1u) };
     }
     public static long Root(long h) {
         if (h == 0) return 0;
@@ -349,6 +360,52 @@ function Get-KakaoFrontInfo {
         Height      = $height
         Owner       = $owner
     }
+}
+
+# 새로 뜬 창이 무엇인지 판정할 때 쓰는 값(읽기만). 하나라도 확실히 읽지 못하면 예외다: 읽기 실패가 빈 제목·주인 0 으로 통과되지 않게 한다.
+# 다 읽은 뒤에도 종류·프로세스 번호가 그대로이고 창이 보이는 창 목록에 남아 있어야 인정한다. 제목은 -ReadTitle 을 줄 때만 읽는다(아니면 $null).
+function Get-KakaoWindowFacts {
+    param([Parameter(Mandatory)][long]$Hwnd, [switch]$ReadTitle, [hashtable]$Api = $null)
+    $ErrorActionPreference = 'Stop'
+    if ($null -eq $Api) {
+        $Api = @{
+            ClassName = { param($x) [string][KakaoWin32]::ClassName($x) }
+            ProcessId = { param($x) [int][KakaoWin32]::ProcessId($x) }
+            Title     = { param($x) [string][KakaoWin32]::TitleStrict($x) }
+            Owner     = { param($x) [long][KakaoWin32]::Owner($x) }
+            Rect      = { param($x) [KakaoWin32]::Rect($x) }
+            Present   = { param($x) ([KakaoWin32]::TopLevelWindowsStrict() -contains [long]$x) -and [KakaoWin32]::IsVisible($x) }
+        }
+    }
+    $procId = [int](& $Api.ProcessId $Hwnd)
+    $class = [string](& $Api.ClassName $Hwnd)
+    $title = $null
+    if ($ReadTitle) { $title = [string](& $Api.Title $Hwnd) }
+    $owner = [long](& $Api.Owner $Hwnd)
+    $r = @(& $Api.Rect $Hwnd)
+    $width = [int]($r[2] - $r[0]); $height = [int]($r[3] - $r[1])
+    if ($procId -le 0 -or [string]::IsNullOrEmpty($class) -or $width -lt 1 -or $height -lt 1) { throw 'window info unreadable' }
+    if ([string](& $Api.ClassName $Hwnd) -cne $class -or [int](& $Api.ProcessId $Hwnd) -ne $procId -or -not (& $Api.Present $Hwnd)) { throw 'window changed while reading' }
+    return [pscustomobject]@{
+        Hwnd      = $Hwnd
+        ProcessId = $procId
+        Class     = $class
+        Title     = $title
+        Owner     = $owner
+        Left      = [int]$r[0]
+        Top       = [int]$r[1]
+        Width     = $width
+        Height    = $height
+    }
+}
+
+# 창이 놓인 모니터의 작업 영역(작업 표시줄을 뺀 자리)과 주 모니터인지(읽기만). 창이 어느 모니터에도 없거나 못 읽으면 예외다.
+function Get-KakaoMonitorWork {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    $ErrorActionPreference = 'Stop'
+    $m = [KakaoWin32]::MonitorWork($Hwnd)
+    if ($null -eq $m) { throw 'monitor unreadable' }
+    return [pscustomobject]@{ Left = $m[0]; Top = $m[1]; Right = $m[2]; Bottom = $m[3]; Primary = ($m[4] -eq 1) }
 }
 
 # 창의 프로세스 번호(읽기만). 읽지 못하면 0.

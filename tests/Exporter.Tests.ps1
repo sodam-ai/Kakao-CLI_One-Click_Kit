@@ -708,3 +708,458 @@ Describe 'Exporter: 멈추면 이유 코드를 함께 던진다' {
         @($fixed | Select-Object -Unique).Count | Should Be $fixed.Count
     }
 }
+
+# 저장 창과 함께 작은 창(+그림자 창)이 뜬 경우. 2026-12-25 실측: [EVA_Window_Dblclk, 제목 없음, 310x130] [KakaoTalkShadowWndClass, 제목 있음, 318x138].
+# 가짜 창 목록·가짜 시계만 쓴다(실제 카카오톡·키 입력 0). 시각은 가짜 Sleep 이 흘려보낸다: 저장 창을 100ms 뒤에 처음 보고, 그 뒤 250ms 마다 확인한다.
+function New-NxWin($Hwnd, $Title, $Class, $Left, $Top, $Width, $Height) {
+    [pscustomobject]@{ Hwnd = [long]$Hwnd; Title = $Title; Class = $Class; ProcessId = 500; Owner = [long]0; Left = $Left; Top = $Top; Width = $Width; Height = $Height; ShownAt = [long]0; GoneAt = [long]::MaxValue }
+}
+function New-NoticeFake {
+    $f = New-FakeExporter
+    $f.Now = [long]0; $f.Polls = 0; $f.Absent = 0; $f.OnAbsent = $null; $f.FactsHook = $null
+    $f.Popup = New-NxWin 30 '' 'EVA_Window_Dblclk' 2200 1200 310 130
+    $f.Shadow = New-NxWin 31 '그림자-제목-표식' 'KakaoTalkShadowWndClass' 2196 1196 318 138
+    $f.Extra = @($f.Popup, $f.Shadow)
+    $f.Events = @()
+    $f.Notes = New-Object System.Collections.ArrayList
+    $f.FactsCalls = New-Object System.Collections.ArrayList
+    $f.Fg = [pscustomobject]@{ Hwnd = [long]9; Class = '#32770' }
+    $f.Screen = [pscustomobject]@{ Left = 0; Top = 0; Right = 2560; Bottom = 1392; Primary = $true }
+    $f.Scale = 1.0
+    $base = $f.Provider.Windows
+    $f.Provider.Windows = {
+        $shown = @()
+        if ($f.Phase -ge 1) {
+            $shown = @($f.Extra | Where-Object { $f.Now -ge $_.ShownAt -and $f.Now -lt $_.GoneAt })
+            if ($shown.Count -eq 0 -and $f.Phase -eq 1) {
+                $f.Absent++
+                if ($null -ne $f.OnAbsent) { & $f.OnAbsent $f $f.Absent; $shown = @($f.Extra | Where-Object { $f.Now -ge $_.ShownAt -and $f.Now -lt $_.GoneAt }) }
+            }
+        }
+        $list = @(& $base)
+        foreach ($x in $shown) { $list += [pscustomobject]@{ Hwnd = $x.Hwnd; Title = $x.Title; Class = $x.Class; ProcessName = 'KakaoTalk'; Rect = [pscustomobject]@{ Left = $x.Left; Top = $x.Top; Right = $x.Left + $x.Width; Bottom = $x.Top + $x.Height } } }
+        $list
+    }.GetNewClosure()
+    $f.Provider.Sleep = {
+        param($ms)
+        $f.Now += $ms
+        if ($ms -eq 250) { $f.Polls++ }
+        foreach ($ev in @($f.Events)) { if (-not $ev.Done -and $f.Now -ge $ev.At) { $ev.Done = $true; & $ev.Do $f } }
+    }.GetNewClosure()
+    $f.Provider.NowMs = { $f.Now }.GetNewClosure()
+    $f.Provider.Front = { $f.Fg }.GetNewClosure()
+    $f.Provider.ProcessId = { param($h) 500 }
+    $f.Provider.Screen = { param($h) $f.Screen }.GetNewClosure()
+    $f.Provider.Scale = { param($h) $f.Scale }.GetNewClosure()
+    $f.Provider.Facts = {
+        param($h, $readTitle)
+        [void]$f.FactsCalls.Add(('{0}:{1}' -f $h, [int][bool]$readTitle))
+        if ($null -ne $f.FactsHook) { & $f.FactsHook $f $h }
+        $x = @($f.Extra | Where-Object { $_.Hwnd -eq $h -and $f.Now -lt $_.GoneAt })
+        if ($x.Count -ne 1) { throw 'window gone while reading' }
+        $x = $x[0]
+        $title = $null
+        if ($readTitle) { $title = $x.Title }
+        [pscustomobject]@{ Hwnd = $x.Hwnd; ProcessId = $x.ProcessId; Class = $x.Class; Title = $title; Owner = $x.Owner; Left = $x.Left; Top = $x.Top; Width = $x.Width; Height = $x.Height }
+    }.GetNewClosure()
+    $f.Provider.LogNotice = { param($line) [void]$f.Notes.Add($line) }.GetNewClosure()
+    return $f
+}
+function Add-NxEvent($f, [long]$At, [scriptblock]$Do) { $f.Events += @{ At = $At; Do = $Do; Done = $false } }
+function Set-NxBoth($f, [long]$GoneAt) { $f.Popup.GoneAt = $GoneAt; $f.Shadow.GoneAt = $GoneAt }
+# 작은 창의 크기·자리를 바꾸면 그림자도 따라 감싸게 한다.
+function Set-NxPopup($f, $Left, $Top, $Width, $Height, $Margin = 4) {
+    $f.Popup.Left = $Left; $f.Popup.Top = $Top; $f.Popup.Width = $Width; $f.Popup.Height = $Height
+    $f.Shadow.Left = $Left - $Margin; $f.Shadow.Top = $Top - $Margin; $f.Shadow.Width = $Width + 2 * $Margin; $f.Shadow.Height = $Height + 2 * $Margin
+}
+function Invoke-Nx($f, [switch]$NoSwitch) {
+    $p = @{ Room = $roomTitle; Provider = $f.Provider }
+    if (-not $NoSwitch) { $p.WaitNotice = $true }
+    Clear-KitWarnings
+    $err = $null; $result = @(); $info = @()
+    try { Export-KakaoRoomMessages @p 6>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.InformationRecord]) { $info += [string]$_ } else { $result += $_ } } }
+    catch { $err = $_.Exception }
+    $reason = $null
+    if ($null -ne $err) { $reason = [string]$err.Data['kitReason'] }
+    return @{ Error = $err; Reason = $reason; Result = $result; Info = ($info -join "`n") }
+}
+function Get-NxNoticeShown($r) { return ([regex]::Matches($r.Info, [regex]::Escape((Get-Msg -Key 'export.noticeWait')))).Count }
+
+Describe 'Exporter: 저장 창과 함께 뜬 작은 창이 사라지면 다시 확인하고 저장한다' {
+    It '잠깐 뒤 사라지면 저장에 성공하고, 키는 Ctrl+S -> 붙여넣기 -> Enter 뿐이며 아무 창도 닫지 않는다' {
+        $f = New-NoticeFake; Set-NxBoth $f 2000
+        $r = Invoke-Nx $f
+        $r.Error | Should BeNullOrEmpty
+        @($r.Result).Count | Should Be 1
+        ((Get-KeyCalls $f) -join '|') | Should Be ('CtrlS:2:테스트방|Paste:9:{0}|Enter:9:{0}' -f $dlgTitle)
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        (Get-KitWarnings).Count | Should Be 0
+        (Get-NxNoticeShown $r) | Should Be 1
+        $f.Notes.Count | Should Be 1
+        $f.Notes[0] | Should Match '^notice-wait ms=\d+ end=gone$'
+        $f.Logged.Count | Should Be 0
+    }
+    It '29초 뒤에 사라져도 저장에 성공한다' {
+        $f = New-NoticeFake; Set-NxBoth $f 29100
+        $r = Invoke-Nx $f
+        $r.Error | Should BeNullOrEmpty
+        @($r.Result).Count | Should Be 1
+    }
+    It '한쪽이 먼저 사라져도 둘 다 없어진 것을 2번 이어 볼 때까지 기다린다: <name>' -TestCases @(
+        @{ name = '그림자 먼저'; first = 'Shadow'; last = 'Popup' }
+        @{ name = '작은 창 먼저'; first = 'Popup'; last = 'Shadow' }
+    ) {
+        param($name, $first, $last)
+        $f = New-NoticeFake; $f[$first].GoneAt = 600; $f[$last].GoneAt = 3000
+        $r = Invoke-Nx $f
+        $r.Error | Should BeNullOrEmpty
+        ($f.Now -ge 3250) | Should Be $true
+    }
+    It '한 번 안 보였다가 같은 창이 다시 보이면 사라짐 횟수를 다시 센다' {
+        $f = New-NoticeFake; Set-NxBoth $f 600
+        Add-NxEvent $f 850 { param($s) Set-NxBoth $s 2000 }
+        $r = Invoke-Nx $f
+        $r.Error | Should BeNullOrEmpty
+        ($f.Now -ge 2250) | Should Be $true
+    }
+    It '30초 안에 2번 확인까지 끝나면 성공한다' {
+        $f = New-NoticeFake; Set-NxBoth $f 29850
+        (Invoke-Nx $f).Error | Should BeNullOrEmpty
+    }
+    It '30초 안에 1번만 안 보였으면 확인이 끝나지 않은 것이라 notice-timeout 이다' {
+        $f = New-NoticeFake; Set-NxBoth $f 30100
+        $r = Invoke-Nx $f
+        $r.Reason | Should Be 'notice-timeout'
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+    }
+    It '끝까지 안 사라지면 30초에 notice-timeout: 붙여넣기·Enter 0, 저장 창만 닫고 작은 창은 닫지 않는다' {
+        $f = New-NoticeFake
+        $r = Invoke-Nx $f
+        $r.Error.ExitCode | Should Be 2
+        $r.Reason | Should Be 'notice-timeout'
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+        ((Get-ExCalls $f 'Close:*') -join '|') | Should Be ('Close:9:{0}' -f $dlgTitle)
+        ($f.Now -le 30500) | Should Be $true
+        $f.Polls | Should Be 120
+        $f.Notes[0] | Should Be 'notice-wait ms=30000 end=timeout'
+        (Get-KitWarnings).Count | Should Be 1
+    }
+    It '확인 한 번이 오래 걸려 30초를 넘기면 확인 횟수가 남아 있어도 멈춘다' {
+        $f = New-NoticeFake
+        Add-NxEvent $f 350 { param($s) $s.Now += 40000 }
+        $r = Invoke-Nx $f
+        $r.Reason | Should Be 'notice-timeout'
+        ($f.Polls -lt 5) | Should Be $true
+    }
+    It '그림자만 남으면 기다리다 notice-timeout' {
+        $f = New-NoticeFake; $f.Popup.GoneAt = 600
+        (Invoke-Nx $f).Reason | Should Be 'notice-timeout'
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+    }
+}
+
+Describe 'Exporter: 조건이 하나라도 다르면 기다리지 않고 지금처럼 extra-new-window' {
+    It '멈춘다(대기 0, 붙여넣기 0, 안내 없음, 저장 창만 닫음): <name>' -TestCases @(
+        @{ name = '작은 창의 종류가 다름'; why = 'class'; change = { param($s) $s.Popup.Class = 'EVA_Window' } }
+        @{ name = '그림자 종류가 뒤에 더 붙음'; why = 'class'; change = { param($s) $s.Shadow.Class = 'KakaoTalkShadowWndClass2' } }
+        @{ name = '그림자 종류의 대소문자가 다름'; why = 'class'; change = { param($s) $s.Shadow.Class = 'kakaotalkshadowwndclass' } }
+        @{ name = '그림자 대신 작은 창이 하나 더'; why = 'class'; change = { param($s) $s.Shadow.Class = 'EVA_Window_Dblclk' } }
+        @{ name = '그림자가 없음'; why = 'count'; change = { param($s) $s.Extra = @($s.Popup) } }
+        @{ name = '처음부터 그림자만'; why = 'count'; change = { param($s) $s.Extra = @($s.Shadow) } }
+        @{ name = '창이 셋'; why = 'count'; change = { param($s) $s.Extra += [pscustomobject]@{ Hwnd = [long]32; Title = ''; Class = 'EVA_Window_Dblclk'; ProcessId = 500; Owner = [long]0; Left = 0; Top = 0; Width = 10; Height = 10; ShownAt = [long]0; GoneAt = [long]::MaxValue } } }
+        @{ name = '작은 창에 제목이 있음'; why = 'title'; change = { param($s) $s.Popup.Title = '알림-제목-표식' } }
+        @{ name = '작은 창 제목을 못 읽어 글자가 아님'; why = 'title'; change = { param($s) $s.Popup.Title = $null } }
+        @{ name = '작은 창에 주인 창이 있음'; why = 'owner'; change = { param($s) $s.Popup.Owner = [long]2 } }
+        @{ name = '작은 창 주인 값이 숫자가 아님'; why = 'owner'; change = { param($s) $s.Popup.Owner = $null } }
+        @{ name = '작은 창이 다른 프로세스'; why = 'process'; change = { param($s) $s.Popup.ProcessId = 501 } }
+        @{ name = '그림자가 다른 프로세스'; why = 'process'; change = { param($s) $s.Shadow.ProcessId = 501 } }
+        @{ name = '300x227 완료 창 크기'; why = 'size'; change = { param($s) $s.Popup.Width = 300; $s.Popup.Height = 227; $s.Popup.Top = 1100; $s.Shadow.Width = 308; $s.Shadow.Height = 235; $s.Shadow.Top = 1096 } }
+        @{ name = '왼쪽 위'; why = 'position'; change = { param($s) $s.Popup.Left = 100; $s.Shadow.Left = 96; $s.Popup.Top = 100; $s.Shadow.Top = 96 } }
+        @{ name = '왼쪽 아래'; why = 'position'; change = { param($s) $s.Popup.Left = 100; $s.Shadow.Left = 96 } }
+        @{ name = '오른쪽 위'; why = 'position'; change = { param($s) $s.Popup.Top = 100; $s.Shadow.Top = 96 } }
+        @{ name = '작업 영역 밖으로 나감'; why = 'position'; change = { param($s) $s.Popup.Top = 1300; $s.Shadow.Top = 1296 } }
+        @{ name = '주 모니터가 아님'; why = 'position'; change = { param($s) $s.Screen.Primary = $false } }
+        @{ name = '그림자가 감싸지 않음'; why = 'shadow'; change = { param($s) $s.Shadow.Left = 2201 } }
+        @{ name = '그림자 여백이 8 을 넘음'; why = 'shadow'; change = { param($s) $s.Shadow.Top = 1191; $s.Shadow.Height = 139 } }
+        @{ name = '맨 앞이 저장 창이 아님'; why = 'front'; change = { param($s) $s.Fg = [pscustomobject]@{ Hwnd = [long]2; Class = 'EVA_Window_Dblclk' } } }
+        @{ name = '맨 앞 창이 없음'; why = 'front'; change = { param($s) $s.Fg = $null } }
+        @{ name = '맨 앞 읽기 예외'; why = 'read'; change = { param($s) $s.Provider.Front = { throw 'front' } } }
+        @{ name = '화면 읽기 예외'; why = 'read'; change = { param($s) $s.Provider.Screen = { throw 'screen' } } }
+        @{ name = '배율을 알 수 없음'; why = 'read'; change = { param($s) $s.Scale = 0 } }
+        @{ name = '작은 창 제목 읽기 예외'; why = 'read'; change = { param($s) $s.FactsHook = { param($st, $h) if ($h -eq 30) { throw 'title read failed' } } } }
+        @{ name = '읽는 중에 작은 창이 사라짐'; why = 'read'; change = { param($s) $s.FactsHook = { param($st, $h) if ($h -eq 30) { $st.Popup.GoneAt = 0 } } } }
+        @{ name = '읽기 부품이 없음'; why = 'provider'; change = { param($s) $s.Provider.Remove('Facts') } }
+    ) {
+        param($name, $why, $change)
+        $f = New-NoticeFake
+        & $change $f
+        $r = Invoke-Nx $f
+        $r.Error.ExitCode | Should Be 2
+        $r.Reason | Should Be 'extra-new-window'
+        $f.Polls | Should Be 0
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        ((Get-ExCalls $f 'Close:*') -join '|') | Should Be ('Close:9:{0}' -f $dlgTitle)
+        (Get-NxNoticeShown $r) | Should Be 0
+        $f.Notes.Count | Should Be 1
+        $f.Notes[0] | Should Match ('^notice-skip why=' + $why + '( front=[A-Za-z0-9_#.:?-]+)?$')
+        (($f.Notes -join "`n") + ($f.Logged -join "`n")) | Should Not Match '표식|테스트방'
+    }
+    It '크기와 여백의 경계(배율 100%): <name>' -TestCases @(
+        @{ name = '작은 창 -6 x'; w = 304; h = 130; ok = $true }
+        @{ name = '작은 창 +6 x'; w = 316; h = 130; ok = $true }
+        @{ name = '작은 창 -6 y'; w = 310; h = 124; ok = $true }
+        @{ name = '작은 창 +6 y'; w = 310; h = 136; ok = $true }
+        @{ name = '작은 창 -7 x'; w = 303; h = 130; ok = $false }
+        @{ name = '작은 창 +7 x'; w = 317; h = 130; ok = $false }
+        @{ name = '작은 창 -7 y'; w = 310; h = 123; ok = $false }
+        @{ name = '작은 창 +7 y'; w = 310; h = 137; ok = $false }
+    ) {
+        param($name, $w, $h, $ok)
+        $f = New-NoticeFake; Set-NxPopup $f 2200 1200 $w $h; Set-NxBoth $f 600
+        $r = Invoke-Nx $f
+        if ($ok) { $r.Error | Should BeNullOrEmpty } else { $r.Reason | Should Be 'extra-new-window' }
+    }
+    It '그림자 크기·여백의 경계: <name>' -TestCases @(
+        @{ name = '작은 창 +4'; l = 2198; t = 1198; w = 314; h = 134; ok = $true }
+        @{ name = '작은 창 +12'; l = 2194; t = 1194; w = 322; h = 142; ok = $true }
+        @{ name = '왼쪽·위 여백 8, 오른쪽·아래 0'; l = 2192; t = 1192; w = 318; h = 138; ok = $true }
+        @{ name = '작은 창 +3'; l = 2199; t = 1196; w = 313; h = 138; ok = $false }
+        @{ name = '작은 창 +13'; l = 2194; t = 1196; w = 323; h = 138; ok = $false }
+        @{ name = '세로 +3'; l = 2196; t = 1199; w = 318; h = 133; ok = $false }
+        @{ name = '세로 +13'; l = 2196; t = 1194; w = 318; h = 143; ok = $false }
+    ) {
+        param($name, $l, $t, $w, $h, $ok)
+        $f = New-NoticeFake; Set-NxBoth $f 600
+        $f.Shadow.Left = $l; $f.Shadow.Top = $t; $f.Shadow.Width = $w; $f.Shadow.Height = $h
+        $r = Invoke-Nx $f
+        if ($ok) { $r.Error | Should BeNullOrEmpty } else { $r.Reason | Should Be 'extra-new-window' }
+    }
+    It '배율 150% 에서는 크기·허용 폭을 1.5배로 본다: <name>' -TestCases @(
+        @{ name = '465x195'; w = 465; h = 195; ok = $true }
+        @{ name = '-9'; w = 456; h = 186; ok = $true }
+        @{ name = '+9'; w = 474; h = 204; ok = $true }
+        @{ name = '-10'; w = 455; h = 195; ok = $false }
+        @{ name = '+10'; w = 475; h = 195; ok = $false }
+        @{ name = '100% 크기 그대로'; w = 310; h = 130; ok = $false }
+    ) {
+        param($name, $w, $h, $ok)
+        $f = New-NoticeFake; $f.Scale = 1.5; Set-NxPopup $f 2000 1100 $w $h 6; Set-NxBoth $f 600
+        $r = Invoke-Nx $f
+        if ($ok) { $r.Error | Should BeNullOrEmpty } else { $r.Reason | Should Be 'extra-new-window' }
+    }
+}
+
+Describe 'Exporter: 기다리는 동안과 사라진 뒤에 달라진 것이 있으면 멈춘다' {
+    It '처음 본 두 창이 아니거나 달라졌으면 notice-changed: <name>' -TestCases @(
+        @{ name = '작은 창 크기가 바뀜'; change = { param($s) $s.Popup.Width = 312 } }
+        @{ name = '작은 창에 제목이 생김'; change = { param($s) $s.Popup.Title = '알림-제목-표식' } }
+        @{ name = '작은 창에 주인이 생김'; change = { param($s) $s.Popup.Owner = [long]2 } }
+        @{ name = '작은 창 종류가 바뀜'; change = { param($s) $s.Popup.Class = 'EVA_Window' } }
+        @{ name = '작은 창 프로세스가 바뀜'; change = { param($s) $s.Popup.ProcessId = 501 } }
+        @{ name = '그림자 크기가 바뀜'; change = { param($s) $s.Shadow.Height = 139 } }
+        @{ name = '그림자 종류가 바뀜'; change = { param($s) $s.Shadow.Class = 'EVA_Window_Dblclk' } }
+        @{ name = '새 창이 하나 더'; change = { param($s) $s.Extra += [pscustomobject]@{ Hwnd = [long]32; Title = ''; Class = 'EVA_Window_Dblclk'; ProcessId = 500; Owner = [long]0; Left = 0; Top = 0; Width = 10; Height = 10; ShownAt = [long]0; GoneAt = [long]::MaxValue } } }
+        @{ name = '늦게 생긴 다른 번호의 그림자'; change = { param($s) $s.Shadow.Hwnd = [long]33 } }
+        @{ name = '읽기 예외(창은 그대로 있음)'; change = { param($s) $s.FactsHook = { param($st, $h) if ($h -eq 30) { throw 'title read failed' } } } }
+        @{ name = '창 목록 읽기 예외'; change = { param($s) $s.Provider.Windows = { throw 'enum' } } }
+        @{ name = '저장 창이 사라짐'; change = { param($s) $s.Phase = 3 } }
+    ) {
+        param($name, $change)
+        $f = New-NoticeFake
+        Add-NxEvent $f 600 $change
+        $r = Invoke-Nx $f
+        $r.Error.ExitCode | Should Be 2
+        $r.Reason | Should Be 'notice-changed'
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        (Get-ExCalls $f 'Enter:*').Count | Should Be 0
+        @(Get-ExCalls $f 'Close:*' | Where-Object { $_ -notlike 'Close:9:*' }).Count | Should Be 0
+        $f.Notes[0] | Should Match '^notice-wait ms=\d+ end=changed$'
+        (($f.Notes -join "`n") + ($f.Logged -join "`n")) | Should Not Match '표식|테스트방'
+    }
+    It '저장 창의 주인이 바뀌면 notice-changed 이고 그 저장 창은 닫지 않는다' {
+        $f = New-NoticeFake
+        Add-NxEvent $f 600 { param($s) $s.Owner = 99 }
+        $r = Invoke-Nx $f
+        $r.Reason | Should Be 'notice-changed'
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+    }
+    It '읽는 사이에 작은 창이 사라진 확인은 실패로도 사라짐으로도 치지 않고, 다음 확인에서 다시 센다' {
+        $f = New-NoticeFake
+        Add-NxEvent $f 600 { param($s) $s.FactsHook = { param($st, $h) $st.Popup.GoneAt = 0; $st.Shadow.GoneAt = 0 } }
+        $r = Invoke-Nx $f
+        $r.Error | Should BeNullOrEmpty
+        ($f.Now -ge 1100) | Should Be $true
+    }
+    It '맨 앞이 저장 창이 아니게 되면 notice-front-changed: 기록에는 맨 앞 창의 종류만(영문·숫자·기호 밖은 ?)' {
+        $f = New-NoticeFake
+        Add-NxEvent $f 600 { param($s) $s.Fg = [pscustomobject]@{ Hwnd = [long]77; Class = 'Chrome_Widget 창'; Title = '앞창-제목-표식' } }
+        $r = Invoke-Nx $f
+        $r.Reason | Should Be 'notice-front-changed'
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        $f.Notes[0] | Should Match '^notice-wait ms=\d+ end=front front=Chrome_Widget\?\?$'
+    }
+    It '기다리는 중 맨 앞 창을 못 읽으면 notice-front-changed' {
+        $f = New-NoticeFake
+        Add-NxEvent $f 600 { param($s) $s.Provider.Front = { throw 'front' } }
+        $r = Invoke-Nx $f
+        $r.Reason | Should Be 'notice-front-changed'
+        $f.Notes[0] | Should Match 'end=front front=unreadable$'
+    }
+    It '사라진 뒤의 다시 확인에서 달라졌으면 notice-recheck 이고 다시 기다리지 않는다: <name>' -TestCases @(
+        @{ name = '작은 창이 다시 나타남'; change = { param($s) $s.Popup.GoneAt = [long]::MaxValue; $s.Shadow.GoneAt = [long]::MaxValue }; closes = 1 }
+        @{ name = '방 창이 바뀜'; change = { param($s) $s.RoomWindows = @($s.OtherRoom) }; closes = 1 }
+        @{ name = '저장 창 주인이 바뀜'; change = { param($s) $s.Owner = 99 }; closes = 0 }
+        @{ name = '맨 앞이 바뀜'; change = { param($s) $s.Fg = [pscustomobject]@{ Hwnd = [long]2; Class = 'EVA_Window_Dblclk' } }; closes = 1 }
+        @{ name = '저장 창이 사라짐'; change = { param($s) $s.Phase = 3 }; closes = 0 }
+    ) {
+        param($name, $change, $closes)
+        $f = New-NoticeFake; Set-NxBoth $f 600
+        $f.OtherRoom = New-ExWin 3 '테스트방'
+        $f.Change = $change
+        $f.OnAbsent = { param($s, $n) if ($n -eq 3) { & $s.Change $s } }
+        $r = Invoke-Nx $f
+        $r.Reason | Should Be 'notice-recheck'
+        (Get-ExCalls $f 'Paste:*').Count | Should Be 0
+        (Get-NxNoticeShown $r) | Should Be 1
+        $f.Notes.Count | Should Be 1
+        $f.Notes[0] | Should Match '^notice-wait ms=\d+ end=recheck$'
+        (Get-ExCalls $f 'Close:*').Count | Should Be $closes
+        @(Get-ExCalls $f 'Close:*' | Where-Object { $_ -notlike 'Close:9:*' }).Count | Should Be 0
+        ($f.Polls -le 4) | Should Be $true
+    }
+}
+
+Describe 'Exporter: 작은 창 대기는 kakao export 에서만 켠다' {
+    It '스위치 없이 부르면(보내기의 확인용 저장) 같은 창이 떠도 지금처럼 extra-new-window 이고 새 부품을 부르지 않는다' {
+        $f = New-NoticeFake; Set-NxBoth $f 2000
+        $r = Invoke-Nx $f -NoSwitch
+        $r.Reason | Should Be 'extra-new-window'
+        $f.Polls | Should Be 0
+        $f.FactsCalls.Count | Should Be 0
+        $f.Notes.Count | Should Be 0
+        (Get-NxNoticeShown $r) | Should Be 0
+    }
+    It '보내기용 내보내기 훅은 스위치를 주지 않는다' {
+        (Get-DefaultSendExporter).ToString() | Should Not Match 'WaitNotice'
+    }
+    It '함께 뜬 창이 없으면 스위치를 켜도 부품 호출 순서·횟수가 같고 새 부품을 부르지 않는다' {
+        $a = New-FakeExporter
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $a.Provider)
+        $b = New-FakeExporter
+        foreach ($k in 'Front', 'ProcessId', 'Facts', 'Screen', 'Scale', 'NowMs', 'LogNotice') { $b.Provider[$k] = { throw 'must not be called' } }
+        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $b.Provider -WaitNotice)
+        ($b.Calls -join '|') | Should Be ($a.Calls -join '|')
+    }
+    It '기록 단계가 실패해도 결과는 그대로다' {
+        $f = New-NoticeFake; Set-NxBoth $f 600
+        $f.Provider.LogNotice = { throw 'log broke' }
+        (Invoke-Nx $f).Error | Should BeNullOrEmpty
+    }
+    It '작은 창의 제목만 읽고 그림자의 제목은 읽지 않는다' {
+        $f = New-NoticeFake; Set-NxBoth $f 1000
+        [void](Invoke-Nx $f)
+        @($f.FactsCalls | Where-Object { $_ -eq '31:1' }).Count | Should Be 0
+        @($f.FactsCalls | Where-Object { $_ -eq '30:1' }).Count | Should Not Be 0
+    }
+    It '기본 제공자에 대기용 부품이 있고, 기록은 방 이름 칸을 비운 info 줄이다' {
+        $p = Get-DefaultExporterProvider
+        foreach ($k in 'Front', 'ProcessId', 'Facts', 'Screen', 'Scale', 'NowMs', 'LogNotice') {
+            ($p.ContainsKey($k) -and $p[$k] -is [scriptblock]) | Should Be $true
+        }
+        Use-TempHome {
+            & (Get-DefaultExporterProvider).LogNotice 'notice-wait ms=250 end=gone'
+            $text = [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log'), [System.Text.Encoding]::UTF8)
+            $text | Should Match '\| info \| export \| - \| notice-wait ms=250 end=gone\r\n$'
+        }
+    }
+}
+
+# 판정에 쓰는 엄격한 읽기. 읽기 실패가 빈 제목·주인 0 으로 통과되면 안 된다.
+Describe 'Win32: 새 창 판정용 읽기(읽기 실패는 예외)' {
+    function New-FactsApi {
+        return @{
+            ClassName = { param($h) 'EVA_Window_Dblclk' }
+            ProcessId = { param($h) 500 }
+            Title     = { param($h) '' }
+            Owner     = { param($h) [long]0 }
+            Rect      = { param($h) @(10, 20, 320, 150) }
+            Present   = { param($h) $true }
+        }
+    }
+    function Test-FactsThrows($Api, [switch]$ReadTitle) {
+        try { [void](Get-KakaoWindowFacts -Hwnd 30 -ReadTitle:$ReadTitle -Api $Api); return $false } catch { return $true }
+    }
+    It '정상이면 종류·프로세스·제목·주인·자리·크기를 돌려주고, 제목은 요청할 때만 읽는다' {
+        $x = Get-KakaoWindowFacts -Hwnd 30 -ReadTitle -Api (New-FactsApi)
+        ('{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}' -f $x.Class, $x.ProcessId, $x.Title, $x.Owner, $x.Left, $x.Top, $x.Width, $x.Height) | Should Be 'EVA_Window_Dblclk|500||0|10|20|310|130'
+        $api = New-FactsApi; $api.Title = { param($h) throw 'must not read' }
+        (Get-KakaoWindowFacts -Hwnd 30 -Api $api).Title | Should BeNullOrEmpty
+    }
+    It '제목 읽기 예외는 빈 제목이 아니라 예외다' {
+        $api = New-FactsApi; $api.Title = { param($h) throw 'title' }
+        Test-FactsThrows $api -ReadTitle | Should Be $true
+    }
+    It '읽는 사이에 창이 사라지면 주인 0 을 인정하지 않고 예외다' {
+        $api = New-FactsApi; $api.Present = { param($h) $false }
+        Test-FactsThrows $api | Should Be $true
+    }
+    It '읽는 사이에 종류나 프로세스가 달라지면 예외다' {
+        foreach ($member in 'ClassName', 'ProcessId') {
+            $n = @{ c = 0 }
+            $api = New-FactsApi
+            $api[$member] = { param($h) $n.c++; if ($n.c -ge 2) { 999 } else { 500 } }.GetNewClosure()
+            Test-FactsThrows $api | Should Be $true
+        }
+    }
+    It '프로세스 번호나 크기를 못 읽으면 예외다' {
+        $api = New-FactsApi; $api.ProcessId = { param($h) 0 }
+        Test-FactsThrows $api | Should Be $true
+        $api = New-FactsApi; $api.Rect = { param($h) @(0, 0, 0, 0) }
+        Test-FactsThrows $api | Should Be $true
+    }
+    It '실제 읽기: 화면 밖에 만든 시험 창은 읽히고, 숨은 창과 없는 창 번호는 예외다' {
+        if (-not ('ExporterFactsTestWin' -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class ExporterFactsTestWin {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateWindowExW(int ex, string cls, string title, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool DestroyWindow(IntPtr h);
+    // WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE, WS_POPUP(|WS_VISIBLE): 작업 표시줄에 없고 앞으로 나오지 않으며 화면 밖에 있다.
+    public static long Create(bool visible) { return CreateWindowExW(0x08000080, "STATIC", "facts-test", unchecked((int)(visible ? 0x90000000u : 0x80000000u)), -32000, -32000, 40, 30, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero).ToInt64(); }
+    public static void Destroy(long h) { DestroyWindow(new IntPtr(h)); }
+}
+"@
+        }
+        $shown = [ExporterFactsTestWin]::Create($true); $hidden = [ExporterFactsTestWin]::Create($false)
+        try {
+            $x = Get-KakaoWindowFacts -Hwnd $shown -ReadTitle
+            $x.Title | Should BeExactly 'facts-test'
+            $x.ProcessId | Should Be $PID
+            $x.Owner | Should Be 0
+            ('{0}x{1}' -f $x.Width, $x.Height) | Should Be '40x30'
+            $threw = $false
+            try { [void](Get-KakaoWindowFacts -Hwnd $hidden) } catch { $threw = $true }
+            $threw | Should Be $true
+            $threw = $false
+            try { [void](Get-KakaoWindowFacts -Hwnd 305419896) } catch { $threw = $true }
+            $threw | Should Be $true
+        }
+        finally { [ExporterFactsTestWin]::Destroy($shown); [ExporterFactsTestWin]::Destroy($hidden) }
+    }
+    It '실제 모니터 읽기: 숨은 시험 창의 작업 영역과 주 모니터 여부를 돌려주고, 없는 창 번호는 예외다' {
+        Add-Type -AssemblyName System.Windows.Forms
+        $form = New-Object System.Windows.Forms.Form
+        try {
+            $form.StartPosition = 'Manual'; $form.Location = New-Object System.Drawing.Point(0, 0)
+            $m = Get-KakaoMonitorWork -Hwnd ([long]$form.Handle)
+            ($m.Right -gt $m.Left -and $m.Bottom -gt $m.Top) | Should Be $true
+            $m.Primary | Should Be $true
+        }
+        finally { $form.Dispose() }
+        $threw = $false
+        try { [void](Get-KakaoMonitorWork -Hwnd 305419896) } catch { $threw = $true }
+        $threw | Should Be $true
+    }
+}

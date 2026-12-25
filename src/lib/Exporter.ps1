@@ -10,6 +10,8 @@
 #   - 저장 창의 바로 위 주인 창이 Ctrl+S 를 누른 방 창과 같을 때만 경로를 붙여넣는다(2026-12-02 E0 실측: 3회 모두 일치, 다른 방과는 불일치. 한 PC·방 2개·수동으로 연 방 기준).
 #   - 제목이 비었거나 낯선 새 창은 어떤 경우에도 닫지 않는다(D2 에서 제목 확인 없이 닫기 요청을 보낸 일이 있었다). 경고만 남긴다.
 #   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다).
+#   - 저장 창과 함께 작은 창(제목 없음, 310x130)과 그 그림자 창이 뜨면 kakao export 만 입력 없이 최대 30초 사라지기를 기다린다(2026-12-25 실측).
+#     조건이 하나라도 다르거나 읽지 못하면 지금처럼 멈춘다. 이 창은 누르지도 닫지도 않는다. 보내기의 확인용 저장은 기다리지 않는다.
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
 # 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse, Foreground(Wait-KakaoFrontBeforeKey).
 
@@ -21,6 +23,18 @@ $script:ExporterDialogPollCount = 30      # 저장 창이 뜨기를 기다리는
 $script:ExporterDialogPollSleepMs = 100   # 30 x 100ms = 최대 3초
 $script:ExporterFilePollCount = 100       # 파일이 생기기를 기다리는 횟수
 $script:ExporterFilePollSleepMs = 100     # 100 x 100ms = 최대 10초
+
+# 함께 뜬 작은 창과 그림자 창의 판정 값(크기는 배율 100% 기준이며 모니터 배율을 곱한다).
+$script:ExporterNoticeClass = 'EVA_Window_Dblclk'
+$script:ExporterNoticeShadowClass = 'KakaoTalkShadowWndClass'
+$script:ExporterNoticeWidth = 310
+$script:ExporterNoticeHeight = 130
+$script:ExporterNoticeSizeSlack = 6       # 작은 창 크기 허용 폭
+$script:ExporterNoticeShadowExtra = 8     # 그림자가 작은 창보다 큰 만큼(양쪽 합, 한쪽 여백의 최대값이기도 하다)
+$script:ExporterNoticeShadowSlack = 4     # 그림자 크기 허용 폭
+$script:ExporterNoticePollSleepMs = 250
+$script:ExporterNoticePollCount = 120     # 120 x 250ms = 최대 30초
+$script:ExporterNoticeTimeoutMs = 30000
 
 # 저장 창의 파일 이름 칸(Edit, id 1001)을 구조로 읽는다(읽기만). 정확히 하나일 때만 돌려준다.
 function Get-ExporterFileNameBox {
@@ -75,6 +89,14 @@ function Get-DefaultExporterProvider {
         CloseWindow   = { param($hwnd, $title) Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title }
         Sleep         = { param($ms) Start-Sleep -Milliseconds $ms }
         LogStray      = { param($line) Write-KitLog -Level 'warn' -Command 'export' -Result $line }
+        # 아래는 저장 창과 함께 뜬 작은 창을 판정하고 기다릴 때만 쓴다(전부 읽기 전용).
+        Front         = { Get-KakaoFrontInfo }
+        ProcessId     = { param($hwnd) Get-KakaoWindowProcessId -Hwnd ([long]$hwnd) }
+        Facts         = { param($hwnd, $readTitle) Get-KakaoWindowFacts -Hwnd ([long]$hwnd) -ReadTitle:([bool]$readTitle) }
+        Screen        = { param($hwnd) Get-KakaoMonitorWork -Hwnd ([long]$hwnd) }
+        Scale         = { param($hwnd) Get-KitWindowScale -Hwnd ([long]$hwnd) }
+        NowMs         = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
+        LogNotice     = { param($line) Write-KitLog -Level 'info' -Command 'export' -Result $line }
     }
 }
 
@@ -110,11 +132,139 @@ function Stop-Export {
     throw $e
 }
 
+# 기록에는 창 제목·방 이름을 넣지 않는다. 맨 앞 창은 종류 이름만 영문·숫자·기호로 남긴다.
+function Get-ExporterFrontClass {
+    param($Front)
+    if ($null -eq $Front) { return 'none' }
+    $class = [regex]::Replace([string]$Front.Class, '[^A-Za-z0-9_#.:-]', '?')
+    if ($class.Length -gt 24) { $class = $class.Substring(0, 24) }
+    return $class
+}
+
+function Write-ExporterNoticeLog {
+    param([hashtable]$Provider, [string]$Line)
+    if ($Provider.ContainsKey('LogNotice')) {
+        try { [void](& $Provider.LogNotice $Line) }
+        catch { }   # 기록 실패는 결과를 바꾸지 않는다
+    }
+}
+
+# 저장 창과 함께 뜬 창들($Extras)이 "작은 창 1 + 그 그림자 1"이고 모든 조건이 맞으면 처음 본 값을 돌려준다. 아니거나 읽지 못하면 $null(기록에 이유만 남긴다).
+function Get-ExporterNoticeSet {
+    param([hashtable]$Provider, [object[]]$Extras = @(), [long]$Dialog, [long]$RoomHwnd)
+    $ErrorActionPreference = 'Stop'
+    $why = 'read'
+    $frontNote = ''
+    try {
+        foreach ($member in 'Front', 'ProcessId', 'Facts', 'Screen', 'Scale', 'NowMs') {
+            if (-not $Provider.ContainsKey($member)) { $why = 'provider'; throw 'skip' }
+        }
+        if ($Extras.Count -ne 2) { $why = 'count'; throw 'skip' }
+        $popupWin = @($Extras | Where-Object { [string]$_.Class -ceq $script:ExporterNoticeClass })
+        $shadowWin = @($Extras | Where-Object { [string]$_.Class -ceq $script:ExporterNoticeShadowClass })
+        if ($popupWin.Count -ne 1 -or $shadowWin.Count -ne 1) { $why = 'class'; throw 'skip' }
+        $started = [long](& $Provider.NowMs)
+        $front = & $Provider.Front
+        if ($null -eq $front -or [long]$front.Hwnd -ne $Dialog) { $why = 'front'; $frontNote = ' front=' + (Get-ExporterFrontClass $front); throw 'skip' }
+        $roomPid = [int](& $Provider.ProcessId $RoomHwnd)
+        if ($roomPid -le 0) { $why = 'process'; throw 'skip' }
+        $popup = & $Provider.Facts ([long]$popupWin[0].Hwnd) $true
+        $shadow = & $Provider.Facts ([long]$shadowWin[0].Hwnd) $false
+        if ([string]$popup.Class -cne $script:ExporterNoticeClass -or [string]$shadow.Class -cne $script:ExporterNoticeShadowClass) { $why = 'class'; throw 'skip' }
+        if ([int]$popup.ProcessId -ne $roomPid -or [int]$shadow.ProcessId -ne $roomPid) { $why = 'process'; throw 'skip' }
+        if ($popup.Title -isnot [string] -or $popup.Title.Length -ne 0) { $why = 'title'; throw 'skip' }
+        if (($popup.Owner -isnot [long] -and $popup.Owner -isnot [int]) -or [long]$popup.Owner -ne 0) { $why = 'owner'; throw 'skip' }
+        $k = [double](& $Provider.Scale ([long]$popup.Hwnd))
+        if (-not ($k -gt 0)) { throw 'skip' }
+        $left = [int]$popup.Left; $top = [int]$popup.Top; $width = [int]$popup.Width; $height = [int]$popup.Height
+        if ([math]::Abs($width - $script:ExporterNoticeWidth * $k) -gt $script:ExporterNoticeSizeSlack * $k -or
+            [math]::Abs($height - $script:ExporterNoticeHeight * $k) -gt $script:ExporterNoticeSizeSlack * $k) { $why = 'size'; throw 'skip' }
+        $screen = & $Provider.Screen ([long]$popup.Hwnd)
+        if ($screen.Primary -isnot [bool] -or -not $screen.Primary -or
+            $left -lt $screen.Left -or $top -lt $screen.Top -or ($left + $width) -gt $screen.Right -or ($top + $height) -gt $screen.Bottom -or
+            ($left + $width / 2) -lt (($screen.Left + $screen.Right) / 2) -or ($top + $height / 2) -lt (($screen.Top + $screen.Bottom) / 2)) { $why = 'position'; throw 'skip' }
+        $margins = @(
+            ($left - [int]$shadow.Left), ($top - [int]$shadow.Top),
+            (([int]$shadow.Left + [int]$shadow.Width) - ($left + $width)), (([int]$shadow.Top + [int]$shadow.Height) - ($top + $height)))
+        if ([math]::Abs([int]$shadow.Width - ($width + $script:ExporterNoticeShadowExtra * $k)) -gt $script:ExporterNoticeShadowSlack * $k -or
+            [math]::Abs([int]$shadow.Height - ($height + $script:ExporterNoticeShadowExtra * $k)) -gt $script:ExporterNoticeShadowSlack * $k -or
+            @($margins | Where-Object { $_ -lt 0 -or $_ -gt $script:ExporterNoticeShadowExtra * $k }).Count -gt 0) { $why = 'shadow'; throw 'skip' }
+        return @{ Popup = $popup; Shadow = $shadow; RoomPid = $roomPid; Started = $started }
+    }
+    catch {
+        Write-ExporterNoticeLog -Provider $Provider -Line ('notice-skip why=' + $why + $frontNote)
+        return $null
+    }
+}
+
+# 처음 본 두 창이 2번 이어 없을 때까지 입력 0 으로 기다린다. End: gone(사라짐), timeout(30초), changed(달라짐·새 창·읽기 실패), front(맨 앞이 바뀜).
+function Wait-ExporterNoticeGone {
+    param([hashtable]$Provider, [hashtable]$Notice, [long[]]$Before = @(), [long]$Dialog, [long]$RoomHwnd)
+    $popup = $Notice.Popup; $shadow = $Notice.Shadow
+    $pinned = @{ ([long]$popup.Hwnd) = $popup; ([long]$shadow.Hwnd) = $shadow }
+    $result = @{ End = 'timeout'; Ms = [long]0; FrontClass = $null; OwnerLost = $false }
+    $absent = 0
+    for ($i = 0; $i -lt $script:ExporterNoticePollCount; $i++) {
+        try {
+            & $Provider.Sleep $script:ExporterNoticePollSleepMs
+            $result.Ms = [long](& $Provider.NowMs) - $Notice.Started
+            if ($result.Ms -gt $script:ExporterNoticeTimeoutMs) { return $result }
+            $windows = @(& $Provider.Windows)
+            $same = @($windows | Where-Object { [long]$_.Hwnd -eq $Dialog -and [string]$_.Title -ceq $script:ExporterDialogTitle -and [string]$_.Class -ceq $script:ExporterDialogClass -and [string]$_.ProcessName -ieq 'KakaoTalk' })
+            if ($same.Count -ne 1) { $result.End = 'changed'; return $result }
+            if (-not (Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $Dialog) -RoomHwnd $RoomHwnd)) { $result.OwnerLost = $true; $result.End = 'changed'; return $result }
+            $front = $null
+            try { $front = & $Provider.Front }
+            catch { $result.End = 'front'; $result.FrontClass = 'unreadable'; return $result }
+            if ($null -eq $front -or [long]$front.Hwnd -ne $Dialog) { $result.End = 'front'; $result.FrontClass = Get-ExporterFrontClass $front; return $result }
+            $left = @($windows | Where-Object { $Before -notcontains [long]$_.Hwnd -and [long]$_.Hwnd -ne $Dialog })
+            if (@($left | Where-Object { -not $pinned.ContainsKey([long]$_.Hwnd) }).Count -gt 0) { $result.End = 'changed'; return $result }
+            $vanished = $false
+            foreach ($w in $left) {
+                $first = $pinned[[long]$w.Hwnd]
+                $isPopup = ([long]$w.Hwnd -eq [long]$popup.Hwnd)
+                try { $now = & $Provider.Facts ([long]$w.Hwnd) $isPopup }
+                catch {
+                    # 읽는 사이에 사라진 창은 이번 확인을 "아직 사라지지 않음"으로 친다. 남아 있는데 못 읽으면 멈춘다.
+                    if (@(@(& $Provider.Windows) | Where-Object { [long]$_.Hwnd -eq [long]$w.Hwnd }).Count -gt 0) { $result.End = 'changed'; return $result }
+                    $vanished = $true
+                    break
+                }
+                if ([string]$now.Class -cne [string]$first.Class -or [int]$now.ProcessId -ne $Notice.RoomPid -or
+                    [int]$now.Width -ne [int]$first.Width -or [int]$now.Height -ne [int]$first.Height) { $result.End = 'changed'; return $result }
+                if ($isPopup -and ($now.Title -isnot [string] -or $now.Title.Length -ne 0 -or [long]$now.Owner -ne 0)) { $result.End = 'changed'; return $result }
+            }
+            if ($left.Count -eq 0 -and -not $vanished) { $absent++ } else { $absent = 0 }
+            if ($absent -ge 2) { $result.End = 'gone'; return $result }
+        }
+        catch { $result.End = 'changed'; return $result }
+    }
+    return $result
+}
+
+# 작은 창이 사라진 뒤 저장을 이어 가기 전에 처음 상태 그대로인지 다시 본다. 하나라도 다르거나 읽지 못하면 $false.
+function Test-ExporterNoticeRecheck {
+    param([hashtable]$Provider, [string]$Room, [long[]]$Before = @(), [long]$Dialog, [long]$RoomHwnd)
+    try {
+        $windows = @(& $Provider.Windows)
+        $rooms = @($windows | Where-Object { Test-SameRoomName $_.Title $Room })
+        if ($rooms.Count -ne 1 -or [long]$rooms[0].Hwnd -ne $RoomHwnd) { return $false }
+        $new = @($windows | Where-Object { $Before -notcontains [long]$_.Hwnd })
+        if ($new.Count -ne 1 -or [long]$new[0].Hwnd -ne $Dialog) { return $false }
+        if ([string]$new[0].Title -cne $script:ExporterDialogTitle -or [string]$new[0].Class -cne $script:ExporterDialogClass -or [string]$new[0].ProcessName -ine 'KakaoTalk') { return $false }
+        if (-not (Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $Dialog) -RoomHwnd $RoomHwnd)) { return $false }
+        $front = & $Provider.Front
+        return ($null -ne $front -and [long]$front.Hwnd -eq $Dialog)
+    }
+    catch { return $false }
+}
+
 # 방 창 하나에서 내보내기를 해 메시지 목록을 돌려준다. 어느 단계든 확인되지 않으면 던진다(종료 코드 2). 잠금은 부르는 쪽이 잡는다.
 # -OnExportFile 은 방 이름까지 확인된 저장 파일의 경로를 받는 선택 단계다(kakao export 의 보관). 임시 파일을 지우기 전에 한 번 부르고, 그 출력은 버린다.
 function Export-KakaoRoomMessages {
     # -ExpectedHwnd 는 부른 쪽이 직접 연 방 창의 번호다. 주면 그 창일 때만 진행한다(제목이 같은 다른 창으로 바뀐 경우를 막는다).
-    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd)
+    # -WaitNotice 는 kakao export 만 준다: 저장 창과 함께 뜬 작은 창이 사라지기를 기다린다. 보내기의 확인용 저장은 주지 않는다.
+    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd, [switch]$WaitNotice)
     $ErrorActionPreference = 'Stop'
     if ([string]::IsNullOrEmpty($Room)) { Stop-Export '방 이름이 비어 있습니다' -Code 'room-empty' }
     if (-not $Provider) { $Provider = Get-DefaultExporterProvider }
@@ -158,7 +308,22 @@ function Export-KakaoRoomMessages {
         $dlgCandidate = [long]$dialogs[0].Hwnd
         if (-not (Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlgCandidate) -RoomHwnd $roomHwnd)) { Stop-Export '저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' -Code 'save-dialog-owner' }
         $dlg = $dlgCandidate
-        if ($new.Count -ne 1) { Stop-Export '저장 창 말고 다른 새 창이 함께 떴습니다' -Code 'extra-new-window' }
+        if ($new.Count -ne 1) {
+            $notice = $null
+            if ($WaitNotice) { $notice = Get-ExporterNoticeSet -Provider $Provider -Extras @($new | Where-Object { [long]$_.Hwnd -ne $dlg }) -Dialog $dlg -RoomHwnd $roomHwnd }
+            if ($null -eq $notice) { Stop-Export '저장 창 말고 다른 새 창이 함께 떴습니다' -Code 'extra-new-window' }
+            Write-KitNotice -Text (Get-Msg -Key 'export.noticeWait')
+            $wait = Wait-ExporterNoticeGone -Provider $Provider -Notice $notice -Before $before -Dialog $dlg -RoomHwnd $roomHwnd
+            if ($wait.End -ceq 'gone' -and -not (Test-ExporterNoticeRecheck -Provider $Provider -Room $Room -Before $before -Dialog $dlg -RoomHwnd $roomHwnd)) { $wait.End = 'recheck' }
+            $line = 'notice-wait ms={0} end={1}' -f $wait.Ms, $wait.End
+            if ($null -ne $wait.FrontClass) { $line += ' front=' + $wait.FrontClass }
+            Write-ExporterNoticeLog -Provider $Provider -Line $line
+            if ($wait.OwnerLost) { $exportState.OwnerLost = $true }
+            if ($wait.End -ceq 'timeout') { Stop-Export '함께 뜬 작은 창이 30초 안에 사라지지 않았습니다' -Code 'notice-timeout' }
+            if ($wait.End -ceq 'changed') { Stop-Export '기다리는 동안 창의 상태가 달라졌습니다' -Code 'notice-changed' }
+            if ($wait.End -ceq 'front') { Stop-Export '기다리는 동안 다른 창이 맨 앞으로 왔습니다' -Code 'notice-front-changed' }
+            if ($wait.End -cne 'gone') { Stop-Export '작은 창이 사라진 뒤 창의 상태가 처음과 다릅니다' -Code 'notice-recheck' }
+        }
 
         $focus = & $Provider.FileNameFocus $dlg
         if ($focus -isnot [bool] -or -not $focus) { Stop-Export '파일 이름 칸에 키보드 포커스가 확인되지 않았습니다' -Code 'filename-focus' }
