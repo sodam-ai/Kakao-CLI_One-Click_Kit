@@ -106,6 +106,10 @@ function Invoke-ExportCommand {
         Enter-KitLock
         $locked = $true
 
+        # 임시 저장 폴더(verify)가 링크이거나 확인하지 못하면 카카오톡을 건드리거나 남은 임시 파일을 지우기 전에 멈춘다.
+        # 방을 확인하기 전이라 이 거절의 기록에는 방 이름이 남지 않는다.
+        Assert-KitExportNoLink -Path ([System.IO.Path]::Combine([string](Get-KitPaths).DataDir, 'verify'))
+
         # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
         if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
@@ -135,12 +139,15 @@ function Invoke-ExportCommand {
         $opened = Open-KakaoRoom @openParams
         if (-not $opened.OpenedByKit) { throw (New-KitError -Key 'export.alreadyOpen' -ExitCode 2) }
 
+        # 저장 Enter 를 보낸 경우에만 내보내기 부품이 그 임시 파일 경로를 여기에 적는다.
+        $sentTemp = @{ Path = $null }
         try {
             # 아래 블록은 닫지 않는다(클로저 금지: 닫힌 블록은 전역 함수만 보여 실제 실행에서 함수를 못 찾는다).
             $exportStoreRoom = [string]$opened.Title
             $exportParams = @{ Room = $exportStoreRoom; ExpectedHwnd = [long]$opened.Hwnd; OnExportFile = { param($file) [void](Update-ExportStore -Room $exportStoreRoom -SourcePath $file) } }
             if ($null -ne $Provider.Exporter) { $exportParams.Provider = $Provider.Exporter }
             $exportParams.WaitNotice = $true   # 저장 창과 함께 뜬 작은 창은 입력 없이 사라지기를 기다린다(kakao export 만)
+            $exportParams.SentTemp = $sentTemp
             $messages = @(Export-KakaoRoomMessages @exportParams)
         }
         catch {
@@ -159,7 +166,8 @@ function Invoke-ExportCommand {
                 if (-not (Test-ExportRoomWindowGone -Hwnd ([long]$opened.Hwnd) -RoomProvider $roomProvider)) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
             }
             catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
-            Remove-LeftoverExportTemps
+            # 늦게 생긴 파일은 이번에 Enter 를 보낸 그 경로만 치운다(이름 모양으로 다시 훑지 않는다).
+            Remove-KitExportSentTemp -Path $sentTemp.Path
         }
 
         Write-KitLog -Level 'info' -Command 'export' -Room $logRoom -Result ('stored count=' + $messages.Count)
@@ -174,7 +182,9 @@ function Invoke-ExportCommand {
     }
     catch [KakaoKitException] {
         # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록도 폴더도 만들지 않는다(W15/A7).
-        if ($logAllowed -and $_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
+        # 링크 때문에 멈춘 기록에는 방 이름을 남기지 않는다(기록 폴더 자체가 링크일 수 있다).
+        $stopRoom = if ([string]$_.Exception.Data['kitReason'] -cin 'export.storeLinked', 'export.storeUnverified') { '-' } else { $logRoom }
+        if ($logAllowed -and $_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'export' -Room $stopRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         if ($Json) {
             $safe = Get-KitSafeNotice -Exception $_.Exception
             return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode) -Warnings (@($notes) + @(Get-KitWarnings)) -AfterAttempt:([bool]$_.Exception.Data['kitAfterAttempt']))

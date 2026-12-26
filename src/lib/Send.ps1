@@ -941,7 +941,9 @@ function Send-KakaoMessage {
         # 멈춘 이유를 기록한다(본문은 기록하지 않는다). 기록 실패는 Write-KitLog 가 경고로 처리한다.
         $code = if ($stop -is [KakaoKitException]) { $stop.ExitCode } else { 'error' }
         if ($attemptSaved) { $stop.Data['kitAfterAttempt'] = $true; $stop.Data['kitAttemptId'] = $id }
-        Write-KitLog -Level 'warn' -Command 'send' -Room $logRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $stop))
+        # 링크 때문에 멈춘 기록에는 방 이름을 남기지 않는다.
+        $stopRoom = if ([string]$stop.Data['kitReason'] -cin 'export.storeLinked', 'export.storeUnverified') { '-' } else { $logRoom }
+        Write-KitLog -Level 'warn' -Command 'send' -Room $stopRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $stop))
         if ($replaced) { throw $stop }
         throw
     }

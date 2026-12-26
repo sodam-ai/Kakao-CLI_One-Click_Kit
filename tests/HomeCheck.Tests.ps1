@@ -216,7 +216,8 @@ Describe 'HomeCheck: 연결 지점·심볼릭 링크는 따라가지 않는다' 
             $data = Get-HomeCheckData -CurrentDir 'C:\base\closed\kit' -DefaultDir 'C:\base\closed' -Custom $true -DriveType $fixed -Attributes $attr
             ($null -eq $data.currentHasData -and $null -eq $data.defaultHasData) | Should Be $true
             $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
-            ($script:seen -join '|') | Should BeExactly 'C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed'
+            # exportPathOk 의 링크 확인, 지금 위치, 기본 위치 순서로 세 번이고 모두 막힌 단계에서 멈춘다.
+            ($script:seen -join '|') | Should BeExactly 'C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed'
         }
         $script:seen = New-Object System.Collections.ArrayList
         $attr = { param($path) [void]$script:seen.Add($path); return $dirAttr }
@@ -496,5 +497,60 @@ Describe 'HomeCheck: 소스와 안내' {
         ($script:ConsentExemptCommands -contains 'home check') | Should Be $true
         ($script:ConsentRequiredCommands -contains 'home check') | Should Be $false
         Test-ConsentRequiredFor -Argv @('home', 'check') | Should Be $false
+    }
+}
+
+Describe 'HomeCheck: export 가 링크 때문에 거절할 폴더면 exportPathOk 는 true 가 아니다' {
+    $fixed = { param($root) [System.IO.DriveType]::Fixed }
+
+    It '데이터 폴더까지의 길·exports·verify 중 링크가 있으면 false, 속성을 못 읽었으면 null 이고, 알려진 링크가 있으면 false 다(지정 권고 없음)' {
+        foreach ($case in @(
+                @{ Name = 'ancestor'; Link = @('C:\base'); Fail = @(); Want = 'False' },
+                @{ Name = 'data'; Link = @('C:\base\kit'); Fail = @(); Want = 'False' },
+                @{ Name = 'exports'; Link = @('C:\base\kit\exports'); Fail = @(); Want = 'False' },
+                @{ Name = 'verify'; Link = @('C:\base\kit\verify'); Fail = @(); Want = 'False' },
+                @{ Name = 'fail-step'; Link = @(); Fail = @('C:\base'); Want = 'null' },
+                @{ Name = 'fail-exports'; Link = @(); Fail = @('C:\base\kit\exports'); Want = 'null' },
+                @{ Name = 'fail-verify'; Link = @(); Fail = @('C:\base\kit\verify'); Want = 'null' },
+                @{ Name = 'fail-and-link'; Link = @('C:\base\kit\verify'); Fail = @('C:\base\kit\exports'); Want = 'False' },
+                @{ Name = 'link-and-fail'; Link = @('C:\base\kit\exports'); Fail = @('C:\base\kit\verify'); Want = 'False' })) {
+            $script:case = $case
+            $attr = {
+                param($path)
+                if ($script:case.Fail -ccontains $path) { throw (New-Object System.UnauthorizedAccessException) }
+                if ($script:case.Link -ccontains $path) { return [System.IO.FileAttributes]'Directory, ReparsePoint' }
+                if ((Split-Path -Leaf $path) -in 'config.json', 'state', 'logs', 'manifest.json') { throw (New-Object System.IO.FileNotFoundException) }
+                return [System.IO.FileAttributes]::Directory
+            }
+            $data = Get-HomeCheckData -CurrentDir 'C:\base\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $attr
+            $got = if ($null -eq $data.exportPathOk) { 'null' } else { [string]$data.exportPathOk }
+            ($case.Name + ' ' + $got) | Should BeExactly ($case.Name + ' ' + $case.Want)
+            $data.next | Should Not Be (Get-Msg -Key 'home.advice.set')
+            $data.next | Should Not Be (Get-Msg -Key 'home.advice.fine')
+        }
+    }
+
+    It '아직 만들지 않은 데이터 폴더는 링크가 없으므로 true 다' {
+        $attr = { param($path) if ($path -ceq 'C:\') { return [System.IO.FileAttributes]::Directory }; throw (New-Object System.IO.DirectoryNotFoundException) }
+        (Get-HomeCheckData -CurrentDir 'C:\base\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $attr).exportPathOk | Should Be $true
+    }
+
+    It '실제 연결 지점: 데이터 폴더·exports·verify 중 하나가 링크면 false 다' {
+        foreach ($place in 'data', 'exports', 'verify') {
+            Use-HomePair {
+                param($local, $default)
+                $target = [System.IO.Path]::Combine((Split-Path -Parent $local), 'target')
+                New-Item -ItemType Directory -Path $target -Force | Out-Null
+                $link = if ($place -ceq 'data') { $env:KAKAO_KIT_HOME } else { [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, $place) }
+                New-Item -ItemType Directory -Path (Split-Path -Parent $link) -Force | Out-Null
+                New-Item -ItemType Junction -Path $link -Value $target | Out-Null
+                try {
+                    $data = Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true
+                    ($place + ' ' + [string]$data.exportPathOk) | Should BeExactly ($place + ' False')
+                    $data.next | Should Not Be (Get-Msg -Key 'home.advice.set')
+                }
+                finally { [System.IO.Directory]::Delete($link) }
+            }
+        }
     }
 }
