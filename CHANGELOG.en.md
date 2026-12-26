@@ -4,6 +4,16 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
+## v1.11.6 (2026-12-27, pre-release to be published after merge)
+
+This is the fix after `v1.11.5`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.6`. There are 1741 declared automated tests. It was checked only with temporary folders, test links and fake parts, not on real KakaoTalk.
+
+- **A linked temporary save folder is neither written to nor cleaned:** before, if the `verify` folder inside the data folder was a junction (a link that leads to another folder), the temporary file holding chat content was written beyond it, and the cleanup of leftover files could delete there. Now the kit stops (exit code 3) when there is a junction or symbolic link on the way or at the file place, or when that cannot be checked. It checks again right before pressing Enter to save and before reading or deleting the file.
+- **Nothing that already exists is overwritten:** if a file or folder already sits at the temporary file name, it is neither overwritten nor deleted, and the kit stops.
+- **The check export of sending works the same way:** if it is blocked before sending, the text is not typed, but the attempt is already recorded, so the room keeps an unresolved mark. If it is blocked after sending, the result is unknown (exit code 2) and nothing is sent again.
+- **`home check` tells you too:** `exportPathOk` is `false` when the way to the data folder, `exports` or `verify` is a link, and `null` when it cannot be checked. `true` does not guarantee the state of the per-room files or that an export will succeed.
+- **Unchanged, and remaining limits:** a linked `logs` or `state` folder is not handled this time. Another program swapping things right after the check cannot be prevented. The check export of `send` does not separately block a data folder at a network address (as before).
+
 ## v1.11.5 (2026-12-26, pre-release published)
 
 This is the fix after `v1.11.4`, published as a pre-release on 2026-12-26 (tag `v1.11.5` = commit `89d234a9e361959ea8e18e715fae34752b63f38f`). The kit version shown on screen is `카카오톡 키트 1.11.5`. There are 1727 declared automated tests. The automated tests used fake and test windows. After publishing, on 2026-12-26, an AI tool, using the `kakao export` command (`kakao.cmd`) of the installed 1.11.5, saved a test room on the real KakaoTalk successfully 1 time. No small window appeared with the save window, so the waiting for the small window has still not been checked on the real KakaoTalk.
