@@ -127,6 +127,38 @@ function Test-HomeExportNoLink {
     return $true
 }
 
+# 보내기가 쓰는 기록(state 폴더와 파일 네 개)까지의 길에 링크가 있는가(속성만 읽고 링크는 따라가지 않는다). 기록(logs)은 보지 않는다.
+# 링크가 하나라도 있으면 $false, 링크는 못 찾았지만 속성을 못 읽은 곳이 있으면 $null, 그 밖에는 $true. 부르는 쪽이 드라이브를 먼저 확인한다.
+function Test-HomeSendNoLink {
+    param(
+        [string]$Dir,
+        [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) }
+    )
+    $link = [System.IO.FileAttributes]::ReparsePoint
+    $unknown = $false
+    try {
+        $parts = @($Dir.Substring(3) -split '[\\/]' | Where-Object { $_ -ne '' -and $_ -ne '.' })
+        if (@($parts | Where-Object { $_.TrimEnd(' ', '.') -eq '' -or $_.Contains(':') }).Count -gt 0) { return $null }
+        $step = $Dir.Substring(0, 3)
+        foreach ($part in @('') + $parts + 'state') {
+            if ($part) { $step = [System.IO.Path]::Combine($step, $part) }
+            $found = Get-HomePathAttribute -Path $step -Attributes $Attributes
+            if ($null -eq $found) { return $true }
+            if ($found -band $link) { return $false }
+        }
+        foreach ($file in @(Get-KitSendStoreFiles -DataDir $Dir)) {
+            try {
+                $found = Get-HomePathAttribute -Path $file -Attributes $Attributes
+                if ($null -ne $found -and ($found -band $link)) { return $false }
+            }
+            catch { $unknown = $true }
+        }
+    }
+    catch { return $null }
+    if ($unknown) { return $null }
+    return $true
+}
+
 # --json 의 data 와 화면이 함께 쓰는 값. next 는 사람이 읽는 안내 문장이다(봉투의 next 는 성공이라 null).
 function Get-HomeCheckData {
     param(
@@ -151,6 +183,13 @@ function Get-HomeCheckData {
         if ($null -ne $Attributes) { $links.Attributes = $Attributes }
         $exportOk = Test-HomeExportNoLink @links
     }
+    # 보내기 기록 자리를 쓸 수 있는가. export 가 되는지와 따로 본다(한글 이름 폴더도 보내기는 된다). 내 PC 드라이브가 아니면 묻지 않고 $null.
+    $sendOk = $null
+    if ($direct -and (Test-KitLocalPath @check)) {
+        $store = @{ Dir = $CurrentDir }
+        if ($null -ne $Attributes) { $store.Attributes = $Attributes }
+        $sendOk = Test-HomeSendNoLink @store
+    }
     $look = @{ Refused = $refused }
     if ($null -ne $DriveType) { $look.DriveType = $DriveType }
     if ($null -ne $Attributes) { $look.Attributes = $Attributes }
@@ -164,6 +203,7 @@ function Get-HomeCheckData {
         exportPathOk = $exportOk
         currentHasData = $currentHas
         defaultHasData = $defaultHas
+        sendPathOk = $sendOk
         next = Get-Msg -Key $advice
     }
 }
@@ -194,6 +234,7 @@ function Invoke-HomeCheckCommand {
     Write-Host (Get-Msg -Key 'home.exportPath' -FormatArgs @($(if ($null -eq $data.exportPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.exportPathOk) { $yes } else { $no })))
     Write-Host (Get-Msg -Key 'home.currentData' -FormatArgs @((& $word $data.currentHasData)))
     Write-Host (Get-Msg -Key 'home.defaultData' -FormatArgs @((& $word $data.defaultHasData)))
+    Write-Host (Get-Msg -Key 'home.sendPath' -FormatArgs @($(if ($null -eq $data.sendPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.sendPathOk) { $yes } else { Get-Msg -Key 'home.sendPath.linked' })))
     Write-Host (Get-Msg -Key 'error.next' -FormatArgs @($data.next))
     return 0
 }

@@ -485,7 +485,17 @@ function Assert-SendTextValid {
 }
 
 function Get-SendStatePath {
-    return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json')
+    return (Resolve-KitStorePath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-state.json')))
+}
+
+# 보내기 기록 파일에 연결(링크)이 있거나 확인하지 못하면 멈춘다(연결 너머를 읽어 보호가 비거나 거기에 쓰지 않게). 파일을 지우거나 옮기지 않는다.
+# 읽고 쓰는 함수의 try 앞에서 부른다: 저장 실패 처리가 이 이유를 다른 이유로 바꾸지 않게 한다.
+function Assert-SendStoreNoLink {
+    param([string[]]$Paths)
+    $ErrorActionPreference = 'Stop'
+    $state = Get-KitStoreLinkSummary -Paths $Paths
+    if ($state -ceq 'link') { throw (New-KitError -Key 'send.storeLinked' -ExitCode 3) }
+    if ($state -cne 'none') { throw (New-KitError -Key 'send.storeUnverified' -ExitCode 3) }
 }
 
 # 아직 키를 보내도 되는 시간인가. 타이머가 없거나 경과 시간을 읽을 수 없거나 음수이면 $false(모르면 보내지 않는다).
@@ -517,6 +527,7 @@ function Get-SendRepeatKey {
 function Read-SendState {
     $ErrorActionPreference = 'Stop'
     $path = Get-SendStatePath
+    Assert-SendStoreNoLink @($path, ($path + '.tmp'))
     $empty = [pscustomobject]@{ LastAttemptUtc = $null; Attempts = @(); Entries = @() }
     if (-not (Test-Path -LiteralPath $path)) {
         if (Test-Path -LiteralPath ($path + '.tmp')) { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path + '.tmp') -ExitCode 2) }
@@ -566,6 +577,7 @@ function Save-SendState {
     param([Parameter(Mandatory)][datetime]$LastAttemptUtc, [Parameter(Mandatory)][object[]]$Entries)
     $ErrorActionPreference = 'Stop'
     $path = Get-SendStatePath
+    Assert-SendStoreNoLink @($path, ($path + '.tmp'))
     $step = 'write-temp'
     try {
         $dir = Split-Path -Parent $path
@@ -595,7 +607,7 @@ function Save-SendState {
 # 방별 미해결 시도 표시(state\send-unresolved.json). 불명·진행 중·응답 유실인 시도가 남은 방에는 AI 가 다시 보내지 못하게 막는다.
 # 방 이름과 본문은 적지 않는다(방 지문만). 표시는 쓸 때마다 새 mark 를 받고, 지울 때는 mark 로만 고른다.
 # 표시를 지우는 길은 둘뿐이다: 확인됨 결과가 화면에 나간 직후(Clear-SendUnresolvedAfterOutput)와 사람이 치는 kakao send resolve.
-function Get-SendUnresolvedPath { return [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-unresolved.json') }
+function Get-SendUnresolvedPath { return (Resolve-KitStorePath ([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'state', 'send-unresolved.json'))) }
 
 function Get-SendRoomKey {
     param([Parameter(Mandatory)][string]$Room)
@@ -624,6 +636,7 @@ function Test-SendUnresolvedRaw {
 function Read-SendUnresolved {
     $ErrorActionPreference = 'Stop'
     $path = Get-SendUnresolvedPath
+    Assert-SendStoreNoLink @($path, ($path + '.tmp'))
     if (-not (Test-Path -LiteralPath $path)) {
         if (Test-Path -LiteralPath ($path + '.tmp')) { throw (New-KitError -Key 'send.stateUnusable' -FormatArgs @($path + '.tmp') -ExitCode 2) }
         return @()
@@ -658,6 +671,7 @@ function Save-SendUnresolved {
     param([AllowEmptyCollection()][object[]]$Entries = @())
     $ErrorActionPreference = 'Stop'
     $path = Get-SendUnresolvedPath
+    Assert-SendStoreNoLink @($path, ($path + '.tmp'))
     $step = 'write-temp'
     try {
         $dir = Split-Path -Parent $path
@@ -742,6 +756,7 @@ function Send-KakaoMessage {
         if ($DryRun) {
             # 잠긴 방이면 AI 미리보기도 실제 보내기와 같은 이유로 멈춘다(읽기만 한다).
             if ($Caller -ceq 'ai') {
+                Assert-SendStoreNoLink @(Get-KitSendStoreFiles -DataDir (Get-KitPaths).DataDir)
                 $previewKey = Get-SendRoomKey -Room $title
                 if (@(Read-SendUnresolved | Where-Object { $_.Room -ceq $previewKey }).Count -gt 0) { throw (New-KitError -Key 'send.unresolvedAttempt' -ExitCode 2) }
             }
@@ -753,6 +768,8 @@ function Send-KakaoMessage {
 
         # --- 간격과 시도 번호: 입력 전에 기록한다(입력 뒤에 멈춰도 같은 시도가 반복되지 않게) ---
         $now = ([datetime](& $Provider.Now)).ToUniversalTime()
+        # 읽거나 쓰기 전에 기록 파일 네 개를 한꺼번에 본다(여기서 멈추면 아무것도 쓰지 않았다). 읽기와 저장은 각자 다시 본다.
+        Assert-SendStoreNoLink @(Get-KitSendStoreFiles -DataDir (Get-KitPaths).DataDir)
         $state = Read-SendState
         # AI 는 이 방에 미해결 시도 표시가 하나라도 있으면 간격·번호 검사보다 먼저 멈춘다. 시간·시도 번호·건수와 무관하고 아무 파일도 쓰지 않는다.
         $roomKey = Get-SendRoomKey -Room $title
@@ -942,7 +959,7 @@ function Send-KakaoMessage {
         $code = if ($stop -is [KakaoKitException]) { $stop.ExitCode } else { 'error' }
         if ($attemptSaved) { $stop.Data['kitAfterAttempt'] = $true; $stop.Data['kitAttemptId'] = $id }
         # 링크 때문에 멈춘 기록에는 방 이름을 남기지 않는다.
-        $stopRoom = if ([string]$stop.Data['kitReason'] -cin 'export.storeLinked', 'export.storeUnverified') { '-' } else { $logRoom }
+        $stopRoom = if ([string]$stop.Data['kitReason'] -cin 'export.storeLinked', 'export.storeUnverified', 'send.storeLinked', 'send.storeUnverified') { '-' } else { $logRoom }
         Write-KitLog -Level 'warn' -Command 'send' -Room $stopRoom -Result ('stopped exit=' + $code + ' ' + (Get-KitStopReason $stop))
         if ($replaced) { throw $stop }
         throw

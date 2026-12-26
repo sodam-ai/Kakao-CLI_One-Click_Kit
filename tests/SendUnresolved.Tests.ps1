@@ -973,3 +973,265 @@ Describe 'SendUnresolved: 임시 저장 폴더가 링크면' {
         }
     }
 }
+
+# --- KK-LINK2: 보내기 기록(state)·기록(logs)이 연결(링크)이면 ---
+# 보내기 기록 자리(폴더 이름이든 파일 이름이든)에 빈 바깥 폴더로 가는 정션을 만든다. 파일 심볼릭 링크는 권한이 있어야 해서 정션으로 같은 속성(ReparsePoint)을 만든다.
+function New-UStoreLink([string]$Relative) {
+    $outside = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'outside-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    [void][System.IO.Directory]::CreateDirectory($outside)
+    $link = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, $Relative).TrimEnd('\')
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $link))
+    New-Item -ItemType Junction -Path $link -Value $outside | Out-Null
+    return [pscustomobject]@{ Link = $link; Outside = $outside }
+}
+# 연결만 지운다(재귀 삭제를 하지 않아 대상은 그대로다).
+function Remove-UStoreLink($L) { if (Test-Path -LiteralPath $L.Link) { [System.IO.Directory]::Delete($L.Link) } }
+function Get-UOutsideCount($L) { return @(Get-ChildItem -LiteralPath $L.Outside -Recurse -Force).Count }
+$uStoreFiles = 'state\send-state.json', 'state\send-state.json.tmp', 'state\send-unresolved.json', 'state\send-unresolved.json.tmp'
+$uRetryAdvice = '다시\s*(해|하세요|실행|시도|하려면)|실행해\s*주세요|실행하세요|시도해\s*주세요|시도하세요|재실행|재시도|파일을\s*지우고|지워\s*주세요|지우세요|삭제해\s*주세요|삭제하세요'
+
+Describe 'SendUnresolved: 보내기 기록이 연결(링크)이면 (KK-LINK2)' {
+    It 'each of the four state files as a link stops both callers before the send: exit 3, no room open, no key, no file written' {
+        foreach ($name in $uStoreFiles) {
+            foreach ($caller in 'ai', 'human') {
+                Use-TempHome {
+                    Set-URooms
+                    $l = New-UStoreLink $name
+                    try {
+                        $r = Send-U 0 'u-1' -Caller $caller
+                        ($name + ' ' + $caller + ' ' + (Get-UReason $r)) | Should BeExactly ($name + ' ' + $caller + ' send.storeLinked')
+                        $r.Error.ExitCode | Should Be 3
+                        (Get-UKeys $r.F) | Should Be 0
+                        @(Get-ChildItem -LiteralPath (Join-Path $env:KAKAO_KIT_HOME 'state') -Force).Count | Should Be 1
+                        (Get-UOutsideCount $l) | Should Be 0
+                    }
+                    finally { Remove-UStoreLink $l }
+                }
+            }
+        }
+    }
+
+    It 'a link in place of the state folder or the data folder does not empty the protection: the same number and text are refused' {
+        foreach ($place in 'state', '') {
+            Use-TempHome {
+                Set-URooms
+                (Send-U 0 'u-1').Result.Status | Should Be 'confirmed'
+                $real = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, $place).TrimEnd('\')
+                [System.IO.Directory]::Move($real, $real + '-kept')
+                $l = New-UStoreLink $place
+                try {
+                    if ($place -eq '') { Copy-Item -LiteralPath (Join-Path ($real + '-kept') 'config.json') -Destination $l.Outside }
+                    $before = Get-UOutsideCount $l
+                    $r = Send-U 15 'u-1'
+                    ($place + ' ' + (Get-UReason $r)) | Should BeExactly ($place + ' send.storeLinked')
+                    (Get-UKeys $r.F) | Should Be 0
+                    (Get-UOutsideCount $l) | Should Be $before
+                }
+                finally { Remove-UStoreLink $l }
+            }
+        }
+    }
+
+    It 'the AI preview checks all four files, the same as a real send' {
+        foreach ($name in $uStoreFiles) {
+            Use-TempHome {
+                Set-URooms
+                $l = New-UStoreLink $name
+                try {
+                    $f = New-UFake 0
+                    $e = Get-ThrownError { Send-KakaoMessage -Caller 'ai' -Room $Room -Text $UText -DryRun -Provider $f.Provider }
+                    ($name + ' ' + [string]$e.Data['kitReason']) | Should BeExactly ($name + ' send.storeLinked')
+                    $e.ExitCode | Should Be 3
+                    (Get-UKeys $f) | Should Be 0
+                }
+                finally { Remove-UStoreLink $l }
+            }
+        }
+    }
+
+    It 'a lookup that fails blocks as unverified, while folders and files that do not exist yet are allowed' {
+        Use-TempHome {
+            Set-URooms
+            function Get-KitPathLinkState { return 'unknown' }
+            $r = Send-U 0 'u-1'
+            (Get-UReason $r) | Should BeExactly 'send.storeUnverified'
+            $r.Error.ExitCode | Should Be 3
+            (Get-UKeys $r.F) | Should Be 0
+            Test-Path -LiteralPath (Join-Path $env:KAKAO_KIT_HOME 'state') | Should Be $false
+        }
+        Use-TempHome {
+            $missing = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'state', 'send-state.json')
+            Get-KitStoreLinkState -Path $missing | Should BeExactly 'none'
+            Get-KitStoreLinkState -Path $missing -Attributes { param($p) throw (New-Object System.UnauthorizedAccessException) } | Should BeExactly 'unknown'
+            Get-KitStoreLinkState -Path $missing -Attributes { param($p) throw (New-Object System.IO.IOException) } | Should BeExactly 'unknown'
+            Get-KitStoreLinkState -Path $missing -Attributes { param($p) throw (New-Object System.IO.FileNotFoundException) } | Should BeExactly 'none'
+            Get-KitStoreLinkState -Path $missing -Attributes { param($p) throw (New-Object System.IO.DirectoryNotFoundException) } | Should BeExactly 'none'
+        }
+    }
+
+    It 'only a drive-letter path on a real disk volume is judged: network, device, relative and alias drives are unknown and nothing is asked' {
+        $script:uAsked = 0
+        $attr = { param($p) $script:uAsked++; [System.IO.FileAttributes]::Directory }
+        foreach ($path in '\\server\share\kit\state', '\\?\C:\kit', 'kit\state', 'C:kit', 'HKCU:\kit', '') {
+            ($path + ' ' + (Get-KitStoreLinkState -Path $path -Attributes $attr)) | Should BeExactly ($path + ' unknown')
+        }
+        $script:uAsked | Should Be 0
+        # 이 시험 프로세스는 HomeCheck.ps1 을 불러오지 않았다: 필요할 때 읽어 들인다(없는 드라이브는 확인할 수 없음).
+        $absent = @('Q', 'R', 'S', 'U', 'V', 'W', 'Y', 'Z' | Where-Object { -not (Test-Path -LiteralPath ($_ + ':\')) })[0]
+        Get-KitStoreLinkState -Path ($absent + ':\kit') -Attributes $attr | Should BeExactly 'unknown'
+        $script:uAsked | Should Be 0
+        Get-KitStoreLinkState -Path $kitRoot | Should BeExactly 'none'
+        . (Join-Path $kitLibDir 'HomeCheck.ps1')
+        foreach ($target in '\??\C:\linked\inner', '\Device\LanmanRedirector\;X:0\server\share') {
+            $script:uTarget = $target
+            function Get-HomeDriveTarget { param($Drive) return $script:uTarget }
+            Get-KitStoreLinkState -Path ($absent + ':\kit') -Attributes $attr | Should BeExactly 'unknown'
+        }
+        $script:uAsked | Should Be 0
+        function Get-HomeDriveTarget { param($Drive) return '\Device\HarddiskVolume9' }
+        Get-KitStoreLinkState -Path ($absent + ':\kit') -Attributes $attr | Should BeExactly 'none'
+        $script:uAsked | Should Be 1
+    }
+
+    It 'a relative data folder is made absolute once: the check and the files use the same place even when the process folder differs' {
+        Use-TempHome {
+            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $env:KAKAO_KIT_HOME = Join-Path $base 'rel'
+            Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'kept'; Key = $null; At = $null })
+            $elsewhere = Join-Path $base 'elsewhere'
+            [void][System.IO.Directory]::CreateDirectory($elsewhere)
+            $oldCurrent = [Environment]::CurrentDirectory
+            Push-Location -LiteralPath $base
+            try {
+                [Environment]::CurrentDirectory = $elsewhere
+                $env:KAKAO_KIT_HOME = 'rel'
+                Get-SendStatePath | Should BeExactly (Join-Path $base 'rel\state\send-state.json')
+                Get-SendUnresolvedPath | Should BeExactly (Join-Path $base 'rel\state\send-unresolved.json')
+                @((Read-SendState).Attempts) -join ',' | Should BeExactly 'kept'
+                $l = [pscustomobject]@{ Link = (Join-Path $base 'rel\state\send-unresolved.json'); Outside = $elsewhere }
+                New-Item -ItemType Junction -Path $l.Link -Value $l.Outside | Out-Null
+                try {
+                    $e = Get-ThrownError { Read-SendUnresolved }
+                    [string]$e.Data['kitReason'] | Should BeExactly 'send.storeLinked'
+                }
+                finally { Remove-UStoreLink $l }
+            }
+            finally { Pop-Location; [Environment]::CurrentDirectory = $oldCurrent }
+        }
+    }
+
+    It 'each read and save re-checks its own two files and keeps the new key, including what resolve reads (no --human run)' {
+        foreach ($case in @(
+                @{ Name = 'state\send-state.json'; Run = { Read-SendState } },
+                @{ Name = 'state\send-state.json.tmp'; Run = { Read-SendState } },
+                @{ Name = 'state\send-state.json'; Run = { Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'x'; Key = $null; At = $null }) } },
+                @{ Name = 'state\send-state.json.tmp'; Run = { Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'x'; Key = $null; At = $null }) } },
+                @{ Name = 'state\send-unresolved.json'; Run = { Save-SendUnresolved -Entries @() } },
+                @{ Name = 'state\send-unresolved.json.tmp'; Run = { Save-SendUnresolved -Entries @() } },
+                @{ Name = 'state\send-unresolved.json'; Run = { Get-SendRoomMarks (Get-SendRoomKey -Room $Room) } },
+                @{ Name = 'state\send-unresolved.json.tmp'; Run = { Get-SendRoomMarks (Get-SendRoomKey -Room $Room) } })) {
+            Use-TempHome {
+                Set-URooms
+                $l = New-UStoreLink $case.Name
+                try {
+                    $e = Get-ThrownError $case.Run
+                    ($case.Name + ' ' + [string]$e.Data['kitReason']) | Should BeExactly ($case.Name + ' send.storeLinked')
+                    $e.ExitCode | Should Be 3
+                    (Get-ULog) | Should Not Match 'failed area='
+                    (Get-UOutsideCount $l) | Should Be 0
+                }
+                finally { Remove-UStoreLink $l }
+            }
+        }
+    }
+
+    It 'the screen and JSON name the link and never advise a retry or deleting a file, before and after the attempt is recorded' {
+        foreach ($when in 'before', 'after') {
+            foreach ($mode in 'screen', 'json') {
+                Use-TempHome {
+                    Set-URooms
+                    $file = New-UBodyFile
+                    $f = New-UFake 0
+                    $script:uLink = $null
+                    if ($when -eq 'before') { $script:uLink = New-UStoreLink 'state\send-state.json' }
+                    else { $f.OnBaseline = { $script:uLink = New-UStoreLink 'state\send-state.json.tmp' } }
+                    try {
+                        $argv = @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes')
+                        if ($mode -eq 'json') {
+                            $r = Invoke-UJson $argv $f.Provider
+                            $r.Json.code | Should BeExactly 'send.storeLinked'
+                            $r.Json.retry | Should BeExactly 'never'
+                            $r.Json.data.stage | Should BeExactly $(if ($when -eq 'before') { 'beforeAttempt' } else { 'attempt' })
+                            $text = [string]$r.Json.error
+                            $r.Out.Contains('outside-') | Should Be $false
+                        }
+                        else {
+                            $r = Invoke-UScreen $argv $f.Provider
+                            $text = $r.Text
+                        }
+                        $r.Exit | Should Be 3
+                        $text.Contains((Get-Msg -Key 'send.storeLinked')) | Should Be $true
+                        ($text -replace '다시\s*(보내지\s*마세요|실행하지\s*말고)', '') | Should Not Match $uRetryAdvice
+                        @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+                        @(Get-ChildItem -LiteralPath $script:uLink.Outside -Force).Count | Should Be 0
+                    }
+                    finally { if ($script:uLink) { Remove-UStoreLink $script:uLink } }
+                }
+            }
+        }
+    }
+
+    It 'a link that appears after Enter does not turn a confirmed send into a failure, and a mark that cannot be removed stays' {
+        foreach ($name in 'state\send-state.json.tmp', 'state\send-unresolved.json.tmp') {
+            Use-TempHome {
+                Set-URooms
+                function Test-KitStdoutDelivered { return $true }
+                $file = New-UBodyFile
+                $f = New-UFake 0
+                $script:uLink = $null
+                $script:uName = $name
+                $realPaste = $f.Provider.PasteEnter
+                $f.Provider.PasteEnter = { param($hwnd, $text, $title, $progress) & $realPaste $hwnd $text $title $progress; $script:uLink = New-UStoreLink $script:uName }
+                try {
+                    $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+                    $r.Exit | Should Be 0
+                    $r.Json.ok | Should Be $true
+                    $r.Json.data.status | Should BeExactly 'confirmed'
+                    $r.Json.retry | Should BeExactly 'never'
+                    (Get-UOutsideCount $script:uLink) | Should Be 0
+                    if ($name -like '*unresolved*') {
+                        (Get-ULog) | Should Match 'unresolvedClearSkipped id=u-1'
+                        Remove-UStoreLink $script:uLink
+                        @(Get-URoomMarks $Room).Count | Should Be 1
+                    }
+                    else {
+                        (Get-ULog) | Should Match 'repeatTimeNotUpdated id=u-1'
+                        @(Get-URoomMarks $Room).Count | Should Be 0
+                    }
+                }
+                finally { if ($script:uLink) { Remove-UStoreLink $script:uLink } }
+            }
+        }
+    }
+
+    It 'with a linked logs folder a confirmed send stays one success line: only the usual log warning, nothing written in the target' {
+        Use-TempHome {
+            Set-URooms
+            function Test-KitStdoutDelivered { return $true }
+            $file = New-UBodyFile
+            $l = New-UStoreLink 'logs'
+            try {
+                $f = New-UFake 0
+                $r = Invoke-UJson @('--room', $Room, '--file', $file, '--attempt-id', 'u-1', '--yes') $f.Provider
+                $r.Exit | Should Be 0
+                @($r.Out -split "`n").Count | Should Be 1
+                $r.Json.ok | Should Be $true
+                $r.Json.code | Should BeExactly 'ok'
+                (@($r.Json.data.PSObject.Properties.Name) -join ',') | Should BeExactly 'stage,attemptId,status'
+                (@($r.Json.warnings) -join '|') | Should BeExactly (Get-Msg -Key 'warn.logFailed')
+                (Get-UOutsideCount $l) | Should Be 0
+            }
+            finally { Remove-UStoreLink $l }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.11.6' }
+function Get-KitVersion { '1.11.7' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {
@@ -116,14 +116,15 @@ function Test-KitLocalPath {
 
 # 드라이브 루트부터 끝까지 이미 있는 단계에 링크(ReparsePoint: 정션·심볼릭 링크)가 있는가. 'none' 없음, 'link' 있음, 'unknown' 확인하지 못함.
 # -FullPath 는 정규화한 절대 경로(드라이브 문자로 시작)다. 아직 없는 단계부터는 볼 것이 없다.
+# -Attributes 는 시험이 속성 읽기를 바꿔 넣는 자리다.
 function Get-KitPathLinkState {
-    param([string]$FullPath)
+    param([string]$FullPath, [scriptblock]$Attributes)
     $ErrorActionPreference = 'Stop'
     try {
         $step = $FullPath.Substring(0, 3)
         foreach ($part in @($FullPath.Substring(3).Split('\') | Where-Object { $_ })) {
             $step = [System.IO.Path]::Combine($step, $part)
-            try { $attr = [System.IO.File]::GetAttributes($step) }
+            try { $attr = if ($null -ne $Attributes) { & $Attributes $step } else { [System.IO.File]::GetAttributes($step) } }
             catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return 'none' }
             if ($attr -band [System.IO.FileAttributes]::ReparsePoint) { return 'link' }
         }
@@ -147,6 +148,70 @@ function Assert-KitExportNoLink {
     try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($Path))) } catch { }
     if ($state -ceq 'link') { throw (New-KitError -Key 'export.storeLinked' -ExitCode 3) }
     if ($state -cne 'none') { throw (New-KitError -Key 'export.storeUnverified' -ExitCode 3) }
+}
+
+# --- 보내기 기록(state)과 기록(logs)의 자리 ---
+# 검사하는 경로와 실제로 읽고 쓰는 경로를 같게 하려고 한 번 절대 경로로 바꿔 둘 다에 쓴다. 상대 경로는 PowerShell 의 현재 위치가 기준이다
+# (.NET 은 프로세스의 현재 폴더를 기준으로 삼아 서로 다른 곳을 볼 수 있다). 파일 시스템 경로가 아니면 바꾸지 않고 그대로 돌려준다(판정에서 '모름'이 된다).
+function Resolve-KitStorePath {
+    param([AllowNull()][AllowEmptyString()][string]$Path)
+    $full = $Path
+    try {
+        if ($Path -cnotmatch '\A[A-Za-z]:[\\/]') {
+            $provider = $null; $drive = $null
+            $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path, [ref]$provider, [ref]$drive)
+            if ($provider.Name -cne 'FileSystem') { return $Path }
+        }
+        if ($full -cmatch '\A[A-Za-z]:[\\/]') { $full = [System.IO.Path]::GetFullPath($full) }
+    }
+    catch { return $Path }
+    return $full
+}
+
+# Resolve-KitStorePath 로 만든 경로에 링크가 있는가: 'none', 'link', 'unknown'. 드라이브 문자 경로만 판정한다.
+# 시스템 드라이브가 아니면 그 글자가 디스크 볼륨에 바로 이어져야 한다(별칭·네트워크 드라이브는 링크 폴더 아래를 가리킬 수 있어 '모름'이고 아무것도 묻지 않는다).
+# 아직 없는 폴더·파일은 'none'이고, 속성을 읽지 못한 것은 'unknown'이다.
+function Get-KitStoreLinkState {
+    param(
+        [AllowNull()][AllowEmptyString()][string]$Path,
+        [scriptblock]$Attributes,
+        [hashtable]$Refused = @{}
+    )
+    if ($Path -cnotmatch '\A[A-Za-z]:\\') { return 'unknown' }
+    try {
+        if ($Path.Substring(0, 1) -ine [Environment]::SystemDirectory.Substring(0, 1)) {
+            # 드라이브 확인 함수는 필요할 때만 읽어 들인다(C# 부품은 이때 한 번 컴파일된다).
+            if (-not (Get-Command -Name 'Test-HomeDriveDirect' -CommandType Function -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'HomeCheck.ps1') }
+            if (-not (Test-HomeDriveDirect -Path $Path -Refused $Refused)) { return 'unknown' }
+        }
+        $walk = @{ FullPath = $Path }
+        if ($null -ne $Attributes) { $walk.Attributes = $Attributes }
+        return [string](Get-KitPathLinkState @walk)
+    }
+    catch { return 'unknown' }
+}
+
+# 여러 자리를 한꺼번에 본다. 하나라도 링크면 'link', 링크 없이 하나라도 모르면 'unknown'.
+function Get-KitStoreLinkSummary {
+    param([string[]]$Paths)
+    $refused = @{}
+    $result = 'none'
+    foreach ($path in $Paths) {
+        $state = Get-KitStoreLinkState -Path $path -Refused $refused
+        if ($state -ceq 'link') { return 'link' }
+        if ($state -cne 'none') { $result = 'unknown' }
+    }
+    return $result
+}
+
+# 보내기가 읽고 쓰는 기록 파일 네 개(원본과 .tmp).
+function Get-KitSendStoreFiles {
+    param([string]$DataDir)
+    foreach ($name in 'send-state.json', 'send-unresolved.json') {
+        $file = Resolve-KitStorePath ([System.IO.Path]::Combine($DataDir, 'state', $name))
+        $file
+        $file + '.tmp'
+    }
 }
 
 # 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
