@@ -4,9 +4,9 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
-## v1.11.5 (2026-12-26, pre-release to be published after merge)
+## v1.11.5 (2026-12-26, pre-release published)
 
-This is the fix after `v1.11.4`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.5`. There are 1727 declared automated tests. It was checked only with fake and test windows, not on real KakaoTalk.
+This is the fix after `v1.11.4`, published as a pre-release on 2026-12-26 (tag `v1.11.5` = commit `89d234a9e361959ea8e18e715fae34752b63f38f`). The kit version shown on screen is `카카오톡 키트 1.11.5`. There are 1727 declared automated tests. The automated tests used fake and test windows. After publishing, on 2026-12-26, saving a test room on the real KakaoTalk with the installed 1.11.5 succeeded 1 time. No small window appeared with the save window, so the waiting for the small window has still not been checked on the real KakaoTalk.
 
 - **Saving goes on once the small window is gone:** when a small KakaoTalk window (and its shadow) appeared together with the save window during `kakao export`, the run used to stop at once. Now it says `카카오톡의 작은 창이 함께 떠서 사라지기를 최대 30초 기다립니다. 컴퓨터를 만지지 마세요.` (waiting up to 30 seconds, do not touch the computer), waits with no key and no click, checks again and goes on saving. The kit neither clicks nor closes that window.
 - **It waits only when everything matches:** besides the save window there are exactly 2 new windows, an untitled small one (about 310x130, scaled with the screen) and its shadow, at the lower right of the primary monitor, from the same KakaoTalk, with the save window in front. If anything differs or cannot be read, it stops as before. The window size comes from 1 real measurement, so a different size is not waited for.
