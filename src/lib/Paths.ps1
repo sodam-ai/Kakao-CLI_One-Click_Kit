@@ -138,6 +138,17 @@ function Test-KitNoLinkOnPath {
     return ((Get-KitPathLinkState -FullPath $FullPath) -ceq 'none')
 }
 
+# 보관 위치의 한 자리에 링크(정션·심볼릭 링크)가 있거나 확인하지 못하면 멈춘다(링크 너머에 대화를 쓰거나 지우지 않게). 정규화한 절대 경로로 본다.
+# 내보내기 부품을 쓰는 send 는 Export.ps1 을 불러오지 않아 항상 불러오는 이 파일에 둔다. 멈출 때 쓰는 New-KitError 는 Errors.ps1 것이다.
+function Assert-KitExportNoLink {
+    param([string]$Path)
+    $ErrorActionPreference = 'Stop'
+    $state = 'unknown'
+    try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($Path))) } catch { }
+    if ($state -ceq 'link') { throw (New-KitError -Key 'export.storeLinked' -ExitCode 3) }
+    if ($state -cne 'none') { throw (New-KitError -Key 'export.storeUnverified' -ExitCode 3) }
+}
+
 # 대화를 저장할 데이터 폴더는 내 PC 드라이브의 영문·숫자·기호 경로여야 한다. 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자),
 # 상대 경로, 드라이브 종류를 알 수 없는 경로는 거절한다(다른 사람의 대화가 PC 밖에 저장되지 않게, 저장 창에는 영문 경로만 확인했다).
 function Test-ExportDataDirLocal {

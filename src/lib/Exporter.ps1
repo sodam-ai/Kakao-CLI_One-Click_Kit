@@ -50,6 +50,20 @@ function Get-ExporterFileNameBox {
     return $found[0]
 }
 
+# 임시 저장 파일의 자리(윗단계 포함)에 링크가 있거나 확인하지 못하면 멈춘다. 저장 창은 영문 드라이브 경로만 받으므로 그 모양의 경로만 본다
+# (네트워크 주소 꼴은 단계별로 물으면 엉뚱한 서버 이름을 찾게 되어 여기서 묻지 않는다). 검사 직후에 바꿔치기하는 것까지는 막지 못한다.
+function Assert-ExporterTempNoLink {
+    param([string]$Path)
+    $ErrorActionPreference = 'Stop'
+    if ($Path -cmatch '\A[A-Za-z]:[\\/]') { Assert-KitExportNoLink -Path $Path }
+}
+
+# 그 이름 자리에 파일이나 폴더가 이미 있는가.
+function Test-ExporterTempOccupied {
+    param([string]$Path)
+    return ([System.IO.File]::Exists($Path) -or [System.IO.Directory]::Exists($Path))
+}
+
 # 실제 부품 묶음. 시험은 이 묶음을 가짜로 바꿔 끼운다(Room.ps1 의 제공자와 같은 방식).
 function Get-DefaultExporterProvider {
     return @{
@@ -57,11 +71,16 @@ function Get-DefaultExporterProvider {
         MakePath      = {
             $data = (Get-KitPaths).DataDir
             $dir = [System.IO.Path]::Combine($data, 'verify')
+            # 폴더에 닿기 전에 본다(윗단계 포함). 만든 뒤에는 파일 자리까지 다시 보고, 이미 있는 것은 덮어쓰지 않는다.
+            Assert-ExporterTempNoLink -Path $dir
             $newDataDir = -not [System.IO.Directory]::Exists($data)
             $newVerify = -not [System.IO.Directory]::Exists($dir)
             [void][System.IO.Directory]::CreateDirectory($dir)
             if ($newVerify) { Add-KitManifestItem -Item 'verify' -CreatedDataDir $newDataDir }
-            [System.IO.Path]::Combine($dir, ('v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt')) }
+            $file = [System.IO.Path]::Combine($dir, ('v' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.txt'))
+            Assert-ExporterTempNoLink -Path $file
+            if (Test-ExporterTempOccupied -Path $file) { Stop-Export '임시 저장 자리에 이미 파일이나 폴더가 있습니다' -Code 'temp-path-occupied' }
+            $file }
         WaitIdle      = { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 }
         # 첫 키 직전의 맨 앞 확인(Wait-KakaoFrontBeforeKey): 창을 키 없이 올려 보고, 안 되면 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
         Raise         = { param($hwnd, $title) Set-KakaoWindowFront -Hwnd ([long]$hwnd) -ExpectedTitle $title }
@@ -280,7 +299,7 @@ function Export-KakaoRoomMessages {
     $dlgTitle = $script:ExporterDialogTitle
     $dlg = $null
     # 키 직전 확인에서 저장 창의 주인을 잃은 것으로 보이면 참이 된다(확인 블록이 Send-KeyCombo 안에서 바꾸므로 해시 테이블로 둔다). 그 창은 정리 단계에서 닫지 않는다.
-    $exportState = @{ OwnerLost = $false }
+    $exportState = @{ OwnerLost = $false; Occupied = $false }
 
     & $Provider.WaitIdle
     # 첫 키(Ctrl+S) 직전: 방 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로, 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
@@ -347,19 +366,28 @@ function Export-KakaoRoomMessages {
             $stillThere = & $exportFocusProbe $exportDialogHandle
             if ($stillThere -isnot [bool] -or -not $stillThere) { Stop-Export 'Enter 직전에 파일 이름 칸의 키보드 포커스가 확인되지 않았습니다' -Code 'enter-focus' }
             if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { $exportState.OwnerLost = $true; Stop-Export 'Enter 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' -Code 'enter-owner' }
+            # 저장하면 쓰게 될 자리를 다시 본다(그 사이 링크로 바뀌었거나 무언가 생겼으면 Enter 를 누르지 않는다).
+            Assert-ExporterTempNoLink -Path $exportTempPath
+            if (Test-ExporterTempOccupied -Path $exportTempPath) { $exportState.Occupied = $true; Stop-Export 'Enter 직전에 임시 저장 자리에 이미 파일이나 폴더가 있습니다' -Code 'enter-occupied' }
         }
+        $exportTempPath = $path
         & $Provider.PressEnter $dlg $dlgTitle $beforeEnter
 
         $ready = $false
         for ($i = 0; $i -lt $script:ExporterFilePollCount; $i++) {
+            Assert-ExporterTempNoLink -Path $path
             $r = & $Provider.FileReady $path
             if ($r -is [bool] -and $r) { $ready = $true; break }
             & $Provider.Sleep $script:ExporterFilePollSleepMs
         }
         if (-not $ready) { Stop-Export '저장된 파일이 시간 안에 생기지 않았습니다' -Code 'file-timeout' }
+        Assert-ExporterTempNoLink -Path $path
         $parsed = & $Provider.ReadExport $path
         if ($null -eq $parsed -or -not (Test-SameRoomName $parsed.Room $Room)) { Stop-Export '내보낸 파일의 방 이름이 요청한 방과 다릅니다' -Code 'file-room-mismatch' }
-        if ($null -ne $OnExportFile) { [void](& $OnExportFile $path) }
+        if ($null -ne $OnExportFile) {
+            Assert-ExporterTempNoLink -Path $path
+            [void](& $OnExportFile $path)
+        }
         return @($parsed.Messages)
     }
     catch {
@@ -398,8 +426,14 @@ function Export-KakaoRoomMessages {
         catch { }
         # 임시 파일에는 대화 내용이 들어 있다. 지우기가 실패하면 조용히 넘기지 않고 알린다(경고에는 본문과 전체 경로를 넣지 않는다).
         # 파일이 아직 없으면 지우기는 예외 없이 끝나므로, 예외가 났다는 것은 실제로 지우지 못했다는 뜻이다. 결과와 종료 코드는 바꾸지 않는다.
+        # 링크 너머나 우리가 만든 것이 아닌 항목은 지우지 않고 같은 경고로 알린다.
         $deleteFailed = $false
-        try { & $Provider.DeleteFile $path } catch { $deleteFailed = $true }
+        try {
+            Assert-ExporterTempNoLink -Path $path
+            if ($exportState.Occupied) { $deleteFailed = $true }
+            else { & $Provider.DeleteFile $path }
+        }
+        catch { $deleteFailed = $true }
         if ($deleteFailed) { try { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') } catch { } }
     }
 }

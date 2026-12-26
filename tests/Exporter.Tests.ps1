@@ -1163,3 +1163,137 @@ public static class ExporterFactsTestWin {
         $threw | Should Be $true
     }
 }
+
+# 연결 지점을 만든다(대상은 같은 임시 홈 부모의 outside). 지울 때는 연결만 지운다(대상은 그대로).
+function New-ExLink([string]$Link) {
+    $outside = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'outside')
+    [void][System.IO.Directory]::CreateDirectory($outside)
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $Link))
+    if ([System.IO.Directory]::Exists($Link)) { [System.IO.Directory]::Delete($Link) }
+    New-Item -ItemType Junction -Path $Link -Value $outside | Out-Null
+    return $outside
+}
+function Remove-ExLink([string]$Link) {
+    if ([System.IO.Directory]::Exists($Link) -and ([System.IO.File]::GetAttributes($Link) -band [System.IO.FileAttributes]::ReparsePoint)) { [System.IO.Directory]::Delete($Link) }
+}
+# 진행 중에 verify 를 링크로 바꿔치기한다. 링크 너머에는 같은 이름의 남의 파일을 둔다.
+function Switch-ExLink {
+    $script:exOutside = New-ExLink ([System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify'))
+    [System.IO.File]::WriteAllText([System.IO.Path]::Combine($script:exOutside, 'v0123456789ab.txt'), 'keep')
+}
+function Get-ExLeftWarnings { return @(Get-KitWarningEntries | Where-Object { $_.Key -ceq 'export.tempFileLeft' }).Count }
+
+Describe 'Exporter: 임시 저장 자리의 링크·기존 항목' {
+    It '저장 폴더나 데이터 폴더가 링크면 폴더를 만들기 전에 멈추고 키를 하나도 보내지 않는다' {
+        foreach ($at in 'verify', 'data') {
+            Use-TempHome {
+                $link = if ($at -ceq 'verify') { [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify') } else { $env:KAKAO_KIT_HOME }
+                $outside = New-ExLink $link
+                try {
+                    $f = New-FakeExporter
+                    $f.Provider.MakePath = (Get-DefaultExporterProvider).MakePath
+                    $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+                    ($at + ' ' + $e.Data['kitReason'] + ' ' + $e.ExitCode) | Should BeExactly ($at + ' export.storeLinked 3')
+                    (Get-KeyCalls $f).Count | Should Be 0
+                    @(Get-ChildItem -LiteralPath $outside -Force).Count | Should Be 0
+                }
+                finally { Remove-ExLink $link }
+            }
+        }
+    }
+
+    It '링크인지 확인하지 못하면 폴더를 만들지 않고 키를 보내지 않는다' {
+        Use-TempHome {
+            function Get-KitPathLinkState { param([string]$FullPath) return 'unknown' }
+            $f = New-FakeExporter
+            $f.Provider.MakePath = (Get-DefaultExporterProvider).MakePath
+            $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+            $e.Data['kitReason'] | Should BeExactly 'export.storeUnverified'
+            $e.ExitCode | Should Be 3
+            (Get-KeyCalls $f).Count | Should Be 0
+            [System.IO.Directory]::Exists($env:KAKAO_KIT_HOME) | Should Be $false
+        }
+    }
+
+    It '새 임시 이름 자리에 이미 항목이 있으면 키를 보내지 않고 지우지도 않는다' {
+        Use-TempHome {
+            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify'))
+            function Test-ExporterTempOccupied { param([string]$Path) return $true }
+            $f = New-FakeExporter
+            $f.Provider.MakePath = (Get-DefaultExporterProvider).MakePath
+            $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider }
+            $e.Data['kitReason'] | Should BeExactly 'temp-path-occupied'
+            (Get-KeyCalls $f).Count | Should Be 0
+            (Get-ExCalls $f 'Delete').Count | Should Be 0
+        }
+    }
+
+    It 'Enter 직전에 저장 폴더가 링크로 바뀌었으면 Enter 를 보내지 않고, 링크 너머의 파일을 지우지 않고 알린다' {
+        Use-TempHome {
+            $verify = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify')
+            [void][System.IO.Directory]::CreateDirectory($verify)
+            $script:exFake = New-FakeExporter
+            $script:exFake.Path = [System.IO.Path]::Combine($verify, 'v0123456789ab.txt')
+            $script:exFake.Provider.FileNameValue = { param($dlg) Switch-ExLink; return $script:exFake.Pasted }
+            try {
+                Clear-KitWarnings
+                $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $script:exFake.Provider }
+                $e.Data['kitReason'] | Should BeExactly 'export.storeLinked'
+                (Get-ExCalls $script:exFake 'Enter:*').Count | Should Be 0
+                (Get-ExCalls $script:exFake 'Delete').Count | Should Be 0
+                [System.IO.File]::ReadAllText([System.IO.Path]::Combine($script:exOutside, 'v0123456789ab.txt')) | Should BeExactly 'keep'
+                Get-ExLeftWarnings | Should Be 1
+            }
+            finally { Remove-ExLink $verify; Clear-KitWarnings }
+        }
+    }
+
+    It 'Enter 직전에 임시 저장 자리에 항목이 생겼으면 Enter 를 보내지 않고 덮어쓰지도 지우지도 않는다' {
+        Use-TempHome {
+            $verify = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify')
+            [void][System.IO.Directory]::CreateDirectory($verify)
+            $script:exFake = New-FakeExporter
+            $script:exFake.Path = [System.IO.Path]::Combine($verify, 'v0123456789ab.txt')
+            $script:exFake.Provider.FileNameValue = { param($dlg) [System.IO.File]::WriteAllText($script:exFake.Path, 'keep'); return $script:exFake.Pasted }
+            try {
+                Clear-KitWarnings
+                $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $script:exFake.Provider }
+                $e.Data['kitReason'] | Should BeExactly 'enter-occupied'
+                $e.ExitCode | Should Be 2
+                (Get-ExCalls $script:exFake 'Enter:*').Count | Should Be 0
+                (Get-ExCalls $script:exFake 'Delete').Count | Should Be 0
+                [System.IO.File]::ReadAllText($script:exFake.Path) | Should BeExactly 'keep'
+                Get-ExLeftWarnings | Should Be 1
+            }
+            finally { Clear-KitWarnings }
+        }
+    }
+
+    It 'Enter 뒤에 저장 폴더가 링크로 바뀌면 파일을 읽지도 넘기지도 지우지도 않고 알린다' {
+        foreach ($at in 'PressEnter', 'FileReady', 'ReadExport') {
+            Use-TempHome {
+                $verify = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify')
+                [void][System.IO.Directory]::CreateDirectory($verify)
+                $script:exFake = New-FakeExporter
+                $script:exFake.Path = [System.IO.Path]::Combine($verify, 'v0123456789ab.txt')
+                $script:exRead = 0
+                $script:exHanded = 0
+                $script:exFake.Provider.ReadExport = { param($p) $script:exRead++; return $script:exFake.Parsed }
+                if ($at -ceq 'PressEnter') { $script:exFake.Provider.PressEnter = { param($dlg, $title, $finalCheck) & $finalCheck; $script:exFake.Phase = 2; Switch-ExLink } }
+                if ($at -ceq 'FileReady') { $script:exFake.Provider.FileReady = { param($p) Switch-ExLink; return $true } }
+                if ($at -ceq 'ReadExport') { $script:exFake.Provider.ReadExport = { param($p) $script:exRead++; Switch-ExLink; return $script:exFake.Parsed } }
+                try {
+                    Clear-KitWarnings
+                    $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $script:exFake.Provider -OnExportFile { param($p) $script:exHanded++ } }
+                    ($at + ' ' + $e.Data['kitReason']) | Should BeExactly ($at + ' export.storeLinked')
+                    ($at + ' ' + $script:exRead) | Should BeExactly ($at + $(if ($at -ceq 'ReadExport') { ' 1' } else { ' 0' }))
+                    $script:exHanded | Should Be 0
+                    (Get-ExCalls $script:exFake 'Delete').Count | Should Be 0
+                    [System.IO.File]::ReadAllText([System.IO.Path]::Combine($script:exOutside, 'v0123456789ab.txt')) | Should BeExactly 'keep'
+                    Get-ExLeftWarnings | Should Be 1
+                }
+                finally { Remove-ExLink $verify; Clear-KitWarnings }
+            }
+        }
+    }
+}

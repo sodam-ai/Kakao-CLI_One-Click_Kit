@@ -913,3 +913,63 @@ Describe 'SendUnresolved: 방을 다시 연 보내기의 참고 표시(확정 �
         }
     }
 }
+
+# 임시 저장 폴더(verify)를 연결 지점으로 만든다. 확인용 내보내기의 링크 검사는 진짜를 부른다(내보내기 자체는 가짜).
+function New-ULinkedVerify {
+    $outside = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'outside')
+    [void][System.IO.Directory]::CreateDirectory($outside)
+    [void][System.IO.Directory]::CreateDirectory($env:KAKAO_KIT_HOME)
+    $link = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify')
+    New-Item -ItemType Junction -Path $link -Value $outside | Out-Null
+    return $link
+}
+
+Describe 'SendUnresolved: 임시 저장 폴더가 링크면' {
+    It 'before the send: exit 3, no send key, the screen says why, and the log line has no room name or path' {
+        Use-TempHome {
+            Set-URooms
+            $script:lkVerify = New-ULinkedVerify
+            try {
+                $f = New-UFake 0
+                $f.Provider.ReadBaseline = { param($room) Assert-KitExportNoLink -Path $script:lkVerify; @() }
+                $s = Invoke-UScreen @('--room', $Room, '--file', (New-UBodyFile), '--attempt-id', 'u-1', '--yes') $f.Provider
+                $s.Exit | Should Be 3
+                $s.Text.Contains([string]$script:SendAfterAttemptCauseMap['export.storeLinked']) | Should Be $true
+                $s.Text.Contains($env:KAKAO_KIT_HOME) | Should Be $false
+                @($f.Calls | Where-Object { $_ -like 'Focus:*' -or $_ -like 'PasteEnter:*' -or $_ -like 'Verify' }).Count | Should Be 0
+                # 시도 번호를 저장한 뒤의 멈춤이라, 보내기 전의 다른 멈춤(기준 목록 읽기 실패 등)과 같이 미해결 표시는 남는다.
+                @(Read-SendUnresolved).Count | Should Be 1
+                $lines = @(Get-TestLogLines | Where-Object { $_ -match 'export\.storeLinked' })
+                $lines.Count | Should Be 1
+                $lines[0] | Should Match '\| warn \| send \| - \| stopped exit=3 reason=export\.storeLinked$'
+                $lines[0] | Should Not Match ([regex]::Escape($Room))
+                $lines[0].Contains($env:KAKAO_KIT_HOME) | Should Be $false
+            }
+            finally { [System.IO.Directory]::Delete($script:lkVerify) }
+        }
+    }
+
+    It 'after the send: unknown (exit 2), the mark stays and the next AI send is refused with no send key' {
+        Use-TempHome {
+            Set-URooms
+            $script:lkVerify = New-ULinkedVerify
+            $script:lkVerifies = 0
+            try {
+                $f = New-UFake 0
+                $f.Provider.VerifySent = { param($room, $text, $attemptId, $sentAt, $baseline)
+                    $script:lkVerifies++
+                    Confirm-SentMessage -Room $room -Text $text -Since $sentAt -SelfOnly $true -Export { Assert-KitExportNoLink -Path $script:lkVerify; @() } -Baseline @() }
+                $s = Invoke-UScreen @('--room', $Room, '--file', (New-UBodyFile), '--attempt-id', 'u-1', '--yes') $f.Provider
+                $s.Exit | Should Be 2
+                $script:lkVerifies | Should Be 1
+                @($f.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 1
+                @(Read-SendUnresolved).Count | Should Be 1
+                $again = Send-U 200 'u-2'
+                (Get-UReason $again) | Should BeExactly 'send.unresolvedAttempt'
+                @($again.F.Calls | Where-Object { $_ -like 'PasteEnter:*' }).Count | Should Be 0
+                @(Read-SendUnresolved).Count | Should Be 1
+            }
+            finally { [System.IO.Directory]::Delete($script:lkVerify) }
+        }
+    }
+}

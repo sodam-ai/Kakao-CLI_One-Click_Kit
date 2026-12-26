@@ -28,16 +28,6 @@ function Get-ExportRoomDir {
     return [System.IO.Path]::Combine((Get-KitPaths).ExportsDir, ($clean + '-' + $hex))
 }
 
-# 보관 위치의 한 자리에 링크(정션·심볼릭 링크)가 있거나 확인하지 못하면 멈춘다(링크 너머에 대화를 쓰거나 지우지 않게). 정규화한 절대 경로로 본다.
-function Assert-KitExportNoLink {
-    param([string]$Path)
-    $ErrorActionPreference = 'Stop'
-    $state = 'unknown'
-    try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($Path))) } catch { }
-    if ($state -ceq 'link') { throw (New-KitError -Key 'export.storeLinked' -ExitCode 3) }
-    if ($state -cne 'none') { throw (New-KitError -Key 'export.storeUnverified' -ExitCode 3) }
-}
-
 # 한 방의 보관 위치 전체: 데이터 폴더부터 방 폴더까지, latest.txt, 스냅샷 이름의 자리(-Snapshot 으로 받은 이번에 쓸 것과 정리에서 지울 수 있는 것).
 function Assert-KitExportStoreNoLink {
     param([string]$Dir, [string]$Snapshot = '')
@@ -129,14 +119,22 @@ function Remove-ExpiredExportSnapshots {
 # 내보내기 부품이 만드는 임시 파일(verify\v + 16진수 12자리 + .txt) 가운데 남은 것을 지운다. 대화 내용이 들어 있다.
 # 남는 경우: 저장이 늦어 기다리기를 끝낸 뒤에 파일이 생김, 작업 중에 창을 닫음·강제 종료. 이름이 정확히 이 모양인 파일만 지우고 그 밖의 파일은 건드리지 않는다.
 # 부르는 쪽이 실행 잠금을 잡은 상태에서만 부른다(다른 실행이 지금 쓰는 파일을 지우지 않게). 던지지 않고, 못 지우면 경고만 남긴다.
+# verify 까지의 길이나 파일 자리에 링크가 있거나 확인하지 못하면 그 너머를 열지도 지우지도 않고 경고를 남긴다.
 function Remove-LeftoverExportTemps {
     $ErrorActionPreference = 'Stop'
     try {
-        $dir = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+        $dir = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify'))
+        if (-not (Test-KitNoLinkOnPath -FullPath $dir)) {
+            [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft')
+            return
+        }
         if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return }
-        foreach ($f in @(Get-ChildItem -LiteralPath $dir -File)) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir)) {
             if ($f.Name -cnotmatch '\Av[0-9a-f]{12}\.txt\z') { continue }
-            try { Remove-Item -LiteralPath $f.FullName -Force }
+            try {
+                if (-not (Test-KitNoLinkOnPath -FullPath $f.FullName)) { throw 'linked' }
+                if (-not $f.PSIsContainer) { Remove-Item -LiteralPath $f.FullName -Force }
+            }
             catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
         }
     }

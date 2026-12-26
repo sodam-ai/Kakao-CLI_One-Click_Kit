@@ -1037,3 +1037,31 @@ Describe 'ExportCommand: 비대화 모드 (--non-interactive)' {
         }
     }
 }
+
+Describe 'ExportCommand: 임시 저장 폴더(verify)가 링크면 카카오톡을 건드리기 전에 멈춘다' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    It 'exit 3, 호출 0, 링크 너머의 파일은 그대로이고 기록에 방 이름·경로가 없다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $link = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify')
+            $outside = New-XLink $link
+            try {
+                [System.IO.File]::WriteAllText([System.IO.Path]::Combine($outside, 'v0123456789ab.txt'), 'keep')
+                $f = New-FakeExportFlow
+                $before = Get-XTree $outside
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 3
+                $r.Out.Contains((Get-Msg -Key 'export.storeLinked')) | Should Be $true
+                $f.Calls.Count | Should Be 0
+                (Get-XTree $outside) | Should BeExactly $before
+                $lines = @(Get-TestLogLines | Where-Object { $_ -match 'export\.storeLinked' })
+                $lines.Count | Should Be 1
+                $lines[0] | Should Not Match '테스트방'
+                $lines[0].Contains($env:KAKAO_KIT_HOME) | Should Be $false
+            }
+            finally { Remove-XLink $link }
+        }
+    }
+}

@@ -106,6 +106,10 @@ function Invoke-ExportCommand {
         Enter-KitLock
         $locked = $true
 
+        # 임시 저장 폴더(verify)가 링크이거나 확인하지 못하면 카카오톡을 건드리거나 남은 임시 파일을 지우기 전에 멈춘다.
+        # 방을 확인하기 전이라 이 거절의 기록에는 방 이름이 남지 않는다.
+        Assert-KitExportNoLink -Path ([System.IO.Path]::Combine([string](Get-KitPaths).DataDir, 'verify'))
+
         # 방 허용 확인이 먼저다(허용되지 않은 방에는 버전 질문도 하지 않는다).
         if (-not (Test-RoomAllowed -Name $o.Room -Action 'read' -Caller $caller)) { throw (New-KitError -Key 'export.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
@@ -174,7 +178,9 @@ function Invoke-ExportCommand {
     }
     catch [KakaoKitException] {
         # 사용 동의 전(5)·사람 전용(7)으로 막힌 것은 기록도 폴더도 만들지 않는다(W15/A7).
-        if ($logAllowed -and $_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'export' -Room $logRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
+        # 링크 때문에 멈춘 기록에는 방 이름을 남기지 않는다(기록 폴더 자체가 링크일 수 있다).
+        $stopRoom = if ([string]$_.Exception.Data['kitReason'] -cin 'export.storeLinked', 'export.storeUnverified') { '-' } else { $logRoom }
+        if ($logAllowed -and $_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'export' -Room $stopRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         if ($Json) {
             $safe = Get-KitSafeNotice -Exception $_.Exception
             return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode) -Warnings (@($notes) + @(Get-KitWarnings)) -AfterAttempt:([bool]$_.Exception.Data['kitAfterAttempt']))

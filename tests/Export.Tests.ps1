@@ -1,6 +1,6 @@
 ﻿# 내보내기 보관·읽기·검색(카카오톡을 건드리지 않는 부분). 모두 임시 폴더(KAKAO_KIT_HOME)와 합성 자료로만 시험한다.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$libs = @('Config', 'Parse', 'Export', 'Search')
+$libs = @('Config', 'Log', 'Parse', 'Export', 'Search')
 . (Join-Path $here '_Load.ps1')
 
 $sample = Join-Path $here 'fixtures\export-sample.txt'   # 방 "테스트방", 메시지 4개(2026-10-21 00:05 ~ 2026-10-22 23:59)
@@ -696,6 +696,48 @@ Describe 'Search: Search-KakaoExports' {
             Set-TestRooms @(New-TestRoom '테스트방')
             @(Search-KakaoExports -Keyword 'send check').Count | Should Be 0
             (Get-ThrownError { Search-KakaoExports -Keyword 'send check' -Room '테스트방' }).Message | Should Be (Get-Msg -Key 'export.noExport' -FormatArgs @('테스트방'))
+        }
+    }
+}
+
+Describe 'Export: 남은 임시 파일 정리와 링크' {
+    It 'verify 폴더가 링크면 링크 너머의 파일을 지우지 않고 알린다' {
+        Use-TempHome {
+            $outside = New-TestOutside
+            $kept = [System.IO.Path]::Combine($outside, 'v0123456789ab.txt')
+            [System.IO.File]::WriteAllText($kept, 'keep')
+            $verify = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+            New-TestJunction $verify $outside
+            try {
+                Clear-KitWarnings
+                Remove-LeftoverExportTemps
+                [System.IO.File]::ReadAllText($kept) | Should BeExactly 'keep'
+                @(Get-KitWarningEntries | Where-Object { $_.Key -ceq 'export.tempFileLeft' }).Count | Should Be 1
+            }
+            finally { Remove-TestJunction $verify; Clear-KitWarnings }
+        }
+    }
+
+    It '임시 파일 이름의 항목이 링크면 건너뛰어 알리고, 나머지 남은 임시 파일은 지운다' {
+        Use-TempHome {
+            $outside = New-TestOutside
+            $kept = [System.IO.Path]::Combine($outside, 'keep.txt')
+            [System.IO.File]::WriteAllText($kept, 'keep')
+            $verify = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+            [void][System.IO.Directory]::CreateDirectory($verify)
+            $linked = [System.IO.Path]::Combine($verify, 'vaaaaaaaaaaaa.txt')
+            $left = [System.IO.Path]::Combine($verify, 'vbbbbbbbbbbbb.txt')
+            [System.IO.File]::WriteAllText($left, 'x')
+            New-TestJunction $linked $outside
+            try {
+                Clear-KitWarnings
+                Remove-LeftoverExportTemps
+                [System.IO.File]::Exists($left) | Should Be $false
+                [System.IO.Directory]::Exists($linked) | Should Be $true
+                [System.IO.File]::ReadAllText($kept) | Should BeExactly 'keep'
+                @(Get-KitWarningEntries | Where-Object { $_.Key -ceq 'export.tempFileLeft' }).Count | Should Be 1
+            }
+            finally { Remove-TestJunction $linked; Clear-KitWarnings }
         }
     }
 }
