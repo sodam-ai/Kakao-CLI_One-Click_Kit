@@ -28,7 +28,9 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 
 Why paste instead of typing: Korean text, emoji and long text then do not lose or change characters.
 
-### How reading chats works (keep with `export`, read with `read` and `search`; `export` succeeded three times on real KakaoTalk, repeat stability not checked)
+<a id="how-reading-chats-works-keep-with-export-read-with-read-and-search-export-succeeded-three-times-on-real-kakaotalk-repeat-stability-not-checked"></a>
+
+### How reading chats works (keep with `export`, read with `read` and `search`; `export` has succeeded on real KakaoTalk, repeat stability not checked)
 
 1. Open the room and press `Ctrl+S`. KakaoTalk's "Save as" window appears.
 2. Always paste a new file name and press `Enter` to save (this prevents the overwrite question that appears when the same name exists).
