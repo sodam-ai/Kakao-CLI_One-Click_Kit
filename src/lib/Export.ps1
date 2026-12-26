@@ -116,8 +116,9 @@ function Remove-ExpiredExportSnapshots {
     return $removed
 }
 
-# 내보내기 부품이 만드는 임시 파일(verify\v + 16진수 12자리 + .txt) 가운데 남은 것을 지운다. 대화 내용이 들어 있다.
-# 남는 경우: 저장이 늦어 기다리기를 끝낸 뒤에 파일이 생김, 작업 중에 창을 닫음·강제 종료. 이름이 정확히 이 모양인 파일만 지우고 그 밖의 파일은 건드리지 않는다.
+# 지난 실행이 남긴 임시 파일(verify\v + 16진수 12자리 + .txt)을 지운다. 대화 내용이 들어 있다.
+# 남는 경우: 저장이 늦어 기다리기를 끝낸 뒤에 파일이 생김, 작업 중에 창을 닫음·강제 종료. 이름이 정확히 이 모양이고 카카오톡 대화 내보내기 머리글
+# (1행 제목, 저장한 날짜)이 있는 파일만 지운다. 이름만 같고 머리글이 없거나 읽지 못하는 파일은 남기고 알린다. 그 밖의 파일은 건드리지 않는다.
 # 부르는 쪽이 실행 잠금을 잡은 상태에서만 부른다(다른 실행이 지금 쓰는 파일을 지우지 않게). 던지지 않고, 못 지우면 경고만 남긴다.
 # verify 까지의 길이나 파일 자리에 링크가 있거나 확인하지 못하면 그 너머를 열지도 지우지도 않고 경고를 남긴다.
 function Remove-LeftoverExportTemps {
@@ -133,10 +134,26 @@ function Remove-LeftoverExportTemps {
             if ($f.Name -cnotmatch '\Av[0-9a-f]{12}\.txt\z') { continue }
             try {
                 if (-not (Test-KitNoLinkOnPath -FullPath $f.FullName)) { throw 'linked' }
-                if (-not $f.PSIsContainer) { Remove-Item -LiteralPath $f.FullName -Force }
+                if ($f.PSIsContainer) { continue }
+                if ($null -eq (Get-KakaoExportSavedAt -Path $f.FullName)) { throw 'not an export' }
+                Remove-Item -LiteralPath $f.FullName -Force
             }
             catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
         }
+    }
+    catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
+}
+
+# 이번 실행이 저장 Enter 를 보낸 임시 파일 하나가 늦게 생겼으면 지운다. -Path 는 Export-KakaoRoomMessages 의 -SentTemp 가 적어 준 것만 넣는다
+# (Enter 전에 멈춘 실행은 경로가 없어 아무것도 지우지 않는다). 던지지 않고, 링크이거나 못 지우면 경고만 남긴다.
+function Remove-KitExportSentTemp {
+    param([AllowNull()][AllowEmptyString()][string]$Path)
+    $ErrorActionPreference = 'Stop'
+    if ([string]::IsNullOrEmpty($Path)) { return }
+    try {
+        $full = [System.IO.Path]::GetFullPath($Path)
+        if (-not (Test-KitNoLinkOnPath -FullPath $full)) { throw 'linked' }
+        if ([System.IO.File]::Exists($full)) { Remove-Item -LiteralPath $full -Force }
     }
     catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }
 }

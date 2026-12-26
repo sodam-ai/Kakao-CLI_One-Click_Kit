@@ -727,7 +727,7 @@ Describe 'Export: 남은 임시 파일 정리와 링크' {
             [void][System.IO.Directory]::CreateDirectory($verify)
             $linked = [System.IO.Path]::Combine($verify, 'vaaaaaaaaaaaa.txt')
             $left = [System.IO.Path]::Combine($verify, 'vbbbbbbbbbbbb.txt')
-            [System.IO.File]::WriteAllText($left, 'x')
+            [System.IO.File]::WriteAllText($left, "테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-11-15 13:06:00`r`n")
             New-TestJunction $linked $outside
             try {
                 Clear-KitWarnings
@@ -738,6 +738,29 @@ Describe 'Export: 남은 임시 파일 정리와 링크' {
                 @(Get-KitWarningEntries | Where-Object { $_.Key -ceq 'export.tempFileLeft' }).Count | Should Be 1
             }
             finally { Remove-TestJunction $linked; Clear-KitWarnings }
+        }
+    }
+
+    It '이름만 같고 대화 내보내기 머리글이 없거나 읽지 못하는 파일은 남기고 알린다' {
+        Use-TempHome {
+            $verify = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+            [void][System.IO.Directory]::CreateDirectory($verify)
+            $plain = [System.IO.Path]::Combine($verify, 'vaaaaaaaaaaaa.txt')
+            $empty = [System.IO.Path]::Combine($verify, 'vbbbbbbbbbbbb.txt')
+            $titleOnly = [System.IO.Path]::Combine($verify, 'vcccccccccccc.txt')
+            $busy = [System.IO.Path]::Combine($verify, 'vdddddddddddd.txt')
+            [System.IO.File]::WriteAllText($plain, 'keep')
+            [System.IO.File]::WriteAllText($empty, '')
+            [System.IO.File]::WriteAllText($titleOnly, "테스트방 님과 카카오톡 대화`r`n")
+            [System.IO.File]::WriteAllText($busy, "테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-11-15 13:06:00`r`n")
+            $hold = New-Object System.IO.FileStream($busy, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::None)
+            try {
+                Clear-KitWarnings
+                Remove-LeftoverExportTemps
+                foreach ($p in $plain, $empty, $titleOnly, $busy) { [System.IO.File]::Exists($p) | Should Be $true }
+                @(Get-KitWarningEntries | Where-Object { $_.Key -ceq 'export.tempFileLeft' }).Count | Should Be 1
+            }
+            finally { $hold.Dispose(); Clear-KitWarnings }
         }
     }
 }

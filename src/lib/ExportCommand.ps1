@@ -139,12 +139,15 @@ function Invoke-ExportCommand {
         $opened = Open-KakaoRoom @openParams
         if (-not $opened.OpenedByKit) { throw (New-KitError -Key 'export.alreadyOpen' -ExitCode 2) }
 
+        # 저장 Enter 를 보낸 경우에만 내보내기 부품이 그 임시 파일 경로를 여기에 적는다.
+        $sentTemp = @{ Path = $null }
         try {
             # 아래 블록은 닫지 않는다(클로저 금지: 닫힌 블록은 전역 함수만 보여 실제 실행에서 함수를 못 찾는다).
             $exportStoreRoom = [string]$opened.Title
             $exportParams = @{ Room = $exportStoreRoom; ExpectedHwnd = [long]$opened.Hwnd; OnExportFile = { param($file) [void](Update-ExportStore -Room $exportStoreRoom -SourcePath $file) } }
             if ($null -ne $Provider.Exporter) { $exportParams.Provider = $Provider.Exporter }
             $exportParams.WaitNotice = $true   # 저장 창과 함께 뜬 작은 창은 입력 없이 사라지기를 기다린다(kakao export 만)
+            $exportParams.SentTemp = $sentTemp
             $messages = @(Export-KakaoRoomMessages @exportParams)
         }
         catch {
@@ -163,7 +166,8 @@ function Invoke-ExportCommand {
                 if (-not (Test-ExportRoomWindowGone -Hwnd ([long]$opened.Hwnd) -RoomProvider $roomProvider)) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
             }
             catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
-            Remove-LeftoverExportTemps
+            # 늦게 생긴 파일은 이번에 Enter 를 보낸 그 경로만 치운다(이름 모양으로 다시 훑지 않는다).
+            Remove-KitExportSentTemp -Path $sentTemp.Path
         }
 
         Write-KitLog -Level 'info' -Command 'export' -Room $logRoom -Result ('stored count=' + $messages.Count)

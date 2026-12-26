@@ -9,7 +9,7 @@
 #   - 저장 창은 "제목과 종류가 정확히 맞고, 그것 하나만 새로 뜬" 경우에만 다룬다. 남은 저장 창은 그 창 자신의 제목으로만 닫는다.
 #   - 저장 창의 바로 위 주인 창이 Ctrl+S 를 누른 방 창과 같을 때만 경로를 붙여넣는다(2026-12-02 E0 실측: 3회 모두 일치, 다른 방과는 불일치. 한 PC·방 2개·수동으로 연 방 기준).
 #   - 제목이 비었거나 낯선 새 창은 어떤 경우에도 닫지 않는다(D2 에서 제목 확인 없이 닫기 요청을 보낸 일이 있었다). 경고만 남긴다.
-#   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다).
+#   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다). 저장 Enter 를 보낸 뒤에만 지운다: 그 전에 멈췄으면 그 자리의 파일은 우리가 만든 것이 아니므로 남기고 알린다.
 #   - 저장 창과 함께 작은 창(제목 없음, 310x130)과 그 그림자 창이 뜨면 kakao export 만 입력 없이 최대 30초 사라지기를 기다린다(2026-12-25 실측).
 #     조건이 하나라도 다르거나 읽지 못하면 지금처럼 멈춘다. 이 창은 누르지도 닫지도 않는다. 보내기의 확인용 저장은 기다리지 않는다.
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
@@ -283,7 +283,8 @@ function Test-ExporterNoticeRecheck {
 function Export-KakaoRoomMessages {
     # -ExpectedHwnd 는 부른 쪽이 직접 연 방 창의 번호다. 주면 그 창일 때만 진행한다(제목이 같은 다른 창으로 바뀐 경우를 막는다).
     # -WaitNotice 는 kakao export 만 준다: 저장 창과 함께 뜬 작은 창이 사라지기를 기다린다. 보내기의 확인용 저장은 주지 않는다.
-    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd, [switch]$WaitNotice)
+    # -SentTemp 를 주면 저장 Enter 를 보낸 뒤 그 임시 파일 경로를 Path 에 적는다(부른 쪽이 늦게 생긴 파일을 치울 때 이 경로만 쓴다).
+    param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd, [switch]$WaitNotice, [hashtable]$SentTemp)
     $ErrorActionPreference = 'Stop'
     if ([string]::IsNullOrEmpty($Room)) { Stop-Export '방 이름이 비어 있습니다' -Code 'room-empty' }
     if (-not $Provider) { $Provider = Get-DefaultExporterProvider }
@@ -299,7 +300,8 @@ function Export-KakaoRoomMessages {
     $dlgTitle = $script:ExporterDialogTitle
     $dlg = $null
     # 키 직전 확인에서 저장 창의 주인을 잃은 것으로 보이면 참이 된다(확인 블록이 Send-KeyCombo 안에서 바꾸므로 해시 테이블로 둔다). 그 창은 정리 단계에서 닫지 않는다.
-    $exportState = @{ OwnerLost = $false; Occupied = $false }
+    # Sent: 저장 Enter 를 보냈는가. 참일 때만 임시 파일 자리의 것을 우리가 만든 것으로 보고 지운다.
+    $exportState = @{ OwnerLost = $false; Sent = $false }
 
     & $Provider.WaitIdle
     # 첫 키(Ctrl+S) 직전: 방 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로, 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
@@ -368,10 +370,12 @@ function Export-KakaoRoomMessages {
             if (-not (Test-ExporterDialogOwner -Owner (& $exportOwnerProbe $exportDialogHandle) -RoomHwnd $exportRoomHandle)) { $exportState.OwnerLost = $true; Stop-Export 'Enter 직전에 저장 창이 Ctrl+S 를 누른 방 창에 딸린 창으로 확인되지 않았습니다' -Code 'enter-owner' }
             # 저장하면 쓰게 될 자리를 다시 본다(그 사이 링크로 바뀌었거나 무언가 생겼으면 Enter 를 누르지 않는다).
             Assert-ExporterTempNoLink -Path $exportTempPath
-            if (Test-ExporterTempOccupied -Path $exportTempPath) { $exportState.Occupied = $true; Stop-Export 'Enter 직전에 임시 저장 자리에 이미 파일이나 폴더가 있습니다' -Code 'enter-occupied' }
+            if (Test-ExporterTempOccupied -Path $exportTempPath) { Stop-Export 'Enter 직전에 임시 저장 자리에 이미 파일이나 폴더가 있습니다' -Code 'enter-occupied' }
         }
         $exportTempPath = $path
         & $Provider.PressEnter $dlg $dlgTitle $beforeEnter
+        $exportState.Sent = $true
+        if ($null -ne $SentTemp) { $SentTemp.Path = $path }
 
         $ready = $false
         for ($i = 0; $i -lt $script:ExporterFilePollCount; $i++) {
@@ -426,12 +430,12 @@ function Export-KakaoRoomMessages {
         catch { }
         # 임시 파일에는 대화 내용이 들어 있다. 지우기가 실패하면 조용히 넘기지 않고 알린다(경고에는 본문과 전체 경로를 넣지 않는다).
         # 파일이 아직 없으면 지우기는 예외 없이 끝나므로, 예외가 났다는 것은 실제로 지우지 못했다는 뜻이다. 결과와 종료 코드는 바꾸지 않는다.
-        # 링크 너머나 우리가 만든 것이 아닌 항목은 지우지 않고 같은 경고로 알린다.
+        # 링크 너머나 우리가 만든 것이 확인되지 않은 항목(저장 Enter 를 보내기 전에 생긴 것)은 지우지 않고 같은 경고로 알린다.
         $deleteFailed = $false
         try {
             Assert-ExporterTempNoLink -Path $path
-            if ($exportState.Occupied) { $deleteFailed = $true }
-            else { & $Provider.DeleteFile $path }
+            if ($exportState.Sent) { & $Provider.DeleteFile $path }
+            elseif (Test-ExporterTempOccupied -Path $path) { $deleteFailed = $true }
         }
         catch { $deleteFailed = $true }
         if ($deleteFailed) { try { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') } catch { } }

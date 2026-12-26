@@ -449,10 +449,13 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
             $dir = Join-Path $env:KAKAO_KIT_HOME 'verify'
             $old = Join-Path $dir 'v0123456789ab.txt'
             $keep = @('notes.txt', 'v0123456789ab.txt.bak', 'vXYZ.txt', 'V0123456789AB.txt.keep') | ForEach-Object { Join-Path $dir $_ }
-            foreach ($p in @($old) + $keep) { [System.IO.File]::WriteAllText($p, 'x') }
+            foreach ($p in @($old) + $keep) { [System.IO.File]::WriteAllText($p, $ExportText) }
+            # 이름 모양이 같아도 대화 내보내기 머리글이 없으면 키트가 남긴 것으로 보지 않는다.
+            $other = Join-Path $dir 'v111111111111.txt'
+            [System.IO.File]::WriteAllText($other, 'x')
             (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 0
             Test-Path -LiteralPath $old | Should Be $false
-            foreach ($p in $keep) { Test-Path -LiteralPath $p | Should Be $true }
+            foreach ($p in $keep + $other) { Test-Path -LiteralPath $p | Should Be $true }
         }
     }
 
@@ -465,6 +468,42 @@ Describe 'ExportCommand: 키를 보내기 전의 경로 확인과 임시 파일 
             $r.Exit | Should Be 2
             $r.Out | Should Match 'verify'
             Test-Path -LiteralPath $f.Path | Should Be $false
+        }
+    }
+
+    It '저장 Enter 전에 일찍 멈추면, 임시 이름을 정한 뒤 그 자리에 생긴 파일은 명령이 끝나도 그대로 남고 알린다' {
+        # 내용이 대화 내보내기 모양이어도 이번에 Enter 를 보내지 않았으면 지우지 않는다.
+        foreach ($content in 'keep', $ExportText) {
+            Use-TempHome {
+                Set-XRooms @((New-XRoom 'open' $true))
+                $f = New-FakeExportFlow
+                $late = $content   # 닫힌 블록은 이 블록의 지역 변수만 가져간다
+                $f.DialogAppears = $false
+                $f.Provider.Exporter.PressCtrlS = { param($hwnd, $title) [void]$f.Calls.Add('Key:CtrlS'); $f.Phase = 1; [System.IO.File]::WriteAllText($f.Path, $late) }.GetNewClosure()
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 2
+                (Get-XKeys $f) -contains 'Key:SaveEnter' | Should Be $false
+                [System.IO.File]::ReadAllText($f.Path) | Should BeExactly $content
+                $r.Out.Contains((Get-Msg -Key 'export.tempFileLeft')) | Should Be $true
+            }
+        }
+    }
+
+    It '저장 Enter 직전에 충돌을 알아채고 멈추면, 그 파일은 명령이 끝나도 그대로 남고 알린다' {
+        foreach ($content in 'keep', $ExportText) {
+            Use-TempHome {
+                Set-XRooms @((New-XRoom 'open' $true))
+                $f = New-FakeExportFlow
+                $late = $content
+                $f.Provider.Exporter.FileNameValue = { param($dlg) [System.IO.File]::WriteAllText($f.Path, $late); $f.Path }.GetNewClosure()
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 2
+                (Get-XKeys $f) -contains 'Key:SaveEnter' | Should Be $false
+                [System.IO.File]::ReadAllText((Join-Path (Get-KitPaths).LogsDir 'kakao.log')) | Should Match 'enter-occupied'
+                [System.IO.File]::ReadAllText($f.Path) | Should BeExactly $content
+                $r.Out.Contains((Get-Msg -Key 'export.tempFileLeft')) | Should Be $true
+                Test-Path -LiteralPath (Get-XStored) | Should Be $false
+            }
         }
     }
 }

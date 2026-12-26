@@ -1269,6 +1269,28 @@ Describe 'Exporter: 임시 저장 자리의 링크·기존 항목' {
         }
     }
 
+    It '저장 Enter 를 보내기 전에 멈추면 그 자리에 생긴 파일을 지우지 않고 알리며, 늦게 지울 경로도 넘기지 않는다' {
+        Use-TempHome {
+            $verify = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'verify')
+            [void][System.IO.Directory]::CreateDirectory($verify)
+            $script:exFake = New-FakeExporter
+            $script:exFake.Path = [System.IO.Path]::Combine($verify, 'v0123456789ab.txt')
+            $script:exFake.DialogAppears = $false
+            $script:exFake.Provider.PressCtrlS = { param($hwnd, $title) [System.IO.File]::WriteAllText($script:exFake.Path, 'keep'); $script:exFake.Phase = 1 }
+            $sent = @{ Path = $null }
+            try {
+                Clear-KitWarnings
+                $e = Get-ThrownError { Export-KakaoRoomMessages -Room $roomTitle -Provider $script:exFake.Provider -SentTemp $sent }
+                $e.Data['kitReason'] | Should BeExactly 'save-dialog-missing'
+                (Get-ExCalls $script:exFake 'Delete').Count | Should Be 0
+                [System.IO.File]::ReadAllText($script:exFake.Path) | Should BeExactly 'keep'
+                $sent.Path | Should BeNullOrEmpty
+                Get-ExLeftWarnings | Should Be 1
+            }
+            finally { Clear-KitWarnings }
+        }
+    }
+
     It 'Enter 뒤에 저장 폴더가 링크로 바뀌면 파일을 읽지도 넘기지도 지우지도 않고 알린다' {
         foreach ($at in 'PressEnter', 'FileReady', 'ReadExport') {
             Use-TempHome {
