@@ -94,6 +94,39 @@ function Test-HomeKitData {
     return $false
 }
 
+# kakao export 가 링크 때문에 거절할 폴더인가(속성만 읽고 링크는 따라가지 않는다): 데이터 폴더까지의 길, exports, verify.
+# 링크가 하나라도 있으면 $false, 링크는 못 찾았지만 속성을 못 읽은 곳이 있으면 $null, 그 밖에는 $true.
+# 부르는 쪽이 드라이브를 먼저 확인한다(Test-HomeDriveDirect). 방별 보관 폴더·파일까지는 보지 않는다.
+function Test-HomeExportNoLink {
+    param(
+        [string]$Dir,
+        [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) }
+    )
+    $link = [System.IO.FileAttributes]::ReparsePoint
+    $unknown = $false
+    try {
+        $parts = @($Dir.Substring(3) -split '[\\/]' | Where-Object { $_ -ne '' -and $_ -ne '.' })
+        if (@($parts | Where-Object { $_.TrimEnd(' ', '.') -eq '' -or $_.Contains(':') }).Count -gt 0) { return $null }
+        $step = $Dir.Substring(0, 3)
+        foreach ($part in @('') + $parts) {
+            if ($part) { $step = [System.IO.Path]::Combine($step, $part) }
+            $found = Get-HomePathAttribute -Path $step -Attributes $Attributes
+            if ($null -eq $found) { return $true }
+            if ($found -band $link) { return $false }
+        }
+    }
+    catch { return $null }
+    foreach ($name in 'exports', 'verify') {
+        try {
+            $found = Get-HomePathAttribute -Path ([System.IO.Path]::Combine($Dir, $name)) -Attributes $Attributes
+            if ($null -ne $found -and ($found -band $link)) { return $false }
+        }
+        catch { $unknown = $true }
+    }
+    if ($unknown) { return $null }
+    return $true
+}
+
 # --json 의 data 와 화면이 함께 쓰는 값. next 는 사람이 읽는 안내 문장이다(봉투의 next 는 성공이라 null).
 function Get-HomeCheckData {
     param(
@@ -113,6 +146,11 @@ function Get-HomeCheckData {
     if (-not $direct) { $check.DriveType = { param($root) [System.IO.DriveType]::Fixed } }
     $exportOk = [bool](Test-ExportDataDirLocal @check)
     if ($exportOk -and -not $direct) { $exportOk = $null }
+    if ($exportOk) {
+        $links = @{ Dir = $CurrentDir }
+        if ($null -ne $Attributes) { $links.Attributes = $Attributes }
+        $exportOk = Test-HomeExportNoLink @links
+    }
     $look = @{ Refused = $refused }
     if ($null -ne $DriveType) { $look.DriveType = $DriveType }
     if ($null -ne $Attributes) { $look.Attributes = $Attributes }

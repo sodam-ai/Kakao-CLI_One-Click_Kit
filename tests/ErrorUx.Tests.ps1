@@ -259,7 +259,11 @@ Write-Host ('종료=' + `$code)
             $lines[0].Contains('.\kakao.cmd menu') | Should Be $true
             $text.Contains('다음: kakao ') | Should Be $false
         }
-        finally { Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue }
+        finally {
+            Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
+            # 제품이 잘못돼 데이터 폴더를 만들었을 때(위 확인이 실패)에도 임시 폴더를 남기지 않는다.
+            if (Test-Path -LiteralPath $tmpHome) { Remove-Item -LiteralPath $tmpHome -Recurse -Force -ErrorAction SilentlyContinue }
+        }
         }
     }
 

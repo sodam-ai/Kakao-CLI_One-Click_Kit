@@ -5,11 +5,12 @@
 
 > **Current status: under development. This is not yet a finished tool for everyday use.**
 >
-> - **What works now:** showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`), `--json` output on the lookup commands and on `open`, `export`, `consent` (status), `login`, `update` and `help`, `uninstall` that removes only what the kit created (removal tested only in temporary folders), guidance text for `login` and `update`, opening an allowed room only to check its window title and close it (`kakao open`, checked only a few times on the real KakaoTalk), importing a chat file that a person saved (`kakao import`, tested only with made-up data), and reading and searching kept chats (`read` and `search` were tested only with synthetic fake chat files). `kakao export`, which saves a chat, was run by a person on the real KakaoTalk (26.10.0.5364) in a test room with only the owner in it and **succeeded three times** (2026-12-05, 12-08 and 12-09). Repeat stability, long chats and other rooms were not checked, and at that time this version was not on the tested list, so only a person (`--human`) could run it. Since 2026-12-15 26.10.0.5364 has been on the list, so now an AI can also call `export` for an allowed room that has consent, `canRead` and `aiRead` on. Later, on 2026-12-26, an AI tool, not a person, saved a test room successfully once through the official CLI path: inside the AI's PowerShell script it ran `kakao.cmd export <room> --non-interactive` of the installed 1.11.5, with the test room as `<room>` (exit code 0, 17 messages). No small window appeared with the save window that time, so the waiting for the small window has still not been checked on the real KakaoTalk.
+> - **What works now:** showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`), `--json` output on the lookup commands and on `open`, `export`, `consent` (status), `login`, `update` and `help`, `uninstall` that removes only what the kit created (removal tested only in temporary folders), guidance text for `login` and `update`, opening an allowed room only to check its window title and close it (`kakao open`, checked only a few times on the real KakaoTalk), importing a chat file that a person saved (`kakao import`, tested only with made-up data), and reading and searching kept chats (`read` and `search` were tested only with synthetic fake chat files).
+> - **Saving a chat (`kakao export`):** this command, which saves a chat, was run by a person on the real KakaoTalk (26.10.0.5364) in a test room with only the owner in it and **succeeded three times** (2026-12-05, 12-08 and 12-09). Repeat stability, long chats and other rooms were not checked, and at that time this version was not on the tested list, so only a person (`--human`) could run it. Since 2026-12-15 26.10.0.5364 has been on the list, so now an AI can also call `export` for an allowed room that has consent, `canRead` and `aiRead` on. Later, on 2026-12-26, an AI tool, not a person, saved a test room successfully once through the official CLI path: inside the AI's PowerShell script it ran `kakao.cmd export <room> --non-interactive` of the installed 1.11.5, with the test room as `<room>` (exit code 0, 17 messages). No small window appeared with the save window that time, so the waiting for the small window has still not been checked on the real KakaoTalk.
 > - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but only one real send has been checked (2026-12-22, 1 PC, KakaoTalk 26.11.0.5380): the message arrived, yet the kit itself could not judge it as confirmed. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
-Document date: 2026-12-26 · kit version 1.11.5 (pre-release published 2026-12-26, [what changed](CHANGELOG.en.md)) · 1727 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-27 · kit version 1.11.6 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.5, 2026-12-26, [what changed](CHANGELOG.en.md)) · 1741 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 **There are 3 double-click files. Open only the one that matches what you want to do now.**
 
@@ -301,7 +302,13 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). The three versions below are all published pre-releases.
+Only the latest versions are shortened here. The full history is in [CHANGELOG.en.md](CHANGELOG.en.md) and [Chapter 14](docs/guide/en/14-changelog.md). v1.11.6 at the top is a candidate (see GitHub Releases for whether it is published), and the two versions below it are published pre-releases.
+
+<details>
+<summary>v1.11.6 (2026-12-27, candidate): nothing is saved or deleted through a linked temporary folder</summary>
+
+If there is a junction or symbolic link on the way to the `verify` folder, where a chat is saved for a moment, or at the place of the file to be saved, or if that cannot be checked, `export` and the check export of `send` stop without saving, reading or deleting. `home check` also reports that chats cannot be exported when there is a link. Links at the `logs` and `state` folders are unchanged this time. Checked only with test folders, not on the real KakaoTalk.
+</details>
 
 <details>
 <summary>v1.11.5 (2026-12-26, pre-release published): saving goes on once the small window is gone</summary>
@@ -313,12 +320,6 @@ When a small KakaoTalk window appears together with the save window during `expo
 <summary>v1.11.4 (2026-12-24): nothing is kept when there is a link on the way to the keeping place</summary>
 
 `export` now stops when there is a junction or symbolic link on the way to where exported chats are kept, or when it cannot check. A PC that moved the data folder with a link needs `KAKAO_KIT_HOME` set to the path of the real folder. `uninstall` does not delete the new `kitexport-` temporary files and only tells how many there are (only inside room folders that uniquely match a healthy `manifest.json`). Checked only with temporary folders and test links, not on the real KakaoTalk.
-</details>
-
-<details>
-<summary>v1.11.3 (2026-12-23): the new-window warning is reworded</summary>
-
-The new-window warning shown while cleaning up after an export no longer reads as if that window were still there, and it now also fits the case where only the save dialog is left. If it is still there, check it and close it yourself; if you do not see it, there is nothing to do for it. How windows are handled is unchanged, and what that window is has not been confirmed. It has not been checked on the real KakaoTalk.
 </details>
 
 <a id="external"></a>
@@ -384,7 +385,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.11.5
+카카오톡 키트 1.11.6
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -409,7 +410,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.11.5
+카카오톡 키트 1.11.6
 ```
 
 **Common problems** can be identified by the words on screen.
