@@ -273,22 +273,32 @@ Describe 'Log: 연결(링크)이면 건드리지 않는다' {
         }
     }
 
-    It 'a relative data folder is logged under one place even when the process folder differs' {
+    It 'a relative data folder is not logged anywhere: nothing is written, moved or deleted in either place, and the report skips the records' {
         Use-TempHome {
             $base = Split-Path -Parent $env:KAKAO_KIT_HOME
-            $elsewhere = Join-Path $base 'elsewhere'
-            [void][System.IO.Directory]::CreateDirectory($elsewhere)
-            $oldCurrent = [Environment]::CurrentDirectory
-            Push-Location -LiteralPath $base
-            try {
-                [Environment]::CurrentDirectory = $elsewhere
-                $env:KAKAO_KIT_HOME = 'rel'
-                Write-KitLog -Level info -Command 'send' -Result 'REL-XYZ'
-                [System.IO.File]::ReadAllText((Join-Path $base 'rel\logs\kakao.log')) | Should Match 'REL-XYZ'
-                (New-KitErrorReport) | Should Match 'REL-XYZ'
-                Test-Path -LiteralPath (Join-Path $elsewhere 'rel') | Should Be $false
+            $a = Join-Path $base 'a'
+            $b = Join-Path $base 'b'
+            # 두 곳 모두 회전 크기를 넘는 기록을 둔다: 썼다면 .1 로 옮겨진다.
+            foreach ($place in $a, $b) {
+                [void][System.IO.Directory]::CreateDirectory((Join-Path $place 'rel\logs'))
+                [System.IO.File]::WriteAllText((Join-Path $place 'rel\logs\kakao.log'), ('INSIDE-XYZ' + ('A' * 1100000)))
             }
-            finally { Pop-Location; [Environment]::CurrentDirectory = $oldCurrent }
+            $all = { @(Get-ChildItem -LiteralPath $a, $b -Recurse -Force | ForEach-Object { $_.FullName + '=' + $(if ($_.PSIsContainer) { 'dir' } else { $_.Length }) }) -join "`n" }
+            $before = & $all
+            $oldCurrent = [Environment]::CurrentDirectory
+            Push-Location -LiteralPath $b
+            try {
+                [Environment]::CurrentDirectory = $a
+                $env:KAKAO_KIT_HOME = 'rel'
+                Clear-KitWarnings
+                Write-KitLog -Level info -Command 'send' -Result 'REL-XYZ'
+                (@(Get-KitWarnings) -join ' ') | Should Match ([regex]::Escape((Get-Msg -Key 'warn.logFailed')))
+                $rep = New-KitErrorReport
+                $rep | Should Not Match 'INSIDE-XYZ'
+                $rep.EndsWith((Get-Msg -Key 'report.logSkipped')) | Should Be $true
+                (& $all) | Should BeExactly $before
+            }
+            finally { Pop-Location; [Environment]::CurrentDirectory = $oldCurrent; Clear-KitWarnings }
         }
     }
 }

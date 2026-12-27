@@ -151,21 +151,13 @@ function Assert-KitExportNoLink {
 }
 
 # --- 보내기 기록(state)과 기록(logs)의 자리 ---
-# 검사하는 경로와 실제로 읽고 쓰는 경로를 같게 하려고 한 번 절대 경로로 바꿔 둘 다에 쓴다. 상대 경로는 PowerShell 의 현재 위치가 기준이다
-# (.NET 은 프로세스의 현재 폴더를 기준으로 삼아 서로 다른 곳을 볼 수 있다). 파일 시스템 경로가 아니면 바꾸지 않고 그대로 돌려준다(판정에서 '모름'이 된다).
+# 기준 위치는 바꾸지 않는다. 드라이브 문자로 시작하는 전체 경로만 정리해(.. 등) 검사와 입출력에 똑같이 쓴다. 상대 경로 같은 그 밖의 모양은
+# 그대로 돌려줘 판정에서 '모름'이 되게 한다(막힌다): 절대 경로로 바꾸면 설정·확인용 저장이 보는 곳과 다른 곳의 빈 기록을 읽을 수 있다.
 function Resolve-KitStorePath {
     param([AllowNull()][AllowEmptyString()][string]$Path)
-    $full = $Path
-    try {
-        if ($Path -cnotmatch '\A[A-Za-z]:[\\/]') {
-            $provider = $null; $drive = $null
-            $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path, [ref]$provider, [ref]$drive)
-            if ($provider.Name -cne 'FileSystem') { return $Path }
-        }
-        if ($full -cmatch '\A[A-Za-z]:[\\/]') { $full = [System.IO.Path]::GetFullPath($full) }
-    }
+    if ($Path -cnotmatch '\A[A-Za-z]:[\\/]') { return $Path }
+    try { return [System.IO.Path]::GetFullPath($Path) }
     catch { return $Path }
-    return $full
 }
 
 # 드라이브 글자가 무엇에 이어져 있는지 윈도우의 이름표만 읽는다(이어진 대상에는 닿지 않는다). 모르면 $null.

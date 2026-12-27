@@ -603,7 +603,7 @@ Describe 'HomeCheck: 보내기 기록 위치(sendPathOk)' {
     It '판정할 수 없는 경로(네트워크·상대 경로·네트워크 드라이브·빈 값)는 null 이고 속성을 묻지 않는다' {
         $script:asked = 0
         $attr = { param($path) $script:asked++; [System.IO.FileAttributes]::Directory }
-        foreach ($path in '\\server\share\kit', 'relative\kit', '') {
+        foreach ($path in '\\server\share\kit', 'relative\kit', 'C:kit', '\kit', 'uKitHome:\kit', '') {
             $data = Get-HomeCheckData -CurrentDir $path -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $attr
             ($path + ' ' + ($null -eq $data.sendPathOk)) | Should BeExactly ($path + ' True')
         }

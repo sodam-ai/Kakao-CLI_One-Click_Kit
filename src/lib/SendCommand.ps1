@@ -190,6 +190,7 @@ function Invoke-SendResolve {
     try {
         $o = ConvertFrom-SendResolveArgv -Argv $Argv
         Assert-HumanPath -Human:$o.Human
+        Assert-SendDataDirFull
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
         if (-not $room) { throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
         $title = [string]$room.name

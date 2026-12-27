@@ -1093,30 +1093,57 @@ Describe 'SendUnresolved: 보내기 기록이 연결(링크)이면 (KK-LINK2)' {
         $script:uAsked | Should Be 1
     }
 
-    It 'a relative data folder is made absolute once: the check and the files use the same place even when the process folder differs' {
+    It 'a data folder that is not a full drive path is refused before the send even when two places hold the same relative name: no key, both kept' {
         Use-TempHome {
+            function Test-KitStdoutDelivered { return $true }
+            Set-URooms
             $base = Split-Path -Parent $env:KAKAO_KIT_HOME
-            $env:KAKAO_KIT_HOME = Join-Path $base 'rel'
-            Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'kept'; Key = $null; At = $null })
-            $elsewhere = Join-Path $base 'elsewhere'
-            [void][System.IO.Directory]::CreateDirectory($elsewhere)
-            $oldCurrent = [Environment]::CurrentDirectory
-            Push-Location -LiteralPath $base
-            try {
-                [Environment]::CurrentDirectory = $elsewhere
-                $env:KAKAO_KIT_HOME = 'rel'
-                Get-SendStatePath | Should BeExactly (Join-Path $base 'rel\state\send-state.json')
-                Get-SendUnresolvedPath | Should BeExactly (Join-Path $base 'rel\state\send-unresolved.json')
-                @((Read-SendState).Attempts) -join ',' | Should BeExactly 'kept'
-                $l = [pscustomobject]@{ Link = (Join-Path $base 'rel\state\send-unresolved.json'); Outside = $elsewhere }
-                New-Item -ItemType Junction -Path $l.Link -Value $l.Outside | Out-Null
-                try {
-                    $e = Get-ThrownError { Read-SendUnresolved }
-                    [string]$e.Data['kitReason'] | Should BeExactly 'send.storeLinked'
-                }
-                finally { Remove-UStoreLink $l }
+            $config = Join-Path $env:KAKAO_KIT_HOME 'config.json'
+            $file = New-UBodyFile
+            # A(프로세스 작업 폴더)에는 미해결 시도가 남은 기록, B(PowerShell 현재 위치)에는 빈 기록. 둘 다 같은 상대 이름 'rel'.
+            $a = Join-Path $base 'a'
+            $b = Join-Path $base 'b'
+            foreach ($place in $a, $b) {
+                [void][System.IO.Directory]::CreateDirectory((Join-Path $place 'rel\state'))
+                Copy-Item -LiteralPath $config -Destination (Join-Path $place 'rel\config.json')
             }
-            finally { Pop-Location; [Environment]::CurrentDirectory = $oldCurrent }
+            $env:KAKAO_KIT_HOME = Join-Path $a 'rel'
+            [void](Add-UMark 'kept' $Room)
+            Save-SendState -LastAttemptUtc $uBase -Entries @([pscustomobject]@{ Id = 'kept'; Key = $null; At = $null })
+            $all = { @(Get-ChildItem -LiteralPath $a, $b -Recurse -Force | ForEach-Object { $_.FullName + '=' + $(if ($_.PSIsContainer) { 'dir' } else { [System.IO.File]::ReadAllText($_.FullName) }) }) -join "`n" }
+            $before = & $all
+            $oldCurrent = [Environment]::CurrentDirectory
+            $drive = $base.Substring(0, 2)
+            New-PSDrive -Name 'uKitHome' -PSProvider FileSystem -Root $b | Out-Null
+            Push-Location -LiteralPath $b
+            try {
+                [Environment]::CurrentDirectory = $a
+                foreach ($value in 'rel', '.\rel', ($drive + 'rel'), ($b.Substring(2) + '\rel'), 'uKitHome:\rel') {
+                    $env:KAKAO_KIT_HOME = $value
+                    foreach ($words in @('--dry-run'), @('--yes', '--attempt-id', 'u-1')) {
+                        $r = Invoke-UJson (@('--room', $Room, '--file', $file) + $words) (New-UFake 600).Provider
+                        ($value + ' ' + $r.Exit + ' ' + $r.Json.code + ' ' + $r.Json.data.stage) | Should BeExactly ($value + ' 3 send.storeUnverified beforeAttempt')
+                    }
+                    foreach ($caller in 'ai', 'human') {
+                        $sent = Send-U 600 'u-2' -Caller $caller
+                        ($value + ' ' + $caller + ' ' + (Get-UReason $sent)) | Should BeExactly ($value + ' ' + $caller + ' send.storeUnverified')
+                        $sent.Error.ExitCode | Should Be 3
+                        (Get-UKeys $sent.F) | Should Be 0
+                        $f = New-UFake 600
+                        $e = Get-ThrownError { Send-KakaoMessage -Caller $caller -Room $Room -Text $UText -DryRun -Provider $f.Provider }
+                        ($value + ' ' + $caller + ' ' + [string]$e.Data['kitReason']) | Should BeExactly ($value + ' ' + $caller + ' send.storeUnverified')
+                        (Get-UKeys $f) | Should Be 0
+                    }
+                    # send resolve 가 쓰는 읽기 함수와, 기록을 읽고 쓰는 함수(--human 명령은 실행하지 않는다).
+                    foreach ($run in { Get-SendRoomMarks (Get-SendRoomKey -Room $Room) }, { Read-SendState }, { Save-SendUnresolved -Entries @() }) {
+                        $e = Get-ThrownError $run
+                        ($value + ' ' + [string]$e.Data['kitReason']) | Should BeExactly ($value + ' send.storeUnverified')
+                    }
+                    (& $all) | Should BeExactly $before
+                }
+                (Get-Msg -Key 'send.storeUnverified') | Should Match 'KAKAO_KIT_HOME .*드라이브 문자로 시작하는 전체 경로'
+            }
+            finally { Pop-Location; [Environment]::CurrentDirectory = $oldCurrent; Remove-PSDrive -Name 'uKitHome' }
         }
     }
 

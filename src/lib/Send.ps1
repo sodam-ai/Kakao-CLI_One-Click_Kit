@@ -498,6 +498,12 @@ function Assert-SendStoreNoLink {
     if ($state -cne 'none') { throw (New-KitError -Key 'send.storeUnverified' -ExitCode 3) }
 }
 
+# 데이터 폴더가 드라이브 문자로 시작하는 전체 경로가 아니면(상대, C:이름, \이름, PowerShell 드라이브 등) 설정·기록이 보는 곳이 서로 달라질 수 있어
+# 설정을 읽기 전에 멈춘다. 파일에 닿지 않고 경로 글자만 본다.
+function Assert-SendDataDirFull {
+    if ([string](Get-KitPaths).DataDir -cnotmatch '\A[A-Za-z]:[\\/]') { throw (New-KitError -Key 'send.storeUnverified' -ExitCode 3) }
+}
+
 # 아직 키를 보내도 되는 시간인가. 타이머가 없거나 경과 시간을 읽을 수 없거나 음수이면 $false(모르면 보내지 않는다).
 function Test-SendKeyWithinDeadline {
     param($Timer)
@@ -742,6 +748,7 @@ function Send-KakaoMessage {
         if ($PSBoundParameters.ContainsKey('AttemptId') -and $AttemptId -cnotmatch '\A[A-Za-z0-9_-]{1,64}\z') {
             throw (New-KitError -Key 'send.attemptInvalid' -ExitCode 1)
         }
+        Assert-SendDataDirFull
         if (-not [bool](& $Provider.Ready)) { throw (New-KitError -Key 'send.notReady' -ExitCode 3) }
         Assert-SendAllowedByMode -Mode ([string](& $Provider.Mode)) -AllowUnverified:$AllowUnverified -Caller $Caller
         if (-not (Test-RoomAllowed -Name $Room -Action 'send' -Caller $Caller)) {
@@ -754,9 +761,9 @@ function Send-KakaoMessage {
         if (-not $HideRoom) { $logRoom = $title }
 
         if ($DryRun) {
-            # 잠긴 방이면 AI 미리보기도 실제 보내기와 같은 이유로 멈춘다(읽기만 한다).
+            # 기록 자리를 쓸 수 없거나(사람·AI) 잠긴 방이면(AI) 미리보기도 실제 보내기와 같은 이유로 멈춘다(읽기만 한다).
+            Assert-SendStoreNoLink @(Get-KitSendStoreFiles -DataDir (Get-KitPaths).DataDir)
             if ($Caller -ceq 'ai') {
-                Assert-SendStoreNoLink @(Get-KitSendStoreFiles -DataDir (Get-KitPaths).DataDir)
                 $previewKey = Get-SendRoomKey -Room $title
                 if (@(Read-SendUnresolved | Where-Object { $_.Room -ceq $previewKey }).Count -gt 0) { throw (New-KitError -Key 'send.unresolvedAttempt' -ExitCode 2) }
             }

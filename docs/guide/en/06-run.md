@@ -36,7 +36,7 @@ An environment variable is a named setting stored in Windows. **The kit itself r
 
 | Name | Who sets it | Meaning | Default |
 |---|---|---|---|
-| `KAKAO_KIT_HOME` | User (optional) | Moves the kit's data folder (settings, records, exports) to this folder. Originally meant for automated tests; also used on a newly installed PC whose default path cannot export chats (see right below). | None → `%LOCALAPPDATA%\KakaoKit` |
+| `KAKAO_KIT_HOME` | User (optional) | Moves the kit's data folder (settings, records, exports) to this folder. Originally meant for automated tests; also used on a newly installed PC whose default path cannot export chats (see right below). Write a full path that starts with a drive letter. With a relative path, `send` refuses and no work records are kept. | None → `%LOCALAPPDATA%\KakaoKit` |
 | `KAKAO_NON_INTERACTIVE` | User or AI tool (optional) | When the text is exactly `1`, `open`, `export` and `send` behave as if `--non-interactive` was added. Other values are ignored. | None → interactive (waits up to 120 seconds for a click) |
 | `KAKAO_E2E` | Developer (optional) | A name reserved for running tests that operate the real KakaoTalk when set to `1`. The test helper `Test-E2EEnabled` (`tests\_Load.ps1`) reads this variable and turns on only when the text is exactly `1`. No test uses that helper yet; it is planned to be used from step 7 (⏳). | None → not run |
 | `NoDefaultCurrentDirectoryInExePath` | Windows security setting | When `1`, programs in the current folder are not found by name alone. The kit does not change it and you do not need to. | Differs per PC (1 on this PC) |
