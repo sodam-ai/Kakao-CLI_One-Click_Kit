@@ -254,6 +254,8 @@ Describe 'CompileHint: home check' {
             (& $failing).next | Should BeExactly $script:Hint
             # 정상: 드라이브 확인이 되는 호출. 같은 프로세스의 앞선 실패는 아무 흔적도 남기지 않는다.
             function Get-HomeDriveTarget { return '\Device\HarddiskVolume3' }
+            # 정상 상태의 안내를 보려면 지정한 데이터 폴더가 있어야 한다(없으면 그 안내가 먼저다).
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -Force | Out-Null
             $ok = Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true
             $ok.exportPathOk | Should Be $true
             $ok.currentHasData | Should Be $false
@@ -271,6 +273,7 @@ Describe 'CompileHint: home check' {
             $default = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'local\KakaoKit'
             function Get-HomeDriveTarget { return '\Device\HarddiskVolume3' }
             New-Item -ItemType Directory -Path (Join-Path $default 'state') -Force | Out-Null
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -Force | Out-Null
             $data = Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true
             $data.next | Should BeExactly (Get-Msg -Key 'home.advice.keep')
         }

@@ -33,7 +33,9 @@ function Get-TreeSnapshot([string]$Root) {
                 }) -join ';'))
 }
 
-$script:DataItems = @('config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json')
+$script:DataItems = @('config.json', 'config.json.tmp', 'state', 'exports', 'verify')
+# 실행 기록뿐인 항목: 이것만 있으면 자료로 치지 않는다(MOVE-1227).
+$script:RunOnlyItems = @('logs', 'manifest.json')
 
 # 점검 코드의 원문: HomeCheck.ps1 전체와, Paths.ps1 로 옮긴 드라이브 확인 함수 두 개.
 function Get-HomeCheckSource {
@@ -105,7 +107,7 @@ Describe 'HomeCheck: 판정' {
                     param($local, $default)
                     $root = if ($where -ceq 'current') { $env:KAKAO_KIT_HOME } else { $default }
                     $path = [System.IO.Path]::Combine($root, $item)
-                    if ($item -like '*.json') {
+                    if ($item -like 'config.json*') {
                         New-Item -ItemType Directory -Path $root -Force | Out-Null
                         [System.IO.File]::WriteAllText($path, '{}')
                     }
@@ -147,7 +149,7 @@ Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는
         $plain = {
             param($path)
             $script:asked++
-            if ((Split-Path -Leaf $path) -in $script:DataItems) { throw (New-Object System.IO.FileNotFoundException) }
+            if ((Split-Path -Leaf $path) -in ($script:DataItems + $script:RunOnlyItems)) { throw (New-Object System.IO.FileNotFoundException) }
             return [System.IO.FileAttributes]::Directory
         }
         # 문구 사전이 부품 함수가 있는지 보는 Function:\ 조회는 파일 조회가 아니라서 세지 않는다. 그 밖의 Test-Path 는 모두 센다.
@@ -165,8 +167,8 @@ Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는
         # 대조: 내 PC 드라이브면 가짜 속성 조회가 실제로 불린다(한글 이름 폴더 포함).
         $fixed = { param($root) [System.IO.DriveType]::Fixed }
         $data = Get-HomeCheckData -CurrentDir 'C:\홍길동\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $plain
-        # 지금 위치: 루트+두 단계+항목 6 = 9, 기본 위치: 루트+한 단계+항목 6 = 8. 보내기 기록(지금 위치만): 루트+두 단계+state(없으면 파일은 묻지 않음) = 4.
-        $script:asked | Should Be 21
+        # 지금 위치: 루트+두 단계+항목 5 = 8, 기본 위치: 루트+한 단계+항목 5 = 7. 보내기 기록(지금 위치만): 루트+두 단계+state(없으면 파일은 묻지 않음) = 4.
+        $script:asked | Should Be 19
         $script:looked | Should Be 0
         $data.currentHasData | Should Be $false
         $data.next | Should BeExactly (Get-Msg -Key 'home.advice.set')
@@ -176,6 +178,8 @@ Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는
         Use-HomePair {
             param($local, $default)
             $korean = [System.IO.Path]::Combine((Split-Path -Parent $local), '홍길동')
+            # 지금 폴더는 있는 상태(폴더가 없는 경우는 아래 MOVE-1227 시험이 본다).
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME, $korean -Force | Out-Null
             foreach ($pair in @(@($korean, '\\server\share\kit'), @('\\server\share\kit', $default), @($env:KAKAO_KIT_HOME, ''))) {
                 $data = Get-HomeCheckData -CurrentDir $pair[0] -DefaultDir $pair[1] -Custom $true
                 $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
@@ -310,7 +314,9 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
             $script:target = $case[1]
             $data = Get-HomeCheckData @source
             ($case[0] + ' ' + ($null -eq $data.currentHasData) + ' ' + ($null -eq $data.defaultHasData) + ' ' + ($null -eq $data.exportPathOk)) | Should BeExactly ($case[0] + ' True True True')
-            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+            # 이름표가 아예 없는 글자는 빠진 드라이브다: 드라이브가 보이지 않는다는 안내가 먼저다(조회 0번은 같다).
+            $advice = if ($case[0] -ceq 'none') { 'home.driveMissing' } else { 'home.advice.unknown' }
+            $data.next | Should BeExactly (Get-Msg -Key $advice)
         }
         $script:target = '\??\C:\base\link'
         $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
@@ -436,6 +442,7 @@ Describe 'HomeCheck: 명령' {
     It '--json 은 봉투 한 줄이고 data 는 정한 일곱 칸이며 next(봉투)는 null 이다' {
         Use-HomePair {
             param($local, $default)
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -Force | Out-Null
             $r = Invoke-HomeCli -Words 'home check --json' -LocalAppData $local
             $r.Exit | Should Be 0
             $r.Out.Trim() | Should Match '\A\{[^\r\n]+\}\z'
@@ -457,6 +464,7 @@ Describe 'HomeCheck: 명령' {
     It '글 출력은 일곱 줄이고 마지막 줄이 다음 안내다' {
         Use-HomePair {
             param($local, $default)
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -Force | Out-Null
             $r = Invoke-HomeCli -Words 'home check' -LocalAppData $local
             $lines = @($r.Out.Trim() -split "`r?`n")
             $lines.Count | Should Be 7
@@ -631,5 +639,146 @@ Describe 'HomeCheck: 보내기 기록 위치(sendPathOk)' {
             }
             finally { [System.IO.Directory]::Delete($link) }
         }
+    }
+}
+
+# MOVE-1227: KAKAO_KIT_HOME 으로 지정한 폴더가 없거나 파일이면 "괜찮음"이라 하지 않고 그것부터 알린다.
+Describe 'HomeCheck: 지정한 데이터 폴더가 없거나 파일일 때' {
+    It '없다고 확인되지 않은 경우(접근 거절·경로가 너무 김·입출력 오류·드라이브 루트 못 찾음)는 "폴더가 없습니다"라고 말하지 않는다' {
+        foreach ($type in 'System.UnauthorizedAccessException', 'System.IO.PathTooLongException', 'System.IO.IOException', 'System.ArgumentException') {
+            $state = Get-KitHomeState -Path 'C:\kit' -Attributes { param($path) if ($path -ceq 'C:\') { return [System.IO.FileAttributes]::Directory }; throw (New-Object $type) }
+            ($type + ' ' + $state) | Should BeExactly ($type + ' unknown')
+            ($null -eq (Get-KitHomeNotice -State $state)) | Should Be $true
+        }
+        Get-KitHomeState -Path 'C:\kit' -Attributes { param($path) throw (New-Object System.IO.DirectoryNotFoundException) } | Should BeExactly 'unknown'
+        # home check 의 자료 확인도 같다: 루트를 못 찾으면 "자료 없음"이 아니라 확인 불가다.
+        ($null -eq (Test-HomeKitData -Dir 'C:\kit' -Attributes { param($path) throw (New-Object System.IO.DirectoryNotFoundException) })) | Should Be $true
+        foreach ($type in 'System.IO.FileNotFoundException', 'System.IO.DirectoryNotFoundException') {
+            Get-KitHomeState -Path 'C:\kit' -Attributes { param($path) if ($path -ceq 'C:\') { return [System.IO.FileAttributes]::Directory }; throw (New-Object $type) } | Should BeExactly 'missing'
+        }
+    }
+
+    It '폴더 상태 확인은 링크 너머·드라이브 문자가 아닌 경로·별칭 드라이브를 조회하지 않는다' {
+        $script:seen = New-Object System.Collections.ArrayList
+        $attr = {
+            param($path)
+            [void]$script:seen.Add($path)
+            if ($path -ceq 'C:\up\link') { return ([System.IO.FileAttributes]::Directory -bor [System.IO.FileAttributes]::ReparsePoint) }
+            return [System.IO.FileAttributes]::Directory
+        }
+        Get-KitHomeState -Path 'C:\up\link\kit' -Attributes $attr | Should BeExactly 'unknown'
+        ($script:seen -join ',') | Should BeExactly 'C:\,C:\up,C:\up\link'
+        $script:seen.Clear()
+        # Mock 은 이 Describe 의 뒤 시험에도 남으므로 X: 만 별칭으로 만들고 다른 글자는 볼륨으로 둔다.
+        Mock Get-HomeDriveTarget { if ($Drive -ceq 'X:') { return '\??\C:\base' }; return '\Device\HarddiskVolume3' }
+        foreach ($bad in '\\server\share\kit', '//server/share/kit', 'relative\kit', 'C:kit', 'HKCU:\Software\KakaoKit', 'X:\kit', 'C:\kit\..\other') {
+            ($bad + ' ' + (Get-KitHomeState -Path $bad -Attributes $attr)) | Should BeExactly ($bad + ' unknown')
+        }
+        $script:seen.Count | Should Be 0
+    }
+
+    It '폴더가 없으면 화면·--json 의 안내가 folderMissing 이고, 종료 0 이며, 아무것도 만들지 않는다' {
+        Use-HomePair {
+            param($local, $default)
+            $parent = Split-Path -Parent $local
+            $before = Get-TreeSnapshot $parent
+            $r = Invoke-HomeCli -Words 'home check' -LocalAppData $local
+            $r.Exit | Should Be 0
+            $lines = @($r.Out.Trim() -split "`r?`n")
+            $lines.Count | Should Be 7
+            $lines[6] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.folderMissing')))
+            $o = (Invoke-HomeCli -Words 'home check --json' -LocalAppData $local).Out | ConvertFrom-Json
+            $o.ok | Should Be $true
+            $o.data.next | Should BeExactly (Get-Msg -Key 'home.folderMissing')
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'dataDir,dataDirCustom,exportPathOk,currentHasData,defaultHasData,sendPathOk,next'
+            Get-TreeSnapshot $parent | Should BeExactly $before
+            (Get-Msg -Key 'home.folderMissing') | Should Match '동의하지 말고'
+            (Get-Msg -Key 'home.folderMissing') | Should Match '처음이라면 그대로 진행'
+        }
+    }
+
+    It '기본 위치에 자료가 있어도 지정한 폴더가 없다는 안내가 먼저다. 기본 위치를 쓰는 경우(지정 안 함)는 이 안내를 내지 않는다' {
+        Use-HomePair {
+            param($local, $default)
+            New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($default, 'state')) -Force | Out-Null
+            (Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true).next | Should BeExactly (Get-Msg -Key 'home.folderMissing')
+            (Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $false).next | Should BeExactly (Get-Msg -Key 'home.advice.keep')
+        }
+    }
+
+    It 'KAKAO_KIT_HOME 이 파일이면 내보낼 수 있다·기록 위치 점검 통과라고 하지 않고 파일이라고 알린다(파일은 그대로)' {
+        Use-HomePair {
+            param($local, $default)
+            [System.IO.File]::WriteAllText($env:KAKAO_KIT_HOME, 'x')
+            $data = Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true
+            [string]$data.exportPathOk | Should BeExactly 'False'
+            [string]$data.sendPathOk | Should BeExactly 'False'
+            $data.next | Should BeExactly (Get-Msg -Key 'home.folderFile')
+            $r = Invoke-HomeCli -Words 'home check' -LocalAppData $local
+            $r.Exit | Should Be 0
+            $lines = @($r.Out.Trim() -split "`r?`n")
+            $lines[5] | Should BeExactly (Get-Msg -Key 'home.sendPath' -FormatArgs @((Get-Msg -Key 'report.no')))
+            $lines[6] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.folderFile')))
+            [System.IO.File]::ReadAllText($env:KAKAO_KIT_HOME) | Should BeExactly 'x'
+        }
+    }
+
+    It '빠진 드라이브(이름표 없음)는 폴더 만들기를 권하지 않는 드라이브 안내이고 그 드라이브에는 아무것도 묻지 않는다' {
+        $script:asked = 0
+        $attr = { param($path) $script:asked++; return [System.IO.FileAttributes]::Directory }
+        Mock Get-HomeDriveTarget { if ($Drive -ceq 'X:') { return $null }; return '\Device\HarddiskVolume3' }
+        $data = Get-HomeCheckData -CurrentDir 'X:\kit' -DefaultDir 'C:\default' -Custom $true -Attributes $attr -DriveType { param($root) [System.IO.DriveType]::Fixed }
+        $data.next | Should BeExactly (Get-Msg -Key 'home.driveMissing')
+        ($null -eq $data.currentHasData) | Should Be $true
+        $data.next | Should Match '동의하지 말고'
+        $data.next | Should Not Match '처음이라면|만듭니다'
+        $script:asked = 0
+        Get-KitHomeState -Path 'X:\kit' -Attributes $attr | Should BeExactly 'nodrive'
+        Get-KitHomeNotice -State 'nodrive' | Should BeExactly (Get-Msg -Key 'home.driveMissing')
+        $script:asked | Should Be 0
+    }
+
+    It '드라이브 확인에 실패하면 "드라이브가 없다"고 하지 않고 확인 불가다' {
+        Mock Get-HomeDriveTarget { if ($Drive -ceq 'X:') { throw (New-Object System.ComponentModel.Win32Exception(5)) }; return '\Device\HarddiskVolume3' }
+        $state = Get-KitHomeState -Path 'X:\kit'
+        $state | Should BeExactly 'unknown'
+        ($null -eq (Get-KitHomeNotice -State $state)) | Should Be $true
+        (Get-HomeCheckData -CurrentDir 'X:\kit' -DefaultDir 'X:\default' -Custom $true).next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
+    }
+
+    It '설정 임시본(config.json.tmp)만 남아 있어도 자료 있음이고, 내보낼 수 없는 위치여도 다른 위치를 지정하라고 하지 않는다' {
+        Use-HomePair {
+            param($local, $default)
+            $korean = [System.IO.Path]::Combine((Split-Path -Parent $local), '홍길동')
+            New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($korean, 'logs')) -Force | Out-Null
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($korean, 'manifest.json'), '{}')
+            (Get-HomeCheckData -CurrentDir $korean -DefaultDir $default -Custom $false).next | Should BeExactly (Get-Msg -Key 'home.advice.set')
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($korean, 'config.json.tmp'), '{}')
+            $data = Get-HomeCheckData -CurrentDir $korean -DefaultDir $default -Custom $false
+            $data.currentHasData | Should Be $true
+            $data.next | Should BeExactly (Get-Msg -Key 'home.advice.keep')
+        }
+    }
+
+    It 'logs·manifest.json 만 있으면 자료 없음이고, 설정·보낸 기록·보관 대화가 하나라도 함께 있으면 있음이다' {
+        Use-HomePair {
+            param($local, $default)
+            New-Item -ItemType Directory -Path ([System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'logs')) -Force | Out-Null
+            [System.IO.File]::WriteAllText([System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'manifest.json'), '{}')
+            Test-HomeKitData -Dir $env:KAKAO_KIT_HOME | Should Be $false
+            (Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $false).next | Should BeExactly (Get-Msg -Key 'home.advice.fine')
+            foreach ($item in $script:DataItems) {
+                $path = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, $item)
+                New-Item -ItemType Directory -Path $path -Force | Out-Null
+                ($item + ' ' + (Test-HomeKitData -Dir $env:KAKAO_KIT_HOME)) | Should BeExactly ($item + ' True')
+                [System.IO.Directory]::Delete($path)
+            }
+        }
+    }
+
+    It '보내기 기록 문구는 저장해 보지 않았다고 말하고 "쓸 수 있음"이라 하지 않는다' {
+        (Get-Msg -Key 'home.sendPath' -FormatArgs @('예')) | Should Match '저장은 해 보지 않음'
+        (Get-Msg -Key 'home.sendPath' -FormatArgs @('예')) | Should Not Match '쓸 수 있음'
+        (Get-Msg -Key 'home.advice.fine') | Should Match '저장은 해 보지 않았습니다'
     }
 }

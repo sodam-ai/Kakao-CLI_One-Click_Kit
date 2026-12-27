@@ -535,6 +535,123 @@ Describe 'Consent: consent status --json (조회만)' {
     }
 }
 
+Describe 'Consent: 지정한 데이터 폴더가 없거나 파일이면 동의 전에 알린다 (MOVE-1227)' {
+    Mock Test-InputRedirected { $false }
+
+    It 'the gate adds the folder notice after the consent message when the folder is missing, in plain and menu mode, and creates nothing' {
+        Use-TempHome {
+            foreach ($menu in $false, $true) {
+                $all = @(Invoke-ConsentGate -ForMenu:$menu 6>&1)
+                @($all | Where-Object { $_ -is [int] })[0] | Should Be 5
+                $lines = @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+                $lines[0] | Should BeExactly (Get-Msg -Key 'error.consentRequired')
+                $lines[-1] | Should BeExactly (Get-Msg -Key 'home.folderMissing')
+            }
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'the gate says it is a file when KAKAO_KIT_HOME points at a file, and leaves the file as it was' {
+        Use-TempHome {
+            [IO.File]::WriteAllText($env:KAKAO_KIT_HOME, 'x')
+            $all = @(Invoke-ConsentGate 6>&1)
+            @($all | Where-Object { $_ -is [int] })[0] | Should Be 5
+            @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })[-1] | Should BeExactly (Get-Msg -Key 'home.folderFile')
+            [IO.File]::ReadAllText($env:KAKAO_KIT_HOME) | Should BeExactly 'x'
+        }
+    }
+
+    It 'the gate stays as before when the named folder exists, and there is no notice when no folder was named' {
+        Use-TempHome {
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME | Out-Null
+            $all = @(Invoke-ConsentGate 6>&1)
+            (@($all | Where-Object { $_ -isnot [int] }) -join "`n") | Should BeExactly (Get-Msg -Key 'error.consentRequired')
+        }
+        Get-KitHomeState -Path '' | Should BeExactly 'unset'
+        (Get-KitHomeNotice -State 'unset') | Should BeNullOrEmpty
+        (Get-KitHomeNotice -State 'unknown') | Should BeNullOrEmpty
+    }
+
+    It 'the gate tells an absent drive apart from an absent folder and does not offer to create one' {
+        Use-TempHome {
+            $absent = @('Q', 'R', 'S', 'U', 'V', 'W', 'Y', 'Z' | Where-Object { -not (Test-Path -LiteralPath ($_ + ':\')) })[0]
+            $env:KAKAO_KIT_HOME = $absent + ':\kit'
+            Get-KitHomeState | Should BeExactly 'nodrive'
+            $all = @(Invoke-ConsentGate 6>&1)
+            @($all | Where-Object { $_ -is [int] })[0] | Should Be 5
+            $lines = @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+            $lines[-1] | Should BeExactly (Get-Msg -Key 'home.driveMissing')
+            ($lines -join "`n") | Should Not Match '처음이라면'
+            # consent --human 이 묻기 전에 보여 주는 안내도 같다(두 위치 모두 시험이 정한 곳이다).
+            . (Join-Path $kitLibDir 'HomeCheck.ps1')
+            $source = @{ CurrentDir = $env:KAKAO_KIT_HOME; DefaultDir = ($absent + ':\default'); Custom = $true }
+            Get-ConsentHomeNotice -HomeSource $source | Should BeExactly (Get-Msg -Key 'home.driveMissing')
+        }
+    }
+
+    It 'the gate gives no folder notice for a folder under a linked parent, because it does not look beyond the link' {
+        Use-TempHome {
+            $root = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $target = Join-Path $root 'target'
+            $link = Join-Path $root 'link'
+            New-Item -ItemType Directory -Path $target | Out-Null
+            New-Item -ItemType Junction -Path $link -Value $target | Out-Null
+            try {
+                $env:KAKAO_KIT_HOME = Join-Path $link 'kit'
+                Get-KitHomeState | Should BeExactly 'unknown'
+                $all = @(Invoke-ConsentGate 6>&1)
+                (@($all | Where-Object { $_ -isnot [int] }) -join "`n") | Should BeExactly (Get-Msg -Key 'error.consentRequired')
+            }
+            finally { [System.IO.Directory]::Delete($link) }
+        }
+    }
+
+    It 'consent --human shows the storage notice before the notice text, then asks the same question and records nothing on any other answer' {
+        Use-TempHome {
+            . (Join-Path $kitLibDir 'HomeCheck.ps1')
+            $root = Split-Path -Parent $env:KAKAO_KIT_HOME
+            # 실제 기본 데이터 폴더는 묻지 않는다: 두 위치 모두 시험 임시 폴더다.
+            $source = @{ CurrentDir = $env:KAKAO_KIT_HOME; DefaultDir = (Join-Path $root 'default'); Custom = $true }
+            $a = New-AnswerProvider ''
+            $all = @(Invoke-ConsentCommand -Argv @('--human') -Provider $a.Provider -HomeSource $source 6>&1)
+            @($all | Where-Object { $_ -is [int] })[0] | Should Be 1
+            $lines = @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+            $lines[0] | Should BeExactly (Get-Msg -Key 'home.folderMissing')
+            $lines[1] | Should BeExactly (Get-Msg -Key 'consent.notice1')
+            $a.Asked | Should Be 1
+            Test-KitConsent | Should Be $false
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
+    It 'consent --human says first that exports will not work from this location when there is no data yet, and consent still works the same way' {
+        Use-TempHome {
+            . (Join-Path $kitLibDir 'HomeCheck.ps1')
+            $root = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $hangul = Join-Path $root '한글자리'
+            $source = @{ CurrentDir = $hangul; DefaultDir = $hangul; Custom = $false }
+            $a = New-AnswerProvider '동의합니다'
+            $all = @(Invoke-ConsentCommand -Argv @('--human') -Provider $a.Provider -HomeSource $source 6>&1)
+            @($all | Where-Object { $_ -is [int] })[0] | Should Be 0
+            @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })[0] | Should BeExactly (Get-Msg -Key 'home.advice.set')
+            $a.Asked | Should Be 1
+            Test-KitConsent | Should Be $true
+        }
+    }
+
+    It 'consent --human adds no line in the normal case' {
+        Use-TempHome {
+            . (Join-Path $kitLibDir 'HomeCheck.ps1')
+            $root = Split-Path -Parent $env:KAKAO_KIT_HOME
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME | Out-Null
+            $source = @{ CurrentDir = $env:KAKAO_KIT_HOME; DefaultDir = (Join-Path $root 'default'); Custom = $true }
+            $a = New-AnswerProvider ''
+            $all = @(Invoke-ConsentCommand -Argv @('--human') -Provider $a.Provider -HomeSource $source 6>&1)
+            @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })[0] | Should BeExactly (Get-Msg -Key 'consent.notice1')
+        }
+    }
+}
+
 Describe 'Consent 게이트: 메뉴 모드와 비동의 예외 재전달 (K-088)' {
     It 'Invoke-ConsentGate in menu mode returns exit 5 on error.consentRequired and rethrows other KakaoKitException' {
         Use-TempHome {

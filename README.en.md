@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-27 · kit version 1.11.7 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.6, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1762 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-27 · kit version 1.11.8 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.7, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1783 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -48,7 +48,7 @@ The steps where you must type a word (`동의합니다`, `등록`, etc.) are a *
 
 1. Open the kit folder. If it is a zip file, first right-click it and choose "Extract All".
 2. Double-click `2_메뉴열기.bat`. You see the kit version and a short guide.
-3. If you see "먼저 사용 동의가 필요합니다" (consent is needed first), press any key to close that window (you cannot type commands in it). Then open a new PowerShell in the kit folder (step 1 of [First-time users](#first-use)), type `.\kakao.cmd consent --human`, read the guide and agree yourself. Only a person at the keyboard can give consent.
+3. If you see "먼저 사용 동의가 필요합니다" (consent is needed first), press any key to close that window (you cannot type commands in it). Then open a new PowerShell in the kit folder (step 1 of [First-time users](#first-use)), type `.\kakao.cmd consent --human`, read the guide and agree yourself. Only a person at the keyboard can give consent. If your Windows user folder name is Korean, **before** you agree run `.\kakao.cmd home check` in the same window and follow its `다음:` line ([Chapter 6](docs/guide/en/06-run.md#run)).
 4. The kit is not finished yet, so test it only in a room where you are alone.
 
 - ✅ = works right now. ⏳ = does not work yet (planned).
@@ -76,7 +76,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 |---|---|
 | Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
 | Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
-| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.11.6 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.11.7 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
 | After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
 
 **The kit itself and what you need to use it are different.**
@@ -322,12 +322,17 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.11.7** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.6). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.11.8** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.7). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.11.7 (2026-12-27, candidate): linked send records and work records are left alone</summary>
+<summary>v1.11.8 (2026-12-27, candidate): a moved data folder is reported before consent</summary>
 
-`v1.11.7` (2026-12-27, candidate; see GitHub Releases for whether it is published). If there is a link at the `state` folder or its record files, or if that cannot be checked, the send is refused before anything is sent with `send.storeLinked` or `send.storeUnverified` (exit code 3). If `logs` is a link, nothing is written, moved or deleted. When `KAKAO_KIT_HOME` is not a full path that starts with a drive letter, nothing is sent and no work record is written either. `sendPathOk` was added to `home check --json`. `export` does not yet block a link behind an alias drive (`subst`). 1762 declared automated tests. Not checked on real KakaoTalk.
+`v1.11.8` (2026-12-27, candidate; see GitHub Releases for whether it is published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data (`config.json.tmp` does count), and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. Alias drives, network drives and folders below a link get no folder warning. 1783 declared automated tests. Not checked on real KakaoTalk.
+</details>
+<details>
+<summary>v1.11.7 (2026-12-27, pre-release published): linked send records and work records are left alone</summary>
+
+`v1.11.7` (2026-12-27, pre-release published). If there is a link at the `state` folder or its record files, or if that cannot be checked, the send is refused before anything is sent with `send.storeLinked` or `send.storeUnverified` (exit code 3). If `logs` is a link, nothing is written, moved or deleted. When `KAKAO_KIT_HOME` is not a full path that starts with a drive letter, nothing is sent and no work record is written either. `sendPathOk` was added to `home check --json`. `export` does not yet block a link behind an alias drive (`subst`). 1762 declared automated tests. Not checked on real KakaoTalk.
 </details>
 <details>
 <summary>v1.11.6 (2026-12-27, pre-release published): nothing is saved or deleted through a linked temporary folder</summary>
@@ -1219,12 +1224,12 @@ First check that the kit displays its version. Without prior consent, the kit ex
 
 1. Open the kit folder in File Explorer.
 2. Double-click `2_메뉴열기.bat`.
-3. On first use, the window shows the version and consent instructions in Korean. You cannot type commands in this window, so press any key to close it, open a new PowerShell in the kit folder (step 1 of [First-time users](#first-use)), and type `.\kakao.cmd consent --human` to agree yourself. If you have already agreed, the numbered menu follows the version.
+3. On first use, the window shows the version and consent instructions in Korean. You cannot type commands in this window, so press any key to close it, open a new PowerShell in the kit folder (step 1 of [First-time users](#first-use)), and type `.\kakao.cmd consent --human` to agree yourself. If you have already agreed, the numbered menu follows the version. If your Windows user folder name is Korean, **before** you agree run `.\kakao.cmd home check` in the same window and follow its `다음:` line ([Chapter 6](docs/guide/en/06-run.md#run)).
 
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.11.7
+카카오톡 키트 1.11.8
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -1249,7 +1254,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.11.7
+카카오톡 키트 1.11.8
 ```
 
 **Common problems** can be identified by the words on screen.
@@ -1261,6 +1266,21 @@ You can check that the kit runs with KakaoTalk closed.
 | `자료가 이미` (existing data) or `확인 불가` (cannot check) | Do not set or change `KAKAO_KIT_HOME`. Doing so could hide records that prevent duplicate sends. Migration of existing data is not supported yet. |
 | `먼저 사용 동의가 필요합니다` (consent required, `consent.required`) | A person must run `.\kakao.cmd consent --human`, read the notice and decide whether to consent. |
 | `카카오톡 창이 맨 앞에 있지 않아` (KakaoTalk is not in the foreground, `focus.required`) | A person should click the KakaoTalk window once to bring it to the foreground. If a send was in progress, check the room directly without resending. |
+| `설치가 안 되어 있다면 공식 받는 곳에서 PC버전(Windows)을 받으세요: https://www.kakaocorp.com/page/service/all` (Not installed? Get the PC version from the official page; shown by `status`) | The KakaoTalk PC version is missing or its installation information could not be read. Get it from the official page shown, then run `status` again. |
+
+**When this happens → do this**
+
+| When this happens | Do this |
+| --- | --- |
+| You moved or renamed the kit folder | Run `1_처음한번_등록.bat` in the new folder once (the one PATH line moves to the new folder). If you made a shortcut yourself, make it again. |
+| You moved the data folder | Change the user environment variable `KAKAO_KIT_HOME` to the folder where the data is now, open a new command window and run `.\kakao.cmd home check`. The kit does not move data for you. For alias or network drives and folders below a link, the kit does not warn even if the folder is missing. |
+| A new PC | Start from the beginning as above. With a Korean user folder name, run `.\kakao.cmd home check` before you consent. |
+| Updating to a new version | The kit does not update itself. Unzip into a new folder and use `2_메뉴열기.bat` there. If you had registered PATH, run `1_처음한번_등록.bat` in the new folder once. If `KAKAO_KIT_HOME` is inside the old program folder, move the data out and change the value before you delete the old folder. |
+| Removing it | Run `3_등록취소.bat`, then delete the folder. To delete the data too, before deleting the folder look at what would go with `.\kakao.cmd uninstall`, then a person types `.\kakao.cmd uninstall --human`. |
+
+Do not use a `%이름%` shape (for example `%TEMP%`) in a folder name. It was confirmed that a double-click file then ends with an unclear Windows error before the kit starts. Avoid very deep places (long paths) too. A test bat on this PC worked up to a full path of 235 characters, and from 250 characters Windows said the name was too long. This was not checked with the double-click files of this kit.
+
+The table above is based on the kit code and simulated tests on one PC. Other drives and other PCs are not checked.
 
 ### If you are new to computers (5 basic actions)
 

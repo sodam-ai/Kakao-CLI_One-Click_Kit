@@ -60,16 +60,23 @@ function Invoke-ConsentGate {
         return
     }
     catch [KakaoKitException] {
+        # 동의가 없어서 멈출 때, 지정한 데이터 폴더가 없거나 파일이면 동의하기 전에 그것부터 알린다(종료 코드·다음 안내는 그대로).
+        $w = if ($_.Exception.Data['kitReason'] -eq 'error.consentRequired') { Get-KitHomeNotice } else { $null }
         # 메뉴는 동의 안내만 직접 표시한다. 설정 경로가 담길 수 있는 오류는 최상위에서 처리한다.
         if ($ForMenu) {
             if ($_.Exception.Data['kitReason'] -ne 'error.consentRequired') { throw }
             Write-Host (Get-Msg -Key 'error.consentRequired')
             Write-KitNextHint -Key 'error.consentRequired' -Message (Get-Msg -Key 'error.consentRequired')
+            if ($null -ne $w) { Write-Host $w }
             return [int]$_.Exception.ExitCode
         }
-        if ($Json) { return (Write-InfoJsonError -Name 'consent' -Exception $_.Exception) }
+        if ($Json) {
+            if ($null -ne $w) { Add-KitWarning -Warning $w }
+            return (Write-InfoJsonError -Name 'consent' -Exception $_.Exception)
+        }
         Write-Host $_.Exception.Message
         Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
+        if ($null -ne $w) { Write-Host $w }
         # 동의가 없어서 멈춘 것(종료 5)은 기록을 남기지 않는다: 동의 전에는 기록 폴더·기록 목록도 만들지 않는다(W15/A7).
         if ($_.Exception.ExitCode -ne 5) { Write-KitLog -Level 'warn' -Command 'consent' -Result ('stopped exit=' + $_.Exception.ExitCode) }
         return [int]$_.Exception.ExitCode
@@ -82,6 +89,20 @@ function Invoke-ConsentGate {
     }
 }
 
+# consent --human 이 묻기 전에 보여 줄 저장 위치 안내. 동의하면 곤란해지는 경우(데이터 폴더 없음·파일, 내보낼 수 없는 위치에 자료도 없음)만
+# home check 의 안내 문장을 그대로 돌려준다. 그 밖에는 $null. 아무것도 만들지 않는다.
+function Get-ConsentHomeNotice {
+    param([hashtable]$HomeSource = @{})
+    try {
+        $next = [string](Get-HomeCheckData @HomeSource).next
+        foreach ($key in 'home.advice.set', 'home.folderMissing', 'home.driveMissing', 'home.folderFile') {
+            if ($next -ceq (Get-Msg -Key $key)) { return $next }
+        }
+    }
+    catch { }
+    return $null
+}
+
 function Get-ConsentDateText {
     $value = (Get-KitConfig).consentAcceptedAt
     if ($value -is [datetime]) { return $value.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture) }
@@ -90,11 +111,13 @@ function Get-ConsentDateText {
 
 # kakao consent: 옵션 없이 쓰면 동의 상태만 보여 준다. --human 이면 사람이 안내를 읽고 정해진 문장을 직접 입력할 때만 동의를 기록한다.
 # -Provider 는 시험이 입력 대신 답을 넣는 자리이고, 없으면 키보드에서 읽는다.
+# -HomeSource 는 저장 위치 점검(Get-HomeCheckData)에 시험이 임시 위치를 넣는 자리다.
 function Invoke-ConsentCommand {
     param(
         [string[]]$Argv = @(),
         [AllowNull()][hashtable]$Provider,
-        [switch]$Json
+        [switch]$Json,
+        [hashtable]$HomeSource = @{}
     )
     $ErrorActionPreference = 'Stop'
     try {
@@ -123,6 +146,9 @@ function Invoke-ConsentCommand {
             Write-Host (Get-Msg -Key 'consent.alreadyYes' -FormatArgs @(Get-ConsentDateText))
             return 0
         }
+        # 묻기 전에 저장 위치를 읽기만 해서 한 줄 알린다. 이 점검이 안 되면 조용히 넘어가고, 동의 방식·확인 절차는 그대로다.
+        $w = Get-ConsentHomeNotice -HomeSource $HomeSource
+        if ($null -ne $w) { Write-Host $w }
         foreach ($key in 'consent.notice1', 'consent.notice2', 'consent.notice3', 'consent.notice4', 'consent.notice5') {
             Write-Host (Get-Msg -Key $key)
         }
