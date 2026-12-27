@@ -66,10 +66,10 @@ The settings and records the kit creates are stored separately in your **user fo
 | Location (under `%LOCALAPPDATA%\KakaoKit`) | Content | Status |
 |---|---|---|
 | `config.json` | Allowed room list, permissions, consent time | ✅ created when you use `consent` or `rooms` |
-| `logs\kakao.log` (and `.1`-`.3`) | Work records (no message body) | ✅ may be created when you use commands |
+| `logs\kakao.log` (and `.1`-`.3`) | Work records (no message body) | ✅ may be created when you use commands. Since 1.11.7, nothing is written, moved or deleted when there is a link or it cannot be checked |
 | `exports\` | Kept chat files (one folder per room) | ✅ created when you use `kakao export` or `kakao import` |
-| `state\send-state.json` | Sending gaps, attempt numbers, text fingerprints (no body, no room name) | created when something is really sent (`--dry-run` does not create it) |
-| `state\send-unresolved.json` | Marks of sends with an unconfirmed outcome (room fingerprint, no body, no room name) | created when something is really sent. An entry is removed after a confirmed result has been shown, or by `send resolve` |
+| `state\send-state.json` | Sending gaps, attempt numbers, text fingerprints (no body, no room name) | created when something is really sent (`--dry-run` does not create it). Since 1.11.7, a send is refused beforehand when there is a link or it cannot be checked |
+| `state\send-unresolved.json` | Marks of sends with an unconfirmed outcome (room fingerprint, no body, no room name) | created when something is really sent. An entry is removed after a confirmed result has been shown, or by `send resolve`. Since 1.11.7, a send is refused beforehand when there is a link or it cannot be checked |
 | `verify\` | Temporary export file (**contains chat content**, deleted after reading) | created briefly during `kakao export` and then deleted; it can remain if the work is force-stopped |
 | `manifest.json` | Only the category names of what the kit newly created (`config`, `logs`, `send-state`, `send-unresolved`, `verify`, `export:` followed by 12 hash characters) and whether the kit made the data folder. No paths, no room names. Things that existed before this record are not listed | ✅ written. The `uninstall` preview and `uninstall --human` read this list |
 

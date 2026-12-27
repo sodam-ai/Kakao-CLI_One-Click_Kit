@@ -61,11 +61,13 @@ function Write-KitLog {
     if ($Level -cnotin 'info', 'warn', 'error') { throw ('Unknown log level: ' + $Level) }
     try {
         $paths = Get-KitPaths
-        $dir = $paths.LogsDir
+        $dir = Resolve-KitStorePath $paths.LogsDir
+        $file = [System.IO.Path]::Combine($dir, 'kakao.log')
+        # 만들기·옮기기·지우기·덧쓰기 전에 기록 파일과 회전 파일을 모두 본다. 링크가 있거나 확인하지 못하면 아무것도 건드리지 않고 경고만 남긴다.
+        if ((Get-KitStoreLinkSummary -Paths @($file, ($file + '.1'), ($file + '.2'), ($file + '.3'))) -cne 'none') { throw 'log store not usable' }
         $newDataDir = -not (Test-Path -LiteralPath $paths.DataDir)
         $newLogs = -not (Test-Path -LiteralPath $dir)
         if ($newLogs) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-        $file = Join-Path $dir 'kakao.log'
         Invoke-KitLogRotation -Path $file
         $time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
         $line = '{0} | {1} | {2} | {3} | {4}' -f $time, $Level, (ConvertTo-LogField $Command), (ConvertTo-LogField $Room), (ConvertTo-LogField $Result -Max 240)
@@ -136,9 +138,11 @@ function New-KitErrorReport {
     }
     $yesNo = Get-Msg -Key 'report.no'
     if (Test-KitElevated) { $yesNo = Get-Msg -Key 'report.yes' }
-    $logFile = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+    $logFile = [System.IO.Path]::Combine((Resolve-KitStorePath (Get-KitPaths).LogsDir), 'kakao.log')
     $tail = @()
-    if (Test-Path -LiteralPath $logFile) { $tail = @([System.IO.File]::ReadAllLines($logFile) | Select-Object -Last 50 | ForEach-Object { Hide-KitLogRoom -Line $_ }) }
+    # 링크 너머의 파일 내용을 보고서에 옮기지 않는다.
+    if ((Get-KitStoreLinkState -Path $logFile) -cne 'none') { $tail = @(Get-Msg -Key 'report.logSkipped') }
+    elseif (Test-Path -LiteralPath $logFile) { $tail = @([System.IO.File]::ReadAllLines($logFile) | Select-Object -Last 50 | ForEach-Object { Hide-KitLogRoom -Line $_ }) }
     $lines = @(
         (Get-Msg -Key 'report.title'),
         (Get-Msg -Key 'report.kit' -FormatArgs @(Get-KitVersion)),

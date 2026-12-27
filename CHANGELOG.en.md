@@ -4,6 +4,22 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
+## v1.11.7 (2026-12-27, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the fix after `v1.11.6`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.7`. There are 1762 declared automated tests. It was checked only with temporary folders, test links and fake parts, not on real KakaoTalk.
+
+- **Nothing is sent when the send records are a link:** before, if the `state` folder was a junction (a link that leads to another folder), the protection against duplicate sends and the unresolved marks could be lost. Now a link at the `state` folder or its record files refuses the send with `send.storeLinked`, and a failed check refuses it with `send.storeUnverified`, before anything is sent (exit code 3). Previews do the same.
+- **Nothing is sent when the data folder is not a full path:** if `KAKAO_KIT_HOME` is not a full path that starts with a drive letter (a relative path, for example), the settings and the send records could point to different places. Then `send` (previews and `send resolve` too) refuses with `send.storeUnverified` and no work record is written. Up to 1.11.6 such a send went through, so a PC that used a relative path should write the full path of the folder where its data is now.
+- **Linked work records are left alone:** before, if the `logs` folder was a link, the `kakao.log` files beyond it could be deleted, renamed or appended to. Now, when there is a link or it cannot be checked, nothing is written, moved or deleted, a warning is given and the command goes on. The part that builds the error report does not copy those records either.
+- **`home check` tells you too:** there is one more line saying whether the send record location can be used. `sendPathOk` of `--json` is `true`, `false` or `null`. It does not look at `logs`.
+- **More setups may now be blocked:** on a PC that moved `state` or `logs` with a link, or that uses an alias drive (such as `subst`) or a network drive for the data folder, sending may stop and work records may not be kept. Instead of a link, set `KAKAO_KIT_HOME` to the real folder (your current data must be in that folder for the history to carry over). The kit does not delete or move the link or the target files.
+- **Remaining limits:** `export` does not currently block a link hidden behind an alias drive (`subst`). Another program swapping things right after the check, and hard links, cannot be prevented. Links at `config.json` and `manifest.json` are outside this change.
+
+</details>
+
 ## v1.11.6 (2026-12-27, pre-release published)
 
 <details>

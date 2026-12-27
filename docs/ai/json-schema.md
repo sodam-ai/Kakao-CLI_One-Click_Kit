@@ -49,7 +49,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.11.6","updateCheck":"manual"}
+{"kitVersion":"1.11.7","updateCheck":"manual"}
 ```
 
 ### status
@@ -73,7 +73,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.11.6","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.11.7","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -217,7 +217,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 `kakao help --brief [--json]` 는 같은 목록을 짧게 줄여 항상 JSON 한 줄로 냅니다(약 5 KB). 주제 없이 한 번만 쓰고, 어기면 종료 코드 1입니다. `data` 에는 `kitVersion`, `brief`(항상 `true`), `commands` 만 있고, `commands` 의 각 칸은 `path`·`name`·`aliases`·`summary`·`subcommands`(하위 명령마다 `path`·`name`·`aliases`·`summary`)입니다. 위 표의 전체 출력과 `help <명령> --json` 의 모양은 그대로입니다.
 
 ```json
-{"kitVersion":"1.11.6","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.11.7","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall
@@ -268,12 +268,13 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `exportPathOk` | boolean / null | 지금 데이터 폴더가 대화를 내보낼 수 있는 내 PC 의 영문 경로이고 링크 검사를 지나면 true. 데이터 폴더까지의 길·`exports`·`verify` 에 정션·심볼릭 링크가 있으면 false, 속성을 읽지 못해 알 수 없으면 null(링크가 하나라도 확인되면 false 가 먼저). true 는 방별 저장 파일의 상태나 내보내기 전체의 성공을 보증하지 않습니다. 드라이브 글자가 별칭(subst 등)이거나 어디에 이어졌는지 알 수 없고 경로 글자로는 거절되지 않으면 null(확인 불가) |
 | `currentHasData` | boolean / null | 지금 데이터 폴더에 키트 자료가 있으면 true(있는지만 확인). 내 PC 드라이브가 아닌 곳, 별칭 드라이브, 연결 지점·링크를 거치는 곳은 조회하지 않고 null(확인 불가) |
 | `defaultHasData` | boolean / null | 기본 위치에 키트 자료가 있으면 true(있는지만 확인). 확인할 수 없으면 null |
+| `sendPathOk` | boolean / null | 보내기 기록 자리(`state` 폴더와 `send-state.json`·`send-unresolved.json` 및 각 `.tmp`)까지의 길에 링크가 하나라도 있으면 false, 링크는 못 찾았지만 확인하지 못한 곳이 있으면 null, 그 밖에는 true. 내 PC 드라이브가 아니거나 별칭 드라이브·상대 경로면 null. `logs` 는 보지 않으며, true 가 보내기 성공을 보증하지는 않습니다 |
 | `next` | string | 사람에게 전할 다음 안내 문장. 명령이 아닙니다(봉투의 `next` 는 성공이라 null) |
 
 자료가 있으면(`currentHasData` 나 `defaultHasData` 가 true) `KAKAO_KIT_HOME` 을 지정하거나 바꾸라고 안내하지 마세요. 어느 하나라도 null(확인 불가)일 때도 같습니다. null 은 "자료 없음"이 아닙니다. `exportPathOk` 가 null 이면 `next` 는 `KAKAO_KIT_HOME` 지정을 권하지 않으며, 읽는 쪽도 권하지 마세요.
 
 ```json
-{"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"exportPathOk":true,"currentHasData":false,"defaultHasData":false,"next":"지금 위치에서 대화를 내보낼 수 있습니다. KAKAO_KIT_HOME 을 새로 지정할 필요가 없습니다."}
+{"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"exportPathOk":true,"currentHasData":false,"defaultHasData":false,"sendPathOk":true,"next":"지금 위치에서 대화를 내보낼 수 있습니다. KAKAO_KIT_HOME 을 새로 지정할 필요가 없습니다."}
 ```
 
 ### open

@@ -64,7 +64,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <div class="table-wrap"><table>
 <thead><tr><th>이름</th><th>누가 정하나</th><th>뜻</th><th>기본값</th></tr></thead>
 <tbody>
-<tr><td><code>KAKAO_KIT_HOME</code></td><td>사용자(선택)</td><td>키트의 데이터 폴더(설정·기록·내보내기)를 이 폴더로 바꿉니다. 원래 자동 시험용이며, 새로 설치하는 PC 에서 기본 위치의 경로 때문에 대화를 내보낼 수 없을 때도 씁니다(바로 아래).</td><td>없음 → <code>%LOCALAPPDATA%\KakaoKit</code></td></tr>
+<tr><td><code>KAKAO_KIT_HOME</code></td><td>사용자(선택)</td><td>키트의 데이터 폴더(설정·기록·내보내기)를 이 폴더로 바꿉니다. 원래 자동 시험용이며, 새로 설치하는 PC 에서 기본 위치의 경로 때문에 대화를 내보낼 수 없을 때도 씁니다(바로 아래). 드라이브 문자로 시작하는 전체 경로를 적으세요. 상대 경로면 <code>send</code> 는 거절하고 작업 기록이 남지 않습니다.</td><td>없음 → <code>%LOCALAPPDATA%\KakaoKit</code></td></tr>
 <tr><td><code>KAKAO_NON_INTERACTIVE</code></td><td>사용자·AI 도구(선택)</td><td>글자가 정확히 <code>1</code> 이면 <code>open</code>·<code>export</code>·<code>send</code> 가 <code>--non-interactive</code> 를 붙인 것과 똑같이 움직입니다. 다른 값은 무시합니다.</td><td>없음 → 대화형(클릭을 120초까지 기다림)</td></tr>
 <tr><td><code>KAKAO_E2E</code></td><td>개발자(선택)</td><td><code>1</code> 로 두면 실제 카카오톡을 조작하는 시험을 실행하도록 정해 둔 이름입니다. 시험 도우미 <code>Test-E2EEnabled</code>(<code>tests\_Load.ps1</code>)가 이 변수를 읽고, 글자가 정확히 <code>1</code> 일 때만 켜집니다. 아직 이 도우미를 쓰는 시험은 없고 7단계부터 사용할 예정입니다(⏳).</td><td>없음 → 실행하지 않음</td></tr>
 <tr><td><code>NoDefaultCurrentDirectoryInExePath</code></td><td>윈도우 보안 설정</td><td><code>1</code> 이면 현재 폴더의 프로그램을 이름만으로 찾지 않습니다. 키트가 바꾸지 않으며 바꿀 필요도 없습니다.</td><td>PC마다 다름 (이 PC는 1)</td></tr>

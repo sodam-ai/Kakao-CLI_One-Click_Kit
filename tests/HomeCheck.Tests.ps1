@@ -35,6 +35,16 @@ function Get-TreeSnapshot([string]$Root) {
 
 $script:DataItems = @('config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json')
 
+# 점검 코드의 원문: HomeCheck.ps1 전체와, Paths.ps1 로 옮긴 드라이브 확인 함수 두 개.
+function Get-HomeCheckSource {
+    $tokens = $null; $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kitLibDir 'Paths.ps1'), [ref]$tokens, [ref]$errors)
+    $moved = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and @('Get-HomeDriveTarget', 'Test-HomeDriveDirect') -ccontains $n.Name }, $true))
+    if (@($errors).Count -ne 0 -or $moved.Count -ne 2) { throw 'drive check functions not found in Paths.ps1' }
+    $own = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+    return (@($own) + @($moved | ForEach-Object { $_.Extent.Text })) -join "`n"
+}
+
 Describe 'HomeCheck: 판정' {
     It 'export 가 되는 경로인지의 답이 Test-ExportDataDirLocal 과 같다(영문 로컬, 한글 이름 폴더, 네트워크 경로, 상대 경로, 네트워크 드라이브 문자)' {
         Use-HomePair {
@@ -60,7 +70,7 @@ Describe 'HomeCheck: 판정' {
     }
 
     It '판정 코드를 복사하지 않고 Test-ExportDataDirLocal 을 그대로 부른다(소스 훑기)' {
-        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+        $src = Get-HomeCheckSource
         $src.Contains('Test-ExportDataDirLocal @check') | Should Be $true
         $src | Should Not Match 'DriveInfo|\[A-Za-z\]:|x20-'
     }
@@ -155,8 +165,8 @@ Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는
         # 대조: 내 PC 드라이브면 가짜 속성 조회가 실제로 불린다(한글 이름 폴더 포함).
         $fixed = { param($root) [System.IO.DriveType]::Fixed }
         $data = Get-HomeCheckData -CurrentDir 'C:\홍길동\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $plain
-        # 지금 위치: 루트+두 단계+항목 6 = 9, 기본 위치: 루트+한 단계+항목 6 = 8.
-        $script:asked | Should Be 17
+        # 지금 위치: 루트+두 단계+항목 6 = 9, 기본 위치: 루트+한 단계+항목 6 = 8. 보내기 기록(지금 위치만): 루트+두 단계+state(없으면 파일은 묻지 않음) = 4.
+        $script:asked | Should Be 21
         $script:looked | Should Be 0
         $data.currentHasData | Should Be $false
         $data.next | Should BeExactly (Get-Msg -Key 'home.advice.set')
@@ -182,7 +192,7 @@ Describe 'HomeCheck: 내 PC 드라이브가 아닌 위치는 조회하지 않는
         $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
         $lines[3] | Should BeExactly (Get-Msg -Key 'home.currentData' -FormatArgs @('확인 불가'))
         $lines[4] | Should BeExactly (Get-Msg -Key 'home.defaultData' -FormatArgs @('확인 불가'))
-        $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
+        $lines[6] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
         $data = Get-HomeCheckData @source
         (ConvertTo-Json -InputObject $data -Compress) | Should Match '"currentHasData":null,"defaultHasData":null'
     }
@@ -216,8 +226,8 @@ Describe 'HomeCheck: 연결 지점·심볼릭 링크는 따라가지 않는다' 
             $data = Get-HomeCheckData -CurrentDir 'C:\base\closed\kit' -DefaultDir 'C:\base\closed' -Custom $true -DriveType $fixed -Attributes $attr
             ($null -eq $data.currentHasData -and $null -eq $data.defaultHasData) | Should Be $true
             $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
-            # exportPathOk 의 링크 확인, 지금 위치, 기본 위치 순서로 세 번이고 모두 막힌 단계에서 멈춘다.
-            ($script:seen -join '|') | Should BeExactly 'C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed'
+            # exportPathOk 의 링크 확인, sendPathOk 의 링크 확인, 지금 위치, 기본 위치 순서로 네 번이고 모두 막힌 단계에서 멈춘다.
+            ($script:seen -join '|') | Should BeExactly 'C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed|C:\|C:\base|C:\base\closed'
         }
         $script:seen = New-Object System.Collections.ArrayList
         $attr = { param($path) [void]$script:seen.Add($path); return $dirAttr }
@@ -327,6 +337,8 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
 
     It '한 점검에서 첫 확인이 실패한 드라이브는 뒤에 정상 볼륨으로 나와도 다시 묻지 않고, 종류·속성 조회 0, 확인 불가, 지정 권고 없음(화면·--json)' {
         . (Join-Path $kitRoot 'src\kakao.ps1')
+        # kakao.ps1 이 Paths.ps1 을 다시 읽어 만든 이 블록의 함수 사본을 치워야 아래 Mock 이 불린다.
+        Remove-Item -LiteralPath Function:\Get-HomeDriveTarget
         $script:asked = 0
         $attr = { param($path) $script:asked++; return [System.IO.FileAttributes]::Directory }
         $type = { param($root) $script:asked++; return [System.IO.DriveType]::Fixed }
@@ -346,7 +358,7 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
             $script:calls | Should Be 1
             $script:calls = 0
             $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
-            $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
+            $lines[6] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
             $script:calls = 0
             $old = [Console]::Out
             $out = New-Object IO.StringWriter
@@ -361,6 +373,8 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
 
     It '내보낼 수 있는지 모르면(exportPathOk null) 두 위치가 비어 있어도 KAKAO_KIT_HOME 지정 권고를 하지 않는다(화면·--json)' {
         . (Join-Path $kitRoot 'src\kakao.ps1')
+        # kakao.ps1 이 Paths.ps1 을 다시 읽어 만든 이 블록의 함수 사본을 치워야 아래 Mock 이 불린다.
+        Remove-Item -LiteralPath Function:\Get-HomeDriveTarget
         Mock Get-HomeDriveTarget { return '\??\C:\base' }
         Mock Test-HomeKitData { return $false }
         $source = @{ CurrentDir = 'X:\kit'; DefaultDir = 'X:\default'; Custom = $true }
@@ -370,7 +384,7 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
         $data.defaultHasData | Should Be $false
         $data.next | Should BeExactly (Get-Msg -Key 'home.advice.unknown')
         $lines = @(Invoke-HomeCheckCommand -Source $source 6>&1 | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
-        $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
+        $lines[6] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.unknown')))
         $old = [Console]::Out
         $out = New-Object IO.StringWriter
         try { [Console]::SetOut($out); $null = Invoke-HomeCheckCommand -Json -Source $source 6>$null }
@@ -419,7 +433,7 @@ Describe 'HomeCheck: 명령' {
         }
     }
 
-    It '--json 은 봉투 한 줄이고 data 는 정한 여섯 칸이며 next(봉투)는 null 이다' {
+    It '--json 은 봉투 한 줄이고 data 는 정한 일곱 칸이며 next(봉투)는 null 이다' {
         Use-HomePair {
             param($local, $default)
             $r = Invoke-HomeCli -Words 'home check --json' -LocalAppData $local
@@ -429,26 +443,28 @@ Describe 'HomeCheck: 명령' {
             $o.ok | Should Be $true
             $o.code | Should BeExactly 'ok'
             $o.next | Should Be $null
-            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'dataDir,dataDirCustom,exportPathOk,currentHasData,defaultHasData,next'
+            ($o.data.PSObject.Properties.Name -join ',') | Should BeExactly 'dataDir,dataDirCustom,exportPathOk,currentHasData,defaultHasData,sendPathOk,next'
             $o.data.dataDir | Should BeExactly 'KAKAO_KIT_HOME 지정'
             $o.data.dataDirCustom | Should Be $true
             $o.data.exportPathOk | Should Be $true
             $o.data.currentHasData | Should Be $false
             $o.data.defaultHasData | Should Be $false
+            $o.data.sendPathOk | Should Be $true
             $o.data.next | Should BeExactly (Get-Msg -Key 'home.advice.fine')
         }
     }
 
-    It '글 출력은 여섯 줄이고 마지막 줄이 다음 안내다' {
+    It '글 출력은 일곱 줄이고 마지막 줄이 다음 안내다' {
         Use-HomePair {
             param($local, $default)
             $r = Invoke-HomeCli -Words 'home check' -LocalAppData $local
             $lines = @($r.Out.Trim() -split "`r?`n")
-            $lines.Count | Should Be 6
+            $lines.Count | Should Be 7
             $lines[0] | Should BeExactly (Get-Msg -Key 'home.dataDir' -FormatArgs @('KAKAO_KIT_HOME 지정'))
             $lines[2] | Should BeExactly (Get-Msg -Key 'home.exportPath' -FormatArgs @((Get-Msg -Key 'report.yes')))
             $lines[3] | Should BeExactly (Get-Msg -Key 'home.currentData' -FormatArgs @((Get-Msg -Key 'home.data.none')))
-            $lines[5] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.fine')))
+            $lines[5] | Should BeExactly (Get-Msg -Key 'home.sendPath' -FormatArgs @((Get-Msg -Key 'report.yes')))
+            $lines[6] | Should BeExactly (Get-Msg -Key 'error.next' -FormatArgs @((Get-Msg -Key 'home.advice.fine')))
         }
     }
 
@@ -479,7 +495,7 @@ Describe 'HomeCheck: 명령' {
 
 Describe 'HomeCheck: 소스와 안내' {
     It '점검 코드는 파일을 쓰거나 지우거나 레지스트리·환경 변수를 바꾸거나 파일 내용을 읽지 않고, 기록도 쓰지 않는다' {
-        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+        $src = Get-HomeCheckSource
         $code = (@($src -split "`n" | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n")
         $code | Should Not Match 'New-Item|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|Rename-Item|WriteAll|AppendAll|CreateDirectory|File\]::(Create|Delete|Move|Copy|Open)'
         $code | Should Not Match 'Get-Content|ReadAll|Get-ChildItem|Enumerate|GetFiles|GetDirectories'
@@ -551,6 +567,69 @@ Describe 'HomeCheck: export 가 링크 때문에 거절할 폴더면 exportPathO
                 }
                 finally { [System.IO.Directory]::Delete($link) }
             }
+        }
+    }
+}
+
+# KK-LINK2: 보내기가 쓰는 state 파일 4개에 연결이 있거나 확인할 수 없으면 sendPathOk 가 true 가 아니다(logs 는 넣지 않는다).
+Describe 'HomeCheck: 보내기 기록 위치(sendPathOk)' {
+    $fixed = { param($root) [System.IO.DriveType]::Fixed }
+
+    It 'state 파일 4개 중 하나라도 링크면 false, 링크 없이 못 읽었으면 null, 아니면 true 다(logs 의 링크는 상관없다)' {
+        $files = 'send-state.json', 'send-state.json.tmp', 'send-unresolved.json', 'send-unresolved.json.tmp'
+        $cases = @(foreach ($f in $files) {
+                @{ Name = 'link ' + $f; Link = @('C:\base\kit\state\' + $f); Fail = @(); Want = 'False' }
+                @{ Name = 'fail ' + $f; Link = @(); Fail = @('C:\base\kit\state\' + $f); Want = 'null' }
+            })
+        $cases += @{ Name = 'link state'; Link = @('C:\base\kit\state'); Fail = @(); Want = 'False' }
+        $cases += @{ Name = 'fail-and-link'; Link = @('C:\base\kit\state\send-unresolved.json'); Fail = @('C:\base\kit\state\send-state.json'); Want = 'False' }
+        $cases += @{ Name = 'link logs'; Link = @('C:\base\kit\logs'); Fail = @(); Want = 'True' }
+        $cases += @{ Name = 'plain'; Link = @(); Fail = @(); Want = 'True' }
+        foreach ($case in $cases) {
+            $script:case = $case
+            $attr = {
+                param($path)
+                if ($script:case.Fail -ccontains $path) { throw (New-Object System.UnauthorizedAccessException) }
+                if ($script:case.Link -ccontains $path) { return [System.IO.FileAttributes]'Directory, ReparsePoint' }
+                if ((Split-Path -Leaf $path) -in 'config.json', 'logs', 'manifest.json') { throw (New-Object System.IO.FileNotFoundException) }
+                return [System.IO.FileAttributes]::Directory
+            }
+            $data = Get-HomeCheckData -CurrentDir 'C:\base\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $attr
+            $got = if ($null -eq $data.sendPathOk) { 'null' } else { [string]$data.sendPathOk }
+            ($case.Name + ' ' + $got) | Should BeExactly ($case.Name + ' ' + $case.Want)
+        }
+    }
+
+    It '판정할 수 없는 경로(네트워크·상대 경로·네트워크 드라이브·빈 값)는 null 이고 속성을 묻지 않는다' {
+        $script:asked = 0
+        $attr = { param($path) $script:asked++; [System.IO.FileAttributes]::Directory }
+        foreach ($path in '\\server\share\kit', 'relative\kit', 'C:kit', '\kit', 'uKitHome:\kit', '') {
+            $data = Get-HomeCheckData -CurrentDir $path -DefaultDir 'C:\default' -Custom $true -DriveType $fixed -Attributes $attr
+            ($path + ' ' + ($null -eq $data.sendPathOk)) | Should BeExactly ($path + ' True')
+        }
+        $net = { param($root) [System.IO.DriveType]::Network }
+        $script:asked = 0
+        (Get-HomeCheckData -CurrentDir 'C:\base\kit' -DefaultDir 'C:\default' -Custom $true -DriveType $net -Attributes $attr).sendPathOk | Should Be $null
+    }
+
+    It '실제 연결: state 폴더가 링크면 exportPathOk 는 true 인데 sendPathOk 는 false 이고 글 출력도 아니오다' {
+        Use-HomePair {
+            param($local, $default)
+            $target = [System.IO.Path]::Combine((Split-Path -Parent $local), 'target')
+            New-Item -ItemType Directory -Path $target -Force | Out-Null
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME -Force | Out-Null
+            $link = [System.IO.Path]::Combine($env:KAKAO_KIT_HOME, 'state')
+            New-Item -ItemType Junction -Path $link -Value $target | Out-Null
+            try {
+                $data = Get-HomeCheckData -CurrentDir $env:KAKAO_KIT_HOME -DefaultDir $default -Custom $true
+                [string]$data.exportPathOk | Should BeExactly 'True'
+                [string]$data.sendPathOk | Should BeExactly 'False'
+                $r = Invoke-HomeCli -Words 'home check' -LocalAppData $local
+                $lines = @($r.Out.Trim() -split "`r?`n")
+                $lines[5] | Should BeExactly (Get-Msg -Key 'home.sendPath' -FormatArgs @((Get-Msg -Key 'home.sendPath.linked')))
+                @(Get-ChildItem -LiteralPath $target -Force).Count | Should Be 0
+            }
+            finally { [System.IO.Directory]::Delete($link) }
         }
     }
 }

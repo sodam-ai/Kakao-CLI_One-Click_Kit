@@ -6,6 +6,11 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
+<summary>v1.11.7 (2026-12-27, candidate): linked send records and work records are left alone</summary>
+
+`v1.11.7` (2026-12-27, candidate; see GitHub Releases for whether it is published). If there is a link at the `state` folder or its record files, or if that cannot be checked, the send is refused before anything is sent with `send.storeLinked` or `send.storeUnverified` (exit code 3). If `logs` is a link, nothing is written, moved or deleted. When `KAKAO_KIT_HOME` is not a full path that starts with a drive letter, nothing is sent and no work record is written either. `sendPathOk` was added to `home check --json`. `export` does not yet block a link behind an alias drive (`subst`). 1762 declared automated tests. Not checked on real KakaoTalk.
+</details>
+<details>
 <summary>v1.11.6 (2026-12-27, pre-release published): nothing is saved or deleted through a linked temporary folder</summary>
 
 `v1.11.6` (2026-12-27, pre-release published). If there is a junction or symbolic link on the way to the temporary folder `verify`, where a chat is saved for a moment, or at the file place, or if that cannot be checked, `export` and the check export of `send` stop without saving, reading or deleting. Anything already at the temporary file name is neither overwritten nor deleted, and the kit stops. However, when the next `export` starts, leftover files in the `verify` folder named `v` + 12 hex digits + `.txt` that carry the chat export header are deleted. A file you put there yourself is deleted too if its name and header match. Do not keep files of your own in the verify folder. `exportPathOk` of `home check` is `false` for a link and `null` when it cannot be checked. Links at the `logs` and `state` folders are unchanged. 1745 declared automated tests. Checked only with test folders, not on the real KakaoTalk.

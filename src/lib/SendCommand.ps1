@@ -190,6 +190,7 @@ function Invoke-SendResolve {
     try {
         $o = ConvertFrom-SendResolveArgv -Argv $Argv
         Assert-HumanPath -Human:$o.Human
+        Assert-SendDataDirFull
         $room = Find-Room -Config (Get-KitConfig) -Name $o.Room
         if (-not $room) { throw (New-KitError -Key 'room.notAllowed' -FormatArgs @($o.Room) -ExitCode 6) }
         $title = [string]$room.name
@@ -270,6 +271,8 @@ $script:SendAfterAttemptCauseMap = @{
     'export.storeUnverified'   = '보내기 전 확인용 내보내기 자리까지의 폴더를 확인하지 못해 멈췄습니다. 보낼 글은 입력하지 않았습니다. 그 폴더를 직접 확인해 주세요.'
     'guard.userBusy'           = '키보드나 마우스를 쓰는 중이라 시작하지 못했습니다.'
     'send.stateUnusable'       = '보내기 간격·시도 기록을 읽거나 쓸 수 없어 보내지 않았습니다.'
+    'send.storeLinked'         = 'raw'
+    'send.storeUnverified'     = 'raw'
     'send.alreadyOpen'         = '이미 열려 있는 방이라 보내지 않았습니다. 아무것도 보내지 않았습니다.'
     'send.draftFound'          = '방 창의 입력란에 쓰다 만 글이 있어 보내지 않았습니다. 그 글 뒤에 덧붙어 잘못 전송될 수 있어서입니다. 아무것도 보내지 않았습니다.'
     'send.draftNotConfirmed'   = '입력란이 비어 있다는 확인을 받지 못해 보내지 않았습니다. 아무것도 보내지 않았습니다.'

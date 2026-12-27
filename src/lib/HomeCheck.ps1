@@ -9,48 +9,7 @@ function Get-HomePathAttribute {
     catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { return $null }
 }
 
-# 드라이브 글자가 무엇에 이어져 있는지 윈도우의 이름표만 읽는다(이어진 대상에는 닿지 않는다). 모르면 $null.
-function Get-HomeDriveTarget {
-    param([string]$Drive)
-    if (-not ('KakaoKitHomeDrive' -as [type])) {
-        Add-KitCompiledType -Stage 'HomeCheck' -Definition @{ TypeDefinition = @'
-using System;
-using System.Runtime.InteropServices;
-public static class KakaoKitHomeDrive {
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern uint QueryDosDeviceW(string device, [Out] char[] target, uint size);
-    public static string Target(string device) {
-        char[] buffer = new char[4096];
-        if (QueryDosDeviceW(device, buffer, (uint)buffer.Length) == 0) return null;
-        return new string(buffer).Split('\0')[0];
-    }
-}
-'@ }
-    }
-    return [KakaoKitHomeDrive]::Target($Drive)
-}
-
-# 내 PC 의 디스크 볼륨에 바로 이어진 드라이브 글자의 경로인가. 별칭(subst 등)·네트워크·그 밖의 장치·확인 실패는 모두 아니오다.
-# 별칭은 링크 폴더 아래를 가리킬 수 있고 그 윗단계는 드라이브 글자 쪽에서 보이지 않으므로, 여기서 아니면 드라이브에 아무것도 묻지 않는다.
-function Test-HomeDriveDirect {
-    param([AllowNull()][AllowEmptyString()][string]$Path, [hashtable]$Refused = @{})
-    if ($Path.Length -lt 3 -or $Path[1] -cne ':') { return $false }
-    $drive = $Path.Substring(0, 2)
-    # 한 번 확인에 실패한 드라이브는 $Refused 에 적어, 같은 점검에서는 다시 묻지 않고 끝까지 아니오다.
-    if ($Refused.ContainsKey($drive)) { return $false }
-    $direct = $false
-    try {
-        $target = @(Get-HomeDriveTarget -Drive $drive)
-        $direct = ($target.Count -eq 1 -and $target[0] -is [string] -and $target[0] -cmatch '\A\\Device\\HarddiskVolume[0-9]+\z')
-    }
-    catch {
-        $direct = $false
-        # 확인을 못 한 까닭이 C# 부품 컴파일 실패면 이 점검의 $Refused 에만 적는다(전역 상태 없음: 다음 호출로 새지 않는다).
-        if ($null -ne (Get-KitCompileStage -Exception $_.Exception)) { $Refused['compile'] = $true }
-    }
-    if (-not $direct) { $Refused[$drive] = $true }
-    return $direct
-}
+# 드라이브 확인(Get-HomeDriveTarget·Test-HomeDriveDirect)은 보관 위치 검사도 쓰므로 항상 불러오는 Paths.ps1 에 있다.
 
 # 키트 자료가 있는가: $true 있음, $false 없음, $null 확인 불가("없음"이 아니다).
 # 드라이브 글자부터 확인해(Test-HomeDriveDirect) 별칭·알 수 없는 드라이브면 바로 확인 불가다. 내 PC 드라이브의 경로가 아니면(네트워크 폴더 등) 조회하지 않는다. 내 PC 경로라도 연결 지점·심볼릭 링크는 네트워크로 이어질 수 있어,
@@ -127,6 +86,38 @@ function Test-HomeExportNoLink {
     return $true
 }
 
+# 보내기가 쓰는 기록(state 폴더와 파일 네 개)까지의 길에 링크가 있는가(속성만 읽고 링크는 따라가지 않는다). 기록(logs)은 보지 않는다.
+# 링크가 하나라도 있으면 $false, 링크는 못 찾았지만 속성을 못 읽은 곳이 있으면 $null, 그 밖에는 $true. 부르는 쪽이 드라이브를 먼저 확인한다.
+function Test-HomeSendNoLink {
+    param(
+        [string]$Dir,
+        [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) }
+    )
+    $link = [System.IO.FileAttributes]::ReparsePoint
+    $unknown = $false
+    try {
+        $parts = @($Dir.Substring(3) -split '[\\/]' | Where-Object { $_ -ne '' -and $_ -ne '.' })
+        if (@($parts | Where-Object { $_.TrimEnd(' ', '.') -eq '' -or $_.Contains(':') }).Count -gt 0) { return $null }
+        $step = $Dir.Substring(0, 3)
+        foreach ($part in @('') + $parts + 'state') {
+            if ($part) { $step = [System.IO.Path]::Combine($step, $part) }
+            $found = Get-HomePathAttribute -Path $step -Attributes $Attributes
+            if ($null -eq $found) { return $true }
+            if ($found -band $link) { return $false }
+        }
+        foreach ($file in @(Get-KitSendStoreFiles -DataDir $Dir)) {
+            try {
+                $found = Get-HomePathAttribute -Path $file -Attributes $Attributes
+                if ($null -ne $found -and ($found -band $link)) { return $false }
+            }
+            catch { $unknown = $true }
+        }
+    }
+    catch { return $null }
+    if ($unknown) { return $null }
+    return $true
+}
+
 # --json 의 data 와 화면이 함께 쓰는 값. next 는 사람이 읽는 안내 문장이다(봉투의 next 는 성공이라 null).
 function Get-HomeCheckData {
     param(
@@ -151,6 +142,13 @@ function Get-HomeCheckData {
         if ($null -ne $Attributes) { $links.Attributes = $Attributes }
         $exportOk = Test-HomeExportNoLink @links
     }
+    # 보내기 기록 자리를 쓸 수 있는가. export 가 되는지와 따로 본다(한글 이름 폴더도 보내기는 된다). 내 PC 드라이브가 아니면 묻지 않고 $null.
+    $sendOk = $null
+    if ($direct -and (Test-KitLocalPath @check)) {
+        $store = @{ Dir = $CurrentDir }
+        if ($null -ne $Attributes) { $store.Attributes = $Attributes }
+        $sendOk = Test-HomeSendNoLink @store
+    }
     $look = @{ Refused = $refused }
     if ($null -ne $DriveType) { $look.DriveType = $DriveType }
     if ($null -ne $Attributes) { $look.Attributes = $Attributes }
@@ -164,6 +162,7 @@ function Get-HomeCheckData {
         exportPathOk = $exportOk
         currentHasData = $currentHas
         defaultHasData = $defaultHas
+        sendPathOk = $sendOk
         next = Get-Msg -Key $advice
     }
 }
@@ -194,6 +193,7 @@ function Invoke-HomeCheckCommand {
     Write-Host (Get-Msg -Key 'home.exportPath' -FormatArgs @($(if ($null -eq $data.exportPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.exportPathOk) { $yes } else { $no })))
     Write-Host (Get-Msg -Key 'home.currentData' -FormatArgs @((& $word $data.currentHasData)))
     Write-Host (Get-Msg -Key 'home.defaultData' -FormatArgs @((& $word $data.defaultHasData)))
+    Write-Host (Get-Msg -Key 'home.sendPath' -FormatArgs @($(if ($null -eq $data.sendPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.sendPathOk) { $yes } else { Get-Msg -Key 'home.sendPath.linked' })))
     Write-Host (Get-Msg -Key 'error.next' -FormatArgs @($data.next))
     return 0
 }

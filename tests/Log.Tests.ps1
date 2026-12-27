@@ -193,3 +193,112 @@ Describe 'Log: 멈춘 이유 코드 (본문·경로 없음)' {
         Get-KitStopReason $null | Should Be 'reason=unknown'
     }
 }
+
+# --- KK-LINK2: 기록 폴더·파일이 연결(링크)이면 쓰지도 옮기지도 지우지도 읽지도 않는다 ---
+function New-LogLink([string]$Link) {
+    $outside = [System.IO.Path]::Combine((Split-Path -Parent $env:KAKAO_KIT_HOME), 'outside-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    [void][System.IO.Directory]::CreateDirectory($outside)
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $Link))
+    New-Item -ItemType Junction -Path $Link -Value $outside | Out-Null
+    return [pscustomobject]@{ Link = $Link; Outside = $outside }
+}
+function Remove-LogLink($L) { if (Test-Path -LiteralPath $L.Link) { [System.IO.Directory]::Delete($L.Link) } }
+function Get-LogFolderState([string]$Dir) {
+    return (@(Get-ChildItem -LiteralPath $Dir -Force | Sort-Object Name | ForEach-Object { if ($_.PSIsContainer) { $_.Name + '/' } else { $_.Name + ':' + $_.Length } }) -join ',')
+}
+
+Describe 'Log: 연결(링크)이면 건드리지 않는다' {
+    It 'a linked kakao.log or rotation file stops writing, moving and deleting: one warning, the caller goes on' {
+        foreach ($linked in '', '.1', '.2', '.3') {
+            Use-TempHome {
+                $logs = (Get-KitPaths).LogsDir
+                [void][System.IO.Directory]::CreateDirectory($logs)
+                $main = Join-Path $logs 'kakao.log'
+                foreach ($n in '', '.1', '.2', '.3') { if ($n -cne $linked) { [System.IO.File]::WriteAllText($main + $n, $(if ($n -eq '') { 'x' * 1048577 } else { 'old' + $n })) } }
+                $l = New-LogLink ($main + $linked)
+                try {
+                    $before = Get-LogFolderState $logs
+                    Clear-KitWarnings
+                    Write-KitLog -Level info -Command 'send' -Result 'ok'
+                    (Get-LogFolderState $logs) | Should BeExactly $before
+                    @(Get-ChildItem -LiteralPath $l.Outside -Force).Count | Should Be 0
+                    (@(Get-KitWarnings) -join '|') | Should BeExactly (Get-Msg -Key 'warn.logFailed')
+                }
+                finally { Remove-LogLink $l; Clear-KitWarnings }
+            }
+        }
+    }
+
+    It 'a linked logs folder or data folder leaves the target as it was (no rotation, no append)' {
+        foreach ($place in 'logs', 'data') {
+            Use-TempHome {
+                $link = if ($place -eq 'logs') { (Get-KitPaths).LogsDir } else { $env:KAKAO_KIT_HOME }
+                $l = New-LogLink $link
+                try {
+                    $target = if ($place -eq 'logs') { $l.Outside } else { [System.IO.Path]::Combine($l.Outside, 'logs') }
+                    [void][System.IO.Directory]::CreateDirectory($target)
+                    [System.IO.File]::WriteAllText((Join-Path $target 'kakao.log'), 'x' * 1048577)
+                    foreach ($n in 1, 2, 3) { [System.IO.File]::WriteAllText((Join-Path $target ('kakao.log.' + $n)), 'old' + $n) }
+                    $before = Get-LogFolderState $target
+                    Write-KitLog -Level info -Command 'send' -Result 'ok'
+                    ($place + ' ' + (Get-LogFolderState $target)) | Should BeExactly ($place + ' ' + $before)
+                }
+                finally { Remove-LogLink $l; Clear-KitWarnings }
+            }
+        }
+    }
+
+    It 'the error report does not read a linked or unverified log and says so in one fixed line' {
+        Use-TempHome {
+            $l = New-LogLink (Get-KitPaths).LogsDir
+            try {
+                [System.IO.File]::WriteAllText((Join-Path $l.Outside 'kakao.log'), "2026-12-27 10:00:00 | info | send | - | OUTSIDE-XYZ`r`n")
+                $rep = New-KitErrorReport
+                $rep | Should Not Match 'OUTSIDE-XYZ'
+                $rep.EndsWith((Get-Msg -Key 'report.logSkipped')) | Should Be $true
+            }
+            finally { Remove-LogLink $l }
+        }
+        Use-TempHome {
+            Write-KitLog -Level info -Command 'send' -Result 'INSIDE-XYZ'
+            function Get-KitPathLinkState { return 'unknown' }
+            $rep = New-KitErrorReport
+            $rep | Should Not Match 'INSIDE-XYZ'
+            $rep.EndsWith((Get-Msg -Key 'report.logSkipped')) | Should Be $true
+            $file = Join-Path (Get-KitPaths).LogsDir 'kakao.log'
+            $length = (Get-Item -LiteralPath $file).Length
+            Write-KitLog -Level info -Command 'send' -Result 'again'
+            (Get-Item -LiteralPath $file).Length | Should Be $length
+            Clear-KitWarnings
+        }
+    }
+
+    It 'a relative data folder is not logged anywhere: nothing is written, moved or deleted in either place, and the report skips the records' {
+        Use-TempHome {
+            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $a = Join-Path $base 'a'
+            $b = Join-Path $base 'b'
+            # 두 곳 모두 회전 크기를 넘는 기록을 둔다: 썼다면 .1 로 옮겨진다.
+            foreach ($place in $a, $b) {
+                [void][System.IO.Directory]::CreateDirectory((Join-Path $place 'rel\logs'))
+                [System.IO.File]::WriteAllText((Join-Path $place 'rel\logs\kakao.log'), ('INSIDE-XYZ' + ('A' * 1100000)))
+            }
+            $all = { @(Get-ChildItem -LiteralPath $a, $b -Recurse -Force | ForEach-Object { $_.FullName + '=' + $(if ($_.PSIsContainer) { 'dir' } else { $_.Length }) }) -join "`n" }
+            $before = & $all
+            $oldCurrent = [Environment]::CurrentDirectory
+            Push-Location -LiteralPath $b
+            try {
+                [Environment]::CurrentDirectory = $a
+                $env:KAKAO_KIT_HOME = 'rel'
+                Clear-KitWarnings
+                Write-KitLog -Level info -Command 'send' -Result 'REL-XYZ'
+                (@(Get-KitWarnings) -join ' ') | Should Match ([regex]::Escape((Get-Msg -Key 'warn.logFailed')))
+                $rep = New-KitErrorReport
+                $rep | Should Not Match 'INSIDE-XYZ'
+                $rep.EndsWith((Get-Msg -Key 'report.logSkipped')) | Should Be $true
+                (& $all) | Should BeExactly $before
+            }
+            finally { Pop-Location; [Environment]::CurrentDirectory = $oldCurrent; Clear-KitWarnings }
+        }
+    }
+}
