@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-27 · kit version 1.11.8 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.7, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1783 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-27 · kit version 1.11.8 (pre-release published, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1783 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -76,7 +76,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 |---|---|
 | Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
 | Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
-| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.11.7 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.11.8 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically. The attachments of other pre-releases were not checked |
 | After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
 
 **The kit itself and what you need to use it are different.**
@@ -322,12 +322,12 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.11.8** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.7). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.11.8** (pre-release published, 2026-12-27). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.11.8 (2026-12-27, candidate): a moved data folder is reported before consent</summary>
+<summary>v1.11.8 (2026-12-27, pre-release published): a moved data folder is reported before consent</summary>
 
-`v1.11.8` (2026-12-27, candidate; see GitHub Releases for whether it is published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data (`config.json.tmp` does count), and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. Alias drives, network drives and folders below a link get no folder warning. 1783 declared automated tests. Not checked on real KakaoTalk.
+`v1.11.8` (2026-12-27, pre-release published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data (`config.json.tmp` does count), and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. Alias drives, network drives and folders below a link get no folder warning. 1783 declared automated tests. Not checked on real KakaoTalk.
 </details>
 <details>
 <summary>v1.11.7 (2026-12-27, pre-release published): linked send records and work records are left alone</summary>

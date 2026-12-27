@@ -4,12 +4,12 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
-## v1.11.8 (2026-12-27, pre-release to be published after merge)
+## v1.11.8 (2026-12-27, pre-release published)
 
 <details>
 <summary>Show details</summary>
 
-This is the fix after `v1.11.7`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.8`. There are 1783 declared automated tests. It was checked only with temporary folders and fake parts, not on real KakaoTalk.
+This is the fix after `v1.11.7`. It was published as a pre-release on 2026-12-27. The kit version shown on screen is `카카오톡 키트 1.11.8`. There are 1783 declared automated tests. It was checked only with temporary folders and fake parts, not on real KakaoTalk.
 
 - **A moved data folder is reported before consent:** if the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. Nothing is created and the way you consent is unchanged. When it cannot be told (access denied or a path that is too long), the kit does not say the folder is missing. For an alias drive (`subst`, for example), a network drive, a network folder, a relative path or a folder below a link, the kit does not check whether it is there and gives no folder warning. No warning does not mean the folder exists.
 - **`home check` verdicts and wording:** a folder that holds only `logs` or `manifest.json` no longer counts as kit data. The temporary settings copy `config.json.tmp` does count (nothing is restored automatically). The send record line says that nothing was saved as a test. The `--json` field names are unchanged.
