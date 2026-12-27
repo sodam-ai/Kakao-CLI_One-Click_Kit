@@ -31,6 +31,9 @@
 
 표준 출력에는 UTF-8 JSON 객체 **한 줄**만 나옵니다(AI 가 그 한 줄만 읽으면 되도록). 조회 명령은 표준 오류가 비어 있고 주의 문구는 `warnings` 에만 담습니다. `open`·`export` 는 사람에게 하는 진행 안내(손대지 말라는 말, 확인 질문)만 표준 오류로 냅니다. 사람만 하는 변경 명령에는 `--json` 이 언제나 거절됩니다. 필드는 아래 열한 개이고 이 순서입니다. 실패해도 같은 모양입니다.
 
+<details>
+<summary><strong>AI·개발자용: JSON 필드와 명령별 data</strong></summary>
+
 명령마다 `data` 에 어떤 필드가 어떤 순서·형으로 나오는지는 [JSON 출력 모양](../../../docs/ai/json-schema.md)에 정리했고, 시험이 실제 출력과 비교합니다.
 
 | 필드 | 뜻 |
@@ -61,6 +64,8 @@
 
 `home check`의 `data`에는 `dataDir`(`KAKAO_KIT_HOME 지정` 또는 `%LOCALAPPDATA%\KakaoKit` 라는 글), `dataDirCustom`, `exportPathOk`, `currentHasData`, `defaultHasData`, `next`(사람에게 전할 다음 안내 문장)가 있습니다. 실제 경로와 방 이름은 없습니다.
 
+</details>
+
 ### 옵션
 
 | 옵션 | 쓰는 명령 | 상태 | 뜻 |
@@ -79,3 +84,5 @@
 | `--stdin` | `send` | ✅ 연결됨 (보내기 열림, 이 옵션의 실물 확인 기록 없음) | 다른 프로그램이나 파일에서 넘긴 UTF-8 본문을 읽습니다. `--file`이나 `--human` 없이 한 번만 쓰세요(8장). |
 | `--out <폴더>` | `export` | ⏳ | 넣지 않았습니다. 대화 파일은 키트 데이터 폴더에만 둔다는 규칙과 어긋나 첫 버전에서 뺐고, 입력하면 사용법 오류입니다. |
 | `--allow-unverified` | `send` | ⏳ | 명령줄에서는 받지 않습니다(부품 안에만 있습니다). |
+
+[목차로](../../../README.md)

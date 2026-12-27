@@ -65,6 +65,8 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <h3>JSON output</h3>
 <p>Append lowercase <code>--json</code> once at the end, after any other options. You can run <code>.\kakao.cmd version --json</code>, <code>.\kakao.cmd status --json</code> and <code>.\kakao.cmd rooms list --json</code> and <code>.\kakao.cmd uninstall --json</code> and <code>.\kakao.cmd path status --json</code>, <code>consent status --json</code>, <code>login --json</code>, <code>update --json</code> and <code>help --json</code> before consent. <code>open &lt;room&gt; --json</code> and <code>export &lt;room&gt; --json</code> go through the same consent, room permission and safety checks as ordinary runs. Reading or searching saved chats requires consent and the same room permissions as ordinary output.</p>
 <p>Standard output contains exactly <strong>one line</strong> of UTF-8 JSON (so an AI reads that single line). For the lookup commands standard error is empty and cautions go only into <code>warnings</code>. <code>open</code> and <code>export</code> print only the notes meant for the person (keep your hands off, a confirmation question) to standard error. <code>--json</code> is always refused on changes that only a person may make. There are eleven fields, in this order, and a failure has the same shape.</p>
+<details>
+<summary><strong>For AI and developers: JSON fields and per-command data</strong></summary>
 <p>Which fields each command puts in <code>data</code>, in which order and type, is listed in <a href="../../../docs/ai/json-schema.md">JSON output shape</a> (written in Korean), and a test compares it with the real output.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
@@ -88,6 +90,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p>For <code>uninstall</code>, <code>data</code> holds <code>preview</code> (always <code>true</code>), <code>dataDirExists</code>, <code>dataDirCreatedByKit</code>, the list state <code>manifest</code> (<code>ok</code>, <code>missing</code>, <code>damaged</code>), <code>items</code> per category (<code>item</code>, <code>path</code> relative to the data folder, file count <code>files</code>, and for <code>exports</code> the room folder count <code>folders</code>), the number of kept files <code>keptFiles</code> and the number deleted <code>deleted</code> (always 0).</p>
 <p>For <code>path status</code>, <code>data</code> holds only the state <code>state</code> (one of <code>registered</code>, <code>notRegistered</code>, <code>stale</code>, <code>unrecorded</code>) and <code>registered</code> (<code>true</code> or <code>false</code>). No folder path is printed. If a mark from a registration move that stopped halfway is still there, <code>state</code> is <code>stale</code> (there is no new value name), and only the screen a person reads shows the <code>path.state.pending</code> text.</p>
 <p>For <code>home check</code>, <code>data</code> holds <code>dataDir</code> (the text <code>KAKAO_KIT_HOME 지정</code> or <code>%LOCALAPPDATA%\KakaoKit</code>), <code>dataDirCustom</code>, <code>exportPathOk</code>, <code>currentHasData</code>, <code>defaultHasData</code> and <code>next</code> (the next advice sentence for a person). It has no real path and no room names.</p>
+</details>
 <h3>Options</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Option</th><th>Commands that use it</th><th>Status</th><th>Meaning</th></tr></thead>
@@ -107,6 +110,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td><code>--out &lt;folder&gt;</code></td><td><code>export</code></td><td>⏳</td><td>Not included. It conflicts with the rule that chat files stay only in the kit data folder, so the first version leaves it out; typing it is a usage error.</td></tr>
 <tr><td><code>--allow-unverified</code></td><td><code>send</code></td><td>⏳</td><td>The command line does not accept it (it exists only inside the parts).</td></tr>
 </tbody></table></div>
+<p><a href="../../../README.en.md">Back to contents</a></p>
 </main>
 </body>
 </html>

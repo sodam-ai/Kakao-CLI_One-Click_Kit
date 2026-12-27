@@ -44,6 +44,8 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ README.md                        한글 설명서 (이 문서)
 ├─ README.en.md                     영문 설명서 (English)
 ├─ CHANGELOG.md                     버전마다 바뀐 점을 쉬운 말로 적은 기록
+├─ CHANGELOG.en.md                  CHANGELOG 의 영문판
+├─ THIRD_PARTY_NOTICES.md           제3자 고지 문서
 ├─ AGENTS.md                        AI 작업자를 위한 안전·시험·커밋 규칙
 ├─ LICENSE                          Apache License 2.0 전문 (권리자: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       Git이 올리지 않을 파일과 줄 끝 규칙
@@ -62,6 +64,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 ├─ tests                            자동 시험 (fixtures 안에는 가짜 대화 파일)
 ├─ tools
 │  ├─ Test-All.ps1                  시험 실행기
+│  ├─ Get-KitSkipWarning.ps1        시험에서 건너뛴 항목을 알려 주는 도구
 │  ├─ Write-Bom.ps1                 파일 인코딩 보정기
 │  ├─ Build-Readme.ps1              docs\guide 설명서 장의 html을 만드는 도구
 │  ├─ Precheck-Export.ps1           export 를 처음 직접 실행하기 전에 "지금 해도 되는지"를 읽기만 해서 알려 주는 점검 도구(사람이 직접 실행)

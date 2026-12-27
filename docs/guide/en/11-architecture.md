@@ -1,6 +1,8 @@
 <a id="architecture"></a>
 ## 11. Architecture
 
+To see this as diagrams, open the [README](../../../README.en.md) and go to the "Seeing it in pictures" heading (the "Diagrams" link near the top).
+
 ### Layer diagram
 
 ```text
@@ -27,9 +29,10 @@
 | File (under `src\lib\`) | What it does | Status |
 |---|---|---|
 | `Messages.ko.ps1` | Builds every Korean message shown to the user in one place. | ✅ |
-| `Help.ps1` | Defines the 15 commands, their sub-commands, a one-line description of every option, usage and examples in **one table**, and builds `kakao help`, `<command> --help`, `-h`, the getting-started guide for `kakao` alone, `help --json` and the "similar commands" suggestion for an unknown command from it. The router learns the command names from this table too. Pure functions: they create or change nothing and do not operate KakaoTalk. | ✅ Component (connected) |
+| `Help.ps1` | Defines the 17 commands, their sub-commands, a one-line description of every option, usage and examples in **one table**, and builds `kakao help`, `<command> --help`, `-h`, the getting-started guide for `kakao` alone, `help --json` and the "similar commands" suggestion for an unknown command from it. The router learns the command names from this table too. Pure functions: they create or change nothing and do not operate KakaoTalk. | ✅ Component (connected) |
 | `IntroStatus.ps1` | Builds the "current state and next steps" (6 lines) shown above the getting-started guide when you type `kakao` alone. It only reads the global registration state and the consent date, with no timer but with limits on what it reads (the settings file only if it is on a fixed, removable or RAM drive of this PC, its path is 200 characters or fewer, and at most 64 KB plus 1 byte are read from the same open file (over 64 KB skips the lookup)). If it cannot read or a limit is exceeded, these lines are left out and only the old getting-started guide is shown. It writes and creates nothing. | ✅ part (connected) |
 | `Paths.ps1` | Works out the kit version, whether it runs as administrator, and the data folder location (`%LOCALAPPDATA%\KakaoKit`). It does not create the folder. | ✅ |
+| `HomeCheck.ps1` | `kakao home check`. It checks whether the current data folder and the default place hold kit data and whether the path can be used for exporting. It reads no file contents and creates nothing. | ✅ Component (connected) |
 | `Manifest.ps1` | Writes the category names of what the kit newly created to `manifest.json` (no paths, no room names). Things that were already there are not written, and the work goes on if writing fails. The `uninstall` preview and removal read this list. | ✅ Parts (connected) |
 | `Uninstall.ps1` | The `kakao uninstall` preview. After checking that the data folder may be handled, it counts as targets only files that match both a listed category and a kit file name. It does not follow links. This part deletes and writes nothing. | ✅ Parts (connected) |
 | `UninstallRun.ps1` | `kakao uninstall --human`. It handles the keyboard check, the run lock, the real location check, the confirmation word, and moving into a temporary folder before deleting (put back on failure). It does not operate KakaoTalk and writes no log file. | ✅ Parts (connected, tested in temporary folders only) |
@@ -58,7 +61,6 @@
 | `Foreground.ps1` | Waits, with no input, until KakaoTalk is the front window (design 13.8). It goes on when the window has been in front for 2 seconds in a row within 120 seconds and stops if that does not happen (exit code 2). It only reads the front window; it sends no keys, no clicks and does not change the focus. **It is placed in the input-box focus step of sending (sending was opened on 2026-12-15; there is no record of checking this waiting step in a real send) and in the room-opening (`kakao open` and `kakao export`) flow.** In non-interactive mode (`--non-interactive`), when this waiting step is reached and KakaoTalk is not in front, it does not wait and stops with exit code 8. | ✅ Parts (connected to sending and room opening) |
 | `InfoCommands.ps1` | The command layer of `kakao status`, `rooms`, `read` and `search`: parsing the arguments (letter case counts; an unknown option, a repeated option, a missing value or a value starting with `--` is a usage error), deciding the caller (a person only with `--human` and when keyboard input is not redirected), changing the allowed list by a person only, checking the `aiRead` permission for reading, removing control characters before printing, keeping only the room name and a count in the records (no text, no word), and unknown errors without their raw text. It does not operate KakaoTalk. | ✅ Parts (connected) |
 | `Menu.ps1` | Handles numbered choices and keyboard input for sending instructions, export, saved chats, room management, status, version, help, login guidance, update guidance and the global registration state. | ✅ Partial |
-| `Install.ps1` | First run, update | ⏳ step 12 |
 
 ### Why it was built this way
 
@@ -66,3 +68,5 @@
 - **C# code snippets**: the Windows feature for sending key input precisely is hard to use from PowerShell syntax alone, so it is made as a C# snippet that is compiled while running. Only the .NET that comes with Windows is used.
 - **One Korean message dictionary**: it stops English text from leaking out and makes it easy for tests to check the messages.
 - **Testing with fake parts (Provider)**: the gatekeeper is fitted with fake parts instead of real Windows features, so that "no input was delivered even once" can be proven with a number.
+
+[Back to contents](../../../README.en.md)

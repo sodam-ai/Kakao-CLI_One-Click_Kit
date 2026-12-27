@@ -11,16 +11,22 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-27 · kit version 1.11.6 (pre-release published, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1745 declared automated tests (Only 1 real send has been confirmed to arrive, and the kit's own judgement was unknown. Nobody has yet confirmed that the focus returns after `Ctrl+S`. Earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-27 · kit version 1.11.6 (pre-release published, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1745 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
 
 > **Current status: under development. This is not yet a finished tool for everyday use.**
 >
-> - **What works now:** showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`), `--json` output on the lookup commands and on `open`, `export`, `consent` (status), `login`, `update` and `help`, `uninstall` that removes only what the kit created (removal tested only in temporary folders), guidance text for `login` and `update`, opening an allowed room only to check its window title and close it (`kakao open`, checked only a few times on the real KakaoTalk), importing a chat file that a person saved (`kakao import`, tested only with made-up data), and reading and searching kept chats (`read` and `search` were tested only with synthetic fake chat files).
-> - **Saving a chat (`kakao export`):** this command, which saves a chat, was run by a person on the real KakaoTalk (26.10.0.5364) in a test room with only the owner in it and **succeeded three times** (2026-12-05, 12-08 and 12-09). Repeat stability, long chats and other rooms were not checked, and at that time this version was not on the tested list, so only a person (`--human`) could run it. Since 2026-12-15 26.10.0.5364 has been on the list, so now an AI can also call `export` for an allowed room that has consent, `canRead` and `aiRead` on. Later, on 2026-12-26, an AI tool, not a person, saved a test room successfully once through the official CLI path: inside the AI's PowerShell script it ran `kakao.cmd export <room> --non-interactive` of the installed 1.11.5, with the test room as `<room>` (exit code 0, 17 messages). No small window appeared with the save window that time, so the waiting for the small window has still not been checked on the real KakaoTalk.
-> - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but only one real send has been checked (2026-12-22, 1 PC, KakaoTalk 26.11.0.5380): the message arrived, yet the kit itself could not judge it as confirmed. Menu item `4` saves a chat. Item `1` only shows the commands for sending.
+> - **What works now:** the list below (`read` and `search` were tested only with synthetic fake chat files)
+>   - showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`)
+>   - `--json` output on the lookup commands and on `open`, `export`, `consent` (status), `login`, `update` and `help`
+>   - checking where data is stored (`kakao home check`), global registration to call the kit from any folder (`kakao path`)
+>   - opening a room only to check its window title and close it (`kakao open`), and saving a chat (`kakao export`). Both were checked only a few times on the real KakaoTalk
+>   - importing a chat a person saved (`import`), and reading and searching kept chats (`read`, `search`). Tested only with made-up data
+>   - `uninstall` that removes only what the kit created (removal tested only in temporary folders), and guidance for `login` and `update`
+>   - dates and conditions of the checks are in [Chapter 2](docs/guide/en/02-status.md#status)
+> - **Limitations** Sending (`kakao send`) was opened by the user's approval on 2026-12-15, but only one real send has been checked (2026-12-22, 1 PC, KakaoTalk 26.11.0.5380): the message arrived, yet the kit itself could not judge it as confirmed. Menu item `4` saves a chat. Item `1` only shows the commands for sending. Nobody has yet confirmed that the focus returns after `Ctrl+S`.
 > - **This is an unofficial tool.** It has no relationship with Kakao Corp., the company that makes KakaoTalk, and you are responsible for how you use it. Before using it, be sure to read [Chapter 17, Law, Copyright and License](docs/guide/en/17-legal.md#legal).
 
 <a id="overview"></a>
@@ -224,7 +230,7 @@ flowchart LR
     subgraph KIT["The kit"]
         E1["kakao.cmd / 2_메뉴열기.bat"]
         E2["kakao.ps1 router in src"]
-        E6["Commands without consent: version, help, status, consent, login, update, rooms list, path status, home check"]
+        E6["Commands without consent: version, help, status, consent, login, update, rooms list, path status, home check, uninstall preview"]
         E3["Reading: read, search (consent needed)"]
         E7["Changing room settings: rooms add, remove, set (consent needed)"]
         E8["Changing registration: path add, remove (consent needed)"]
@@ -718,6 +724,13 @@ Stronger sending safety (same text for 90 seconds, 25-second key limit), fixes f
 
 Consent, real check of the export part, approved test sending and checking (D3 to D3d)
 </details>
+<details>
+<summary><strong>2026-11-15 · first pre-release v1.0.0 published</strong></summary>
+
+The first pre-release for own use, `v1.0.0`, was published on the GitHub Releases page (with everything merged up to PR #16). It contained the basic parts (settings, allowed room list, records, input guard, clipboard, chat file reading), the `version`, `status`, `rooms`, `read` and `search` commands and room opening; sending was locked from the start
+
+</details>
+
 <details>
 <summary><strong>2026-11-15 · help and open connected, room opening changed to be structure-based, …</strong></summary>
 
@@ -1214,7 +1227,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 
 4. If the menu opens, press `0` on its main screen. At the last prompt, press any key to close the window.
 
-The version number on screen is just a number inside the code (a pre-release); it does not mean development is finished. If it does not look like the above, see [Chapter 15](docs/guide/en/15-troubleshooting.md#troubleshooting).
+The number on screen is the version number (a pre-release); it does not mean development is finished. If it does not look like the above, see [Chapter 15](docs/guide/en/15-troubleshooting.md#troubleshooting).
 
 <a id="first-use"></a>
 ### First-time users
