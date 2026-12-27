@@ -15,7 +15,7 @@ No. At no step does it ask for administrator rights.
 
 **Q4. Do I need the internet?**
 
-The kit does not use the internet. The guide html also does not fetch fonts or scripts from the internet, so it opens without an internet connection.
+The kit does not use the internet. The guides in the folder you received can also be read without the internet.
 
 **Q5. Does it store my KakaoTalk password?**
 
@@ -27,7 +27,7 @@ The kit does not send chat content outside. However, if you hand a chat you have
 
 **Q7. Can I send a message right now?**
 
-**You cannot send messages.** The lock of the `send` command was released by the user's approval on 2026-12-15, but a safety check may still stop it. Check, in order: consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 on this PC has been on the list since 2026-12-17), the 90-second same-text block, and the 2-second gap. Only 1 real send with this command has been confirmed to arrive, and the kit could not judge it as confirmed, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
+**If the conditions are met, a message is really sent.** The lock of the `send` command was released by the user's approval on 2026-12-15. The conditions are consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 has been on the list since 2026-12-17) and confirmation of the send (`--yes`). When an AI tool sends, `aiSend` and `noDraft` of that room must also be on. Protection against sending by mistake: the 90-second same-text block, the 2-second gap and the detection of a person's hands; a failed safety check stops it. Only 1 real send has been confirmed to arrive and the kit could not judge it as confirmed, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
 
 **Q8. Does it work on a Mac or a smartphone?**
 
@@ -71,7 +71,7 @@ The license is the open-source Apache License 2.0 (owner: SoDam AI Studio). The 
 
 **Q18. Can I read this document without the internet?**
 
-Yes. Each per-chapter `.html` under `docs\guide` is a document that works as a single file; just open it in a browser. `README.md` and the chapter `.md` files can also be read in Notepad.
+Yes. `README.md` and the chapter `.md` files under `docs\guide` can be read in Notepad.
 
 **Q19. Why is reading a chat built before sending a message?**
 
@@ -91,7 +91,13 @@ The current method of opening a room reads the screen names inside the window, s
 
 **Q23. Does the owner of this project use it commercially or give it to other people?**
 
-No. On 2026-10-30 the owner decided to use it **for personal use only**. It is not published, officially distributed, given to others or used commercially, and doing any of that needs a lawyer's check first. The Apache License 2.0 allows such uses legally, but the risk from Kakao's operating policy stays. See [Chapter 17](17-legal.md#legal) for details.
+**The repository is now public and pre-releases are published.** The license is Apache License 2.0, and keeping the repository public is the owner's decision. Commercial use is something the owner had decided not to do; the license allows it legally, but how it fits Kakao's terms has not had a legal check. See [Chapter 17](17-legal.md#legal) for details.
+
+<details>
+<summary>The policy of 2026-10-30 (record)</summary>
+
+On 2026-10-30 the owner decided to use it **for personal use only**, and wrote that it is not published, officially distributed, given to others or used commercially, and that doing so needs a lawyer's check first. Since then the repository has become public and pre-releases have been published. Chapter 17 still has the sentences of that time.
+</details>
 
 **Q24. The "black window" scares me. Can my computer break if I type something wrong?**
 
@@ -107,4 +113,4 @@ Follow the two steps of "How to uninstall" in [Chapter 4](04-download.md#downloa
 
 **Q27. Can this kit send a message by mistake?**
 
-`send` currently stops before any input. `open` has no step that writes or sends text, and uses `Enter` only to open a search result. Still, nobody can guarantee that software has no defects (no warranty, 17.3), so test only in a room containing only you and watch the screen while it runs.
+**`send` really sends a message when its conditions are met (Q7 above).** To avoid mistakes, preview with `--dry-run` first and turn on `canSend` and `aiSend` only for the rooms that need them. `open` has no step that writes or sends text, and uses `Enter` only to open a search result. Still, nobody can guarantee that software has no defects (no warranty, 17.3), so test only in a room containing only you and watch the screen while it runs.
