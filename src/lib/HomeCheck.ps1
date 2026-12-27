@@ -19,7 +19,9 @@ function Test-HomeKitData {
         [AllowNull()][AllowEmptyString()][string]$Dir,
         [scriptblock]$DriveType,
         [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) },
-        [hashtable]$Refused = @{}
+        [hashtable]$Refused = @{},
+        # 길을 걸으며 알게 된 것을 적는 자리: 'missing' 폴더가 없음, 'file' 끝이 폴더가 아님. 조회를 늘리지 않는다.
+        [hashtable]$State = @{}
     )
     if (-not (Test-HomeDriveDirect -Path $Dir -Refused $Refused)) { return $null }
     $local = @{ Path = $Dir }
@@ -34,13 +36,15 @@ function Test-HomeKitData {
         foreach ($part in @('') + $parts) {
             if ($part) { $step = [System.IO.Path]::Combine($step, $part) }
             $found = Get-HomePathAttribute -Path $step -Attributes $Attributes
-            if ($null -eq $found) { return $false }
+            if ($null -eq $found) { $State['missing'] = $true; return $false }
             if ($found -band $link) { return $null }
         }
+        if (-not ($found -band [System.IO.FileAttributes]::Directory)) { $State['file'] = $true }
     }
     catch { return $null }
     $unknown = $false
-    foreach ($name in 'config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json') {
+    # logs 와 manifest.json 만 있는 것은 자료로 치지 않는다(받다 만 키트의 실행 기록뿐일 수 있다). 설정·보낸 기록·보관한 대화는 잃으면 안 되는 자료다.
+    foreach ($name in 'config.json', 'state', 'exports', 'verify') {
         try {
             $found = Get-HomePathAttribute -Path ([System.IO.Path]::Combine($Dir, $name)) -Attributes $Attributes
             if ($null -eq $found) { continue }
@@ -152,10 +156,19 @@ function Get-HomeCheckData {
     $look = @{ Refused = $refused }
     if ($null -ne $DriveType) { $look.DriveType = $DriveType }
     if ($null -ne $Attributes) { $look.Attributes = $Attributes }
-    $currentHas = Test-HomeKitData -Dir $CurrentDir @look
+    $seen = @{}
+    $currentHas = Test-HomeKitData -Dir $CurrentDir -State $seen @look
     $defaultHas = Test-HomeKitData -Dir $DefaultDir @look
+    # KAKAO_KIT_HOME 으로 지정한 데이터 폴더가 없거나 파일인가. 빠진 드라이브도 "없음"이다. 이때는 다른 안내보다 먼저 알린다.
+    $homeState = $null
+    if ($Custom) {
+        if ($seen.ContainsKey('file')) { $homeState = 'file' }
+        elseif ($seen.ContainsKey('missing') -or ($CurrentDir.Length -ge 2 -and $refused.ContainsKey('absent:' + $CurrentDir.Substring(0, 2)))) { $homeState = 'missing' }
+    }
+    # 파일 안에는 아무것도 저장할 수 없다.
+    if ($homeState -ceq 'file') { $exportOk = $false; $sendOk = $false }
     # 확인 불가가 하나라도 있으면(내보낼 수 있는지 모르는 것 포함) KAKAO_KIT_HOME 을 지정하라고 하지 않는다.
-    $advice = if ($currentHas -or $defaultHas) { 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { if ($refused.ContainsKey('compile')) { 'home.advice.compile' } else { 'home.advice.unknown' } } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
+    $advice = if ($homeState -ceq 'file') { 'home.folderFile' } elseif ($homeState -ceq 'missing') { 'home.folderMissing' } elseif ($currentHas -or $defaultHas){ 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { if ($refused.ContainsKey('compile')) { 'home.advice.compile' } else { 'home.advice.unknown' } } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
     return [ordered]@{
         dataDir = if ($Custom) { 'KAKAO_KIT_HOME 지정' } else { '%LOCALAPPDATA%\KakaoKit' }
         dataDirCustom = $Custom
@@ -193,7 +206,7 @@ function Invoke-HomeCheckCommand {
     Write-Host (Get-Msg -Key 'home.exportPath' -FormatArgs @($(if ($null -eq $data.exportPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.exportPathOk) { $yes } else { $no })))
     Write-Host (Get-Msg -Key 'home.currentData' -FormatArgs @((& $word $data.currentHasData)))
     Write-Host (Get-Msg -Key 'home.defaultData' -FormatArgs @((& $word $data.defaultHasData)))
-    Write-Host (Get-Msg -Key 'home.sendPath' -FormatArgs @($(if ($null -eq $data.sendPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.sendPathOk) { $yes } else { Get-Msg -Key 'home.sendPath.linked' })))
+    Write-Host (Get-Msg -Key 'home.sendPath' -FormatArgs @($(if ($null -eq $data.sendPathOk) { Get-Msg -Key 'home.data.unknown' } elseif ($data.sendPathOk) { $yes } elseif ($data.next -ceq (Get-Msg -Key 'home.folderFile')) { $no } else { Get-Msg -Key 'home.sendPath.linked' })))
     Write-Host (Get-Msg -Key 'error.next' -FormatArgs @($data.next))
     return 0
 }

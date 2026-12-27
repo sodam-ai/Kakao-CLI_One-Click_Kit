@@ -70,6 +70,19 @@ Describe 'rooms: 목록은 누구나, 바꾸기는 사람만' {
         }
     }
 
+    It 'list says first that the named data folder is missing, in plain and JSON form, and creates nothing (MOVE-1227)' {
+        Use-TempHome {
+            $r = Run-Info { Invoke-RoomsCommand -Argv @('list') }
+            $r.Exit | Should Be 0
+            @($r.Out -split "`n")[0] | Should BeExactly (Get-Msg -Key 'home.folderMissing')
+            $r.Out | Should Match '허용된 방이 없습니다'
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+            # 폴더가 있으면 안내가 없다.
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME | Out-Null
+            (Run-Info { Invoke-RoomsCommand -Argv @('list') }).Out | Should Not Match 'KAKAO_KIT_HOME'
+        }
+    }
+
     It 'list shows each room with its kind and Yes/No flags, and treats a non-boolean flag as No' {
         Use-TempHome {
             $odd = New-InfoRoom '이상한방' $true
@@ -678,6 +691,19 @@ Describe 'status: 읽기만 하는 점검' {
         }
     }
 
+    It 'not installed names the official download place and does not suggest kakao update (MOVE-1227)' {
+        Use-TempHome {
+            $r = Run-Info { Invoke-StatusCommand -Argv @() -InstallProvider (New-FakeInstall $null) -VerifiedList @('26.9.0.5337') -SendProvider (New-FakeSend $false) }
+            $r.Out.Contains((Get-Msg -Key 'status.download')) | Should Be $true
+            $r.Out | Should Match ([regex]::Escape('https://www.kakaocorp.com/page/service/all'))
+            $r.Out | Should Not Match 'kakao update'
+            # 설치돼 있는데 확인 안 된 버전이면 예전처럼 update 를 안내하고 받는 곳 줄은 없다.
+            $r = Run-Info { Invoke-StatusCommand -Argv @() -InstallProvider (New-FakeInstall '1.0.0.1') -VerifiedList @('26.9.0.5337') -SendProvider (New-FakeSend $false) }
+            $r.Out | Should Match 'kakao update'
+            $r.Out.Contains((Get-Msg -Key 'status.download')) | Should Be $false
+        }
+    }
+
     It 'takes no arguments (usage, exit 1) and writes no config file' {
         Use-TempHome {
             $r = Run-Info { Invoke-StatusCommand -Argv @('extra') -InstallProvider (New-FakeInstall '1') -SendProvider (New-FakeSend $false) }
@@ -817,13 +843,23 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
         }
     }
 
+    It 'rooms list --json은 지정한 폴더가 없으면 경고 한 줄만 더하고 기존 칸은 그대로다 (MOVE-1227)' {
+        Use-TempHome {
+            $o = Read-InfoJson 'rooms list --json' 0 1
+            $o.warnings[0] | Should BeExactly (Get-Msg -Key 'home.folderMissing')
+            Test-Path -LiteralPath $env:KAKAO_KIT_HOME | Should Be $false
+        }
+    }
+
     It 'read 뒤의 --json은 동의 검사보다 먼저 처리하지 않는다' {
         Use-TempHome {
             $r = Invoke-RealInfoCli 'read K26_A'
             $r.ExitCode | Should Be 5
-            $r.Out.Trim() | Should Be (Get-Msg -Key 'error.consentRequired')
+            # 시험의 임시 데이터 폴더는 아직 없으므로 동의 안내 뒤에 폴더 안내 한 줄이 붙는다(MOVE-1227).
+            (@($r.Out.Trim() -split '\r?\n') -join "`n") | Should Be ((Get-Msg -Key 'error.consentRequired') + "`n" + (Get-Msg -Key 'home.folderMissing'))
             foreach ($cmd in 'read K26_A --json', 'search K30_BAD --json') {
-                $o = Read-InfoJson $cmd 5
+                $o = Read-InfoJson $cmd 5 1
+                $o.warnings[0] | Should BeExactly (Get-Msg -Key 'home.folderMissing')
                 $o.error | Should Be (Get-Msg -Key 'error.consentRequired')
                 $o.code | Should BeExactly 'consent.required'
                 $o.needsHuman | Should BeExactly 'consent'
@@ -872,6 +908,8 @@ Describe 'InfoCommands: kakao.cmd 로 실제 실행 (새 프로세스)' {
 
     It 'rooms list --json은 동의 없이 빈 배열을 반환하고 설정 파일을 만들지 않는다' {
         Use-TempHome {
+            # 평소 상태(데이터 폴더가 있음). 폴더가 없을 때의 경고는 아래 MOVE-1227 시험이 본다.
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME | Out-Null
             $d = (Read-InfoJson 'rooms list --json').data
             ($d.rooms -is [array]) | Should Be $true
             $d.rooms.Count | Should Be 0

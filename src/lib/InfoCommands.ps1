@@ -280,6 +280,11 @@ function Invoke-RoomsCommand {
             switch -CaseSensitive ($parsed.Sub) {
                 'list' {
                     $rooms = @(Get-ConfigRooms -Config (Get-KitConfig))
+                    # 지정한 데이터 폴더가 없거나 파일이면 "방이 없다"만으로 끝내지 않는다. JSON 은 기존 칸 그대로, warnings 에 더한다.
+                    $w = Get-KitHomeNotice
+                    if ($null -ne $w) {
+                        if ($Json) { Add-KitWarning -Warning $w } else { Write-Host $w }
+                    }
                     if ($Json) {
                         $items = @(foreach ($r in $rooms) {
                             [ordered]@{
@@ -514,7 +519,9 @@ function Invoke-StatusCommand {
             else { Write-Host (Get-Msg -Key 'status.notInstalled') }
             Write-Host (Get-Msg -Key 'status.running' -FormatArgs @($(if ($info.Running) { Get-Msg -Key 'report.yes' } else { Get-Msg -Key 'report.no' })))
             Write-Host (Get-Msg -Key $(if ($mode -ceq 'full') { 'status.mode.full' } else { 'status.mode.readonly' }))
-            if ($mode -cne 'full') { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @(Convert-KitCallText -Text 'kakao update')) }
+            # 카카오톡이 없으면 키트를 새로 받아도 풀리지 않는다: update 대신 카카오톡 받는 곳을 알려 준다.
+            if (-not $info.Installed) { Write-Host (Get-Msg -Key 'status.download') }
+            elseif ($mode -cne 'full') { Write-Host (Get-Msg -Key 'status.next' -FormatArgs @(Convert-KitCallText -Text 'kakao update')) }
 
             $names = @(Get-ConfigRooms -Config (Get-KitConfig) | ForEach-Object { [string]$_.name })
             $aiRead = @($names | Where-Object { Test-RoomAllowed -Name $_ -Action 'read' -Caller 'ai' }).Count

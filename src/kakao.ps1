@@ -388,6 +388,8 @@ function Invoke-KakaoCommand {
             foreach ($name in 'Errors', 'Config', 'Log') {
                 . (Join-Path $PSScriptRoot ('lib\' + $name + '.ps1'))
             }
+            # 동의를 받기 전 저장 위치 안내에만 쓴다(상태 보기에는 필요 없다).
+            if ($Argv -ccontains '--human') { . (Join-Path $PSScriptRoot 'lib\HomeCheck.ps1') }
             return (Invoke-ConsentCommand -Argv @($Argv | Select-Object -Skip 1) -Json:$json)
         }
         'open' {

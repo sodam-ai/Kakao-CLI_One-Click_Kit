@@ -101,6 +101,34 @@ function Get-KitPaths {
     }
 }
 
+# KAKAO_KIT_HOME 이 가리키는 것: 'unset' 지정 안 함, 'folder', 'file', 'missing' 없음, 'unknown' 접근이 거절돼 알 수 없음.
+# 속성만 읽는다(만들거나 바꾸지 않는다). -Attributes 는 시험이 속성 읽기를 바꿔 넣는 자리다.
+function Get-KitHomeState {
+    param(
+        [AllowNull()][AllowEmptyString()][string]$Path = $env:KAKAO_KIT_HOME,
+        [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) }
+    )
+    if ([string]::IsNullOrEmpty($Path)) { return 'unset' }
+    try {
+        $found = [System.IO.FileAttributes](& $Attributes $Path)
+        if ($found -band [System.IO.FileAttributes]::Directory) { return 'folder' }
+        return 'file'
+    }
+    catch [System.UnauthorizedAccessException] { return 'unknown' }
+    # 경로가 너무 길어 못 읽는 것은 폴더가 있는데도 날 수 있다. "없다"고 말하지 않는다.
+    catch [System.IO.PathTooLongException] { return 'unknown' }
+    catch { return 'missing' }
+}
+
+# 지정한 데이터 폴더가 없거나 파일일 때 보여 줄 안내 한 줄(경로는 넣지 않는다). 그 밖에는 $null.
+# 옮긴 폴더·빠진 드라이브를 "처음 쓰는 것"으로 알고 새로 동의하면 허용한 방·보낸 기록이 안 보인다(MOVE-1227).
+function Get-KitHomeNotice {
+    param([string]$State = (Get-KitHomeState))
+    if ($State -ceq 'missing') { return (Get-Msg -Key 'home.folderMissing') }
+    if ($State -ceq 'file') { return (Get-Msg -Key 'home.folderFile') }
+    return $null
+}
+
 # 내 PC 드라이브의 경로인가(드라이브 문자로 시작하고 종류가 고정·이동식·RAM). 한글 이름 폴더도 된다.
 # 네트워크 폴더(\\서버\..., 네트워크 드라이브 문자), 레지스트리 같은 PowerShell 드라이브, 상대 경로, 빈 값, 종류를 알 수 없는 경로는 아니다.
 function Test-KitLocalPath {
@@ -193,6 +221,8 @@ function Test-HomeDriveDirect {
     try {
         $target = @(Get-HomeDriveTarget -Drive $drive)
         $direct = ($target.Count -eq 1 -and $target[0] -is [string] -and $target[0] -cmatch '\A\\Device\\HarddiskVolume[0-9]+\z')
+        # 이름표가 아예 없으면 그 글자의 드라이브가 지금 없다(빠진 드라이브). 안내에만 쓰고 판정은 똑같이 아니오다.
+        if ($target.Count -eq 0 -or ($target.Count -eq 1 -and $null -eq $target[0])) { $Refused['absent:' + $drive] = $true }
     }
     catch {
         $direct = $false
