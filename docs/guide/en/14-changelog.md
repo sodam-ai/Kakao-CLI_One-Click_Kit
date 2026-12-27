@@ -406,6 +406,13 @@ Stronger sending safety (same text for 90 seconds, 25-second key limit), fixes f
 Consent, real check of the export part, approved test sending and checking (D3 to D3d)
 </details>
 <details>
+<summary><strong>2026-11-15 · first pre-release v1.0.0 published</strong></summary>
+
+The first pre-release for own use, `v1.0.0`, was published on the GitHub Releases page (with everything merged up to PR #16). It contained the basic parts (settings, allowed room list, records, input guard, clipboard, chat file reading), the `version`, `status`, `rooms`, `read` and `search` commands and room opening; sending was locked from the start
+
+</details>
+
+<details>
 <summary><strong>2026-11-15 · help and open connected, room opening changed to be structure-based, …</strong></summary>
 
 `help` and `open` connected, room opening changed to be structure-based, the sent-message judgement and the export part

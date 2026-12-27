@@ -11,15 +11,22 @@
 - **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)
 - **그 밖에:** <a href="#setup-where">설정 방법</a> · <a href="#license-summary">라이선스 한눈에</a> · <a href="#diagrams">그림</a> · <a href="#file-tree">파일 구성</a> · <a href="#history">바뀐 점</a> · <a href="#external">참고한 외부 자료</a>
 
-문서 기준일: 2026-12-27 · 키트 버전 1.11.6(시험판 게시됨, 2026-12-27, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1745개(실제 전송은 1건 도착만 확인했고 키트의 자동 판정은 불명이었습니다. `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다. 지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2026-12-27 · 키트 버전 1.11.6(시험판 게시됨, 2026-12-27, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1745개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 <a id="read-first"></a>
 ## 먼저 읽어 주세요
 
 > **현재 상태: 개발 중입니다. 아직 일상에서 쓸 수 있는 완성품이 아닙니다.**
 >
-> - **지금 되는 것:** 버전·도움말·상태 보기, 사용 동의, 허용 방 관리, 번호 메뉴(`kakao menu`), 조회 명령과 `open`·`export`·`consent`(상태)·`login`·`update`·`help` 의 `--json` 출력, 키트가 만든 것만 지우는 `uninstall`(지우기는 임시 폴더 시험만), `login`·`update` 안내 문구, 허용한 방을 열어 창 제목만 확인하고 닫기(`kakao open`, 실제 카카오톡에서는 몇 번만 확인), 사람이 직접 저장한 대화 파일 가져오기(`kakao import`, 만든 시험 자료로만 시험), 보관한 대화 읽기·찾기(`read`·`search` 는 합성한 가짜 대화 파일로만 시험). 대화를 저장해 오는 `kakao export` 는 사람이 직접 실제 카카오톡(26.10.0.5364)의 혼자 있는 시험방에서 돌려 **3번 성공했습니다**(2026-12-05, 12-08, 12-09). 다만 반복 안정성·긴 대화·다른 방은 확인하지 못했고, 그때는 이 버전이 시험 목록에 없어 사람만(`--human`) 실행할 수 있었습니다. 2026-12-15 부터 26.10.0.5364 가 목록에 있어서, 지금은 사용 동의를 했고 읽기(`canRead`)와 AI 읽기(`aiRead`)가 켜진 허용한 방이면 AI 도 `export` 를 부를 수 있습니다. 그 뒤 2026-12-26 에는 사람이 아니라 AI 도구가 정식 CLI 경로로, 곧 AI 의 PowerShell 스크립트 안에서 설치본 1.11.5 의 `kakao.cmd export <room> --non-interactive` 명령(`<room>` 자리에는 시험용 대화방)을 실행해 저장에 1번 성공했습니다(종료 코드 0, 메시지 17개). 이때는 저장 창과 함께 작은 창이 뜨지 않아, 작은 창을 기다리는 기능은 실제 카카오톡에서 아직 확인하지 못했습니다.
-> - **제한 사항** 메시지 보내기(`kakao send`)는 2026-12-15 사용자 승인으로 열렸지만, 실제 전송은 2026-12-22 에 1건 도착만 확인했고, 키트는 스스로 확인됨으로 판정하지 못했습니다(PC 1대·카카오톡 26.11.0.5380). 번호 메뉴에서 `4`는 대화를 저장하고 `1`은 보내기 명령만 안내합니다.
+> - **지금 되는 것:** 아래 목록입니다(`read`·`search` 는 합성한 가짜 대화 파일로만 시험)
+>   - 버전·도움말·상태 보기, 사용 동의, 허용 방 관리, 번호 메뉴(`kakao menu`)
+>   - 조회 명령과 `open`·`export`·`consent`(상태)·`login`·`update`·`help` 의 `--json` 출력
+>   - 저장 위치 점검(`kakao home check`), 어느 폴더에서나 부르는 전역 등록(`kakao path`)
+>   - 방을 열어 창 제목만 확인하고 닫기(`kakao open`), 대화 저장(`kakao export`). 둘 다 실제 카카오톡에서는 몇 번만 확인했습니다
+>   - 직접 저장한 대화 가져오기(`import`), 보관한 대화 읽기·찾기(`read`·`search`). 만든 시험 자료로만 시험했습니다
+>   - 키트가 만든 것만 지우는 `uninstall`(지우기는 임시 폴더 시험만), `login`·`update` 안내
+>   - 확인한 날짜와 조건은 [2장](docs/guide/ko/02-status.md#status)에 있습니다
+> - **제한 사항** 메시지 보내기(`kakao send`)는 2026-12-15 사용자 승인으로 열렸지만, 실제 전송은 2026-12-22 에 1건 도착만 확인했고, 키트는 스스로 확인됨으로 판정하지 못했습니다(PC 1대·카카오톡 26.11.0.5380). 번호 메뉴에서 `4`는 대화를 저장하고 `1`은 보내기 명령만 안내합니다. `Ctrl+S` 뒤 포커스 복귀 확인은 아직 없습니다.
 > - **비공식 도구입니다.** 카카오톡을 만든 회사(주식회사 카카오)와 아무 관계가 없고, 사용에 따른 책임은 사용자에게 있습니다. 사용하기 전에 반드시 [17장 법률·저작권·라이선스](docs/guide/ko/17-legal.md#legal)를 읽어 주세요.
 
 <a id="overview"></a>
@@ -223,7 +230,7 @@ flowchart LR
     subgraph KIT["키트"]
         E1["kakao.cmd / 2_메뉴열기.bat"]
         E2["src 의 kakao.ps1 분배기"]
-        E6["동의 없이 되는 명령: version, help, status, consent, login, update, rooms list, path status, home check"]
+        E6["동의 없이 되는 명령: version, help, status, consent, login, update, rooms list, path status, home check, uninstall 미리보기"]
         E3["읽기: read, search (동의 필요)"]
         E7["방 설정 변경: rooms add·remove·set (동의 필요)"]
         E8["등록 변경: path add·remove (동의 필요)"]
@@ -717,6 +724,13 @@ sequenceDiagram
 
 사용 동의, 내보내기 부품 실물 확인, 승인된 시험 전송과 확인(D3~D3d)
 </details>
+<details>
+<summary><strong>2026-11-15 · 첫 시험판 v1.0.0 게시</strong></summary>
+
+처음 만든 본인용 시험판 `v1.0.0` 을 GitHub 의 Releases 에 게시함(PR #16 까지 병합한 상태). 기초 부품(설정, 허용 방 목록, 기록, 입력 안전장치, 클립보드, 대화 파일 읽기)과 `version`·`status`·`rooms`·`read`·`search` 명령, 방 열기가 들어 있고, 보내기는 처음부터 잠겨 있었음
+
+</details>
+
 <details>
 <summary><strong>2026-11-15 · help·open 연결, 방 열기를 구조 기반으로 변경, 보낸 글 확인 판정과 내보내기 부품</strong></summary>
 
@@ -1213,7 +1227,7 @@ sequenceDiagram
 
 4. 메뉴가 열렸다면 첫 화면에서 `0`을 누릅니다. 마지막 안내가 나오면 아무 키나 눌러 창을 닫습니다.
 
-화면의 번호는 코드 안의 번호(시험판)이며, 개발이 끝났다는 뜻이 아닙니다. 위처럼 나오지 않으면 [15장](docs/guide/ko/15-troubleshooting.md#troubleshooting)을 보세요.
+화면의 숫자는 버전 번호(시험판)이며, 개발이 끝났다는 뜻이 아닙니다. 위처럼 나오지 않으면 [15장](docs/guide/ko/15-troubleshooting.md#troubleshooting)을 보세요.
 
 <a id="first-use"></a>
 ### 처음 쓰는 분
