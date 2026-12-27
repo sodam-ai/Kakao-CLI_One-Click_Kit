@@ -1,7 +1,7 @@
 <a id="workflow"></a>
 ## 10. Workflows
 
-To see this as diagrams, open [the diagrams in the README](../../../README.en.md).
+To see this as diagrams, open the [README](../../../README.en.md) and go to the "Seeing it in pictures" heading (the "Diagrams" link near the top).
 
 <a id="a-opening-시작bat-version-check-and-numbered-menu"></a>
 ### A. Opening `2_메뉴열기.bat` (version check and numbered menu)

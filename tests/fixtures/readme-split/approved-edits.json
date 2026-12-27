@@ -227,7 +227,7 @@
         "| `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` | 보내기를 부를 때 사람인지 AI인지 정확히 말하지 않았습니다(기본값이 없습니다. 빠뜨린 호출이 사람의 권한을 얻으면 안 되기 때문입니다). | 사람이면 `human`, AI면 `ai` 로 정확히 밝히세요. |"
       ],
       "add": [
-        "| `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` | 보내기를 부를 때 사람인지 AI인지 정확히 말하지 않았습니다(기본값이 없습니다. 빠뜨린 호출이 사람의 권한을 얻으면 안 되기 때문입니다). | 사람이 직접 보낼 때는 `--human` 을 붙이고, AI 가 부를 때는 아무것도 붙이지 않습니다(`ai` 라는 옵션은 없습니다). |"
+        "| `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` | 키트 내부의 보내기 함수에 호출한 쪽 값(사람 또는 AI)이 제대로 전달되지 않았을 때만 나옵니다. 내부 함수에는 기본값이 없습니다(빠뜨린 호출이 사람의 권한을 얻으면 안 되기 때문). `kakao send` 명령은 이와 달리 `--human` 이 없으면 AI 로 정합니다. | `kakao send` 명령으로 부르세요. 사람이 직접 보낼 때는 `--human` 을 붙이고, AI 는 아무것도 붙이지 않습니다(`ai` 라는 옵션은 없습니다). |"
       ]
     },
     {
@@ -1529,7 +1529,7 @@
       "remove": [],
       "add": [
         "",
-        "그림(도표)으로 보려면 [README 의 그림](README.md)을 여세요."
+        "그림(도표)으로 보려면 [README](README.md)를 열고 '그림으로 보기' 제목으로 가세요(첫머리의 '그림' 링크)."
       ]
     },
     {
@@ -1614,7 +1614,7 @@
       "remove": [],
       "add": [
         "",
-        "그림(도표)으로 보려면 [README 의 그림](README.md)을 여세요."
+        "그림(도표)으로 보려면 [README](README.md)를 열고 '그림으로 보기' 제목으로 가세요(첫머리의 '그림' 링크)."
       ]
     },
     {
@@ -4129,7 +4129,7 @@
         "### A. `시작.bat`을 열었을 때 (버전 확인과 번호 메뉴)"
       ],
       "add": [
-        "그림(도표)으로 보려면 [README 의 그림](README.md)을 여세요.",
+        "그림(도표)으로 보려면 [README](README.md)를 열고 '그림으로 보기' 제목으로 가세요(첫머리의 '그림' 링크).",
         "",
         "<a id=\"a-시작bat을-열었을-때-버전-확인과-번호-메뉴\"></a>",
         "### A. `2_메뉴열기.bat`을 열었을 때 (버전 확인과 번호 메뉴)"
@@ -4550,7 +4550,7 @@
         "| `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` (The caller (a person or an AI) must be stated exactly. Nothing was sent.) | When calling send, it was not stated exactly whether the caller is a person or an AI (there is no default, so a call that forgets it cannot gain a person's rights). | State `human` for a person or `ai` for an AI exactly. |"
       ],
       "add": [
-        "| `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` (The caller (a person or an AI) must be stated exactly. Nothing was sent.) | When calling send, it was not stated exactly whether the caller is a person or an AI (there is no default, so a call that forgets it cannot gain a person's rights). | A person sending by hand adds `--human`; an AI adds nothing (there is no `ai` option). |"
+        "| `호출한 쪽(사람 또는 AI)을 정확히 밝혀야 합니다. 아무것도 보내지 않았습니다.` (The caller (a person or an AI) must be stated exactly. Nothing was sent.) | It appears only when the kit's internal send function does not receive a valid caller value (a person or an AI). That internal function has no default, so a call that forgets it cannot gain a person's rights. The `kakao send` command is different: without `--human` it treats the caller as an AI. | Call it through the `kakao send` command. A person sending by hand adds `--human`; an AI adds nothing (there is no `ai` option). |"
       ]
     },
     {
@@ -5850,7 +5850,7 @@
       "remove": [],
       "add": [
         "",
-        "To see this as diagrams, open [the diagrams in the README](README.en.md)."
+        "To see this as diagrams, open the [README](README.en.md) and go to the \"Seeing it in pictures\" heading (the \"Diagrams\" link near the top)."
       ]
     },
     {
@@ -5935,7 +5935,7 @@
       "remove": [],
       "add": [
         "",
-        "To see this as diagrams, open [the diagrams in the README](README.en.md)."
+        "To see this as diagrams, open the [README](README.en.md) and go to the \"Seeing it in pictures\" heading (the \"Diagrams\" link near the top)."
       ]
     },
     {
@@ -8450,7 +8450,7 @@
         "### A. Opening `시작.bat` (version check and numbered menu)"
       ],
       "add": [
-        "To see this as diagrams, open [the diagrams in the README](README.en.md).",
+        "To see this as diagrams, open the [README](README.en.md) and go to the \"Seeing it in pictures\" heading (the \"Diagrams\" link near the top).",
         "",
         "<a id=\"a-opening-시작bat-version-check-and-numbered-menu\"></a>",
         "### A. Opening `2_메뉴열기.bat` (version check and numbered menu)"

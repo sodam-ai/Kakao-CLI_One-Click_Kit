@@ -1,7 +1,7 @@
 <a id="security"></a>
 ## 12. Security and data flow
 
-To see this as diagrams, open [the diagrams in the README](../../../README.en.md).
+To see this as diagrams, open the [README](../../../README.en.md) and go to the "Seeing it in pictures" heading (the "Diagrams" link near the top).
 
 ### 12.1 The promises that are kept
 
