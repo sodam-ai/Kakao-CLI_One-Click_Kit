@@ -4,9 +4,12 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
 
-## v1.11.6 (2026-12-27, pre-release to be published after merge)
+## v1.11.6 (2026-12-27, pre-release published)
 
-This is the fix after `v1.11.5`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.6`. There are 1745 declared automated tests. It was checked only with temporary folders, test links and fake parts, not on real KakaoTalk.
+<details>
+<summary>Show details</summary>
+
+This is the fix after `v1.11.5`, published as a pre-release on 2026-12-27 (tag `v1.11.6` = commit `f95773e54acf9c8ed43c13ae3c735751130b4249`). The kit version shown on screen is `카카오톡 키트 1.11.6`. There are 1745 declared automated tests. It was checked only with temporary folders, test links and fake parts, not on real KakaoTalk.
 
 - **A linked temporary save folder is neither written to nor cleaned:** before, if the `verify` folder inside the data folder was a junction (a link that leads to another folder), the temporary file holding chat content was written beyond it, and the cleanup of leftover files could delete there. Now the kit stops (exit code 3) when there is a junction or symbolic link on the way or at the file place, or when that cannot be checked. It checks again right before pressing Enter to save and before reading or deleting the file.
 - **Nothing that already exists is overwritten:** if a file or folder already sits at the temporary file name, it is neither overwritten nor deleted, and the kit stops. When the kit stops before pressing Enter to save, it keeps the file at that name and tells you. However, when the next `export` starts, files in the `verify` folder named `v` + 12 base-16 digits + `.txt` that carry the KakaoTalk chat export header (room title and saved-date lines) are treated as chat files left by an earlier run and are deleted. A file you put there yourself is deleted too if its name and header match. Do not keep files of your own in the verify folder.
@@ -14,7 +17,12 @@ This is the fix after `v1.11.5`. It is not published yet and is to be published 
 - **`home check` tells you too:** `exportPathOk` is `false` when the way to the data folder, `exports` or `verify` is a link, and `null` when it cannot be checked. `true` does not guarantee the state of the per-room files or that an export will succeed.
 - **Unchanged, and remaining limits:** a linked `logs` or `state` folder is not handled this time. Another program swapping things right after the check cannot be prevented. The check export of `send` does not separately block a data folder at a network address (as before).
 
+</details>
+
 ## v1.11.5 (2026-12-26, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This is the fix after `v1.11.4`, published as a pre-release on 2026-12-26 (tag `v1.11.5` = commit `89d234a9e361959ea8e18e715fae34752b63f38f`). The kit version shown on screen is `카카오톡 키트 1.11.5`. There are 1727 declared automated tests. The automated tests used fake and test windows. After publishing, on 2026-12-26, an AI tool, using the `kakao export` command (`kakao.cmd`) of the installed 1.11.5, saved a test room on the real KakaoTalk successfully 1 time. No small window appeared with the save window, so the waiting for the small window has still not been checked on the real KakaoTalk.
 
@@ -23,7 +31,12 @@ This is the fix after `v1.11.4`, published as a pre-release on 2026-12-26 (tag `
 - **The stop reason is logged:** `notice-timeout` (still there after 30 seconds), `notice-changed` (the windows changed, more appeared, or they could not be read), `notice-front-changed` (another window came to the front), `notice-recheck` (after it went away the windows differ from before). The exit code is 2 and the `code` in `--json` stays `export.stopped`. The log holds no window title or room name.
 - **Unchanged, and not checked:** the check export of `kakao send` does not wait. What that small window is has not been identified.
 
+</details>
+
 ## v1.11.4 (2026-12-24, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This is the fix after `v1.11.3`, published as a pre-release on 2026-12-24 (tag `v1.11.4` = commit `5b78ca8394b4c3446609e581949108a883b4f701`). The kit version shown on screen is `카카오톡 키트 1.11.4`. There are 1694 declared automated tests. It was checked only with temporary folders, test links and made-up data, not on the real KakaoTalk or on a real user data folder.
 
@@ -33,7 +46,12 @@ This is the fix after `v1.11.3`, published as a pre-release on 2026-12-24 (tag `
 - **The removal list is written first:** for a new room folder, the chat is copied only after the kit has read back that the folder is in the list of created things (`manifest.json`). If the list is damaged or read-only and cannot be written, before it kept the chat and only warned; now it stops without keeping it. When the list cannot be written for another reason, the run stops but an empty room folder stays, and the next run treats it as an existing folder and keeps the chat without listing it.
 - **Unchanged, and not checked:** what `uninstall` deletes, the sending safeguards and the list of tried KakaoTalk versions are unchanged. Whether the `verify`, `logs` and `state` folders are links is not checked separately, and another program swapping a folder after the check cannot be prevented.
 
+</details>
+
 ## v1.11.3 (2026-12-23, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This is the fix after `v1.11.2`, published as a pre-release on 2026-12-23 (tag `v1.11.3` = commit `f50483ba7d1bb467d26fffb0411269a2adfe8aa5`). The kit version shown on screen is `카카오톡 키트 1.11.3`. There are 1663 declared automated tests. It has not been checked on the real KakaoTalk.
 
@@ -41,14 +59,24 @@ This is the fix after `v1.11.2`, published as a pre-release on 2026-12-23 (tag `
 - **What the window was is not confirmed:** in real use, 1 time, no new window remained 2 seconds after this warning. What that window was has not been confirmed (that it may be a save-complete notice is a guess).
 - How windows are handled is unchanged. The kit does not press or close a window of unknown identity, and the `stray-window` record in `kakao.log`, the exit codes and the `--json` fields are unchanged. The same warning still also appears when the save dialog did not close.
 
+</details>
+
 ## v1.11.2 (2026-12-23, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 These are the fixes after `v1.11.1`, published as a pre-release on 2026-12-23 (tag `v1.11.2` = commit `2d83efcdcf8e865568b4bdcbeba0e5fa046b9f31`). The kit version shown on screen is `카카오톡 키트 1.11.2`. There are 1663 declared automated tests. They were checked only with a fake clipboard seam, not on the real clipboard or on the real KakaoTalk.
 
 - **You are told when extra formats may not be restored:** after borrowing the clipboard the kit puts back only the letters, so extra formats besides text in what you had copied (formatting, table data, app-specific data and so on) may not be restored. If there were such formats before the job and the letters were put back, it says `복사해 둔 내용의 글 외 추가 형식은 되살리지 못할 수 있습니다.` (extra formats besides text may not be restored), on screen and in `warnings` of `--json`. It also tells you when it could not check whether there were any. Check the result to see whether the job itself succeeded. It does not bring those formats back.
 - **Only format names are checked:** for this notice the kit reads only the list of format names on the clipboard; it neither reads nor records their content. Any name not on its plain-text list counts as an extra format. The names are checked just before the text is saved, so if you copy something new in that short gap, the notice may not match it.
 
+</details>
+
 ## v1.11.1 (2026-12-23, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 These are the fixes after `v1.11.0`, published as a pre-release on 2026-12-23 (tag `v1.11.1` = commit `53a35e6293124fe90e13d5ccdfb23a2861c31a8e`). The kit version shown on screen is `카카오톡 키트 1.11.1`. There are 1650 declared automated tests. Why a room window did not open has not been confirmed. The likely cause is the tab: on the real screen on 2026-12-23, searching on the chat tab did not show the open chat room, and 1 save succeeded on the open-chat tab. Which tab was selected when the room window did not open was not recorded. This version only adds a record to help find the cause and guidance; it cannot tell the tabs apart or switch them. The new guidance and record have not been checked on the real KakaoTalk.
 
@@ -56,7 +84,12 @@ These are the fixes after `v1.11.0`, published as a pre-release on 2026-12-23 (t
 - **Clue words in the log:** `kakao.log` now adds `screen` (the screen read just before the first key: `chat-list` or `chat-search`), `untitled` (number of new windows without a title) and `frontWait` (whether the kit had waited for a click on KakaoTalk: `yes` or `no`) after `reason=room.openTimeout`. These hold only fixed words and numbers: no room name, window title, search box text or chat. KakaoTalk is not read again to build them. The room name column that log lines already had in person mode is a different column from these words and is unchanged (`-` with `--json`).
 - Exit codes, `--json` fields, safety checks, the steps for opening a room and the clipboard behaviour are unchanged.
 
+</details>
+
 ## v1.11.0 (2026-12-23, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 These are the changes after `v1.10.29`, published as a pre-release on 2026-12-23 (tag `v1.11.0` = commit `503e340ad85c522c1a1ddc6434eb50a3acfeb559`). The kit version shown on screen is `카카오톡 키트 1.11.0`. There are 1644 declared automated tests. They have not been checked on the real KakaoTalk.
 
@@ -77,7 +110,12 @@ These are the changes after `v1.10.29`, published as a pre-release on 2026-12-23
 - `kakao search` gains conditions for the sender (`--sender`) and the period (`--since 7d|12h`). Example: `kakao search 회의 --sender 민수 --since 7d` (a made-up example). A search word is still required, and with a period, messages with an unknown time are left out.
 - The unused on-screen text reading (OCR) code and its messages have been removed. How you use the kit does not change.
 
+</details>
+
 ## v1.10.29 (2026-12-21, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.28` (published as a pre-release on 2026-12-21) and was published as a pre-release on 2026-12-21 (tag `v1.10.29` = commit `20df1b1f990ebfc8e5e122a6cb4ac624f1cf9524`). The version shown on screen is `카카오톡 키트 1.10.29`. At the tag, the declared automated tests number 1634 (`CompileHint.Tests.ps1` grew from 17 to 31, and 2 guide checks were added, so `Readme.Tests.ps1` grew from 57 to 59). Sending to the real KakaoTalk has still not been checked.
 
@@ -88,7 +126,12 @@ This follows `v1.10.28` (published as a pre-release on 2026-12-21) and was publi
 - **The root `README.html` and `README.en.html` are deleted:** the file tree of tag `v1.10.28` contains these two files. The guide sources `README.md` and `README.en.md` have no content change because of this deletion. The 36 chapter html files under `docs\guide` (18 each for Korean and English) are kept and `tools\Build-Readme.ps1` still makes them.
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the send lock are the same, and there is no new command, confirmation word or JSON value.
 
+</details>
+
 ## v1.10.28 (2026-12-21, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.27` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-21 (tag `v1.10.28` = commit `090b548ab06e55e64c850a05042827b9a4afbfbe`). The kit version shown on screen is `카카오톡 키트 1.10.28`. At the tag, the declared automated tests number 1618 (`CompileHint.Tests.ps1` adds 17 new ones, and `SendUnresolved.Tests.ps1` grew by 1, from 37 to 38). Sending to the real KakaoTalk has still not been checked.
 
@@ -101,7 +144,12 @@ This follows `v1.10.27` (published as a pre-release on 2026-12-20) and was publi
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the `retry` values and the send lock are the same, and there is no new command, confirmation word or JSON value.
 - **Limit:** tested only with fake parts and temporary folders; it was never run on a PC whose TEMP is really unusable.
 
+</details>
+
 ## v1.10.27 (2026-12-20, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.26` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.27` = commit `729ac90e93ccb617c6adff25781889474f673e59`). The kit version shown on screen is `카카오톡 키트 1.10.27`. At the tag, the declared automated tests number 1598 (`PathRegistry.Tests.ps1` grew by 1, from 142 to 143). Sending to the real KakaoTalk has still not been checked.
 
@@ -112,7 +160,12 @@ This follows `v1.10.26` (published as a pre-release on 2026-12-20) and was publi
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the `retry` values and the send lock are the same, and there is no new command, confirmation word or JSON value.
 - **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH or the real Korean right-click menu.
 
+</details>
+
 ## v1.10.26 (2026-12-20, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.25` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.26` = commit `a8a5ef2f65cd6896286ef848fe23edf17a7145ea`). The kit version shown on screen is `카카오톡 키트 1.10.26`. At the tag, the declared automated tests numbered 1590 (`PathRegistry.Tests.ps1` 140, `Bootstrap.Tests.ps1` 62). After that, a follow-up that changed only tests brought the declared automated tests to 1597 (`PathRegistry.Tests.ps1` 142, `Cli.Tests.ps1` 34). Sending to the real KakaoTalk has still not been checked.
 
@@ -122,7 +175,12 @@ This follows `v1.10.25` (published as a pre-release on 2026-12-20) and was publi
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and there is no new command, confirmation word or JSON value.
 - **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
 
+</details>
+
 ## v1.10.25 (2026-12-20, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.24` (published as a pre-release on 2026-12-20) and was published as a pre-release on 2026-12-20 (tag `v1.10.25` = commit `14329ed7fc16718e6479ce3578132e98e4318a2f`). The kit version shown on screen is `카카오톡 키트 1.10.25`. The declared automated tests number 1581 (`PathRegistry.Tests.ps1` grew by 64, from 68 to 132). Sending to the real KakaoTalk has still not been checked.
 
@@ -137,7 +195,12 @@ This follows `v1.10.24` (published as a pre-release on 2026-12-20) and was publi
 - **No safety rule changed:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values and the `retry` values are the same, and carrying over also happens only after the same confirmation by a person. There is no new state name, JSON value, command or confirmation word.
 - **Limit:** tested only with test-only fake registry keys; it was never run against this PC's real PATH.
 
+</details>
+
 ## v1.10.24 (2026-12-20, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.23` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-20 (tag `v1.10.24` = commit `6867ef519048a614b3a4a1b43120dcac550ad451`). The kit version shown on screen is `카카오톡 키트 1.10.24`. The declared automated tests number 1517 (the clipboard tests `Clip.Tests.ps1` grew by 17, from 10 to 27, and the new test file `TestAll.Tests.ps1` adds 8). Sending to the real KakaoTalk has still not been checked.
 
@@ -149,7 +212,12 @@ This follows `v1.10.23` (published as a pre-release on 2026-12-19) and was publi
 - **Inconvenience for you:** none.
 - **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are the same.
 
+</details>
+
 ## v1.10.23 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.22` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.23` = commit `d8b07533be05b73e67a000c8a0e0297c92b7e3ec`). The kit version shown on screen is `카카오톡 키트 1.10.23`. The declared automated tests number 1492 (1 was added to the error guidance test file `ErrorUx.Tests.ps1`). Sending to the real KakaoTalk has still not been checked.
 
@@ -161,7 +229,12 @@ This follows `v1.10.22` (published as a pre-release on 2026-12-19) and was publi
 - **Inconvenience for you:** nothing changes for end users.
 - **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are the same. In the code (`src`) only 3 unused message lines and the kit version number changed.
 
+</details>
+
 ## v1.10.22 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.21` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.22` = commit `7002967aa57a41fff0d3a46d011553cdde3f8082`). The kit version shown on screen is `카카오톡 키트 1.10.22`. The declared automated tests stay at 1491 (1 test in the error guidance test file `ErrorUx.Tests.ps1` was changed). Sending to the real KakaoTalk has still not been checked.
 
@@ -171,7 +244,12 @@ This follows `v1.10.21` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit code (7) and the `retry` values are the same. In the code (`src`) only these two next lines, the small helper function that builds their text, and the kit version number changed.
 - **Tests:** the number is unchanged. 1 menu redirected-output test was changed to run with the kit on the PATH (a plain entry, an entry with spaces and quotes) and not on it, and to compare whole lines: the screen has only one notice line and one next line, the next line is exactly `다음: .\kakao.cmd help`, and the `다음: kakao ` form never appears.
 
+</details>
+
 ## v1.10.21 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.20` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.21` = commit `02bb1860e69003c186ec3715495bdf60cc9a88d3`). The kit version shown on screen is `카카오톡 키트 1.10.21`. The declared automated tests number 1491 (1 send test was added). Sending to the real KakaoTalk has still not been checked.
 
@@ -182,7 +260,12 @@ This follows `v1.10.20` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** the consent guard, the confirmation words, `--human` keyboard input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are the same. In the code (`src`) only this one next line and the kit version number changed.
 - **Tests:** 1 was added (with the kit on the PATH and not, for the screen a person reads and for `--json`: nothing is sent, the screen has 3 lines or fewer with exactly one next line and no `다음: kakao ` form, and the `next` of `--json` is unchanged).
 
+</details>
+
 ## v1.10.20 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.19` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.20` = commit `c56158e263c732d26b0d34ecc3a1b0060322f4c0`). The kit version shown on screen is `카카오톡 키트 1.10.20`. The declared automated tests number 1490 (14 tests in the new error-guidance test file `ErrorUx.Tests.ps1`, 5 send tests and 1 menu test were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -195,7 +278,12 @@ This follows `v1.10.19` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** the consent guard, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, the protected values, the exit codes and the `retry` values are unchanged. The only changes in the code (`src`) are the `needsHuman` column of the error table, the help guidance of usage errors, the handling of a wrongly shaped `--json`, 4 display messages and the kit version number.
 - **Tests:** 20 were added (the envelope of every error key equals the table, usage errors in a new real `kakao.cmd` process with the kit on PATH and not on PATH, a wrongly shaped `--json`, `needsHuman` of the 5 stops a person must clear, the guidance before and after saving in the real send path, and no echo of a wrong menu input).
 
+</details>
+
 ## v1.10.19 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.18` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.19` = commit `79830c84ca23e2a8b60d326067c13f8ad5beee8c`). The kit version shown on screen is `카카오톡 키트 1.10.19`. The declared automated tests number 1470 (7 numbered-menu tests were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -209,7 +297,12 @@ This follows `v1.10.18` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** the consent guard, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are unchanged. The only changes in the code (`src`) are building the menu screens, the display messages, a fixed table for aligning the description column, one send-guidance line (`menu.sendHint2`) and the kit version number.
 - **Tests:** 7 were added (each number shown exactly once, the aligned column where descriptions start, display order kept apart from key order, confirmation marks matching confirmation steps, no colour or box characters and at most 78 columns, and the two `.\kakao.cmd` lines of the item 1 send guidance).
 
+</details>
+
 ## v1.10.18 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.17` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.18` = commit `fb378711ae9382140e7a1c73c6cb26751eb4458d`). The kit version shown on screen is `카카오톡 키트 1.10.18`. The declared automated tests number 1463 (5 tests for the screens of `1_처음한번_등록.bat` were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -222,7 +315,12 @@ This follows `v1.10.17` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** the questions, the confirmation words, the number of inputs, `--human` keyboard-only input, the consent guard, send approval and its verdict, and the protected values are unchanged. The only change in the code (`src`) is the kit version number.
 - **Tests:** 5 were added (the order of the step titles, an exit code other than 0 from the registration, a missing `kakao.cmd`, the fixed shape of the calls in the file, and a direct run with folder names that hold special characters, spaces or Hangul and with different starting folders, checking that the call order and exit code are the same for success, a failed registration and a refused consent).
 
+</details>
+
 ## v1.10.17 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.16` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.17` = commit `b7d334e527bad6c9c893bec96f6ff4c133b088fc`). The kit version shown on screen is `카카오톡 키트 1.10.17`. The declared automated tests number 1458 (25 tests for the `kakao` alone screen were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -235,7 +333,12 @@ This follows `v1.10.16` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** The usage consent guard (exit code 5) and the consent check, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, the protected values, and the output of `help`, `--version` and `--json` are unchanged.
 - **Tests:** 25 were added (the 8 screens, reading only, the limits on what it reads and the skipped lookups, the consent guard unchanged, and that every command named is a real command).
 
+</details>
+
 ## v1.10.16 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.15` (published as a pre-release on 2026-12-19) and was published as a pre-release on 2026-12-19 (tag `v1.10.16` = commit `01631ae204ff1684886b4f993be9ea28329555a4`). The kit version shown on screen is `카카오톡 키트 1.10.16`. The declared automated tests number 1433 (9 tests for the file-name cleanup were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -249,7 +352,12 @@ This follows `v1.10.15` (published as a pre-release on 2026-12-19) and was publi
 - **No safety change:** The usage consent, the confirmation words for PATH registration and removal, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are unchanged. Only file names and notice texts changed.
 - **Tests:** 9 were added (the search for old names outside the allowed places now covers the documents too, and the order in which an old-name file calls the new file is tested).
 
+</details>
+
 ## v1.10.15 (2026-12-19, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.14` (published as a pre-release on 2026-12-18) and was published as a pre-release on 2026-12-19 (tag `v1.10.15` = commit `983c5eb13d8af0ebe66de543ad5776466d744870`). The kit version shown on screen is `카카오톡 키트 1.10.15`. The declared automated tests number 1424 (6 tests for the confirmation questions and cancel texts were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -261,7 +369,12 @@ This follows `v1.10.14` (published as a pre-release on 2026-12-18) and was publi
 - **Not changed:** the allowed keys, the guards, sending and its verdict, `--human` keyboard input, the comparison rule (exact match of the word), the protected values and the public response codes (exit codes and error code names; the internal keys of the notice texts were split by task).
 - **Tests:** 6 were added (2 for consent, 4 for PATH registration and removal).
 
+</details>
+
 ## v1.10.14 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.13` (published as a pre-release on 2026-12-18) and was published as a pre-release on 2026-12-18 (tag `v1.10.14` = commit `296e2a136c7b7a87967ea25cd013624ff2364367`). The kit version shown on screen is `카카오톡 키트 1.10.14`. The declared automated tests number 1418 (8 tests for the save retry were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -271,7 +384,12 @@ This follows `v1.10.13` (published as a pre-release on 2026-12-18) and was publi
 - **Not changed:** the allowed keys, the closing method, all guards, sending and its verdict, contact with KakaoTalk, the notice texts and the error keys.
 - **Tests:** 8 were added (they check the retry for both the settings and the send record, and that the original file stays unchanged when the retries run out).
 
+</details>
+
 ## v1.10.13 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.12` (published as a pre-release on 2026-12-18, tag target `016a7188f50762bc3d3e5ca77f37044c84bff01f`) and was published as a pre-release on 2026-12-18 (tag `v1.10.13` = commit `b6a3d505752ccbef0f74b37c317d7fc27cb13dc1`). The kit version shown on screen is `카카오톡 키트 1.10.13`. The declared automated tests number 1392 (1 test for cleaning up the input-box reading child process was added). Sending to the real KakaoTalk has still not been checked.
 
@@ -296,7 +414,12 @@ The guides (Korean and English) were split into one file per chapter, and the En
 - **Not changed:** the allowed keys, the closing method, all guards, sending and its verdict, contact with KakaoTalk, the notice texts and the error keys.
 - **Tests:** 1 was added (a hardening test: with a fake process object whose real .NET property throws, it checks the `Kill` attempt, `stuck`, `timeout`, the normal result and 1 cleanup call. The code before the fix also passes it, so it is not proof against regression but a lock on the existing behavior).
 
+</details>
+
 ## v1.10.12 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.11` (published as a pre-release on 2026-12-18, tag target `03702fa45a76824ccd51c1be95eb1eada51904b9`) and was published as a pre-release on 2026-12-18 (tag `v1.10.12` = commit `016a7188f50762bc3d3e5ca77f37044c84bff01f`). The kit version shown on screen is `카카오톡 키트 1.10.12`. The declared automated tests number 1391 (2 tests for the short help list were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -305,7 +428,12 @@ This follows `v1.10.11` (published as a pre-release on 2026-12-18, tag target `0
 - **Not changed:** The shape and fields of `kakao help --json` and `kakao help <명령> --json` are the same as before (only a `--brief` entry was added to the usage, options and examples of the `help` command). The allowed keys, the closing method, all guards, sending and its verdict, and contact with KakaoTalk did not change.
 - **Tests:** 2 were added (how the help request is read and the shape and size of the short list; and, on the real command line, the exit code, the one-line output and the unchanged full output of the `help --brief` family; wrong use gives exit code 1).
 
+</details>
+
 ## v1.10.11 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.10` (published as a pre-release on 2026-12-18, tag target `e4da9c7`) and was published as a pre-release on 2026-12-18 (tag `v1.10.11` = commit `03702fa45a76824ccd51c1be95eb1eada51904b9`). The kit version shown on screen is `카카오톡 키트 1.10.11`. The declared automated tests number 1389 (7 tests for observing the input-box reading were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -315,7 +443,12 @@ This follows `v1.10.10` (published as a pre-release on 2026-12-18, tag target `e
 - **Not changed:** the allowed keys (`Ctrl+S`, `Ctrl+V`, `Ctrl+C`, `Ctrl+F`, `Enter` and `Esc`), the closing method, all guards, the notice texts and the error keys.
 - **Tests:** a net 8 were added (the verdict and the log line in every reading combination, the reading order being after the paste, after the comparison and before the room closes, `-` and skipping the reading on abort, no token when there is no recycling, no reading between `Ctrl+V` and `Enter` even when a reading function is given to the paste, a child that never ends being ended at the limit with 0 processes left, and cleanup and the `stuck` record on every path after the child starts).
 
+</details>
+
 ## v1.10.10 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.9` (published as a pre-release on 2026-12-18, tag target `6cb3bd5`) and was published as a pre-release on 2026-12-18 (tag `v1.10.10` = main `e4da9c7`). The kit version shown on screen is `카카오톡 키트 1.10.10`. The declared automated tests number 1381 (2 tests for the unknown-result log and notice were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -325,7 +458,12 @@ This follows `v1.10.9` (published as a pre-release on 2026-12-18, tag target `6c
 - **Not changed:** the verdict (a recycled send cannot become confirmed), the allowed keys and the closing method, all guards, the `--json` format (the `data` fields), the exit codes and the error keys.
 - **Tests:** 2 were added (the reason, the reopening, the time and the comparison state in the unknown log line and the notice, and unknown and confirmed lines without recycling staying the same).
 
+</details>
+
 ## v1.10.9 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.8` (published as a pre-release on 2026-12-18) and was published as a pre-release on 2026-12-18 (tag `v1.10.9` = main `6cb3bd5`). The kit version shown on screen is `카카오톡 키트 1.10.9`. The declared automated tests number 1379 (32 tests for recycling the send room, 1 test for the log length and 3 tests for the failure of the window-close request and the final check were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -339,7 +477,12 @@ This follows `v1.10.8` (published as a pre-release on 2026-12-18) and was publis
 - **Final check right before the close request:** The close in recycling re-looks up the window name and title, and right after that, just before the close request, checks once more the first process number (including a direct comparison with the process number of the completion-window sample) and the current front/ownership/human touch. If any one does not match, it does not send the request and stops with exit code 8 (`unsafe`). The ordinary close path is unchanged.
 - **Tests:** 36 were added (0 close requests if a hand touch, a front change or a process change happens during the close lookup; the window list before recycling is also the strict list; the close request not being delivered (false return); the 5-second boundary; 5 uncertain cases just before closing; a front window change; one failed close request; hidden windows, a failed list read and a timeout; no confirmed after recycling (the real comparison path, including the case of 1 added text in the same minute with the same body); keeping the comparison path; the stop from empty to unknown; source checks; one successful recycle; exit code 8 if a window remains; no recycling for a room opened by a person; the key-call set unchanged; handling a new message after the baseline export; a stop if re-checking the draft after reopening fails; no title or room name in the log; `popupMs` and `end` in the stop log; and the 240-character result field).
 
+</details>
+
 ## v1.10.8 (2026-12-18, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.7` (published as a pre-release on 2026-12-17) and was published as a pre-release on 2026-12-18 (tag `v1.10.8` = main `be6f75f`). The kit version shown on screen is `카카오톡 키트 1.10.8`. The declared automated tests number 1343 (3 tests for waiting for a small new window were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -350,7 +493,12 @@ This follows `v1.10.7` (published as a pre-release on 2026-12-17) and was publis
 - **Not changed:** the 2-second continuous front check, the idle check, human-touch detection, the guard just before keys and the range of the allowed keys (`Ctrl+S`, `Ctrl+V`, `Ctrl+C`, `Ctrl+F`, `Enter` and `Esc`) are unchanged. There are no new keys, clicks, window closing, `AttachThreadInput` or Alt workarounds.
 - **Tests:** 3 were added (proceed if it vanishes after 20 seconds; exit code 8 and timeout if it vanishes after more than 30 seconds; stop at once if another window gets ahead after 20 seconds). The 5-second value in an existing test was changed to 30 seconds.
 
+</details>
+
 ## v1.10.7 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.6` (published as a pre-release on 2026-12-17) and was published as a pre-release on 2026-12-17 (tag `v1.10.7`). The kit version shown on screen is `카카오톡 키트 1.10.7`. The declared automated tests number 1338 (24 tests for waiting for a small new window were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -360,7 +508,13 @@ This follows `v1.10.6` (published as a pre-release on 2026-12-17) and was publis
 - **Not changed:** the 2-second continuous front check, the idle check, human-touch detection, the guard just before keys and the range of the allowed keys (`Ctrl+S`, `Ctrl+V`, `Ctrl+C`, `Ctrl+F`, `Enter` and `Esc`) are unchanged. There is no new key, click, window-closing, `AttachThreadInput` or Alt-workaround code, and the new Windows call (reading whether a window is active) exists in one place only, `src/lib/Win32.ps1`. `SendReadyApproved`, `config\verified-versions.json` and `LICENSE` did not change either.
 - **Tests:** 24 were added (no raise if a long foreground lookup passes the deadline, no waiting if the main window number is unknown, a last-error check for a title length of 0, one lookup of the process number and sample consistency, checking that the room window number matches the process number, losing the foreground again, a success after the deadline not counted, other process numbers and the main and room window numbers excluded, a read failure rejected, the time limit, and checks of 0 click, close and key calls, including: proceed if it vanishes midway; if it never vanishes, exit code 8 and 0 keys after about 5 seconds; stop at once if a person touches the input while waiting; no waiting for another process, a titled window or a large window; interactive mode does not enter the waiting path; the limit and interval constants are fixed; no title or room name in the log; and a source check that there are no new keys, `AttachThreadInput` or Alt workarounds).
 - **Known limits:** We have not yet confirmed why that small window takes the front (activation of its owner window, reactivating itself, or Windows' foreground lock). This change only reduces the cases where the window soon goes away, and it was not confirmed on the real KakaoTalk.
+
+</details>
+
 ## v1.10.6 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.5` (published as a pre-release on 2026-12-17) and was published as a pre-release on 2026-12-17 (tag `v1.10.6` = main `786022e`). The kit version shown on screen is `카카오톡 키트 1.10.6`. The declared automated tests number 1314 (6 tests for rechecking window raising in non-interactive mode were added). Sending to the real KakaoTalk has still not been checked.
 
@@ -376,7 +530,13 @@ To match the pre-release publication of `v1.10.6` (main `786022e`), the "to be p
 - **Not changed:** the 2-second continuous front check, the idle check, human-touch detection and the guard just before keys are unchanged. There is no new key, click, `AttachThreadInput` or Alt-workaround code (a test checks that the new part makes no key or click calls). The front verdict still compares by top-level window number as before and was not changed. `SendReadyApproved`, `config\verified-versions.json` and `LICENSE` did not change either.
 - **Tests:** 6 were added (the recheck order and rest time, accepting only exactly one real `true`, the error information and log wording at the three sites, an immediate stop if a person touched the input, continuing when the raise still failed after three tries but the front check that follows passes, interactive mode raising only once, and no keys or clicks in the new code). The expected log wording of the non-interactive scene test gained the site and the number of tries.
 - **Known limits:** This change only reduces the cases where the window becomes the front late. If another window is really in front, or Windows' foreground lock blocks it, it stops as before (this was not confirmed on the real KakaoTalk).
+
+</details>
+
 ## v1.10.5 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.4` (published as a pre-release on 2026-12-17) and was published as a pre-release on 2026-12-17 (tag `v1.10.5` = main `337267a`). The kit version shown on screen is `카카오톡 키트 1.10.5`. The declared automated tests number 1308 (this change edited existing tests and added no new ones), and only the excluded keys of the send safety guard changed. Sending to the real KakaoTalk has still not been checked.
 
@@ -391,7 +551,13 @@ To match the pre-release publication of `v1.10.5` (main `337267a`), the "to be p
 - **Other keys are still blocked:** The remaining keys in the checked range (virtual key codes 0x08~0xDF), that is Ctrl, Shift, Alt, Esc, Delete, the Windows key and letter keys (for example `A`), still stop the input if even one is held down. The tests check that the exclusion list is exactly the two keys 0x15 and 0x19, that it passes when those two keys are pressed, and that it rejects because of another key when one is pressed together with the two keys.
 - **Guides:** The places that said only the Han/Eng key is an exception (the guard description, the action in Chapter 15 and the table) were changed to the Han/Eng key and the Hanja key.
 - **Not changed:** The other safety guards, `SendReadyApproved`, `config\verified-versions.json` and `LICENSE` did not change. We could not confirm whether these two keys are the only problem on other keyboards and input methods.
+
+</details>
+
 ## v1.10.4 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 ### Cleanup after v1.10.4 was published
 
@@ -415,7 +581,12 @@ This follows `v1.10.3` (published as a pre-release on 2026-12-17) and was publis
 
 To match the pre-release publication of `v1.10.3` (main `79f3057`), the "to be published" and "candidate" wording in `CHANGELOG.md` and the 4 editions of the Korean and English guides was changed to "published" and to the real test results. Only documents were edited; the code, the settings and the version (1.10.3) are unchanged, and no new pre-release is published.
 
+</details>
+
 ## v1.10.3 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.2` (published as a pre-release on 2026-12-17) and was published as a pre-release on 2026-12-17 (tag `v1.10.3` = main `79f3057`). The kit version shown on screen is `카카오톡 키트 1.10.3`. The declared automated tests number 1298, and the isolated full test run (Test-All) was 1735 passed · 0 failed · 8 skipped (2026-12-17, run at the PR commit `fa53405`; the 8 skipped are `Clip.Tests.ps1`, skipped automatically to protect the clipboard image). After that, the commit that edited only 1 test file and documents (`be5807d`) was confirmed with the affected tests (`Cli.Tests.ps1` 26/0/0, `Readme.Tests.ps1` 39/0/0, total 65/0/0) and the document and whitespace checks. Sending to the real KakaoTalk has still not been checked.
 
@@ -430,7 +601,12 @@ This follows `v1.10.2` (published as a pre-release on 2026-12-17) and was publis
 
 To match the pre-release publication of `v1.10.2` (main `c9947b6`), the "to be published" and "candidate" wording in `CHANGELOG.md` and the 4 editions of the Korean and English guides was changed to "published" and to the real test results. Only documents were edited; the code, the settings and the version (1.10.2) are unchanged, and no new pre-release is published.
 
+</details>
+
 ## v1.10.2 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This follows `v1.10.1` (published as a pre-release on 2026-12-17) and was published as a pre-release on 2026-12-17 (tag `v1.10.2` = main `c9947b6`). The kit version shown on screen is `카카오톡 키트 1.10.2`. The declared automated tests number 1296, and the isolated full test run (Test-All) was 1733 passed · 0 failed · 8 skipped (2026-12-17, run at the PR commit `f49b9ec`; the 8 skipped are `Clip.Tests.ps1`, skipped automatically to protect the clipboard image). After that, the 3-line document edit (`ebf323c`) was confirmed with the guide test (`Readme.Tests.ps1` 39/0/0) and the document and whitespace checks.
 
@@ -443,7 +619,12 @@ This follows `v1.10.1` (published as a pre-release on 2026-12-17) and was publis
 ### Not yet available
 The feature that automatically moves existing data from a Korean-named user folder is currently on hold. A check of sending on the real KakaoTalk and a check of the focus returning after `Ctrl+S` do not exist yet.
 
+</details>
+
 ## v1.10.1 (2026-12-17, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 This is the pre-release after `v1.10.0` (published as a pre-release on 2026-12-16), published on 2026-12-17 (main `6c36148`). The kit version shown on screen is `카카오톡 키트 1.10.1`. The declared automated tests number 1287, and real sending was not tested. One thing changed: **`26.11.0.5380` was added to the list of tested KakaoTalk versions.**
 
@@ -475,7 +656,12 @@ Examples of checking the version in a command window and fixes for each on-scree
 
 Guides for using the kit with Claude, Codex and agy, and a shared skill, were added. In [Check before sending](AGENTS.md#보내기-전-확인) you can see what a person must check directly and the cases where you must not send again. 12 tests that check Korean output, exit codes and whether the guides match the real commands were added. The kit's behavior is unchanged and no new pre-release is published.
 
+</details>
+
 ## v1.10.0 (2026-12-16, pre-release published)
+
+<details>
+<summary>Show details</summary>
 
 `v1.10.0` is the latest pre-release, published on the same day after the merge (tag `v1.10.0` = main `95d61d1`). The declared automated tests number 1271. In the isolated full test run (Test-All), including the simulation scenes, 1716 passed and failures and skips were 0 each. The file tree of the commit `5374c4a` of PR #100, tested on 2026-12-16, is identical to main `95d61d1` after the merge.
 
@@ -488,6 +674,13 @@ Guides for using the kit with Claude, Codex and agy, and a shared skill, were ad
 
 There is no feature to send a message directly from the menu. We have not tested saving from this menu on the real KakaoTalk, or sending with the commands it shows.
 
+</details>
+
 ## Older versions
 
+<details>
+<summary>Show details</summary>
+
 Versions `v1.9.0` and older are not translated into English. They are all in the Korean [CHANGELOG.md](CHANGELOG.md), starting from [v1.9.0](CHANGELOG.md#v190-2026-12-16-시험판-게시됨).
+
+</details>
