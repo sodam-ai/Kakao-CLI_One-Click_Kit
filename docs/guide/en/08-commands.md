@@ -31,6 +31,9 @@ Append lowercase `--json` once at the end, after any other options. You can run 
 
 Standard output contains exactly **one line** of UTF-8 JSON (so an AI reads that single line). For the lookup commands standard error is empty and cautions go only into `warnings`. `open` and `export` print only the notes meant for the person (keep your hands off, a confirmation question) to standard error. `--json` is always refused on changes that only a person may make. There are eleven fields, in this order, and a failure has the same shape.
 
+<details>
+<summary><strong>For AI and developers: JSON fields and per-command data</strong></summary>
+
 Which fields each command puts in `data`, in which order and type, is listed in [JSON output shape](../../../docs/ai/json-schema.md) (written in Korean), and a test compares it with the real output.
 
 | Field | Meaning |
@@ -61,6 +64,8 @@ For `path status`, `data` holds only the state `state` (one of `registered`, `no
 
 For `home check`, `data` holds `dataDir` (the text `KAKAO_KIT_HOME 지정` or `%LOCALAPPDATA%\KakaoKit`), `dataDirCustom`, `exportPathOk`, `currentHasData`, `defaultHasData`, `sendPathOk` (whether the send record location can be used) and `next` (the next advice sentence for a person). It has no real path and no room names.
 
+</details>
+
 ### Options
 
 | Option | Commands that use it | Status | Meaning |
@@ -79,3 +84,5 @@ For `home check`, `data` holds `dataDir` (the text `KAKAO_KIT_HOME 지정` or `%
 | `--stdin` | `send` | ✅ connected (sending open, no record of checking this option on the real app) | Reads redirected UTF-8 input. Use it once, without `--file` or `--human`. See Chapter 8. |
 | `--out <folder>` | `export` | ⏳ | Not included. It conflicts with the rule that chat files stay only in the kit data folder, so the first version leaves it out; typing it is a usage error. |
 | `--allow-unverified` | `send` | ⏳ | The command line does not accept it (it exists only inside the parts). |
+
+[Back to contents](../../../README.en.md)

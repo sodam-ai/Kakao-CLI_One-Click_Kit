@@ -39,6 +39,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <main>
 <a id="architecture"></a>
 <h2>11. Architecture</h2>
+<p>To see this as diagrams, open the <a href="../../../README.en.md">README</a> and go to the "Seeing it in pictures" heading (the "Diagrams" link near the top).</p>
 <h3>Layer diagram</h3>
 <pre><code class="language-text"> Person / AI -- kakao.cmd (command line)        2_메뉴열기.bat (version, then menu)
                      |                              |
@@ -61,9 +62,10 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <thead><tr><th>File (under <code>src\lib\</code>)</th><th>What it does</th><th>Status</th></tr></thead>
 <tbody>
 <tr><td><code>Messages.ko.ps1</code></td><td>Builds every Korean message shown to the user in one place.</td><td>✅</td></tr>
-<tr><td><code>Help.ps1</code></td><td>Defines the 15 commands, their sub-commands, a one-line description of every option, usage and examples in <strong>one table</strong>, and builds <code>kakao help</code>, <code>&lt;command&gt; --help</code>, <code>-h</code>, the getting-started guide for <code>kakao</code> alone, <code>help --json</code> and the "similar commands" suggestion for an unknown command from it. The router learns the command names from this table too. Pure functions: they create or change nothing and do not operate KakaoTalk.</td><td>✅ Component (connected)</td></tr>
+<tr><td><code>Help.ps1</code></td><td>Defines the 17 commands, their sub-commands, a one-line description of every option, usage and examples in <strong>one table</strong>, and builds <code>kakao help</code>, <code>&lt;command&gt; --help</code>, <code>-h</code>, the getting-started guide for <code>kakao</code> alone, <code>help --json</code> and the "similar commands" suggestion for an unknown command from it. The router learns the command names from this table too. Pure functions: they create or change nothing and do not operate KakaoTalk.</td><td>✅ Component (connected)</td></tr>
 <tr><td><code>IntroStatus.ps1</code></td><td>Builds the "current state and next steps" (6 lines) shown above the getting-started guide when you type <code>kakao</code> alone. It only reads the global registration state and the consent date, with no timer but with limits on what it reads (the settings file only if it is on a fixed, removable or RAM drive of this PC, its path is 200 characters or fewer, and at most 64 KB plus 1 byte are read from the same open file (over 64 KB skips the lookup)). If it cannot read or a limit is exceeded, these lines are left out and only the old getting-started guide is shown. It writes and creates nothing.</td><td>✅ part (connected)</td></tr>
 <tr><td><code>Paths.ps1</code></td><td>Works out the kit version, whether it runs as administrator, and the data folder location (<code>%LOCALAPPDATA%\KakaoKit</code>). It does not create the folder.</td><td>✅</td></tr>
+<tr><td><code>HomeCheck.ps1</code></td><td><code>kakao home check</code>. It checks whether the current data folder and the default place hold kit data and whether the path can be used for exporting. It reads no file contents and creates nothing.</td><td>✅ Component (connected)</td></tr>
 <tr><td><code>Manifest.ps1</code></td><td>Writes the category names of what the kit newly created to <code>manifest.json</code> (no paths, no room names). Things that were already there are not written, and the work goes on if writing fails. The <code>uninstall</code> preview and removal read this list.</td><td>✅ Parts (connected)</td></tr>
 <tr><td><code>Uninstall.ps1</code></td><td>The <code>kakao uninstall</code> preview. After checking that the data folder may be handled, it counts as targets only files that match both a listed category and a kit file name. It does not follow links. This part deletes and writes nothing.</td><td>✅ Parts (connected)</td></tr>
 <tr><td><code>UninstallRun.ps1</code></td><td><code>kakao uninstall --human</code>. It handles the keyboard check, the run lock, the real location check, the confirmation word, and moving into a temporary folder before deleting (put back on failure). It does not operate KakaoTalk and writes no log file.</td><td>✅ Parts (connected, tested in temporary folders only)</td></tr>
@@ -92,7 +94,6 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <tr><td><code>Foreground.ps1</code></td><td>Waits, with no input, until KakaoTalk is the front window (design 13.8). It goes on when the window has been in front for 2 seconds in a row within 120 seconds and stops if that does not happen (exit code 2). It only reads the front window; it sends no keys, no clicks and does not change the focus. <strong>It is placed in the input-box focus step of sending (sending was opened on 2026-12-15; there is no record of checking this waiting step in a real send) and in the room-opening (<code>kakao open</code> and <code>kakao export</code>) flow.</strong> In non-interactive mode (<code>--non-interactive</code>), when this waiting step is reached and KakaoTalk is not in front, it does not wait and stops with exit code 8.</td><td>✅ Parts (connected to sending and room opening)</td></tr>
 <tr><td><code>InfoCommands.ps1</code></td><td>The command layer of <code>kakao status</code>, <code>rooms</code>, <code>read</code> and <code>search</code>: parsing the arguments (letter case counts; an unknown option, a repeated option, a missing value or a value starting with <code>--</code> is a usage error), deciding the caller (a person only with <code>--human</code> and when keyboard input is not redirected), changing the allowed list by a person only, checking the <code>aiRead</code> permission for reading, removing control characters before printing, keeping only the room name and a count in the records (no text, no word), and unknown errors without their raw text. It does not operate KakaoTalk.</td><td>✅ Parts (connected)</td></tr>
 <tr><td><code>Menu.ps1</code></td><td>Handles numbered choices and keyboard input for sending instructions, export, saved chats, room management, status, version, help, login guidance, update guidance and the global registration state.</td><td>✅ Partial</td></tr>
-<tr><td><code>Install.ps1</code></td><td>First run, update</td><td>⏳ step 12</td></tr>
 </tbody></table></div>
 <h3>Why it was built this way</h3>
 <ul>
@@ -104,6 +105,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li>
 <li><strong>Testing with fake parts (Provider)</strong>: the gatekeeper is fitted with fake parts instead of real Windows features, so that "no input was delivered even once" can be proven with a number.
 </li></ul>
+<p><a href="../../../README.en.md">Back to contents</a></p>
 </main>
 </body>
 </html>

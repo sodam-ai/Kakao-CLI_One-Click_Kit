@@ -411,6 +411,13 @@
 사용 동의, 내보내기 부품 실물 확인, 승인된 시험 전송과 확인(D3~D3d)
 </details>
 <details>
+<summary><strong>2026-11-15 · 첫 시험판 v1.0.0 게시</strong></summary>
+
+처음 만든 본인용 시험판 `v1.0.0` 을 GitHub 의 Releases 에 게시함(PR #16 까지 병합한 상태). 기초 부품(설정, 허용 방 목록, 기록, 입력 안전장치, 클립보드, 대화 파일 읽기)과 `version`·`status`·`rooms`·`read`·`search` 명령, 방 열기가 들어 있고, 보내기는 처음부터 잠겨 있었음
+
+</details>
+
+<details>
 <summary><strong>2026-11-15 · help·open 연결, 방 열기를 구조 기반으로 변경, 보낸 글 확인 판정과 내보내기 부품</strong></summary>
 
 `help`·`open` 연결, 방 열기를 구조 기반으로 변경, 보낸 글 확인 판정과 내보내기 부품

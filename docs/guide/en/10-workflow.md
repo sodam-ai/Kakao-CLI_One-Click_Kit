@@ -1,6 +1,8 @@
 <a id="workflow"></a>
 ## 10. Workflows
 
+To see this as diagrams, open the [README](../../../README.en.md) and go to the "Seeing it in pictures" heading (the "Diagrams" link near the top).
+
 <a id="a-opening-시작bat-version-check-and-numbered-menu"></a>
 ### A. Opening `2_메뉴열기.bat` (version check and numbered menu)
 
@@ -85,3 +87,5 @@ Open-KakaoRoom <room name>
      (whether it succeeds or stops, at the end the search in the main window is closed with 1 Esc: only when the search reads as open)
   8. at the end, close only the window the kit opened (never one that was already open)
 ```
+
+[Back to contents](../../../README.en.md)

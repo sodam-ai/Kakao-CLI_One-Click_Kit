@@ -8,6 +8,8 @@
 ├─ README.md                        Korean guide
 ├─ README.en.md                     English guide (this document)
 ├─ CHANGELOG.md                     What changed in each version, in plain words (in Korean)
+├─ CHANGELOG.en.md                  the changelog in English
+├─ THIRD_PARTY_NOTICES.md           third-party notices
 ├─ AGENTS.md                        Safety, testing and commit rules for AI agents
 ├─ LICENSE                          full text of the Apache License 2.0 (owner: SoDam AI Studio)
 ├─ .gitignore, .gitattributes       files Git does not upload, and line-ending rules
@@ -26,6 +28,7 @@
 ├─ tests                            automated tests (fixtures hold a fake chat file)
 ├─ tools
 │  ├─ Test-All.ps1                  test runner
+│  ├─ Get-KitSkipWarning.ps1        reports tests that were skipped
 │  ├─ Write-Bom.ps1                 file encoding fixer
 │  ├─ Build-Readme.ps1              tool that makes the html of the guide chapters in docs\guide
 │  ├─ Precheck-Export.ps1           read-only check, run by hand before the first export, that says whether it is safe to run now
