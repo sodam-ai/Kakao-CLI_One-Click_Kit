@@ -80,7 +80,7 @@ Including simulation scenarios, the isolated full run for 1.10.6 was run once on
 
 ### Building the guide html
 
-The sources of the guide are `README.md` and `README.en.md`. The html is made with the tool below and must not be edited by hand.
+The sources of the guide are the `.md` files in `docs/guide/ko` and `docs/guide/en`, and `README.md` and `README.en.md`, which hold chapter 5. The html is made with the tool below and must not be edited by hand.
 
 ```text
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1

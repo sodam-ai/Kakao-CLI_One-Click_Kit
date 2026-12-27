@@ -80,7 +80,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-All.ps1 -Name Con
 
 ### 설명서 html 만들기
 
-설명서의 원본은 `README.md` 와 `README.en.md` 입니다. html은 아래 도구로 만들며, 손으로 고치지 않습니다.
+설명서의 원본은 `docs/guide/ko`·`docs/guide/en` 의 `.md` 파일과, 5장이 들어 있는 `README.md`·`README.en.md` 입니다. html은 아래 도구로 만들며, 손으로 고치지 않습니다.
 
 ```text
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Readme.ps1
