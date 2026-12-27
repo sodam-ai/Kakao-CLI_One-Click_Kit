@@ -9,10 +9,10 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 <details>
 <summary>Show details</summary>
 
-This is the fix after `v1.11.7`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.8`. There are 1778 declared automated tests. It was checked only with temporary folders and fake parts, not on real KakaoTalk.
+This is the fix after `v1.11.7`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.11.8`. There are 1783 declared automated tests. It was checked only with temporary folders and fake parts, not on real KakaoTalk.
 
-- **A moved data folder is reported before consent:** if the folder that `KAKAO_KIT_HOME` points to is missing or is a file, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. Nothing is created and the way you consent is unchanged. When it cannot be told (access denied or a path that is too long), the kit does not say the folder is missing.
-- **`home check` verdicts and wording:** a folder that holds only `logs` or `manifest.json` no longer counts as kit data. The send record line says that nothing was saved as a test. The `--json` field names are unchanged.
+- **A moved data folder is reported before consent:** if the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. Nothing is created and the way you consent is unchanged. When it cannot be told (access denied or a path that is too long), the kit does not say the folder is missing. For an alias drive (`subst`, for example), a network drive, a network folder, a relative path or a folder below a link, the kit does not check whether it is there and gives no folder warning. No warning does not mean the folder exists.
+- **`home check` verdicts and wording:** a folder that holds only `logs` or `manifest.json` no longer counts as kit data. The temporary settings copy `config.json.tmp` does count (nothing is restored automatically). The send record line says that nothing was saved as a test. The `--json` field names are unchanged.
 - **When KakaoTalk is not there:** `status` shows the official download page instead of `다음: kakao update`.
 - **Guide:** what to do when you move folders or change PCs is collected in the "When this happens → do this" table of the README.
 

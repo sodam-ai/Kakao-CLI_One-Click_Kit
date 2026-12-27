@@ -8,7 +8,7 @@ The old double-click file names are written without their extension.
 <details>
 <summary>v1.11.8 (2026-12-27, candidate): a moved data folder is reported before consent</summary>
 
-`v1.11.8` (2026-12-27, candidate; see GitHub Releases for whether it is published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data, and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. 1778 declared automated tests. Not checked on real KakaoTalk.
+`v1.11.8` (2026-12-27, candidate; see GitHub Releases for whether it is published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data (`config.json.tmp` does count), and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. Alias drives, network drives and folders below a link get no folder warning. 1783 declared automated tests. Not checked on real KakaoTalk.
 </details>
 <details>
 <summary>v1.11.7 (2026-12-27, pre-release published): linked send records and work records are left alone</summary>

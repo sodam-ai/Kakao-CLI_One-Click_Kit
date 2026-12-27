@@ -11,7 +11,7 @@
 - **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)
 - **그 밖에:** <a href="#setup-where">설정 방법</a> · <a href="#license-summary">라이선스 한눈에</a> · <a href="#diagrams">그림</a> · <a href="#file-tree">파일 구성</a> · <a href="#history">바뀐 점</a> · <a href="#external">참고한 외부 자료</a>
 
-문서 기준일: 2026-12-27 · 키트 버전 1.11.8(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.11.7, 2026-12-27, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1778개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2026-12-27 · 키트 버전 1.11.8(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.11.7, 2026-12-27, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1783개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 <a id="read-first"></a>
 ## 먼저 읽어 주세요
@@ -327,7 +327,7 @@ sequenceDiagram
 <details>
 <summary>v1.11.8 (2026-12-27, 후보판): 옮긴 데이터 폴더를 동의 전에 알림</summary>
 
-`v1.11.8`(2026-12-27, 후보판, 게시 여부는 GitHub Releases 에서 확인). `KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이면 `rooms list`·`home check`·동의가 필요하다는 멈춤·`consent --human` 안내 앞에서 알려 줍니다. `home check` 는 `logs`·`manifest.json` 만 있는 폴더를 키트 자료로 세지 않고, 보내기 기록 문구는 저장해 보지 않았다고 말합니다. 카카오톡이 설치되어 있지 않으면 `status` 가 공식 받는 곳을 안내합니다. 선언된 자동 시험 1778개. 실제 카카오톡에서는 확인하지 않았습니다.
+`v1.11.8`(2026-12-27, 후보판, 게시 여부는 GitHub Releases 에서 확인). `KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이거나 그 드라이브가 지금 보이지 않으면 `rooms list`·`home check`·동의가 필요하다는 멈춤·`consent --human` 안내 앞에서 알려 줍니다. `home check` 는 `logs`·`manifest.json` 만 있는 폴더를 키트 자료로 세지 않고(`config.json.tmp` 는 자료로 봅니다), 보내기 기록 문구는 저장해 보지 않았다고 말합니다. 카카오톡이 설치되어 있지 않으면 `status` 가 공식 받는 곳을 안내합니다. 별칭·네트워크 드라이브나 링크 아래 폴더는 폴더 경고를 내지 않습니다. 선언된 자동 시험 1783개. 실제 카카오톡에서는 확인하지 않았습니다.
 </details>
 <details>
 <summary>v1.11.7 (2026-12-27, 시험판 게시됨): 보내기 기록·작업 기록이 링크면 손대지 않음</summary>
@@ -1273,7 +1273,7 @@ sequenceDiagram
 | 이럴 때 | 이렇게 |
 | --- | --- |
 | 키트 폴더를 옮겼거나 이름을 바꿈 | 새 폴더의 `1_처음한번_등록.bat` 을 한 번 실행합니다(PATH 한 줄이 새 폴더로 바뀝니다). 직접 만든 바로가기가 있으면 다시 만드세요. |
-| 데이터 폴더를 옮김 | 사용자 환경 변수 `KAKAO_KIT_HOME` 을 자료가 지금 있는 폴더로 고치고 새 명령 창을 연 뒤 `.\kakao.cmd home check` 를 실행합니다. 키트가 자료를 대신 옮겨 주지는 않습니다. |
+| 데이터 폴더를 옮김 | 사용자 환경 변수 `KAKAO_KIT_HOME` 을 자료가 지금 있는 폴더로 고치고 새 명령 창을 연 뒤 `.\kakao.cmd home check` 를 실행합니다. 키트가 자료를 대신 옮겨 주지는 않습니다. 별칭·네트워크 드라이브나 링크 아래 폴더는 폴더가 없어도 키트가 경고하지 않습니다. |
 | 새 PC | 위의 순서대로 처음부터 합니다. 한글 사용자 폴더면 동의 전에 `.\kakao.cmd home check` 를 먼저 실행합니다. |
 | 새 버전으로 업데이트 | 키트는 스스로 업데이트하지 않습니다. 새 폴더에 풀고 그 폴더의 `2_메뉴열기.bat` 을 씁니다. PATH 를 등록했다면 새 폴더의 `1_처음한번_등록.bat` 을 한 번 실행합니다. `KAKAO_KIT_HOME` 이 옛 프로그램 폴더 안이면 옛 폴더를 지우기 전에 자료를 밖으로 옮기고 값을 고치세요. |
 | 지우기 | `3_등록취소.bat` 을 실행한 뒤 폴더를 지웁니다. 자료까지 지우려면 폴더를 지우기 전에 `.\kakao.cmd uninstall` 로 지울 것을 먼저 보고, 사람이 `.\kakao.cmd uninstall --human` 을 입력합니다. |

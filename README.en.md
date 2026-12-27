@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-27 · kit version 1.11.8 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.7, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1778 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-27 · kit version 1.11.8 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.7, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1783 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -327,7 +327,7 @@ The current version is **1.11.8** (candidate; see GitHub Releases for whether it
 <details>
 <summary>v1.11.8 (2026-12-27, candidate): a moved data folder is reported before consent</summary>
 
-`v1.11.8` (2026-12-27, candidate; see GitHub Releases for whether it is published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data, and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. 1778 declared automated tests. Not checked on real KakaoTalk.
+`v1.11.8` (2026-12-27, candidate; see GitHub Releases for whether it is published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data (`config.json.tmp` does count), and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. Alias drives, network drives and folders below a link get no folder warning. 1783 declared automated tests. Not checked on real KakaoTalk.
 </details>
 <details>
 <summary>v1.11.7 (2026-12-27, pre-release published): linked send records and work records are left alone</summary>
@@ -1273,7 +1273,7 @@ You can check that the kit runs with KakaoTalk closed.
 | When this happens | Do this |
 | --- | --- |
 | You moved or renamed the kit folder | Run `1_처음한번_등록.bat` in the new folder once (the one PATH line moves to the new folder). If you made a shortcut yourself, make it again. |
-| You moved the data folder | Change the user environment variable `KAKAO_KIT_HOME` to the folder where the data is now, open a new command window and run `.\kakao.cmd home check`. The kit does not move data for you. |
+| You moved the data folder | Change the user environment variable `KAKAO_KIT_HOME` to the folder where the data is now, open a new command window and run `.\kakao.cmd home check`. The kit does not move data for you. For alias or network drives and folders below a link, the kit does not warn even if the folder is missing. |
 | A new PC | Start from the beginning as above. With a Korean user folder name, run `.\kakao.cmd home check` before you consent. |
 | Updating to a new version | The kit does not update itself. Unzip into a new folder and use `2_메뉴열기.bat` there. If you had registered PATH, run `1_처음한번_등록.bat` in the new folder once. If `KAKAO_KIT_HOME` is inside the old program folder, move the data out and change the value before you delete the old folder. |
 | Removing it | Run `3_등록취소.bat`, then delete the folder. To delete the data too, before deleting the folder look at what would go with `.\kakao.cmd uninstall`, then a person types `.\kakao.cmd uninstall --human`. |
