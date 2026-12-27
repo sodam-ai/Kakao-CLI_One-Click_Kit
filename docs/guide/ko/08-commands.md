@@ -5,11 +5,11 @@
 
 | 명령 | 상태 | 하는 일 | 단계 |
 |---|---|---|---|
-| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.11.7` 과 "새 버전을 확인하지 않는다"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |
+| `kakao version [--json]` | ✅ 사용 가능 | 키트 버전을 보여 줍니다. 기본 출력은 `카카오톡 키트 1.11.8` 과 "새 버전을 확인하지 않는다"는 한 줄이고, `--json` 의 `data` 는 `kitVersion` 과 `updateCheck`(`manual`)입니다. `kakao --version` 은 같은 출력·종료 코드이고 동의가 필요 없습니다. `--json` 없이도 `kakao version extra`처럼 인자를 더 붙이면 종료 코드 1입니다. | 1 |
 | `kakao help [<명령> [<하위 명령>]] [--json]` | ✅ 사용 가능 | 쓸 수 있는 명령을 보여 줍니다. `kakao` 단독(입문 안내)·`kakao <명령> --help`·`-h` 도 같은 도움말 표에서 나옵니다. 동의가 필요 없고 카카오톡·설정·기록·파일을 건드리지 않으며 종료 코드 0 입니다(`kakao` 단독은 상태 줄을 위해 전역 등록 상태와 동의 날짜를 읽기만 하고 아무것도 쓰지 않습니다). 도움말에 없는 명령·하위 명령이나 낱말이 너무 많으면 종료 코드 1 입니다. | 11 |
 | `kakao open --room <방> [--human] [--non-interactive]` | ✅ 명령 연결됨 (실제 1회 확인) | 허용 목록에 정확히 있는 방을 열어 창 제목이 방 이름과 정확히 같은지 확인하고, 키트가 연 창이면 닫습니다(이미 열려 있던 창은 그대로 둠). 글을 쓰거나 보내지 않으며 허용 키(`Ctrl+F`·`Ctrl+V`·`Enter`, 메인 창 검색 닫기용 `Esc`) 안에서만 움직입니다. `--human` 이 없으면 AI 로 보고 방의 AI 읽기 허용이 꺼져 있으면 거절합니다. 이 명령으로는 2026-11-15에 실제 카카오톡에서 1회 통과했습니다(테스트방 1개, 열기 → 제목 확인 → 닫기, 종료 코드 0, 시험 뒤 창 목록이 시작 때와 같음). 1회뿐이라 반복 안정성·150% 배율·다른 탭·일반 방은 미확인입니다. 사용 동의가 없으면 실행되지 않습니다(`kakao consent`). | 7 |
 | `kakao consent [--human]` | ✅ 사용 가능 (자동 시험 통과. 개발 PC 에 동의가 기록돼 있는 것까지 확인했고, 누가 입력했는지는 기록에 남지 않음) | 옵션 없이 쓰면 동의 상태만 보여 줍니다. `--human` 이면 사람이 키보드 앞에서 안내 다섯 줄을 읽고 `동의합니다` 를 그대로 입력할 때만 동의를 기록합니다(다른 입력은 모두 거절, 자동 실행이면 거절). 동의가 없으면 `open`·`export`·`send`·`read`·`search`·`menu`·`rooms add/remove/set` 은 실행 전에 종료 코드 5로 멈추고(기록 0줄, `logs`·`manifest.json` 만들기 0), `version`·`help`·`status`·`rooms list`·`consent`·`uninstall`·`login`·`update`·`path status`·`home check` 는 동의 없이도 됩니다. 카카오톡을 조작하지 않습니다. | 12 |
-| `kakao status [--json]` | ✅ 사용 가능 (최소판) | 일반 출력에서는 키트 버전, 카카오톡 버전·실행 여부, 보내기 모드(전체/읽기 전용), 허용 방 수와 AI 권한 방 수, 보내기 잠김 여부를 읽기만 해서 보여 줍니다. 로그인 상태·모니터 배율·최근 오류는 10단계에서 덧붙입니다. | 10 |
+| `kakao status [--json]` | ✅ 사용 가능 (최소판) | 일반 출력에서는 키트 버전, 카카오톡 버전·실행 여부, 보내기 모드(전체/읽기 전용), 허용 방 수와 AI 권한 방 수, 보내기 잠김 여부를 읽기만 해서 보여 줍니다. 로그인 상태·모니터 배율·최근 오류는 10단계에서 덧붙입니다. 카카오톡이 설치되어 있지 않으면 공식 받는 곳을 알려 줍니다. | 10 |
 | `kakao home check [--json]` | ✅ 사용 가능 (임시 폴더 시험만, 한글 사용자 폴더 PC 에서는 확인 못 함) | 저장 위치 점검: 내보내기가 되는 경로인지와 키트 자료가 있는지를 읽기만 해서 보여 주고 다음에 할 일을 알려 줍니다. 동의 없이도 되고 아무것도 만들거나 바꾸지 않습니다. | 11 |
 | `kakao rooms (list \| add \| remove \| set)` | ✅ 사용 가능 | 허용 방 관리: `rooms list [--json]`, `rooms add <방> --type open\|self\|normal [--self-only] --human`, `rooms remove <방> --human`, `rooms set <방> <aiRead\|aiSend\|canSend\|noDraft> <on\|off> --human`. `list` 는 누구나, 나머지는 사람만(`--human` + 키보드 입력). 설계서의 "검색에서 이름이 정확히 일치하는 1건일 때만 등록"은 카카오톡 조작이 필요해서 아직 없고(⏳), 지금은 `add` 가 이름만 보고 등록하며 처음에는 AI 읽기·보내기가 모두 꺼져 있습니다. | 11 |
 | `kakao send --room <방> (--file <파일> 또는 --stdin) [--dry-run] [--yes] [--attempt-id <번호>] [--human] [--non-interactive] [--json]` | ✅ 명령 연결됨 (보내기는 2026-12-15 에 열림, 실제 전송은 1건 도착만 확인, 키트 판정은 불명) | 명령줄(인자 해석, 파일 또는 표준입력 읽기, 사람/AI 구분, 실행 잠금, 결과 표시)은 연결했습니다. 보낸 글 확인 장치는 연결했고(2026-11-20 D3 통과) 사용자 승인으로 실제 보내기가 열렸습니다. 모든 안전 확인을 통과한 호출만 보내며, 시험해 본 적 없는 카카오톡 버전에서는 종료 코드 4로 멈춥니다. `--human`은 파일 방식에서만 쓰며, 키보드 앞의 사람일 때만 통하고, 없으면 AI 로 봅니다(AI 는 `--attempt-id` 필수). `--human` 은 `--json` 과 함께 쓸 수 없습니다(묻기 전에 사용법 오류, 종료 코드 1). 결과가 확인되지 않은 방을 푸는 `kakao send resolve --room <방> --human` (사람 전용. 시험은 가짜 부품으로 했고, 실제로는 2026-12-22 에 사용자가 1번 풀었습니다): 결과가 확인되지 않은 보내기가 남아 AI 가 그 방에 보내지 못할 때, 사람이 방을 직접 확인한 뒤 표시를 지웁니다. 아무것도 보내지 않으며 카카오톡을 조작하지 않습니다. `--human` 과 키보드 입력이 없거나 `--json` 이면 종료 코드 7 입니다. | 8 |
@@ -62,7 +62,7 @@
 
 `path status`의 `data`에는 상태 `state`(`registered`·`notRegistered`·`stale`·`unrecorded` 중 하나)와 등록 여부 `registered`(`true` 또는 `false`)만 있습니다. 폴더 경로는 출력하지 않습니다. 등록을 옮기다 멈춘 표식이 남아 있으면 `state` 는 `stale` 로 나오고(새 값 이름은 없습니다), 사람이 읽는 화면만 `path.state.pending` 문구를 보여 줍니다.
 
-`home check`의 `data`에는 `dataDir`(`KAKAO_KIT_HOME 지정` 또는 `%LOCALAPPDATA%\KakaoKit` 라는 글), `dataDirCustom`, `exportPathOk`, `currentHasData`, `defaultHasData`, `sendPathOk`(보내기 기록 위치를 쓸 수 있는지), `next`(사람에게 전할 다음 안내 문장)가 있습니다. 실제 경로와 방 이름은 없습니다.
+`home check`의 `data`에는 `dataDir`(`KAKAO_KIT_HOME 지정` 또는 `%LOCALAPPDATA%\KakaoKit` 라는 글), `dataDirCustom`, `exportPathOk`, `currentHasData`, `defaultHasData`, `sendPathOk`(보내기 기록 위치를 쓸 수 있는지), `next`(사람에게 전할 다음 안내 문장)가 있습니다. 실제 경로와 방 이름은 없습니다. `KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이면 `next` 에서 먼저 알리고, `rooms list --json` 은 `warnings` 에 알립니다.
 
 </details>
 
