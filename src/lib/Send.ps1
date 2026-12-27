@@ -501,6 +501,7 @@ function Assert-SendStoreNoLink {
 # 데이터 폴더가 드라이브 문자로 시작하는 전체 경로가 아니면(상대, C:이름, \이름, PowerShell 드라이브 등) 설정·기록이 보는 곳이 서로 달라질 수 있어
 # 설정을 읽기 전에 멈춘다. 파일에 닿지 않고 경로 글자만 본다.
 function Assert-SendDataDirFull {
+    $ErrorActionPreference = 'Stop'
     if ([string](Get-KitPaths).DataDir -cnotmatch '\A[A-Za-z]:[\\/]') { throw (New-KitError -Key 'send.storeUnverified' -ExitCode 3) }
 }
 
