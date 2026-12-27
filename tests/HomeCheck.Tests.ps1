@@ -35,6 +35,16 @@ function Get-TreeSnapshot([string]$Root) {
 
 $script:DataItems = @('config.json', 'state', 'logs', 'exports', 'verify', 'manifest.json')
 
+# 점검 코드의 원문: HomeCheck.ps1 전체와, Paths.ps1 로 옮긴 드라이브 확인 함수 두 개.
+function Get-HomeCheckSource {
+    $tokens = $null; $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $kitLibDir 'Paths.ps1'), [ref]$tokens, [ref]$errors)
+    $moved = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and @('Get-HomeDriveTarget', 'Test-HomeDriveDirect') -ccontains $n.Name }, $true))
+    if (@($errors).Count -ne 0 -or $moved.Count -ne 2) { throw 'drive check functions not found in Paths.ps1' }
+    $own = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+    return (@($own) + @($moved | ForEach-Object { $_.Extent.Text })) -join "`n"
+}
+
 Describe 'HomeCheck: 판정' {
     It 'export 가 되는 경로인지의 답이 Test-ExportDataDirLocal 과 같다(영문 로컬, 한글 이름 폴더, 네트워크 경로, 상대 경로, 네트워크 드라이브 문자)' {
         Use-HomePair {
@@ -60,7 +70,7 @@ Describe 'HomeCheck: 판정' {
     }
 
     It '판정 코드를 복사하지 않고 Test-ExportDataDirLocal 을 그대로 부른다(소스 훑기)' {
-        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+        $src = Get-HomeCheckSource
         $src.Contains('Test-ExportDataDirLocal @check') | Should Be $true
         $src | Should Not Match 'DriveInfo|\[A-Za-z\]:|x20-'
     }
@@ -327,6 +337,8 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
 
     It '한 점검에서 첫 확인이 실패한 드라이브는 뒤에 정상 볼륨으로 나와도 다시 묻지 않고, 종류·속성 조회 0, 확인 불가, 지정 권고 없음(화면·--json)' {
         . (Join-Path $kitRoot 'src\kakao.ps1')
+        # kakao.ps1 이 Paths.ps1 을 다시 읽어 만든 이 블록의 함수 사본을 치워야 아래 Mock 이 불린다.
+        Remove-Item -LiteralPath Function:\Get-HomeDriveTarget
         $script:asked = 0
         $attr = { param($path) $script:asked++; return [System.IO.FileAttributes]::Directory }
         $type = { param($root) $script:asked++; return [System.IO.DriveType]::Fixed }
@@ -361,6 +373,8 @@ Describe 'HomeCheck: 별칭 드라이브는 드라이브 글자의 연결만 보
 
     It '내보낼 수 있는지 모르면(exportPathOk null) 두 위치가 비어 있어도 KAKAO_KIT_HOME 지정 권고를 하지 않는다(화면·--json)' {
         . (Join-Path $kitRoot 'src\kakao.ps1')
+        # kakao.ps1 이 Paths.ps1 을 다시 읽어 만든 이 블록의 함수 사본을 치워야 아래 Mock 이 불린다.
+        Remove-Item -LiteralPath Function:\Get-HomeDriveTarget
         Mock Get-HomeDriveTarget { return '\??\C:\base' }
         Mock Test-HomeKitData { return $false }
         $source = @{ CurrentDir = 'X:\kit'; DefaultDir = 'X:\default'; Custom = $true }
@@ -481,7 +495,7 @@ Describe 'HomeCheck: 명령' {
 
 Describe 'HomeCheck: 소스와 안내' {
     It '점검 코드는 파일을 쓰거나 지우거나 레지스트리·환경 변수를 바꾸거나 파일 내용을 읽지 않고, 기록도 쓰지 않는다' {
-        $src = [System.IO.File]::ReadAllText((Join-Path $kitLibDir 'HomeCheck.ps1'), [System.Text.Encoding]::UTF8)
+        $src = Get-HomeCheckSource
         $code = (@($src -split "`n" | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n")
         $code | Should Not Match 'New-Item|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|Rename-Item|WriteAll|AppendAll|CreateDirectory|File\]::(Create|Delete|Move|Copy|Open)'
         $code | Should Not Match 'Get-Content|ReadAll|Get-ChildItem|Enumerate|GetFiles|GetDirectories'

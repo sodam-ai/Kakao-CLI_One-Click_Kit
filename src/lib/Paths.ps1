@@ -168,6 +168,49 @@ function Resolve-KitStorePath {
     return $full
 }
 
+# 드라이브 글자가 무엇에 이어져 있는지 윈도우의 이름표만 읽는다(이어진 대상에는 닿지 않는다). 모르면 $null.
+function Get-HomeDriveTarget {
+    param([string]$Drive)
+    if (-not ('KakaoKitHomeDrive' -as [type])) {
+        Add-KitCompiledType -Stage 'HomeCheck' -Definition @{ TypeDefinition = @'
+using System;
+using System.Runtime.InteropServices;
+public static class KakaoKitHomeDrive {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint QueryDosDeviceW(string device, [Out] char[] target, uint size);
+    public static string Target(string device) {
+        char[] buffer = new char[4096];
+        if (QueryDosDeviceW(device, buffer, (uint)buffer.Length) == 0) return null;
+        return new string(buffer).Split('\0')[0];
+    }
+}
+'@ }
+    }
+    return [KakaoKitHomeDrive]::Target($Drive)
+}
+
+# 내 PC 의 디스크 볼륨에 바로 이어진 드라이브 글자의 경로인가. 별칭(subst 등)·네트워크·그 밖의 장치·확인 실패는 모두 아니오다.
+# 별칭은 링크 폴더 아래를 가리킬 수 있고 그 윗단계는 드라이브 글자 쪽에서 보이지 않으므로, 여기서 아니면 드라이브에 아무것도 묻지 않는다.
+function Test-HomeDriveDirect {
+    param([AllowNull()][AllowEmptyString()][string]$Path, [hashtable]$Refused = @{})
+    if ($Path.Length -lt 3 -or $Path[1] -cne ':') { return $false }
+    $drive = $Path.Substring(0, 2)
+    # 한 번 확인에 실패한 드라이브는 $Refused 에 적어, 같은 점검에서는 다시 묻지 않고 끝까지 아니오다.
+    if ($Refused.ContainsKey($drive)) { return $false }
+    $direct = $false
+    try {
+        $target = @(Get-HomeDriveTarget -Drive $drive)
+        $direct = ($target.Count -eq 1 -and $target[0] -is [string] -and $target[0] -cmatch '\A\\Device\\HarddiskVolume[0-9]+\z')
+    }
+    catch {
+        $direct = $false
+        # 확인을 못 한 까닭이 C# 부품 컴파일 실패면 이 점검의 $Refused 에만 적는다(전역 상태 없음: 다음 호출로 새지 않는다).
+        if ($null -ne (Get-KitCompileStage -Exception $_.Exception)) { $Refused['compile'] = $true }
+    }
+    if (-not $direct) { $Refused[$drive] = $true }
+    return $direct
+}
+
 # Resolve-KitStorePath 로 만든 경로에 링크가 있는가: 'none', 'link', 'unknown'. 드라이브 문자 경로만 판정한다.
 # 시스템 드라이브가 아니면 그 글자가 디스크 볼륨에 바로 이어져야 한다(별칭·네트워크 드라이브는 링크 폴더 아래를 가리킬 수 있어 '모름'이고 아무것도 묻지 않는다).
 # 아직 없는 폴더·파일은 'none'이고, 속성을 읽지 못한 것은 'unknown'이다.
@@ -180,8 +223,6 @@ function Get-KitStoreLinkState {
     if ($Path -cnotmatch '\A[A-Za-z]:\\') { return 'unknown' }
     try {
         if ($Path.Substring(0, 1) -ine [Environment]::SystemDirectory.Substring(0, 1)) {
-            # 드라이브 확인 함수는 필요할 때만 읽어 들인다(C# 부품은 이때 한 번 컴파일된다).
-            if (-not (Get-Command -Name 'Test-HomeDriveDirect' -CommandType Function -ErrorAction SilentlyContinue)) { . (Join-Path $PSScriptRoot 'HomeCheck.ps1') }
             if (-not (Test-HomeDriveDirect -Path $Path -Refused $Refused)) { return 'unknown' }
         }
         $walk = @{ FullPath = $Path }

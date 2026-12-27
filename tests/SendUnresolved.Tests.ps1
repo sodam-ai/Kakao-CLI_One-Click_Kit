@@ -1076,7 +1076,7 @@ Describe 'SendUnresolved: 보내기 기록이 연결(링크)이면 (KK-LINK2)' {
             ($path + ' ' + (Get-KitStoreLinkState -Path $path -Attributes $attr)) | Should BeExactly ($path + ' unknown')
         }
         $script:uAsked | Should Be 0
-        # 이 시험 프로세스는 HomeCheck.ps1 을 불러오지 않았다: 필요할 때 읽어 들인다(없는 드라이브는 확인할 수 없음).
+        # 이 시험 프로세스는 HomeCheck.ps1 을 불러오지 않았다: 드라이브 확인은 Paths.ps1 만으로 된다(없는 드라이브는 확인할 수 없음).
         $absent = @('Q', 'R', 'S', 'U', 'V', 'W', 'Y', 'Z' | Where-Object { -not (Test-Path -LiteralPath ($_ + ':\')) })[0]
         Get-KitStoreLinkState -Path ($absent + ':\kit') -Attributes $attr | Should BeExactly 'unknown'
         $script:uAsked | Should Be 0
