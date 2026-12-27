@@ -52,7 +52,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Q6. 제 대화 내용이 어딘가로 전송되나요?</strong></p>
 <p>키트는 대화 내용을 외부로 보내지 않습니다. 단, 읽은 대화를 AI 서비스 등에 직접 넘기면 그 내용은 컴퓨터 밖으로 나갑니다. 그 책임은 사용자에게 있습니다.</p>
 <p><strong>Q7. 지금 메시지를 보낼 수 있나요?</strong></p>
-<p><strong>조건을 갖추면 실제로 메시지가 나갑니다.</strong> <code>send</code> 명령의 잠금은 2026-12-15 사용자 승인으로 풀렸습니다. 필요한 조건은 사용 동의(<code>.\kakao.cmd consent --human</code>), 허용 목록의 방(<code>canSend</code> 켜짐), 시험해 본 카카오톡 버전(목록에 없으면 종료 코드 4입니다. 26.11.0.5380 은 2026-12-17 부터 목록에 있습니다), 보내기 확인(<code>--yes</code>)입니다. AI 도구가 보낼 때는 그 방의 <code>aiSend</code>·<code>noDraft</code> 도 켜져 있어야 합니다. 실수 전송을 막는 장치는 같은 글 90초 거절, 2초 간격, 사람 손 감지이고, 안전 확인에 걸리면 멈춥니다. 실제 전송은 1건 도착만 확인했고 키트는 확인됨으로 판정하지 못했으니, 처음에는 <code>--dry-run</code> 으로 미리 보고 혼자 있는 시험용 대화방에 1건만 보내 보세요. 남은 높은 위험은 12.3의 1번(<code>kakao.cmd</code>)입니다.</p>
+<p><strong>조건을 갖추면 실제로 메시지가 나갑니다.</strong> <code>send</code> 명령의 잠금은 2026-12-15 사용자 승인으로 풀렸습니다. 필요한 조건은 사용 동의(<code>.\kakao.cmd consent --human</code>), 허용 목록의 방(<code>canSend</code> 켜짐), 시험해 본 카카오톡 버전(목록에 없으면 종료 코드 4입니다. 26.11.0.5380 은 2026-12-17 부터 목록에 있습니다), 보내기 확인(<code>--yes</code>)입니다. 이것만으로 끝이 아닙니다. <strong>AI 도구</strong>는 그 방의 <code>aiSend</code>·<code>noDraft</code> 가 켜져 있어야 하고, 시도 번호(<code>--attempt-id</code>, 한 번 쓴 번호는 다시 못 씀)를 꼭 줘야 하며, 결과가 확인되지 않은 시도가 남은 방에는 보낼 수 없습니다. <strong>사람</strong>(<code>--human</code>)은 방이 열린 뒤 입력란이 비어 있는지 직접 보고 비어 있다고 답해야 합니다. 키트가 쓰다 만 글을 발견하면 누가 보내든 멈춥니다. 실수 전송을 막는 장치는 같은 글 90초 거절, 2초 간격, 사람 손 감지이고, 그 밖의 안전 확인도 하나라도 통과하지 못하면 멈춥니다. <strong>실제로 보내기를 시도한 뒤 결과를 알 수 없으면, 방을 직접 확인하기 전에는 다시 보내지 마세요</strong>(<a href="08-commands.html#commands">8장</a>). 실제 전송은 1건 도착만 확인했고 키트는 확인됨으로 판정하지 못했으니, 처음에는 <code>--dry-run</code> 으로 미리 보고 혼자 있는 시험용 대화방에 1건만 보내 보세요. 남은 높은 위험은 12.3의 1번(<code>kakao.cmd</code>)입니다.</p>
 <p><strong>Q8. 맥이나 스마트폰에서도 되나요?</strong></p>
 <p>아니요. 윈도우 PC 전용입니다.</p>
 <p><strong>Q9. 윈도우 화면이 영어인데 괜찮나요?</strong></p>
@@ -96,7 +96,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p><strong>Q26. 완전히 지우려면 어떻게 하나요?</strong></p>
 <p><a href="04-download.html#download">4장</a>의 "제거 방법" 두 단계를 따르세요. 프로그램 폴더만 지우면 사용자 데이터 폴더는 남습니다.</p>
 <p><strong>Q27. 이 키트로 실수로 메시지가 나갈 수 있나요?</strong></p>
-<p><strong><code>send</code> 는 조건을 갖추면 실제로 메시지를 보냅니다(위 Q7).</strong> 실수를 막으려면 먼저 <code>--dry-run</code> 으로 미리 보고, 방의 <code>canSend</code>·<code>aiSend</code> 는 필요한 방만 켜세요. <code>open</code> 은 글을 쓰거나 보내는 단계가 없고 <code>Enter</code> 는 검색 결과를 여는 데만 씁니다. 다만 소프트웨어에 결함이 없다고 보장할 수는 없으므로(17.3의 보증 없음), 시험은 나 혼자만 있는 방에서 하고 실행 중에는 화면을 지켜보세요.</p>
+<p><strong><code>send</code> 는 조건을 갖추면 실제로 메시지를 보냅니다(위 Q7).</strong> AI 는 <code>--attempt-id</code> 가 필수이고 결과가 확인되지 않은 방에는 보낼 수 없으며, 사람은 입력란이 비어 있는지 직접 확인해야 합니다. 실제로 시도한 뒤 결과를 알 수 없으면 방을 확인하기 전에는 다시 보내지 마세요(<a href="08-commands.html#commands">8장</a>). 실수를 막으려면 먼저 <code>--dry-run</code> 으로 미리 보고, 방의 <code>canSend</code>·<code>aiSend</code> 는 필요한 방만 켜세요. <code>open</code> 은 글을 쓰거나 보내는 단계가 없고 <code>Enter</code> 는 검색 결과를 여는 데만 씁니다. 다만 소프트웨어에 결함이 없다고 보장할 수는 없으므로(17.3의 보증 없음), 시험은 나 혼자만 있는 방에서 하고 실행 중에는 화면을 지켜보세요.</p>
 </main>
 </body>
 </html>

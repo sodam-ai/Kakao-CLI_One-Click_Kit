@@ -40,16 +40,17 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <a id="changelog"></a>
 <h2>14. 업데이트 내용 요약 (펼쳐 보기)</h2>
 <p>제목을 누르면 내용이 펼쳐집니다. <strong>최근 것이 위</strong>에 있습니다. 작업은 2026-10-27에 시작했습니다. 시험 개수는 그 시점에 통과한 자동 시험의 수이며, 각 항목 안의 설명은 <strong>그 시점의 상태</strong>입니다(지금 상태는 2장과 8장이 기준입니다).</p>
+<p>옛 더블클릭 파일 이름은 확장자 없이 적었습니다.</p>
 <details>
-<summary><strong>2026-12-27 · v1.11.6</strong></summary>
-<p><code>v1.11.6</code>(2026-12-27, 시험판 게시됨). 임시 저장 폴더 <code>verify</code> 까지의 길이나 파일 자리에 정션·심볼릭 링크가 있거나 확인하지 못하면 <code>export</code> 와 <code>send</code> 의 확인용 저장이 저장·읽기·삭제를 하지 않고 멈춥니다. 임시 파일 이름 자리에 이미 있는 것은 덮어쓰거나 지우지 않고 멈춥니다. 다만 다음 <code>export</code> 를 시작할 때는 <code>verify</code> 폴더의 <code>v</code>+16진수 12자리+<code>.txt</code> 파일 가운데 내보내기 머리글이 있는 남은 파일을 지웁니다. 이름과 머리글이 맞으면 사용자가 직접 넣은 파일도 지워집니다. 보관할 파일은 verify 폴더에 두지 마세요. <code>home check</code> 의 <code>exportPathOk</code> 는 링크면 <code>false</code>, 확인하지 못하면 <code>null</code> 입니다. <code>logs</code>·<code>state</code> 폴더의 링크는 바꾸지 않았습니다. 선언된 자동 시험 1745개. 실제 카카오톡에서는 확인하지 않았습니다.</p>
+<summary>v1.11.6 (2026-12-27, 시험판 게시됨): 임시 저장 폴더가 링크면 저장·삭제하지 않음</summary>
+<p><code>v1.11.6</code>(2026-12-27, 시험판 게시됨). 대화를 잠깐 저장하는 임시 폴더 <code>verify</code> 까지의 길이나 파일 자리에 정션·심볼릭 링크가 있거나 확인하지 못하면 <code>export</code> 와 <code>send</code> 의 확인용 저장이 저장·읽기·삭제를 하지 않고 멈춥니다. 임시 파일 이름 자리에 이미 있는 것은 덮어쓰거나 지우지 않고 멈춥니다. 다만 다음 <code>export</code> 를 시작할 때는 <code>verify</code> 폴더의 <code>v</code>+16진수 12자리+<code>.txt</code> 파일 가운데 내보내기 머리글이 있는 남은 파일을 지웁니다. 이름과 머리글이 맞으면 사용자가 직접 넣은 파일도 지워집니다. 보관할 파일은 verify 폴더에 두지 마세요. <code>home check</code> 의 <code>exportPathOk</code> 는 링크면 <code>false</code>, 확인하지 못하면 <code>null</code> 입니다. <code>logs</code>·<code>state</code> 폴더의 링크는 바꾸지 않았습니다. 선언된 자동 시험 1745개. 시험 폴더로만 확인했고 실제 카카오톡에서는 확인하지 않았습니다.</p>
 </details>
 <details>
-<summary><strong>2026-12-26 · v1.11.5</strong></summary>
-<p><code>v1.11.5</code>(2026-12-26, 시험판 게시됨). <code>export</code> 에서 저장 창과 함께 카카오톡의 작은 창이 뜨면 바로 멈추지 않고, 키·클릭 없이 최대 30초 사라지기를 기다린 뒤 다시 확인하고 저장을 이어 갑니다. 그 창은 누르거나 닫지 않습니다. 모양이 하나라도 다르면 전처럼 멈춥니다. <code>send</code> 의 확인용 저장은 기다리지 않습니다. 선언된 자동 시험 1727개. 게시 뒤 2026-12-26 에 AI 도구가 설치본 1.11.5 의 <code>kakao export</code> 명령(<code>kakao.cmd</code>)으로 시험용 대화방 저장에 1번 성공했습니다. 작은 창이 뜨지 않아 기다리는 기능은 실제 카카오톡에서 아직 확인하지 못했습니다.</p>
+<summary>v1.11.5 (2026-12-26, 시험판 게시됨): 확인해 둔 모양의 작은 창이면 사라진 뒤 이어서 저장</summary>
+<p><code>v1.11.5</code>(2026-12-26, 시험판 게시됨). <code>export</code> 에서 저장 창과 함께 카카오톡의 작은 창이 떠도, <strong>확인해 둔 모양의 조합일 때만</strong>(제목 없는 약 310x130 작은 창과 그 그림자 창 딱 2개(크기는 화면 배율만큼 커짐), 주 모니터 오른쪽 아래, 맨 앞은 저장 창) 바로 멈추지 않고, 키·클릭 없이 최대 30초 사라지기를 기다린 뒤 다시 확인하고 저장을 이어 갑니다. 그 창은 누르거나 닫지 않습니다. 모양이 하나라도 다르거나 읽지 못하면 전처럼 멈춥니다. 그 창이 무엇인지는 확인하지 못했습니다. <code>send</code> 의 확인용 저장은 기다리지 않습니다. 선언된 자동 시험 1727개. 게시 뒤 2026-12-26 에 AI 도구가 설치본 1.11.5 의 <code>kakao export</code> 명령(<code>kakao.cmd</code>)으로 시험용 대화방 저장에 1번 성공했습니다. 작은 창이 뜨지 않아 기다리는 기능은 실제 카카오톡에서 아직 확인하지 못했습니다.</p>
 </details>
 <details>
-<summary><strong>2026-12-24 · v1.11.4</strong></summary>
+<summary>v1.11.4 (2026-12-24): 보관 위치에 연결(링크)이 있으면 보관하지 않음</summary>
 <p><code>v1.11.4</code>(2026-12-24, 시험판 게시됨). 내보낸 대화의 보관 위치에 정션·심볼릭 링크가 있거나 있는지 확인하지 못하면 보관하지 않고 멈춥니다. 데이터 폴더를 연결로 옮겨 쓰던 PC 는 <code>KAKAO_KIT_HOME</code> 에 실제 폴더의 경로를 지정해야 합니다. 새 임시 파일 <code>kitexport-</code> 는 <code>uninstall</code> 이 지우지 않고 개수만 알립니다(정상 <code>manifest.json</code> 에서 유일하게 맞는 방 폴더 안의 것만). 새 방 폴더는 지우기 목록에 적힌 것을 확인한 뒤에만 복사합니다. 임시 폴더와 시험용 연결로만 확인했고 실제 카카오톡에서는 확인하지 않았습니다. 선언된 자동 시험 1694개</p>
 </details>
 <details>
@@ -122,11 +123,11 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </details>
 <details>
 <summary><strong>2026-12-19 · v1.10.16</strong></summary>
-<p><code>v1.10.16</code>(2026-12-19 시험판 게시됨). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: <code>1_처음한번_등록.bat</code>(예전 <code>설치.bat</code>), <code>2_메뉴열기.bat</code>(예전 <code>시작.bat</code>), <code>3_등록취소.bat</code>(예전 <code>되돌리기.bat</code>). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. <strong>안전 규칙은 바뀌지 않았습니다:</strong> 사용 동의, 확인 낱말, <code>--human</code> 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다.</p>
+<p><code>v1.10.16</code>(2026-12-19 시험판 게시됨). 더블클릭 파일 이름을 언제 쓰는지 알 수 있게 바꿨습니다: <code>1_처음한번_등록.bat</code>(예전 <code>설치</code> 배치 파일), <code>2_메뉴열기.bat</code>(예전 <code>시작</code> 배치 파일), <code>3_등록취소.bat</code>(예전 <code>되돌리기</code> 배치 파일). 새 파일은 열면 맨 위에 무슨 일을 하는 파일인지 한 줄로 알려 줍니다. 예전 이름 파일도 남겨 두었고, 열면 이름이 바뀌었다는 안내를 보여 준 뒤 새 이름 파일을 대신 엽니다. 프로그램 안내 문구도 새 이름을 부릅니다. README 맨 위에 언제 어느 파일을 여는지 3줄 표를 더했습니다. <strong>안전 규칙은 바뀌지 않았습니다:</strong> 사용 동의, 확인 낱말, <code>--human</code> 키보드 직접 입력, 허용 키, 보내기 승인·판정, 보호 값은 그대로입니다. 이름 검색 시험을 문서까지 넓히고 옛 이름 파일의 호출 순서 시험을 더해, 시험 9개를 더한 선언된 시험 수는 1424개에서 1433개로 바뀌었습니다.</p>
 </details>
 <details>
 <summary><strong>2026-12-19 · v1.10.15</strong></summary>
-<p><code>v1.10.15</code>(2026-12-19 시험판 게시됨). 확인 질문(동의·PATH 등록·PATH 해제)을 더 알기 쉽게 했습니다. 질문마다 사람이 직접 확인해야 하는 이유와 입력 방법(한/영 키로 한글 상태, 붙여넣기도 됨)을 먼저 알려 줍니다. <code>설치.bat</code>·<code>되돌리기.bat</code> 은 <code>'Terminate batch job (Y/N)?'</code> 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이라는 안내를 더했습니다. 취소 문구는 작업별로 나눠, 등록과 해제 각각 그 작업만 하지 않았다는 것과 입력이 확인 낱말과 같지 않았다는 이유를 알려 줍니다(앞 단계에서 이미 저장된 동의 같은 결과는 남을 수 있습니다). 동의하지 않았을 때 문구는 "동의를 기록하지 않았습니다"로 바뀌었습니다. <strong>안전 규칙은 바뀌지 않았습니다:</strong> 확인 낱말은 그대로 정확히 같아야 하고, <code>--human</code> 은 사람이 키보드로 직접 할 때만 되며, 허용 키·가드·보내기 판정·보호 값도 그대로입니다. 시험 6개를 더해 선언된 시험 수는 1418개에서 1424개로 바뀌었습니다.</p>
+<p><code>v1.10.15</code>(2026-12-19 시험판 게시됨). 확인 질문(동의·PATH 등록·PATH 해제)을 더 알기 쉽게 했습니다. 질문마다 사람이 직접 확인해야 하는 이유와 입력 방법(한/영 키로 한글 상태, 붙여넣기도 됨)을 먼저 알려 줍니다. 옛 <code>설치</code> 배치 파일·옛 <code>되돌리기</code> 배치 파일은 <code>'Terminate batch job (Y/N)?'</code> 가 보이면 N 은 배치 종료를 거부하는 선택일 뿐이라는 안내를 더했습니다. 취소 문구는 작업별로 나눠, 등록과 해제 각각 그 작업만 하지 않았다는 것과 입력이 확인 낱말과 같지 않았다는 이유를 알려 줍니다(앞 단계에서 이미 저장된 동의 같은 결과는 남을 수 있습니다). 동의하지 않았을 때 문구는 "동의를 기록하지 않았습니다"로 바뀌었습니다. <strong>안전 규칙은 바뀌지 않았습니다:</strong> 확인 낱말은 그대로 정확히 같아야 하고, <code>--human</code> 은 사람이 키보드로 직접 할 때만 되며, 허용 키·가드·보내기 판정·보호 값도 그대로입니다. 시험 6개를 더해 선언된 시험 수는 1418개에서 1424개로 바뀌었습니다.</p>
 </details>
 <details>
 <summary><strong>2026-12-18 · v1.10.14</strong></summary>
@@ -226,7 +227,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </details>
 <details>
 <summary><strong>2026-12-16 · v1.3.0</strong></summary>
-<p>전역 등록 <code>kakao path</code> 추가(시험판 <code>v1.3.0</code>, 2026-12-16 게시됨): 어느 폴더에서나 <code>kakao</code> 만 입력해 실행되도록 내 계정의 PATH 에 키트 폴더 한 줄을 더하고 뺍니다(<code>kakao path status [--json]</code>, 사람만 하는 <code>path add --human</code>·<code>path remove --human</code>, <code>설치.bat</code>·<code>되돌리기.bat</code>). 원래 PATH 값은 <code>HKCU\Software\KakaoKit</code> 에 따로 보관하고, 풀 때는 기록이 아니라 키트가 지금 계산한 자기 폴더와 똑같은 한 줄 한 건만 뺍니다(기록은 확인용, 식별자·잠금·쓰기 직전 재확인, 실패하면 단계별로 되돌리되 PATH 는 비교 후 교체). 번호 메뉴 "더 보기" 6번 "등록 상태"와 제거 미리보기의 PATH 안내 한 줄을 더했고, 설명서의 "PATH 등록 안 함" 문구를 고쳤습니다. 키트 버전을 <code>1.3.0</code> 으로 올리고 시험에 박혀 있던 버전 정규식을 한 곳에서 만들도록 정리했으며(버전 숫자를 적는 시험은 1개), 화면 예시의 번호 설명 문장에서 번호를 뺐습니다. 실제 PC 의 PATH·레지스트리에서는 실행하지 않았고 시험 전용 가짜 키만 썼습니다. 시험 개수 999개 → 1073개</p>
+<p>전역 등록 <code>kakao path</code> 추가(시험판 <code>v1.3.0</code>, 2026-12-16 게시됨): 어느 폴더에서나 <code>kakao</code> 만 입력해 실행되도록 내 계정의 PATH 에 키트 폴더 한 줄을 더하고 뺍니다(<code>kakao path status [--json]</code>, 사람만 하는 <code>path add --human</code>·<code>path remove --human</code>, 옛 <code>설치</code> 배치 파일·옛 <code>되돌리기</code> 배치 파일). 원래 PATH 값은 <code>HKCU\Software\KakaoKit</code> 에 따로 보관하고, 풀 때는 기록이 아니라 키트가 지금 계산한 자기 폴더와 똑같은 한 줄 한 건만 뺍니다(기록은 확인용, 식별자·잠금·쓰기 직전 재확인, 실패하면 단계별로 되돌리되 PATH 는 비교 후 교체). 번호 메뉴 "더 보기" 6번 "등록 상태"와 제거 미리보기의 PATH 안내 한 줄을 더했고, 설명서의 "PATH 등록 안 함" 문구를 고쳤습니다. 키트 버전을 <code>1.3.0</code> 으로 올리고 시험에 박혀 있던 버전 정규식을 한 곳에서 만들도록 정리했으며(버전 숫자를 적는 시험은 1개), 화면 예시의 번호 설명 문장에서 번호를 뺐습니다. 실제 PC 의 PATH·레지스트리에서는 실행하지 않았고 시험 전용 가짜 키만 썼습니다. 시험 개수 999개 → 1073개</p>
 </details>
 <details>
 <summary><strong>2026-12-15 · 설명서·시험만 고침</strong></summary>
@@ -258,7 +259,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </details>
 <details>
 <summary><strong>2026-12-15 · kakao update 추가와 번호 메뉴 "더 보기" 2번 연결</strong></summary>
-<p><code>kakao update</code> 추가와 번호 메뉴 "더 보기" 2번 연결: 새 버전으로 바꾸는 방법(새 폴더의 <code>시작.bat</code>, git 으로 받았으면 <code>git pull</code>)만 안내합니다. 내려받기·실행·자동 업데이트·최신 확인은 없습니다. 이제 <code>help</code> 에 "준비 중인 기능" 줄이 없습니다. 실제 카카오톡으로 확인할 동작은 없습니다. 시험 960개 → 964개</p>
+<p><code>kakao update</code> 추가와 번호 메뉴 "더 보기" 2번 연결: 새 버전으로 바꾸는 방법(새 폴더의 옛 <code>시작</code> 배치 파일, git 으로 받았으면 <code>git pull</code>)만 안내합니다. 내려받기·실행·자동 업데이트·최신 확인은 없습니다. 이제 <code>help</code> 에 "준비 중인 기능" 줄이 없습니다. 실제 카카오톡으로 확인할 동작은 없습니다. 시험 960개 → 964개</p>
 </details>
 <details>
 <summary><strong>2026-12-15 · kakao login 추가와 번호 메뉴 "더 보기" 4번 연결</strong></summary>
@@ -294,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </details>
 <details>
 <summary><strong>2026-12-14 · 문구·설명서 정리</strong></summary>
-<p>문구·설명서 정리: 클립보드 STA 안내(<code>clip.notSta</code>)와 설명서의 <code>send</code> 실행 잠금 설명에서 임시 화면인 <code>시작.bat</code> 실행 안내를 빼고 <code>kakao.cmd</code> 로 통일하고 1장·6장 등에서 <code>시작.bat</code> 을 설치 확인·버전 표시 전용으로 구분, 방 열기 새 창 설명에 제목 없는 창 제외·다른 제목 새 창 단일 감지 중단 명시, 아래 12-14 안전 보강 ⑤를 진단 기록 시도로 다듬음(가짜 부품 시험만). 시험 793개 → 794개</p>
+<p>문구·설명서 정리: 클립보드 STA 안내(<code>clip.notSta</code>)와 설명서의 <code>send</code> 실행 잠금 설명에서 임시 화면인 옛 <code>시작</code> 배치 파일 실행 안내를 빼고 <code>kakao.cmd</code> 로 통일하고 1장·6장 등에서 옛 <code>시작</code> 배치 파일을 설치 확인·버전 표시 전용으로 구분, 방 열기 새 창 설명에 제목 없는 창 제외·다른 제목 새 창 단일 감지 중단 명시, 아래 12-14 안전 보강 ⑤를 진단 기록 시도로 다듬음(가짜 부품 시험만). 시험 793개 → 794개</p>
 </details>
 <details>
 <summary><strong>2026-12-14 · 사전 출시본 v1.0.0 다시 갱신</strong></summary>
@@ -310,7 +311,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </details>
 <details>
 <summary><strong>2026-12-12 · 동의 안내 4번이 허용 키를 5개만 적던 것을 Esc 까지 6개로 고치고, "키보드로 직접 입력하는 창에서만 할 수 …</strong></summary>
-<p>동의 안내 4번이 허용 키를 5개만 적던 것을 <code>Esc</code> 까지 6개로 고치고, "키보드로 직접 입력하는 창에서만 할 수 있습니다" 안내가 임시 화면인 <code>시작.bat</code> 을 가리키던 것을 명령 창을 직접 여는 안내로 바꿈. 설명서의 틀린 서술(동의 화면 사용 여부, 글자 깨짐 해결법) 정정. 이미 한 동의는 그대로 유효(가짜 부품 시험만). 시험 748개 → 750개</p>
+<p>동의 안내 4번이 허용 키를 5개만 적던 것을 <code>Esc</code> 까지 6개로 고치고, "키보드로 직접 입력하는 창에서만 할 수 있습니다" 안내가 임시 화면인 옛 <code>시작</code> 배치 파일을 가리키던 것을 명령 창을 직접 여는 안내로 바꿈. 설명서의 틀린 서술(동의 화면 사용 여부, 글자 깨짐 해결법) 정정. 이미 한 동의는 그대로 유효(가짜 부품 시험만). 시험 748개 → 750개</p>
 </details>
 <details>
 <summary><strong>2026-12-12 · 내보내기가 멈춘 이유를 기록</strong></summary>
@@ -342,7 +343,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </details>
 <details>
 <summary><strong>2026-12-08 · 종료 신호가 같은 이름의 환경 변수에 가려지지 않도록 수정</strong></summary>
-<p>종료 신호가 같은 이름의 환경 변수에 가려지지 않도록 수정(kakao.cmd, 시작.bat), 보내기의 <code>--text</code> 제거(글은 <code>--file</code> 로만), 실제 카카오톡에서 <code>export</code> 가 2번 성공한 것을 설명서에 반영</p>
+<p>종료 신호가 같은 이름의 환경 변수에 가려지지 않도록 수정(kakao.cmd, 옛 <code>시작</code> 배치 파일), 보내기의 <code>--text</code> 제거(글은 <code>--file</code> 로만), 실제 카카오톡에서 <code>export</code> 가 2번 성공한 것을 설명서에 반영</p>
 </details>
 <details>
 <summary><strong>2026-12-07 · 보낸 글 확인을 "보내기 전·후 목록 비교"로 바꿈</strong></summary>
@@ -397,13 +398,13 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <ul>
 <li>부모 환경에 <code>errorlevel</code> 이라는 일반 환경 변수가 있으면 cmd 가 <code>%errorlevel%</code> 을 진짜 종료 코드가 아니라 그 변수의 값으로 바꿉니다. 그래서 <code>kakao.cmd</code> 가 실패(1)로 끝나도 호출한 쪽은 0(성공)을 받을 수 있었습니다(직접 재현). 이 PC 의 환경에는 그 변수가 없어서 지금까지 생긴 피해는 없습니다.
 </li>
-<li><code>kakao.cmd</code> 는 시작할 때 그 변수를 지우고(<code>setlocal</code> 안이라 호출한 쪽의 변수는 끝나면 그대로 돌아옵니다) 진짜 종료 코드를 돌려줍니다. <code>시작.bat</code> 은 변수 값을 읽지 않고 <code>call</code> 의 성공 여부(<code>||</code>)로 판단합니다.
+<li><code>kakao.cmd</code> 는 시작할 때 그 변수를 지우고(<code>setlocal</code> 안이라 호출한 쪽의 변수는 끝나면 그대로 돌아옵니다) 진짜 종료 코드를 돌려줍니다. 옛 <code>시작</code> 배치 파일은 변수 값을 읽지 않고 <code>call</code> 의 성공 여부(<code>||</code>)로 판단합니다.
 </li>
 <li>인자 없는 <code>exit /b</code> 는 쓸 수 없었습니다. 실제로 어떤 코드든 0 으로 바꿨습니다(재현).
 </li>
-<li>시험 9개 추가(Bootstrap 27 → 36): 종료 코드 0·1·4·음수, 가림 변수가 0 또는 1 인 경우. 구현 전에 7개가 실패하는 것을 확인했고, 고장 주입 2종(가림 변수를 안 지움 / <code>시작.bat</code> 만 옛 방식)에서 시험이 실패함을 확인했습니다.
+<li>시험 9개 추가(Bootstrap 27 → 36): 종료 코드 0·1·4·음수, 가림 변수가 0 또는 1 인 경우. 구현 전에 7개가 실패하는 것을 확인했고, 고장 주입 2종(가림 변수를 안 지움 / 옛 <code>시작</code> 배치 파일만 옛 방식)에서 시험이 실패함을 확인했습니다.
 </li>
-<li>한계: <code>errorlevel</code> 이라는 이름의 환경 변수가 있을 때만 생기는 문제입니다. 시험은 키트 코드 대신 가짜 <code>src\kakao.ps1</code> 를 두고 <code>kakao.cmd</code>·<code>시작.bat</code> 만 실제로 실행하므로 카카오톡·클립보드와 무관합니다.
+<li>한계: <code>errorlevel</code> 이라는 이름의 환경 변수가 있을 때만 생기는 문제입니다. 시험은 키트 코드 대신 가짜 <code>src\kakao.ps1</code> 를 두고 <code>kakao.cmd</code>·옛 <code>시작</code> 배치 파일만 실제로 실행하므로 카카오톡·클립보드와 무관합니다.
 </li></ul>
 </details>
 <details>
@@ -613,7 +614,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 </li>
 <li>동의는 <code>--human</code> 이고 키보드가 붙어 있을 때, 안내를 보여 준 뒤 <code>동의합니다</code> 를 그대로 입력했을 때만 기록합니다. 설정 파일이 깨졌거나 손으로 고친 값이면 동의로 치지 않고 막습니다.
 </li>
-<li>동의 문구가 가리키던 <code>시작.bat</code> 은 아직 없어서 안내 문구를 <code>kakao consent --human</code> 으로 바꿨습니다. 새 프로세스로 돌리는 기존 시험 3개는 먼저 동의를 만들어 둔 뒤 돌리도록 고쳤습니다.
+<li>동의 문구가 가리키던 옛 <code>시작</code> 배치 파일은 아직 없어서 안내 문구를 <code>kakao consent --human</code> 으로 바꿨습니다. 새 프로세스로 돌리는 기존 시험 3개는 먼저 동의를 만들어 둔 뒤 돌리도록 고쳤습니다.
 </li>
 <li>한계: 카카오톡을 건드리지 않는 자동 시험만 했고, 사람이 직접 동의 화면을 써 본 적은 없습니다. 이 PC 의 실제 설정에는 동의가 없어 <code>kakao open</code>·<code>read</code> 등을 쓰려면 먼저 사람이 <code>kakao consent --human</code> 을 해야 합니다. 이 변경이 보내기를 열지는 않습니다(보내기는 여전히 잠김).
 </li></ul>
@@ -723,7 +724,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <details>
 <summary><strong>중간 검증</strong> — 시험 257개 → 261개</summary>
 <ul>
-<li>개발 중간에 정상 흐름, 예외, 잘못된 입력, 경계값, 실패를 점검했습니다(카카오톡에는 입력하지 않았습니다). 자동 시험 3회 연속 257개 통과, 문법 검사, 인코딩 규칙, 민감정보 8종 패턴 검색(추적 파일 43개에서 0건), 금지 입력·네트워크·권한 상승·문자열 실행 코드 검색, <code>kakao.cmd</code> 와 <code>시작.bat</code> 의 실제 실행(정상, 인자 없음, 모르는 명령, 대문자, 여분 인자, 빈 인자, 한글, 7000자, 경로의 공백·한글, 다른 폴더), 설정·파서·기록의 경계값 약 50항목.
+<li>개발 중간에 정상 흐름, 예외, 잘못된 입력, 경계값, 실패를 점검했습니다(카카오톡에는 입력하지 않았습니다). 자동 시험 3회 연속 257개 통과, 문법 검사, 인코딩 규칙, 민감정보 8종 패턴 검색(추적 파일 43개에서 0건), 금지 입력·네트워크·권한 상승·문자열 실행 코드 검색, <code>kakao.cmd</code> 와 옛 <code>시작</code> 배치 파일의 실제 실행(정상, 인자 없음, 모르는 명령, 대문자, 여분 인자, 빈 인자, 한글, 7000자, 경로의 공백·한글, 다른 폴더), 설정·파서·기록의 경계값 약 50항목.
 </li>
 <li>찾아서 고친 것 4가지: ① 없는 <code>kakao help</code> 를 안내하던 문구를 <code>version</code> 안내로 바꿨습니다. ② 없는 드라이브에서 데이터 폴더를 계산할 때 영어 시스템 오류로 끝나던 것을 고쳤습니다. ③ <code>kakao.cmd</code> 에 따옴표 없는 <code>&amp;</code>·<code>|</code> 가 도착하면 그 뒤가 실제로 명령으로 실행되는 것을 직접 재현해서 12장·14장의 설명을 바로잡고, 두 경로(<code>kakao.cmd</code> 와 <code>src\kakao.ps1</code> 직접 호출)를 시험으로 고정했습니다. ④ 설명서의 화면 문구 인용이 문구 사전과 어긋난 곳을 기존 시험이 잡아서 고쳤습니다.
 </li>
@@ -787,15 +788,15 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <details>
 <summary><strong>저장소 정리 (M0)</strong> — 시험 149개 → 157개</summary>
 <ul>
-<li><code>시작.bat</code> 이 폴더 이름에 <code>^</code> 나 <code>%</code>(예: <code>A^B</code>, <code>A%20B</code>)가 있으면 버전 줄도 오류 안내도 없이 끝나던 문제를 고쳤습니다. 이제 그 폴더로 들어간 뒤 특수 글자가 없는 상대 경로로 <code>kakao.cmd</code> 를 부르고, 실패하면 한글 안내를 보여 줍니다. 종료 코드가 음수여도(예: -196608) 실패로 봅니다.
+<li>옛 <code>시작</code> 배치 파일이 폴더 이름에 <code>^</code> 나 <code>%</code>(예: <code>A^B</code>, <code>A%20B</code>)가 있으면 버전 줄도 오류 안내도 없이 끝나던 문제를 고쳤습니다. 이제 그 폴더로 들어간 뒤 특수 글자가 없는 상대 경로로 <code>kakao.cmd</code> 를 부르고, 실패하면 한글 안내를 보여 줍니다. 종료 코드가 음수여도(예: -196608) 실패로 봅니다.
 </li>
-<li>알려진 한계: <code>%PATH%</code> 처럼 존재하는 환경 변수 이름을 <code>%</code> 로 감싼 폴더 이름은 윈도우가 <code>시작.bat</code> 을 열기 전에 이름을 바꿔 버려 고칠 수 없습니다. 탐색기에서 더블클릭했을 때의 동작은 확인하지 못했습니다.
+<li>알려진 한계: <code>%PATH%</code> 처럼 존재하는 환경 변수 이름을 <code>%</code> 로 감싼 폴더 이름은 윈도우가 옛 <code>시작</code> 배치 파일을 열기 전에 이름을 바꿔 버려 고칠 수 없습니다. 탐색기에서 더블클릭했을 때의 동작은 확인하지 못했습니다.
 </li>
 <li>한글이 들어간 폴더 경로에서 <code>Guard</code> 시험 1개가 실패하던 것은 시험 도우미가 임시 파일을 BOM 없이 써서 생긴 시험 쪽 문제였고, 제품 코드는 정상이었습니다. 고쳤습니다.
 </li>
 <li><code>.gitignore</code> 에 <code>.omc/</code>, <code>.codex/</code>, 화면 캡처(<code>captures/</code>, <code>*.png</code>, <code>*.jpg</code>)를 추가했습니다. 캡처에는 다른 방의 이름이 찍힐 수 있기 때문입니다.
 </li>
-<li>시험 8개를 추가했습니다(<code>시작.bat</code> 폴더 이름별 6개, 실패 시 한글 안내 1개, <code>.gitignore</code> 1개).
+<li>시험 8개를 추가했습니다(옛 <code>시작</code> 배치 파일 폴더 이름별 6개, 실패 시 한글 안내 1개, <code>.gitignore</code> 1개).
 </li></ul>
 </details>
 <details>
@@ -895,7 +896,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <details>
 <summary><strong>작업 1: 시작 틀</strong></summary>
 <ul>
-<li>한글 문구 사전, 폴더 구조, <code>시작.bat</code>, <code>kakao.cmd</code>, <code>kakao version</code> 을 만들었습니다.
+<li>한글 문구 사전, 폴더 구조, 옛 <code>시작</code> 배치 파일, <code>kakao.cmd</code>, <code>kakao version</code> 을 만들었습니다.
 </li>
 <li>한글 깨짐 규칙(<code>.ps1</code> 은 BOM 포함, <code>.bat</code> 과 <code>.cmd</code> 는 BOM 없음 + CRLF)과 관리자 권한 없음 규칙을 자동 시험으로 강제했습니다.
 </li></ul>

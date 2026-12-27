@@ -3,18 +3,20 @@
 
 Click a title to unfold it. **The newest is at the top.** Work started on 2026-10-27. The number of tests is how many automated tests passed at that time, and the explanation inside each item describes **the state at that time** (for the state now, Chapters 2 and 8 are the reference).
 
-<details>
-<summary><strong>2026-12-27 · v1.11.6</strong></summary>
+The old double-click file names are written without their extension.
 
-`v1.11.6` (2026-12-27, pre-release published). If there is a junction or symbolic link on the way to the temporary save folder `verify` or at the file place, or if that cannot be checked, `export` and the check export of `send` stop without saving, reading or deleting. Anything already at the temporary file name is neither overwritten nor deleted, and the kit stops. However, when the next `export` starts, leftover files in the `verify` folder named `v` + 12 hex digits + `.txt` that carry the chat export header are deleted. A file you put there yourself is deleted too if its name and header match. Do not keep files of your own in the verify folder. `exportPathOk` of `home check` is `false` for a link and `null` when it cannot be checked. Links at the `logs` and `state` folders are unchanged. 1745 declared automated tests. Not checked on real KakaoTalk.
+<details>
+<summary>v1.11.6 (2026-12-27, pre-release published): nothing is saved or deleted through a linked temporary folder</summary>
+
+`v1.11.6` (2026-12-27, pre-release published). If there is a junction or symbolic link on the way to the temporary folder `verify`, where a chat is saved for a moment, or at the file place, or if that cannot be checked, `export` and the check export of `send` stop without saving, reading or deleting. Anything already at the temporary file name is neither overwritten nor deleted, and the kit stops. However, when the next `export` starts, leftover files in the `verify` folder named `v` + 12 hex digits + `.txt` that carry the chat export header are deleted. A file you put there yourself is deleted too if its name and header match. Do not keep files of your own in the verify folder. `exportPathOk` of `home check` is `false` for a link and `null` when it cannot be checked. Links at the `logs` and `state` folders are unchanged. 1745 declared automated tests. Checked only with test folders, not on the real KakaoTalk.
 </details>
 <details>
-<summary><strong>2026-12-26 · v1.11.5</strong></summary>
+<summary>v1.11.5 (2026-12-26, pre-release published): for a small window of the checked shape, saving goes on once it is gone</summary>
 
-`v1.11.5` (2026-12-26, pre-release published). When a small KakaoTalk window appears together with the save window during `export`, the kit no longer stops at once: it waits up to 30 seconds with no key or click for it to go away, checks again and goes on saving. It neither clicks nor closes that window. If anything about the shape differs, it stops as before. The check export of `send` does not wait. 1727 declared automated tests. After publishing, on 2026-12-26, an AI tool, using the `kakao export` command (`kakao.cmd`) of the installed 1.11.5, saved a test room successfully once. No small window appeared, so the waiting has still not been checked on real KakaoTalk.
+`v1.11.5` (2026-12-26, pre-release published). When a small KakaoTalk window appears together with the save window during `export`, **only if it matches the checked combination of shapes** (exactly two windows, an untitled small one of about 310x130 and its shadow, larger with screen scaling, at the lower right of the main monitor, with the save window in front) the kit does not stop at once: it waits up to 30 seconds with no key or click for it to go away, checks again and goes on saving. It neither clicks nor closes that window. If anything differs or cannot be read, it stops as before. What that window is has not been identified. The check export of `send` does not wait. 1727 declared automated tests. After publishing, on 2026-12-26, an AI tool, using the `kakao export` command (`kakao.cmd`) of the installed 1.11.5, saved a test room successfully once. No small window appeared, so the waiting has still not been checked on real KakaoTalk.
 </details>
 <details>
-<summary><strong>2026-12-24 · v1.11.4</strong></summary>
+<summary>v1.11.4 (2026-12-24): nothing is kept when there is a link on the way to the keeping place</summary>
 
 `v1.11.4` (2026-12-24, pre-release published). Exported chats are not kept, and the run stops, when there is a junction or symbolic link on the way to the keeping place or when that cannot be checked. A PC that moved the data folder with a link needs `KAKAO_KIT_HOME` set to the path of the real folder. `uninstall` does not delete the new `kitexport-` temporary files and only tells how many there are (only inside room folders that uniquely match a healthy `manifest.json`). A new room folder is written to only after it is confirmed to be in the removal list. Checked only with temporary folders and test links, not on the real KakaoTalk. 1694 declared automated tests
 </details>
@@ -106,12 +108,12 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 <details>
 <summary><strong>2026-12-19 · v1.10.16</strong></summary>
 
-`v1.10.16` (pre-release published on 2026-12-19). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly `설치.bat`), `2_메뉴열기.bat` (formerly `시작.bat`), `3_등록취소.bat` (formerly `되돌리기.bat`). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433.
+`v1.10.16` (pre-release published on 2026-12-19). The double-click files now tell you by name when to use them: `1_처음한번_등록.bat` (formerly the `설치` batch file), `2_메뉴열기.bat` (formerly the `시작` batch file), `3_등록취소.bat` (formerly the `되돌리기` batch file). Each new file starts with one line that says what it does. The old-name files are kept; opening one shows a notice that the name changed and then opens the new file for you. The program's notice texts also name the new files. A 3-row table of which file to open when was added at the top of the README. **No safety rule changed:** the usage consent, the confirmation words, `--human` keyboard-only input, the allowed keys, send approval and its verdict, and the protected values are the same. The search for old names now covers the documents and a test for the call order of old-name files was added: 9 tests were added, so the declared number of tests changed from 1424 to 1433.
 </details>
 <details>
 <summary><strong>2026-12-19 · v1.10.15</strong></summary>
 
-`v1.10.15` (pre-release published on 2026-12-19). The confirmation questions (consent, PATH registration, PATH removal) are easier to understand. Each question first says why a person must confirm it and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). `설치.bat` and `되돌리기.bat` now add a note that if `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch. The cancel texts are split by task: for registering and for removing, each says that only that task was not done and that the input was not the same as the confirmation word (results of an earlier step, such as a consent already saved, can remain). The text for not consenting now says that the consent was not recorded. **No safety rule changed:** the confirmation word must still match exactly, `--human` still works only when a person types at the keyboard, and the allowed keys, the guards, the send verdict and the protected values are the same. 6 tests were added, so the declared number of tests changed from 1418 to 1424.
+`v1.10.15` (pre-release published on 2026-12-19). The confirmation questions (consent, PATH registration, PATH removal) are easier to understand. Each question first says why a person must confirm it and how to type the answer (Korean input mode with the Han/Eng key; pasting also works). the old `설치` batch file and the old `되돌리기` batch file now add a note that if `'Terminate batch job (Y/N)?'` appears, N only declines ending the batch. The cancel texts are split by task: for registering and for removing, each says that only that task was not done and that the input was not the same as the confirmation word (results of an earlier step, such as a consent already saved, can remain). The text for not consenting now says that the consent was not recorded. **No safety rule changed:** the confirmation word must still match exactly, `--human` still works only when a person types at the keyboard, and the allowed keys, the guards, the send verdict and the protected values are the same. 6 tests were added, so the declared number of tests changed from 1418 to 1424.
 </details>
 <details>
 <summary><strong>2026-12-18 · v1.10.14</strong></summary>
@@ -236,7 +238,7 @@ Added exit codes 5 to 8, error codes and the `status` contract (pre-release `v1.
 <details>
 <summary><strong>2026-12-16 · v1.3.0</strong></summary>
 
-Added global registration `kakao path` (pre-release `v1.3.0`, published 2026-12-16): it adds and removes one line of your account's PATH so that typing just `kakao` works from any folder (`kakao path status [--json]`, and the person-only `path add --human` and `path remove --human`, `설치.bat` and `되돌리기.bat`). The original PATH value is kept under `HKCU\Software\KakaoKit`, and removal takes out only the one line that is exactly the folder the kit works out now, not whatever the record says (the record is only a check; registration identifier, lock, re-check just before writing, step-by-step restore on failure, with PATH restored only by compare-then-replace). Added item 6 "등록 상태" (registration state) to the menu's "More" screen and one PATH note line to the removal preview, and corrected the "does not register PATH" wording in the guide. The kit version went to `1.3.0`, the version regular expressions that were hard-coded in the tests are now built in one place (only one test writes the number), and the sentence that explains the version number on screen no longer contains a number. Nothing was run against this PC's real PATH or registry; only test-only fake keys were used. Number of tests 999 -> 1073
+Added global registration `kakao path` (pre-release `v1.3.0`, published 2026-12-16): it adds and removes one line of your account's PATH so that typing just `kakao` works from any folder (`kakao path status [--json]`, and the person-only `path add --human` and `path remove --human`, the old `설치` batch file and the old `되돌리기` batch file). The original PATH value is kept under `HKCU\Software\KakaoKit`, and removal takes out only the one line that is exactly the folder the kit works out now, not whatever the record says (the record is only a check; registration identifier, lock, re-check just before writing, step-by-step restore on failure, with PATH restored only by compare-then-replace). Added item 6 "등록 상태" (registration state) to the menu's "More" screen and one PATH note line to the removal preview, and corrected the "does not register PATH" wording in the guide. The kit version went to `1.3.0`, the version regular expressions that were hard-coded in the tests are now built in one place (only one test writes the number), and the sentence that explains the version number on screen no longer contains a number. Nothing was run against this PC's real PATH or registry; only test-only fake keys were used. Number of tests 999 -> 1073
 </details>
 <details>
 <summary><strong>2026-12-15 · Documentation and tests only</strong></summary>
@@ -276,7 +278,7 @@ When a stop comes from a safety check, the log of `export`, `send` and `open` no
 <details>
 <summary><strong>2026-12-15 · Added kakao update and connected item 2 of the menu's "More" screen</strong></summary>
 
-Added `kakao update` and connected item 2 of the menu's "More" screen: it only tells you how to change to a new version (`시작.bat` in the new folder, or `git pull` if you got it with git). It does not download, run, update itself or check for the latest version. `help` no longer has an "in preparation" line. There is nothing to check on the real app. Tests 960 → 964
+Added `kakao update` and connected item 2 of the menu's "More" screen: it only tells you how to change to a new version (the old `시작` batch file in the new folder, or `git pull` if you got it with git). It does not download, run, update itself or check for the latest version. `help` no longer has an "in preparation" line. There is nothing to check on the real app. Tests 960 → 964
 </details>
 <details>
 <summary><strong>2026-12-15 · Added kakao login and connected item 4 of the menu's "More" screen</strong></summary>
@@ -321,7 +323,7 @@ If an unexpected error reaches the command line while loading a component or run
 <details>
 <summary><strong>2026-12-14 · Wording and guide cleanup</strong></summary>
 
-Wording and guide cleanup: removed the temporary screen `시작.bat` as a way to run commands from the clipboard STA notice (`clip.notSta`) and the guide's `send` run-lock note so both point to `kakao.cmd`, separated `시작.bat` in Chapters 1 and 6 as a setup-check screen that shows the version only, stated that untitled windows are left out of the new-window count and that even a single new window with a different title stops room opening, and refined item (5) of the 12-14 safety changes below to say it tries to log a diagnostic line (fake-part tests only). Tests 793 → 794
+Wording and guide cleanup: removed the temporary screen, the old `시작` batch file as a way to run commands from the clipboard STA notice (`clip.notSta`) and the guide's `send` run-lock note so both point to `kakao.cmd`, separated the old `시작` batch file in Chapters 1 and 6 as a setup-check screen that shows the version only, stated that untitled windows are left out of the new-window count and that even a single new window with a different title stops room opening, and refined item (5) of the 12-14 safety changes below to say it tries to log a diagnostic line (fake-part tests only). Tests 793 → 794
 </details>
 <details>
 <summary><strong>2026-12-14 · Updated the v1.0.0 pre-release again</strong></summary>
@@ -341,7 +343,7 @@ Updated the `v1.0.0` pre-release again: moved the tag to the `main` that combine
 <details>
 <summary><strong>2026-12-12 · Notice line 4 of the consent screen, which listed only 5 allowed …</strong></summary>
 
-Notice line 4 of the consent screen, which listed only 5 allowed keys, now lists all 6 including `Esc`, and the message "This can be done only in a window where you type with the keyboard" no longer points to the temporary screen `시작.bat` but tells you to open a command window yourself. Wrong statements in the guide (whether the consent screen was ever used, how to fix garbled text) were corrected. A consent already given stays valid (fake-part tests only). Tests 748 → 750
+Notice line 4 of the consent screen, which listed only 5 allowed keys, now lists all 6 including `Esc`, and the message "This can be done only in a window where you type with the keyboard" no longer points to the temporary screen, the old `시작` batch file but tells you to open a command window yourself. Wrong statements in the guide (whether the consent screen was ever used, how to fix garbled text) were corrected. A consent already given stays valid (fake-part tests only). Tests 748 → 750
 </details>
 <details>
 <summary><strong>2026-12-12 · export now records why it stopped in the log</strong></summary>
@@ -381,7 +383,7 @@ Guide only (code and test count unchanged): corrected that the wait for the fron
 <details>
 <summary><strong>2026-12-08 · The exit signal is no longer hidden by a same-named environment …</strong></summary>
 
-The exit signal is no longer hidden by a same-named environment variable (kakao.cmd, 시작.bat), `--text` removed from sending (the text is taken only through `--file`), and the two real KakaoTalk successes of `export` were added to this guide
+The exit signal is no longer hidden by a same-named environment variable (kakao.cmd, the old `시작` batch file), `--text` removed from sending (the text is taken only through `--file`), and the two real KakaoTalk successes of `export` were added to this guide
 </details>
 <details>
 <summary><strong>2026-12-07 · The sent-message check now compares the list before sending with the …</strong></summary>
@@ -435,10 +437,10 @@ Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading
 <summary><strong>Fixed: the exit signal could be hidden by a same-named environment variable (2026-12-08)</strong> — 731 → 740 tests</summary>
 
 - If the parent environment has an ordinary environment variable named `errorlevel`, cmd replaces `%errorlevel%` with that variable's value instead of the real exit code. So even when `kakao.cmd` ended with a failure (1), the caller could receive 0 (success). Reproduced directly. This PC's environment has no such variable, so no harm has happened so far.
-- `kakao.cmd` now removes that variable when it starts (inside `setlocal`, so the caller's variable comes back when it ends) and returns the real exit code. `시작.bat` no longer reads a variable; it judges by whether the `call` succeeded (`||`).
+- `kakao.cmd` now removes that variable when it starts (inside `setlocal`, so the caller's variable comes back when it ends) and returns the real exit code. the old `시작` batch file no longer reads a variable; it judges by whether the `call` succeeded (`||`).
 - A bare `exit /b` (no number) could not be used: it turned every code into 0 (reproduced).
-- 9 tests added (Bootstrap 27 → 36): exit codes 0, 1, 4 and a negative one, with the masking variable set to 0 or to 1. 7 of them failed before the change, and both fault injections (the variable not removed / only `시작.bat` in the old form) were caught.
-- Limit: the problem only exists when an environment variable named `errorlevel` is present. The tests use a fake `src\kakao.ps1` instead of the kit code and really run only `kakao.cmd` and `시작.bat`, so they never touch KakaoTalk or the clipboard.
+- 9 tests added (Bootstrap 27 → 36): exit codes 0, 1, 4 and a negative one, with the masking variable set to 0 or to 1. 7 of them failed before the change, and both fault injections (the variable not removed / only the old `시작` batch file in the old form) were caught.
+- Limit: the problem only exists when an environment variable named `errorlevel` is present. The tests use a fake `src\kakao.ps1` instead of the kit code and really run only `kakao.cmd` and the old `시작` batch file, so they never touch KakaoTalk or the clipboard.
 </details>
 
 <details>
@@ -598,7 +600,7 @@ Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading
 
 - Without consent, `open`, `send`, `read`, `search` and `rooms add/remove/set` now stop before running with exit code 1: a gate in the router, plus a new `kakao consent --human` command that a person uses to consent (design 13.6: "before consent every command refuses to run"). `version`, `help`, `status`, `rooms list` and `consent` work without consent.
 - Consent is recorded only under `--human` with a keyboard attached, after the notice is shown and `동의합니다` is typed exactly. A damaged or hand-edited settings file does not count as consent and blocks.
-- The old message pointed to `시작.bat`, which does not exist yet, so it now points to `kakao consent --human`. Three existing tests that run a new process now create consent first.
+- The old message pointed to the old `시작` batch file, which does not exist yet, so it now points to `kakao consent --human`. Three existing tests that run a new process now create consent first.
 - Limits: only automated tests that do not touch KakaoTalk were run, and no person has used the consent screen yet. This PC's real settings have no consent, so before using `kakao open`, `read` and so on a person must first run `kakao consent --human`. This change does not unlock sending (it is still locked).
 
 </details>
@@ -692,7 +694,7 @@ Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading
 <details>
 <summary><strong>Mid-way verification</strong> — tests 257 → 261</summary>
 
-- In the middle of development I checked normal flows, exceptions, wrong input, boundary values and failures (no input was sent to KakaoTalk). Automated tests passed 257 of 257 three times in a row, a syntax check, the encoding rules, a search for 8 kinds of sensitive-data patterns (0 hits in the 43 tracked files), code searches for forbidden input, network, privilege-raising and run-text-as-code constructs, real runs of `kakao.cmd` and `시작.bat` (normal, no argument, unknown command, upper case, extra argument, empty argument, Korean, 7000 characters, spaces and Korean in the path, another folder), and about 50 boundary values of settings, parser and log.
+- In the middle of development I checked normal flows, exceptions, wrong input, boundary values and failures (no input was sent to KakaoTalk). Automated tests passed 257 of 257 three times in a row, a syntax check, the encoding rules, a search for 8 kinds of sensitive-data patterns (0 hits in the 43 tracked files), code searches for forbidden input, network, privilege-raising and run-text-as-code constructs, real runs of `kakao.cmd` and the old `시작` batch file (normal, no argument, unknown command, upper case, extra argument, empty argument, Korean, 7000 characters, spaces and Korean in the path, another folder), and about 50 boundary values of settings, parser and log.
 - Four things found and fixed: ① A message that pointed to the non-existent `kakao help` now points to `version`. ② Working out the data folder on a drive that does not exist ended with an English system error; this is fixed. ③ I reproduced directly that when `&` or `|` reaches `kakao.cmd` without quotes, what follows it really runs as a command, so I corrected the explanations in chapters 12 and 14 and pinned both paths (`kakao.cmd` and calling `src\kakao.ps1` directly) with tests. ④ Where the guide's quotes of on-screen messages differed from the message dictionary, an existing test caught it and it was fixed.
 - 4 tests were added. Not done (not run): real input into KakaoTalk, and static analysis (PSScriptAnalyzer is not installed).
 
@@ -744,11 +746,11 @@ Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading
 <details>
 <summary><strong>Repository cleanup (M0)</strong> — tests 149 → 157</summary>
 
-- Fixed `시작.bat` ending with neither a version line nor an error message when the folder name contains `^` or `%` (for example `A^B`, `A%20B`). It now enters that folder, calls `kakao.cmd` by a relative path without special characters, and shows a Korean message when it fails. A negative exit code (for example -196608) is also treated as a failure.
-- Known limitation: a folder name that wraps the name of an existing environment variable in `%`, such as `%PATH%`, is rewritten by Windows before `시작.bat` is opened, so it cannot be fixed. Behaviour when double-clicking in File Explorer was not confirmed.
+- Fixed the old `시작` batch file ending with neither a version line nor an error message when the folder name contains `^` or `%` (for example `A^B`, `A%20B`). It now enters that folder, calls `kakao.cmd` by a relative path without special characters, and shows a Korean message when it fails. A negative exit code (for example -196608) is also treated as a failure.
+- Known limitation: a folder name that wraps the name of an existing environment variable in `%`, such as `%PATH%`, is rewritten by Windows before the old `시작` batch file is opened, so it cannot be fixed. Behaviour when double-clicking in File Explorer was not confirmed.
 - One `Guard` test that failed in a folder path containing Korean text was a problem on the test side (the test helper wrote its temporary file without a BOM); the product code was fine. Fixed.
 - Added `.omc/`, `.codex/` and screen captures (`captures/`, `*.png`, `*.jpg`) to `.gitignore`, because a capture can show the names of other chat rooms.
-- Added 8 tests (6 for `시작.bat` by folder name, 1 for the Korean message on failure, 1 for `.gitignore`).
+- Added 8 tests (6 for the old `시작` batch file by folder name, 1 for the Korean message on failure, 1 for `.gitignore`).
 
 </details>
 
@@ -838,7 +840,7 @@ Basic parts (settings, records, gatekeeper, clipboard, parser), keeping, reading
 <details>
 <summary><strong>Step 1: starting frame</strong></summary>
 
-- Made the Korean message dictionary, the folder structure, `시작.bat`, `kakao.cmd` and `kakao version`.
+- Made the Korean message dictionary, the folder structure, the old `시작` batch file, `kakao.cmd` and `kakao version`.
 - Enforced the rules against Korean text corruption (`.ps1` with BOM, `.bat` and `.cmd` without BOM + CRLF) and the no-administrator rule with automated tests.
 
 </details>

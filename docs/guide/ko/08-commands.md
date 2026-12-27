@@ -23,6 +23,8 @@
 | `kakao path (status \| add \| remove)` | ✅ 사용 가능 (시험 전용 가짜 레지스트리로만 시험, 이 PC 에서는 실행 안 함) | `path status [--json]` 은 키트 폴더가 PATH 에 등록돼 있는지 읽기만 해서 보여 줍니다(동의 없이도 됨, 폴더 경로는 출력하지 않음). `path add --human`·`path remove --human` 은 사람이 키보드 앞에서 `등록`·`해제` 를 그대로 입력할 때만 내 계정의 PATH 한 줄을 더하거나 뺍니다(`--human` 이 없으면 종료 코드 7, 관리자 권한 필요 없음). 원래 값은 `HKCU\Software\KakaoKit` 에 보관하고 키트가 더한 한 줄만 뺍니다. `1_처음한번_등록.bat`·`3_등록취소.bat` 이 같은 일을 합니다. 업데이트로 폴더가 바뀌어 다른 폴더로 등록돼 있으면 `path add --human` 이 PATH 의 키트 줄 한 줄을 이 폴더로 이어 주고(질문 `등록` 한 번), 등록을 옮기다 멈춘 `변경 예정` 표식이 남아 있으면 `path remove --human` 은 PATH 는 그대로 두고 표식만 지웁니다(종료 코드 1, 등록 해제 아님). | 12 |
 | `kakao menu` | ✅ 일부 연결 | 사용 동의 후 터미널에서 보내기 명령을 안내하고 저장·읽기·검색·방 관리·점검·버전·도움말·로그인 안내·업데이트 안내를 실행합니다. 인자는 받지 않습니다. | 11 |
 
+**보내기 결과를 알 수 없을 때:** 실제로 보내기를 시도한 뒤 결과가 불명이면(종료 코드 2) 글이 이미 갔을 수도, 입력란에 남았을 수도 있습니다. 방을 직접 확인하기 전에는 다시 보내지 마세요. 확인한 뒤에는 사람이 `kakao send resolve --room "<방 이름>" --human` 으로 미해결 표시를 풉니다. 표시가 남아 있는 방에는 AI 가 보낼 수 없습니다.
+
 ### 조회 결과를 JSON으로 받기
 
 인자와 옵션을 모두 쓴 뒤 맨 끝에 소문자 `--json`을 한 번 붙입니다. `.\kakao.cmd version --json`, `.\kakao.cmd status --json`, `.\kakao.cmd rooms list --json`, `.\kakao.cmd uninstall --json`, `.\kakao.cmd path status --json`·`consent status --json`·`login --json`·`update --json`·`help --json`은 동의 전에도 실행할 수 있습니다. `open <방> --json` 과 `export <방> --json` 은 일반 실행과 같은 동의·방 권한·안전 확인을 그대로 거칩니다. 대화를 읽거나 검색할 때는 일반 출력과 똑같이 사용 동의와 방별 읽기 권한이 필요합니다.
