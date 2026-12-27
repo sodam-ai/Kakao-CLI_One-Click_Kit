@@ -572,6 +572,40 @@ Describe 'Consent: 지정한 데이터 폴더가 없거나 파일이면 동의 �
         (Get-KitHomeNotice -State 'unknown') | Should BeNullOrEmpty
     }
 
+    It 'the gate tells an absent drive apart from an absent folder and does not offer to create one' {
+        Use-TempHome {
+            $absent = @('Q', 'R', 'S', 'U', 'V', 'W', 'Y', 'Z' | Where-Object { -not (Test-Path -LiteralPath ($_ + ':\')) })[0]
+            $env:KAKAO_KIT_HOME = $absent + ':\kit'
+            Get-KitHomeState | Should BeExactly 'nodrive'
+            $all = @(Invoke-ConsentGate 6>&1)
+            @($all | Where-Object { $_ -is [int] })[0] | Should Be 5
+            $lines = @($all | Where-Object { $_ -isnot [int] } | ForEach-Object { [string]$_ })
+            $lines[-1] | Should BeExactly (Get-Msg -Key 'home.driveMissing')
+            ($lines -join "`n") | Should Not Match '처음이라면'
+            # consent --human 이 묻기 전에 보여 주는 안내도 같다(두 위치 모두 시험이 정한 곳이다).
+            . (Join-Path $kitLibDir 'HomeCheck.ps1')
+            $source = @{ CurrentDir = $env:KAKAO_KIT_HOME; DefaultDir = ($absent + ':\default'); Custom = $true }
+            Get-ConsentHomeNotice -HomeSource $source | Should BeExactly (Get-Msg -Key 'home.driveMissing')
+        }
+    }
+
+    It 'the gate gives no folder notice for a folder under a linked parent, because it does not look beyond the link' {
+        Use-TempHome {
+            $root = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $target = Join-Path $root 'target'
+            $link = Join-Path $root 'link'
+            New-Item -ItemType Directory -Path $target | Out-Null
+            New-Item -ItemType Junction -Path $link -Value $target | Out-Null
+            try {
+                $env:KAKAO_KIT_HOME = Join-Path $link 'kit'
+                Get-KitHomeState | Should BeExactly 'unknown'
+                $all = @(Invoke-ConsentGate 6>&1)
+                (@($all | Where-Object { $_ -isnot [int] }) -join "`n") | Should BeExactly (Get-Msg -Key 'error.consentRequired')
+            }
+            finally { [System.IO.Directory]::Delete($link) }
+        }
+    }
+
     It 'consent --human shows the storage notice before the notice text, then asks the same question and records nothing on any other answer' {
         Use-TempHome {
             . (Join-Path $kitLibDir 'HomeCheck.ps1')

@@ -101,23 +101,44 @@ function Get-KitPaths {
     }
 }
 
-# KAKAO_KIT_HOME 이 가리키는 것: 'unset' 지정 안 함, 'folder', 'file', 'missing' 없음, 'unknown' 접근이 거절돼 알 수 없음.
-# 속성만 읽는다(만들거나 바꾸지 않는다). -Attributes 는 시험이 속성 읽기를 바꿔 넣는 자리다.
+# KAKAO_KIT_HOME 이 가리키는 것: 'unset' 지정 안 함, 'folder', 'file', 'missing' 있는 드라이브에 그 폴더가 없음, 'nodrive' 그 글자의 드라이브가 지금 없음,
+# 'unknown' 확인하지 못함("없다"고 말하지 않는다).
+# 속성만 읽는다(만들거나 바꾸지 않는다). 드라이브 문자 전체 경로만 보고, 시스템 드라이브가 아니면 그 글자가 디스크 볼륨에 바로 이어져야 한다
+# (Get-KitStoreLinkState 와 같은 범위). 루트부터 한 단계씩 보다가 링크(ReparsePoint)를 만나면 그 너머는 묻지 않는다.
+# -Attributes 는 시험이 속성 읽기를 바꿔 넣는 자리다.
 function Get-KitHomeState {
     param(
         [AllowNull()][AllowEmptyString()][string]$Path = $env:KAKAO_KIT_HOME,
         [scriptblock]$Attributes = { param($path) [System.IO.File]::GetAttributes($path) }
     )
     if ([string]::IsNullOrEmpty($Path)) { return 'unset' }
+    if ($Path -cnotmatch '\A[A-Za-z]:[\\/]') { return 'unknown' }
     try {
-        $found = [System.IO.FileAttributes](& $Attributes $Path)
+        if ($Path.Substring(0, 1) -ine [Environment]::SystemDirectory.Substring(0, 1)) {
+            $refused = @{}
+            if (-not (Test-HomeDriveDirect -Path $Path -Refused $refused)) {
+                if ($refused.ContainsKey('absent:' + $Path.Substring(0, 2))) { return 'nodrive' }
+                return 'unknown'
+            }
+        }
+        $parts = @($Path.Substring(3) -split '[\\/]' | Where-Object { $_ -ne '' -and $_ -ne '.' })
+        if (@($parts | Where-Object { $_.TrimEnd(' ', '.') -eq '' -or $_.Contains(':') }).Count -gt 0) { return 'unknown' }
+        $step = $Path.Substring(0, 3)
+        foreach ($part in @('') + $parts) {
+            if ($part) { $step = [System.IO.Path]::Combine($step, $part) }
+            try { $found = [System.IO.FileAttributes](& $Attributes $step) }
+            catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] {
+                # 드라이브 루트를 못 찾는 것은 폴더가 없다는 확인이 아니다.
+                if ($part) { return 'missing' }
+                return 'unknown'
+            }
+            if ($found -band [System.IO.FileAttributes]::ReparsePoint) { return 'unknown' }
+        }
         if ($found -band [System.IO.FileAttributes]::Directory) { return 'folder' }
         return 'file'
     }
-    catch [System.UnauthorizedAccessException] { return 'unknown' }
-    # 경로가 너무 길어 못 읽는 것은 폴더가 있는데도 날 수 있다. "없다"고 말하지 않는다.
-    catch [System.IO.PathTooLongException] { return 'unknown' }
-    catch { return 'missing' }
+    # 접근 거절·경로가 너무 김·입출력 오류는 폴더가 있는데도 날 수 있다.
+    catch { return 'unknown' }
 }
 
 # 지정한 데이터 폴더가 없거나 파일일 때 보여 줄 안내 한 줄(경로는 넣지 않는다). 그 밖에는 $null.
@@ -125,6 +146,7 @@ function Get-KitHomeState {
 function Get-KitHomeNotice {
     param([string]$State = (Get-KitHomeState))
     if ($State -ceq 'missing') { return (Get-Msg -Key 'home.folderMissing') }
+    if ($State -ceq 'nodrive') { return (Get-Msg -Key 'home.driveMissing') }
     if ($State -ceq 'file') { return (Get-Msg -Key 'home.folderFile') }
     return $null
 }
@@ -188,7 +210,7 @@ function Resolve-KitStorePath {
     catch { return $Path }
 }
 
-# 드라이브 글자가 무엇에 이어져 있는지 윈도우의 이름표만 읽는다(이어진 대상에는 닿지 않는다). 모르면 $null.
+# 드라이브 글자가 무엇에 이어져 있는지 윈도우의 이름표만 읽는다(이어진 대상에는 닿지 않는다). 그런 글자가 없으면 $null, 읽지 못하면 예외다.
 function Get-HomeDriveTarget {
     param([string]$Drive)
     if (-not ('KakaoKitHomeDrive' -as [type])) {
@@ -200,7 +222,12 @@ public static class KakaoKitHomeDrive {
     static extern uint QueryDosDeviceW(string device, [Out] char[] target, uint size);
     public static string Target(string device) {
         char[] buffer = new char[4096];
-        if (QueryDosDeviceW(device, buffer, (uint)buffer.Length) == 0) return null;
+        if (QueryDosDeviceW(device, buffer, (uint)buffer.Length) == 0) {
+            // 2 = 그런 이름이 없음. 그 밖의 실패는 "드라이브가 없다"가 아니라 확인 실패다.
+            int error = Marshal.GetLastWin32Error();
+            if (error == 2) return null;
+            throw new System.ComponentModel.Win32Exception(error);
+        }
         return new string(buffer).Split('\0')[0];
     }
 }

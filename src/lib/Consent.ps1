@@ -95,7 +95,7 @@ function Get-ConsentHomeNotice {
     param([hashtable]$HomeSource = @{})
     try {
         $next = [string](Get-HomeCheckData @HomeSource).next
-        foreach ($key in 'home.advice.set', 'home.folderMissing', 'home.folderFile') {
+        foreach ($key in 'home.advice.set', 'home.folderMissing', 'home.driveMissing', 'home.folderFile') {
             if ($next -ceq (Get-Msg -Key $key)) { return $next }
         }
     }

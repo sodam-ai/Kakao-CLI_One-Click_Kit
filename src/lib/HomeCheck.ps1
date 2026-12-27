@@ -36,7 +36,12 @@ function Test-HomeKitData {
         foreach ($part in @('') + $parts) {
             if ($part) { $step = [System.IO.Path]::Combine($step, $part) }
             $found = Get-HomePathAttribute -Path $step -Attributes $Attributes
-            if ($null -eq $found) { $State['missing'] = $true; return $false }
+            if ($null -eq $found) {
+                # 드라이브 루트를 못 찾는 것은 폴더가 없다는 확인이 아니다(확인 불가).
+                if (-not $part) { return $null }
+                $State['missing'] = $true
+                return $false
+            }
             if ($found -band $link) { return $null }
         }
         if (-not ($found -band [System.IO.FileAttributes]::Directory)) { $State['file'] = $true }
@@ -44,7 +49,8 @@ function Test-HomeKitData {
     catch { return $null }
     $unknown = $false
     # logs 와 manifest.json 만 있는 것은 자료로 치지 않는다(받다 만 키트의 실행 기록뿐일 수 있다). 설정·보낸 기록·보관한 대화는 잃으면 안 되는 자료다.
-    foreach ($name in 'config.json', 'state', 'exports', 'verify') {
+    # config.json.tmp 는 설정 저장이 끝나지 못했을 때 하나뿐인 설정일 수 있다(Save-KitConfig). 다른 임시본은 state·exports 안이나 manifest 의 것이다.
+    foreach ($name in 'config.json', 'config.json.tmp', 'state', 'exports', 'verify') {
         try {
             $found = Get-HomePathAttribute -Path ([System.IO.Path]::Combine($Dir, $name)) -Attributes $Attributes
             if ($null -eq $found) { continue }
@@ -159,16 +165,17 @@ function Get-HomeCheckData {
     $seen = @{}
     $currentHas = Test-HomeKitData -Dir $CurrentDir -State $seen @look
     $defaultHas = Test-HomeKitData -Dir $DefaultDir @look
-    # KAKAO_KIT_HOME 으로 지정한 데이터 폴더가 없거나 파일인가. 빠진 드라이브도 "없음"이다. 이때는 다른 안내보다 먼저 알린다.
+    # KAKAO_KIT_HOME 으로 지정한 데이터 폴더가 없거나 파일인가, 또는 그 드라이브가 지금 없는가. 이때는 다른 안내보다 먼저 알린다.
     $homeState = $null
     if ($Custom) {
         if ($seen.ContainsKey('file')) { $homeState = 'file' }
-        elseif ($seen.ContainsKey('missing') -or ($CurrentDir.Length -ge 2 -and $refused.ContainsKey('absent:' + $CurrentDir.Substring(0, 2)))) { $homeState = 'missing' }
+        elseif ($seen.ContainsKey('missing')) { $homeState = 'missing' }
+        elseif ($CurrentDir -cmatch '\A.:[\\/]' -and $refused.ContainsKey('absent:' + $CurrentDir.Substring(0, 2))) { $homeState = 'nodrive' }
     }
     # 파일 안에는 아무것도 저장할 수 없다.
     if ($homeState -ceq 'file') { $exportOk = $false; $sendOk = $false }
     # 확인 불가가 하나라도 있으면(내보낼 수 있는지 모르는 것 포함) KAKAO_KIT_HOME 을 지정하라고 하지 않는다.
-    $advice = if ($homeState -ceq 'file') { 'home.folderFile' } elseif ($homeState -ceq 'missing') { 'home.folderMissing' } elseif ($currentHas -or $defaultHas){ 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { if ($refused.ContainsKey('compile')) { 'home.advice.compile' } else { 'home.advice.unknown' } } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
+    $advice = if ($homeState -ceq 'file') { 'home.folderFile' } elseif ($homeState -ceq 'missing') { 'home.folderMissing' } elseif ($homeState -ceq 'nodrive') { 'home.driveMissing' } elseif ($currentHas -or $defaultHas){ 'home.advice.keep' } elseif ($null -eq $currentHas -or $null -eq $defaultHas -or $null -eq $exportOk) { if ($refused.ContainsKey('compile')) { 'home.advice.compile' } else { 'home.advice.unknown' } } elseif ($exportOk) { 'home.advice.fine' } else { 'home.advice.set' }
     return [ordered]@{
         dataDir = if ($Custom) { 'KAKAO_KIT_HOME 지정' } else { '%LOCALAPPDATA%\KakaoKit' }
         dataDirCustom = $Custom
