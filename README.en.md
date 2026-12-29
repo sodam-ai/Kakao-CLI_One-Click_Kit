@@ -328,7 +328,7 @@ The current version is **1.13.0** (candidate; see GitHub Releases for whether it
 <details>
 <summary>v1.13.0 (2026-12-29, candidate): a notice before an AI may read saved chats</summary>
 
-`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. The answer quality of Claude Code, Codex and AGY has not been checked yet.
+`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. Good to know: if you ask about several rooms at once, the answer may stop partway with no list (in a non-interactive Claude Code run on fake chats, a question about 6 rooms did so 2 times out of 5). Say `계속` (continue) or ask one room at a time. Whether `계속` works, how often this happens in the interactive screen, and the answers in Codex and AGY have not been checked.
 </details>
 
 <details>

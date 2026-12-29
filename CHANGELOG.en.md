@@ -14,7 +14,8 @@ This is the version after `v1.12.0`. It is not published yet and is to be publis
 - **A notice before AI reading is turned on:** `rooms set <방> aiRead on --human` and the numbered menu first show `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). `kakao help rooms set` says that turning it on changes the read permission and that the chat may be sent later, when an AI reads it.
 - **A guide for asking about saved chats:** the common skill now lists the steps an AI follows for requests such as `이번 주 약속만 정리해 줘` (sum up only this week's appointments) or `내가 답장 안 한 것만` (only what I have not answered). It quotes only as much as the answer needs, briefly.
 - **Limits:** the AI sees only the saved chat (not later messages, phone calls or meetings). `--since` leaves out messages that have no time. The kit cannot control how the AI service keeps the chat. It cannot stop an AI that can use a shell from opening the saved files itself.
-- **Not checked:** the answer quality in Claude Code, Codex and AGY has not been checked yet.
+- **Good to know:** if you ask about several rooms at once, the answer may stop partway with no list. In a non-interactive run of Claude Code (one question in, one answer out) on fake chats, questions about 1 and 2 rooms passed, but in the last version a question about 6 rooms at once ended 2 times out of 5 after only saying `정리하고 있습니다` (it is sorting them out). If that happens, say `계속` (continue) or ask about one room at a time. Whether `계속` really picks up the answer has not been checked.
+- **Not checked:** how often this happens in the interactive screen (a back-and-forth chat), and the answers in Codex and AGY.
 
 </details>
 

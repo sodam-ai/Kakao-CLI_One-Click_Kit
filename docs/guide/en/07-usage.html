@@ -461,6 +461,8 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 </li>
 <li><strong>Asking an AI about saved chats (since 1.13.0):</strong> for a room where a person turned <code>aiRead</code> on, you can tell the AI "이번 주 약속만 정리해 줘" (sum up only this week's appointments) or "내가 답장 안 한 것만" (only what I have not answered). The steps the AI is to follow are in the <a href="../../ai/kakao-kit/SKILL.md">chat question section of the common skill</a>.
 <ul>
+<li><strong>Limit when asking about several rooms at once:</strong> the answer may stop partway with no list. In a non-interactive run of Claude Code (one question in, one answer out) on fake chats, questions about 1 and 2 rooms passed, but in the last version a question about 6 rooms ended 2 times out of 5 after only saying <code>정리하고 있습니다</code> (it is sorting them out). If that happens, say <code>계속</code> (continue) or ask about one room at a time. Whether <code>계속</code> really picks up the answer, how often this happens in the interactive screen (a back-and-forth chat), and the answers in Codex and AGY have not been checked.
+</li>
 <li>The AI sees only the saved chat. It does not know messages after the save, phone calls or things said face to face.
 </li>
 <li>Narrowing the period with <code>--since</code> leaves out messages that have no time.
