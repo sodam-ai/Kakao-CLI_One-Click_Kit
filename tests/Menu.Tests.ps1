@@ -477,6 +477,47 @@ Describe '번호 메뉴 명령 연결' {
         }
     }
 
+    It 'aiRead 를 켜면 확인 낱말을 묻기 전에 한 번만 AI 회사 서버 전달을 알린다(취소해도 알림, 설정은 그대로)' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','normal','변경')).Exit | Should Be 0
+            $notice = Get-Msg -Key 'rooms.aiReadNotice'
+            $hash = (Get-FileHash (Get-KitPaths).ConfigFile).Hash
+            $seen = New-Object System.Collections.ArrayList
+            $atConfirm = New-Object System.Collections.ArrayList
+            function Write-Host { param($Object) [void]$seen.Add([string]$Object) }
+            # $word: Invoke-TestMenu 안의 $answer 와 이름이 겹치지 않게 한다(블록은 부르는 곳의 변수를 먼저 본다).
+            foreach ($word in '아니오','변경') {
+                $seen.Clear(); $atConfirm.Clear()
+                $reply = { [void]$atConfirm.Add(@($seen | Where-Object { $_ -ceq $notice }).Count); $word }
+                $r = Invoke-TestMenu @(5,4) @('가상','aiRead','on',$reply)
+                $atConfirm[0] | Should Be 1
+                @($seen | Where-Object { $_ -ceq $notice }).Count | Should Be 1
+                if ($word -ceq '아니오') {
+                    $r.Exit | Should Be 1
+                    (Get-FileHash (Get-KitPaths).ConfigFile).Hash | Should Be $hash
+                }
+                else {
+                    $r.Exit | Should Be 0
+                    (Find-Room (Get-KitConfig) '가상').aiRead | Should Be $true
+                }
+            }
+        }
+    }
+
+    It 'aiRead off·다른 권한·없는 방은 AI 회사 서버 전달을 알리지 않는다' {
+        Use-TempHome {
+            Set-TestConsent
+            (Invoke-TestMenu @(5,2) @('가상','normal','변경')).Exit | Should Be 0
+            $notice = Get-Msg -Key 'rooms.aiReadNotice'
+            foreach ($case in @(@('가상','aiRead','off',0), @('가상','aiSend','on',0), @('가상','canSend','on',0), @('가상','noDraft','on',0), @('없는가상','aiRead','on',1))) {
+                $r = Invoke-TestMenu @(5,4) @($case[0],$case[1],$case[2],'변경')
+                $r.Exit | Should Be $case[3]
+                $r.Text.Contains($notice) | Should Be $false
+            }
+        }
+    }
+
     It '권한을 한 방에만 적용하고 삭제해도 보관 파일과 다른 방은 남긴다' {
         Use-TempHome {
             Set-TestConsent

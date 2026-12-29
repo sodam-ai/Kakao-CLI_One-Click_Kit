@@ -330,7 +330,11 @@ function Invoke-RoomsCommand {
                     return 0
                 }
                 'set' {
-                    Set-RoomPermission -Name $o.Positional[0] -Permission $o.Positional[1] -Value ($o.Positional[2] -ceq 'on') -Human:([bool]($o.Flags -ccontains '--human'))
+                    $value = $o.Positional[2] -ceq 'on'
+                    # 메뉴는 확인 낱말을 묻기 전에 이미 알렸으므로 여기서는 명령으로 직접 켤 때만 알린다.
+                    $notice = $null
+                    if (-not $ForMenu -and $value -and $o.Positional[1] -ceq 'aiRead') { $notice = { Write-Host (Get-Msg -Key 'rooms.aiReadNotice') } }
+                    Set-RoomPermission -Name $o.Positional[0] -Permission $o.Positional[1] -Value $value -Human:([bool]($o.Flags -ccontains '--human')) -BeforeSave $notice
                     if ($ForMenu) { Write-Host (Get-Msg -Key 'menu.changed') }
                     else { Write-Host (Get-Msg -Key 'rooms.permissionSet' -FormatArgs @(ConvertTo-SafeDisplay $o.Positional[0])) }
                     return 0

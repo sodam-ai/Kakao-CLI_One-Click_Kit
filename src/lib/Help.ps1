@@ -380,6 +380,7 @@ function Get-HelpTopicLines {
         }
     }
     if ($path -ceq 'send') { $lines.Add((Get-Msg -Key 'help.send.evidence')) }
+    if ($path -ceq 'rooms set') { $lines.Add((Get-Msg -Key 'help.note.rooms.set')) }
     $lines.Add((Get-Msg -Key 'help.topic.examples'))
     foreach ($e in $leaf.Examples) { $lines.Add('  ' + (Convert-KitCallText -Text $e)) }
     if (-not $container) {

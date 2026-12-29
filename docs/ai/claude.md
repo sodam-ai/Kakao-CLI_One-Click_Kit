@@ -2,7 +2,7 @@
 name: kakao-kit-claude
 description: Claude에서 카카오 키트 상태를 조회하고 오류가 나면 사람이 할 일을 안내합니다.
 metadata:
-  version: "1.12.0"
+  version: "1.13.0"
   requirements: Windows PowerShell 5.1과 카카오 키트의 kakao.cmd
 ---
 
@@ -20,6 +20,8 @@ metadata:
 ## 시작하기
 
 Claude에 아래 문구와 함께 키트의 `AGENTS.md`를 제공하세요. 명령을 실행할 수 없는 채팅에서는 사용법만 설명하고 결과를 추정하지 마세요.
+
+저장해 둔 대화를 정리해 달라는 요청이면 공통 스킬의 [대화 질의](kakao-kit/SKILL.md#대화-질의) 절을 먼저 따르세요.
 
 1. [키트 사용 규칙](../../AGENTS.md)을 읽습니다. `kakao`가 등록되지 않았으면 키트 폴더에서 `.\kakao.cmd`를 씁니다.
 2. `kakao help --json`에서 사용법을 확인합니다. 상태는 `kakao status --json`, 허용 여부는 `kakao rooms list --json`으로 확인합니다. 요청 범위 밖의 조회는 생략합니다. 목록이 크면 먼저 `kakao help --brief`(이름과 한 줄 설명만)로 보고, 필요한 명령만 `kakao help <명령> --json`으로 받습니다.
