@@ -9,10 +9,11 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 <details>
 <summary>Show details</summary>
 
-This is the fix after `v1.13.0`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.1`. There are 1838 declared automated tests. It was checked only with fake windows and fake parts.
+This is the fix after `v1.13.0`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.1`. There are 1847 declared automated tests. It was checked only with fake windows and fake parts.
 
 - **One more line when it stops:** when `export` stops partway through a run, a line that begins with `저장 멈춤(...)` (saving stopped) is added. It does not appear when the run is refused before any key because of wrong input, consent or permission. It says whether keys were pressed (not pressed, pressed, or unknown) and what you should do. There are 8 messages and none contains the room name. The exit code does not change, and with `--json` the line goes to standard error only; it is a separate stream from the result, so which one you see first is not fixed.
 - **Waiting for the room window:** only `export` now waits about 15 seconds instead of 8 (it counts checks, so the time spent looking at windows can make it longer). No key, click or retry is added. `open` and `send` are unchanged.
+- **2 message fixes:** the warning that the search screen could not be closed no longer says the room was opened (shared by `export`, `open` and `send`; it can appear when the room did not open). The keeping-failure message now says the file could not be kept completely and that some files may already be saved. Behavior is unchanged.
 - **Not checked:** whether the wait of about 15 seconds reduces stops in real KakaoTalk, and how the new line looks there.
 
 </details>
