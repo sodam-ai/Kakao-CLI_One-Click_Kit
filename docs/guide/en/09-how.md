@@ -15,7 +15,7 @@ KakaoTalk is a house without an official front door (API). So this kit places a 
 
 <a id="how-sending-a-message-works-opened-by-the-users-approval-on-2026-12-15-not-checked-on-the-real-app-yet"></a>
 
-### How sending a message works (opened by the user's approval on 2026-12-15, only 1 real send confirmed to arrive)
+### How sending a message works (opened by the user's approval on 2026-12-15, 7 real sends confirmed to arrive by a person)
 
 1. Check the allowed list: only a room whose name matches character for character passes.
 2. Open the room: not by clicking on the list by eye, but only through search. It stops if the main window is not on the chat list screen, if the search is not confirmed to be open, or if the title of the opened window differs from the room name.

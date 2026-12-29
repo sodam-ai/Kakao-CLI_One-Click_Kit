@@ -27,7 +27,7 @@ The kit does not send chat content outside. However, if you hand a chat you have
 
 **Q7. Can I send a message right now?**
 
-**If the conditions are met, a message is really sent.** The lock of the `send` command was released by the user's approval on 2026-12-15. The conditions are consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 has been on the list since 2026-12-17) and confirmation of the send (`--yes`). These are not all. **An AI tool** also needs `aiSend` and `noDraft` of that room to be on, must give an attempt number (`--attempt-id`) and cannot send to a room that still has an attempt with an unconfirmed result. Use a new ID for every attempt. The kit refuses an ID that is still in the last 100 records or in an unresolved mark. **A person** (`--human`) must look at the input box after the room opens and answer that it is empty. If the kit finds unfinished text, it stops no matter who is sending. Protection against sending by mistake: the 90-second same-text block, the 2-second gap and the detection of a person's hands; if any other safety check fails, it stops too. **If you really tried to send and the result is unknown, do not send again before you have looked at the room yourself** ([Chapter 8](08-commands.md#commands)). Only 1 real send has been confirmed to arrive and the kit could not judge it as confirmed, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
+**If the conditions are met, a message is really sent.** The lock of the `send` command was released by the user's approval on 2026-12-15. The conditions are consent (`.\kakao.cmd consent --human`), a room on the allowed list (`canSend` on), a KakaoTalk version on the tried list (if it is not, exit code 4; 26.11.0.5380 has been on the list since 2026-12-17) and confirmation of the send (`--yes`). These are not all. **An AI tool** also needs `aiSend` and `noDraft` of that room to be on, must give an attempt number (`--attempt-id`) and cannot send to a room that still has an attempt with an unconfirmed result. Use a new ID for every attempt. The kit refuses an ID that is still in the last 100 records or in an unresolved mark. **A person** (`--human`) must look at the input box after the room opens and answer that it is empty. If the kit finds unfinished text, it stops no matter who is sending. Protection against sending by mistake: the 90-second same-text block, the 2-second gap and the detection of a person's hands; if any other safety check fails, it stops too. **If you really tried to send and the result is unknown, do not send again before you have looked at the room yourself** ([Chapter 8](08-commands.md#commands)). So far 7 real sends (2026-12-18 and 12-22) were confirmed to arrive by a person, and the kit itself confirmed 0, so preview first with `--dry-run` and send only one message to a test room where you are alone. The remaining high risk is item 1 of 12.3 (`kakao.cmd`).
 
 **Q8. Does it work on a Mac or a smartphone?**
 
@@ -43,7 +43,7 @@ The list of tried versions contains 26.9.0.5337, 26.10.0.5364 and 26.11.0.5380. 
 
 **Q11. May I send messages to friends automatically?**
 
-A room registered as an ordinary room (`normal`) cannot be sent to, by a person or by AI. Also, sending was opened on 2026-12-15 but only 1 real send with this command has been confirmed to arrive (1 PC, KakaoTalk 26.11.0.5380, judged unknown by the kit). Do not use this kit for advertising or repeated sending without the other person's consent ([Chapter 17](17-legal.md#legal)).
+A room registered as an ordinary room (`normal`) cannot be sent to, by a person or by AI. Also, sending was opened on 2026-12-15 and with this command, 7 real sends (2026-12-18 and 12-22) were confirmed to arrive by a person, and the kit itself confirmed 0. Do not use this kit for advertising or repeated sending without the other person's consent ([Chapter 17](17-legal.md#legal)).
 
 **Q12. How is the `Esc` key used?**
 
@@ -96,7 +96,7 @@ The current method of opening a room reads the screen names inside the window, s
 <details>
 <summary>The policy of 2026-10-30 (record)</summary>
 
-On 2026-10-30 the owner decided to use it **for personal use only**, and wrote that it is not published, officially distributed, given to others or used commercially, and that doing so needs a lawyer's check first. Since then the repository has become public and pre-releases have been published. Chapter 17 still has the sentences of that time.
+On 2026-10-30 the owner decided to use it **for personal use only**, and wrote that it is not published, officially distributed, given to others or used commercially, and that doing so needs a lawyer's check first. The repository is now kept public and pre-releases are distributed (keeping it public is the owner's decision of 2026-12-16). No formal release has been made, and the terms and legal risks above remain the same. Chapter 17 also gives both the decision of that time and the state today.
 </details>
 
 **Q24. The "black window" scares me. Can my computer break if I type something wrong?**

@@ -2,7 +2,7 @@
 
 This file lists, in plain words, what changed in each version of the KakaoTalk Kit (Kakao-CLI One-Click Kit). **The newest entries are at the top.** More detail is in [Chapter 14 of the guide](README.en.md#changelog), and the Korean guide is [README.md](README.md). This file is the English edition of the Korean [CHANGELOG.md](CHANGELOG.md): it translates the recent versions, and the older versions are linked at the end.
 
-> Every version is a **personal-use pre-release**. It is not a version for handing out to other people, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval, but only 1 real `kakao send` has been confirmed to arrive, on 2026-12-22, and the kit could not judge it as confirmed (1 PC, KakaoTalk 26.11.0.5380).
+> Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
 ## v1.11.8 (2026-12-27, pre-release published)
 
