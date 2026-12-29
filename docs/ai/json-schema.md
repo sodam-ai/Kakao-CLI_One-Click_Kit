@@ -90,7 +90,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `rooms[].canSend` | boolean | 보내기 허용 |
 | `rooms[].aiSend` | boolean | AI 보내기 허용 |
 
-`KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이거나 그 드라이브가 지금 보이지 않으면 `data` 는 그대로이고 봉투의 `warnings` 에 알립니다(1.12.0 부터). 동의가 필요해 멈춘 결과(종료 코드 5)의 `warnings` 도 같습니다.
+`KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이거나 그 드라이브가 지금 보이지 않으면 `data` 는 그대로이고 봉투의 `warnings` 에 알립니다(1.11.8 부터). 동의가 필요해 멈춘 결과(종료 코드 5)의 `warnings` 도 같습니다.
 
 ```json
 {"rooms":[{"name":"예시방","type":"open","canRead":true,"aiRead":true,"canSend":false,"aiSend":false}]}

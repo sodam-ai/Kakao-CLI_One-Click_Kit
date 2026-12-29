@@ -40,7 +40,7 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <a id="usage"></a>
 <h2>7. How to use</h2>
 <h3>What you can do now</h3>
-<p><strong>Jump to:</strong> &lt;a href="#u-help"&gt;Version and help&lt;/a&gt; · &lt;a href="#u-open"&gt;Opening a room, consent and saving a chat&lt;/a&gt; · &lt;a href="#u-read"&gt;Status, rooms, reading and searching&lt;/a&gt; · &lt;a href="#u-import"&gt;Importing a chat file you saved yourself (import)&lt;/a&gt; · &lt;a href="#u-uninstall"&gt;Removal preview (uninstall)&lt;/a&gt; · &lt;a href="#u-path"&gt;Global registration is done, before consent:&lt;/a&gt; · &lt;a href="#u-home"&gt;Storage check (home check)&lt;/a&gt; · &lt;a href="#u-menu"&gt;Using the numbered menu&lt;/a&gt;</p>
+<p><strong>Jump to:</strong> <a href="07-usage.html#u-help">Version and help</a> · <a href="07-usage.html#u-open">Opening a room, consent and saving a chat</a> · <a href="07-usage.html#u-read">Status, rooms, reading and searching</a> · <a href="07-usage.html#u-import">Importing a chat file you saved yourself (import)</a> · <a href="07-usage.html#u-uninstall">Removal preview (uninstall)</a> · <a href="07-usage.html#u-path">Global registration is done, before consent:</a> · <a href="07-usage.html#u-home">Storage check (home check)</a> · <a href="07-usage.html#u-menu">Using the numbered menu</a></p>
 <p>Type the commands in a PowerShell or cmd window opened in the kit folder (<a href="06-run.html#run">Chapter 6</a>).</p>
 <a id="u-help"></a>
 <h4>Version and help</h4>
@@ -477,7 +477,7 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 </li>
 <li>Read the summary on screen and, if it is right, type <code>가져오기</code> (the word that means "import"). Anything else stops it (exit code 1).
 </li></ol>
-<p>If typing the command is hard, item <code>8</code> on the main screen of the numbered menu does the same (since 1.12.0).</p>
+<p>If typing the command is hard, item <code>8</code> on the main screen of the <a href="07-usage.html#u-menu">numbered menu</a> does the same (since 1.12.0).</p>
 <p>The summary looks like this (the kit shows it in Korean; <code>&lt;...&gt;</code> marks a placeholder, and no chat text is shown). Some lines read differently depending on the case (<a href="15-troubleshooting.html#troubleshooting">chapter 15</a>).</p>
 <pre><code class="language-text">대상 방: &lt;방 이름&gt;
 가져올 파일: 저장 시각 &lt;시각&gt; · 메시지 &lt;개수&gt;개 · 첫 메시지 &lt;시각&gt; · 마지막 메시지 &lt;시각&gt;
@@ -715,7 +715,7 @@ KAKAO_KIT_HOME 지정: 아니오
 </li>
 <li><strong>Check the kit</strong> Press <code>6</code> for status, <code>7</code> then <code>1</code> for the version, <code>7</code> then <code>2</code> for the update notice (<code>update</code>), <code>7</code> then <code>3</code> for help, <code>7</code> then <code>4</code> for the login notice (<code>login</code>), or <code>7</code> then <code>5</code> for removal (<code>uninstall --human</code>), which deletes only after you type <code>제거</code>. <code>7</code> then <code>6</code> shows the global registration state (<code>path status</code>, read only).
 </li>
-<li><strong>Import a saved chat (since 1.12.0)</strong> <code>8</code> puts in a txt that you saved yourself. The steps are below; how to save the file and what to watch out for are in &lt;a href="#u-import"&gt;Importing a chat file you saved yourself (import)&lt;/a&gt;.
+<li><strong>Import a saved chat (since 1.12.0)</strong> <code>8</code> puts in a txt that you saved yourself. The steps are below; how to save the file and what to watch out for are in <a href="07-usage.html#u-import">Importing a chat file you saved yourself (import)</a>.
 <ol>
 <li>Type the number of a room in the list and press Enter. The list has only allowed rooms with reading on and a name that is not used twice. Rooms with a name that cannot be passed on, such as <code>-h</code> or one starting with <code>--</code>, are left out.
 </li>

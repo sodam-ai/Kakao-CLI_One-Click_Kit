@@ -3,7 +3,7 @@
 
 ### What you can do now
 
-**Jump to:** <a href="#u-help">Version and help</a> · <a href="#u-open">Opening a room, consent and saving a chat</a> · <a href="#u-read">Status, rooms, reading and searching</a> · <a href="#u-import">Importing a chat file you saved yourself (import)</a> · <a href="#u-uninstall">Removal preview (uninstall)</a> · <a href="#u-path">Global registration is done, before consent:</a> · <a href="#u-home">Storage check (home check)</a> · <a href="#u-menu">Using the numbered menu</a>
+**Jump to:** [Version and help](07-usage.md#u-help) · [Opening a room, consent and saving a chat](07-usage.md#u-open) · [Status, rooms, reading and searching](07-usage.md#u-read) · [Importing a chat file you saved yourself (import)](07-usage.md#u-import) · [Removal preview (uninstall)](07-usage.md#u-uninstall) · [Global registration is done, before consent:](07-usage.md#u-path) · [Storage check (home check)](07-usage.md#u-home) · [Using the numbered menu](07-usage.md#u-menu)
 
 Type the commands in a PowerShell or cmd window opened in the kit folder ([Chapter 6](06-run.md#run)).
 
@@ -446,7 +446,7 @@ This command puts a txt file that you saved yourself with "export chat" (`대화
 3. At the keyboard, type `.\kakao.cmd import <room> --file <file> --human`. Replace `<room>` and `<file>` with yours. Put double quotes around a value with spaces.
 4. Read the summary on screen and, if it is right, type `가져오기` (the word that means "import"). Anything else stops it (exit code 1).
 
-If typing the command is hard, item `8` on the main screen of the numbered menu does the same (since 1.12.0).
+If typing the command is hard, item `8` on the main screen of the [numbered menu](07-usage.md#u-menu) does the same (since 1.12.0).
 
 The summary looks like this (the kit shows it in Korean; `<...>` marks a placeholder, and no chat text is shown). Some lines read differently depending on the case ([chapter 15](15-troubleshooting.md#troubleshooting)).
 
@@ -685,7 +685,7 @@ Since 1.10.19 the screens are split into groups and each item has a one-line des
 - **Manage rooms** Press `5`, then `1` to list rooms, `2` to add, `3` to remove or `4` to change permissions. Press Enter after each text field. Check your entries and type exactly `변경` to apply a change. Removing a room leaves saved files intact.
 - **Check the kit** Press `6` for status, `7` then `1` for the version, `7` then `2` for the update notice (`update`), `7` then `3` for help, `7` then `4` for the login notice (`login`), or `7` then `5` for removal (`uninstall --human`), which deletes only after you type `제거`. `7` then `6` shows the global registration state (`path status`, read only).
 
-- **Import a saved chat (since 1.12.0)** `8` puts in a txt that you saved yourself. The steps are below; how to save the file and what to watch out for are in <a href="#u-import">Importing a chat file you saved yourself (import)</a>.
+- **Import a saved chat (since 1.12.0)** `8` puts in a txt that you saved yourself. The steps are below; how to save the file and what to watch out for are in [Importing a chat file you saved yourself (import)](07-usage.md#u-import).
   1. Type the number of a room in the list and press Enter. The list has only allowed rooms with reading on and a name that is not used twice. Rooms with a name that cannot be passed on, such as `-h` or one starting with `--`, are left out.
   2. As the screen says, save the chat of that room in KakaoTalk (skip this if you already saved it). The menu does not operate KakaoTalk.
   3. Drag the saved txt into the window or paste its path, then press Enter. One pair of outer double quotes is removed for you. Dragging into a real console window has not been checked yet.
