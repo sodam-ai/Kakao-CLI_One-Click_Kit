@@ -4,6 +4,19 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.13.1 (2026-12-30, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the fix after `v1.13.0`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.1`. There are 1838 declared automated tests. It was checked only with fake windows and fake parts.
+
+- **One more line when it stops:** when `export` stops, a line that begins with `저장 멈춤(...)` (saving stopped) is added. It says whether keys were pressed (not pressed, pressed, or unknown) and what you should do. There are 8 messages and none contains the room name. The exit code does not change, and with `--json` the line goes to standard error only.
+- **Waiting for the room window:** only `export` now waits up to 15 seconds instead of 8. No key, click or retry is added. `open` and `send` are unchanged.
+- **Not checked:** whether the 15-second wait reduces stops in real KakaoTalk, and how the new line looks there.
+
+</details>
+
 ## v1.13.0 (2026-12-29, pre-release published)
 
 <details>

@@ -6,6 +6,12 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
+<summary>v1.13.1 (2026-12-30, candidate): what to do when an export stops</summary>
+
+`v1.13.1` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` stops, one more line says whether keys were pressed and what to do. Only `export` now waits up to 15 seconds instead of 8 for the room window (its effect in real KakaoTalk has not been checked). 1838 declared automated tests.
+</details>
+
+<details>
 <summary>v1.13.0 (2026-12-29, pre-release published): a notice before an AI may read saved chats</summary>
 
 `v1.13.0` (2026-12-29, pre-release published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. Good to know: if you ask about several rooms at once, the answer may stop partway with no list (in a non-interactive Claude Code run on fake chats, a question about 6 rooms did so 2 times out of 5). Say `계속` (continue) or ask one room at a time. Whether `계속` works, how often this happens in the interactive screen, and the answers in Codex and AGY have not been checked.
