@@ -4,6 +4,21 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.13.0 (2026-12-29, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the version after `v1.12.0`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.13.0`. There are 1826 declared automated tests. It was checked only with temporary folders and fake chats.
+
+- **A notice before AI reading is turned on:** `rooms set <방> aiRead on --human` and the numbered menu first show `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). `kakao help rooms set` says that turning it on changes the read permission and that the chat may be sent later, when an AI reads it.
+- **A guide for asking about saved chats:** the common skill now lists the steps an AI follows for requests such as `이번 주 약속만 정리해 줘` (sum up only this week's appointments) or `내가 답장 안 한 것만` (only what I have not answered). It quotes only as much as the answer needs, briefly.
+- **Limits:** the AI sees only the saved chat (not later messages, phone calls or meetings). `--since` leaves out messages that have no time. The kit cannot control how the AI service keeps the chat. It cannot stop an AI that can use a shell from opening the saved files itself.
+- **Good to know:** if you ask about several rooms at once, the answer may stop partway with no list. In a non-interactive run of Claude Code (one question in, one answer out) on fake chats, questions about 1 and 2 rooms passed, but in the last version a question about 6 rooms at once ended 2 times out of 5 after only saying `정리하고 있습니다` (it is sorting them out). If that happens, say `계속` (continue) or ask about one room at a time. Whether `계속` really picks up the answer has not been checked.
+- **Not checked:** how often this happens in the interactive screen (a back-and-forth chat), and the answers in Codex and AGY.
+
+</details>
+
 ## v1.12.0 (2026-12-29, pre-release published)
 
 <details>

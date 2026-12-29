@@ -222,7 +222,9 @@ function Set-RoomPermission {
         [string]$Name,
         [string]$Permission,
         [Parameter(Mandatory)][bool]$Value,
-        [switch]$Human
+        [switch]$Human,
+        # 사람 경로·권한 이름·방 확인을 모두 통과한 뒤, 저장하기 직전에 한 번 실행한다(고지 문구용).
+        [scriptblock]$BeforeSave
     )
     $ErrorActionPreference = 'Stop'
     Assert-HumanPath -Human:$Human
@@ -233,6 +235,7 @@ function Set-RoomPermission {
         $room = Find-Room -Config $cfg -Name $Name
         if (-not $room) { throw (New-KitError -Key 'error.roomNotFound' -FormatArgs @($Name) -ExitCode 1) }
         $room | Add-Member -NotePropertyName $Permission -NotePropertyValue $Value -Force
+        if ($null -ne $BeforeSave) { [void](& $BeforeSave) }
         Save-KitConfig -Config $cfg
     }
 }

@@ -165,6 +165,8 @@ function Invoke-MenuAction([string]$Action) {
                 if ($permission -cnotin 'aiRead','aiSend','canSend','noDraft') { throw (New-MenuInvalidError -Step 'permission') }
                 if ($state -cnotin 'on','off') { throw (New-MenuInvalidError -Step 'state') }
                 $changes = @('set',$room,$permission,$state,'--human')
+                # 확인 낱말을 묻기 전에 알린다. 없는 방은 알리지 않고 기존 오류로 간다.
+                if ($permission -ceq 'aiRead' -and $state -ceq 'on' -and (Find-Room -Config (Get-KitConfig) -Name $room)) { Write-Host (Get-Msg -Key 'rooms.aiReadNotice') }
             }
             default { throw (New-KitError -Key 'menu.invalid') }
         }

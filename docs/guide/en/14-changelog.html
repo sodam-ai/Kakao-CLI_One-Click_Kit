@@ -42,6 +42,10 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <p>Click a title to unfold it. <strong>The newest is at the top.</strong> Work started on 2026-10-27. The number of tests is how many automated tests passed at that time, and the explanation inside each item describes <strong>the state at that time</strong> (for the state now, Chapters 2 and 8 are the reference).</p>
 <p>The old double-click file names are written without their extension.</p>
 <details>
+<summary>v1.13.0 (2026-12-29, candidate): a notice before an AI may read saved chats</summary>
+<p><code>v1.13.0</code> (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning <code>aiRead</code> on now first says <code>이 대화는 쓰는 AI 회사의 서버로 전달됩니다.</code> (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. Good to know: if you ask about several rooms at once, the answer may stop partway with no list (in a non-interactive Claude Code run on fake chats, a question about 6 rooms did so 2 times out of 5). Say <code>계속</code> (continue) or ask one room at a time. Whether <code>계속</code> works, how often this happens in the interactive screen, and the answers in Codex and AGY have not been checked.</p>
+</details>
+<details>
 <summary>v1.12.0 (2026-12-29, pre-release published): import a saved chat from menu item 8</summary>
 <p><code>v1.12.0</code> (2026-12-29, pre-release published). The main screen of the numbered menu has a new item <code>8</code>, "저장해 둔 대화 파일 가져오기" (import a saved chat file). You pick a room by number and give the path of the saved txt; the menu calls <code>kakao import</code>, and a person types the confirmation word <code>가져오기</code>. Wrong facts in the guide were also corrected. 1804 declared automated tests. A file saved by the real KakaoTalk and dragging a file into the console window were not checked.</p>
 </details>
