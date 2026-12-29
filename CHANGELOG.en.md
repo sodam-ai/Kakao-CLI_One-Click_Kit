@@ -4,12 +4,12 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
-## v1.13.0 (2026-12-29, pre-release to be published after merge)
+## v1.13.0 (2026-12-29, pre-release published)
 
 <details>
 <summary>Show details</summary>
 
-This is the version after `v1.12.0`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.13.0`. There are 1826 declared automated tests. It was checked only with temporary folders and fake chats.
+This is the version after `v1.12.0`. It was published as a pre-release on 2026-12-29. The kit version shown on screen is `카카오톡 키트 1.13.0`. There are 1826 declared automated tests. It was checked only with temporary folders and fake chats.
 
 - **A notice before AI reading is turned on:** `rooms set <방> aiRead on --human` and the numbered menu first show `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). `kakao help rooms set` says that turning it on changes the read permission and that the chat may be sent later, when an AI reads it.
 - **A guide for asking about saved chats:** the common skill now lists the steps an AI follows for requests such as `이번 주 약속만 정리해 줘` (sum up only this week's appointments) or `내가 답장 안 한 것만` (only what I have not answered). It quotes only as much as the answer needs, briefly.
