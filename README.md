@@ -11,7 +11,7 @@
 - **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)
 - **그 밖에:** <a href="#setup-where">설정 방법</a> · <a href="#license-summary">라이선스 한눈에</a> · <a href="#diagrams">그림</a> · <a href="#file-tree">파일 구성</a> · <a href="#history">바뀐 점</a> · <a href="#external">참고한 외부 자료</a>
 
-문서 기준일: 2026-12-27 · 키트 버전 1.11.8(시험판 게시됨, 2026-12-27, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1783개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2026-12-29 · 키트 버전 1.12.0(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.11.8, 2026-12-27, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1804개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 <a id="read-first"></a>
 ## 먼저 읽어 주세요
@@ -19,7 +19,7 @@
 > **현재 상태: 개발 중입니다. 아직 일상에서 쓸 수 있는 완성품이 아닙니다.**
 >
 > - **지금 되는 것:** 아래 목록입니다(`read`·`search` 는 합성한 가짜 대화 파일로만 시험하다가 2026-12-23 부터 시험용 대화방의 실제 저장본으로도 확인)
->   - 버전·도움말·상태 보기, 사용 동의, 허용 방 관리, 번호 메뉴(`kakao menu`)
+>   - 버전·도움말·상태 보기, 사용 동의, 허용 방 관리, 번호 메뉴(`kakao menu`, `8` 번은 저장해 둔 대화 파일 가져오기)
 >   - 조회 명령과 `open`·`export`·`consent`(상태)·`login`·`update`·`help` 의 `--json` 출력
 >   - 저장 위치 점검(`kakao home check`), 어느 폴더에서나 부르는 전역 등록(`kakao path`)
 >   - 방을 열어 창 제목만 확인하고 닫기(`kakao open`), 대화 저장(`kakao export`). `open` 은 실제 카카오톡에서 몇 번만 확인했고, 2026-11-20~12-26 기록에서 `export` 20번 중 저장 8번, 멈춤 9번, 권한 꺼짐 3번입니다
@@ -322,7 +322,13 @@ sequenceDiagram
 <a id="history"></a>
 ## 바뀐 점 (업데이트 기록)
 
-현재 버전은 **1.11.8** 입니다(시험판 게시됨, 2026-12-27). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.
+현재 버전은 **1.12.0** 입니다(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.11.8). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.
+
+<details>
+<summary>v1.12.0 (2026-12-29, 후보판): 번호 메뉴 8번으로 저장한 대화 가져오기</summary>
+
+`v1.12.0`(2026-12-29, 후보판, 게시 여부는 GitHub Releases 에서 확인). 번호 메뉴 첫 화면에 `8` 번 "저장해 둔 대화 파일 가져오기"를 더했습니다. 방을 번호로 고르고 저장한 txt 경로를 넣으면 `kakao import` 를 부르며, 확인 낱말 `가져오기` 는 사람이 직접 입력합니다. 설명서의 틀린 사실도 바로잡았습니다. 선언된 자동 시험 1804개. 실제 카카오톡이 저장한 파일과 콘솔 창에 끌어다 놓기는 확인하지 않았습니다.
+</details>
 
 <details>
 <summary>v1.11.8 (2026-12-27, 시험판 게시됨): 옮긴 데이터 폴더를 동의 전에 알림</summary>
@@ -1229,7 +1235,7 @@ sequenceDiagram
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.11.8
+카카오톡 키트 1.12.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -1254,7 +1260,7 @@ sequenceDiagram
 **화면 예시**입니다. 이 줄은 입력하지 마세요. 끝의 숫자는 설치한 키트의 버전입니다.
 
 ```text
-카카오톡 키트 1.11.8
+카카오톡 키트 1.12.0
 ```
 
 **자주 막히는 곳**은 화면에서 본 말로 찾으세요.

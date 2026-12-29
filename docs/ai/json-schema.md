@@ -49,7 +49,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `updateCheck` | string | 늘 `manual`(새 버전은 사람이 확인) |
 
 ```json
-{"kitVersion":"1.11.8","updateCheck":"manual"}
+{"kitVersion":"1.12.0","updateCheck":"manual"}
 ```
 
 ### status
@@ -73,7 +73,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `callName` | string | 이 키트를 부르는 말 |
 
 ```json
-{"kitVersion":"1.11.8","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
+{"kitVersion":"1.12.0","kakaoVersion":null,"installed":false,"running":false,"mode":"readonly","roomCount":0,"consent":false,"sendLocked":true,"sendAllowed":false,"dataDir":"%LOCALAPPDATA%\\KakaoKit","dataDirCustom":false,"pathRegistered":false,"callName":".\\kakao.cmd"}
 ```
 
 ### rooms list
@@ -90,7 +90,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 | `rooms[].canSend` | boolean | 보내기 허용 |
 | `rooms[].aiSend` | boolean | AI 보내기 허용 |
 
-`KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이거나 그 드라이브가 지금 보이지 않으면 `data` 는 그대로이고 봉투의 `warnings` 에 알립니다(1.11.8 부터). 동의가 필요해 멈춘 결과(종료 코드 5)의 `warnings` 도 같습니다.
+`KAKAO_KIT_HOME` 이 가리키는 폴더가 없거나 파일이거나 그 드라이브가 지금 보이지 않으면 `data` 는 그대로이고 봉투의 `warnings` 에 알립니다(1.12.0 부터). 동의가 필요해 멈춘 결과(종료 코드 5)의 `warnings` 도 같습니다.
 
 ```json
 {"rooms":[{"name":"예시방","type":"open","canRead":true,"aiRead":true,"canSend":false,"aiSend":false}]}
@@ -219,7 +219,7 @@ AI 나 스크립트가 `kakao` 의 결과를 읽을 때 쓰는 문서입니다. 
 `kakao help --brief [--json]` 는 같은 목록을 짧게 줄여 항상 JSON 한 줄로 냅니다(약 5 KB). 주제 없이 한 번만 쓰고, 어기면 종료 코드 1입니다. `data` 에는 `kitVersion`, `brief`(항상 `true`), `commands` 만 있고, `commands` 의 각 칸은 `path`·`name`·`aliases`·`summary`·`subcommands`(하위 명령마다 `path`·`name`·`aliases`·`summary`)입니다. 위 표의 전체 출력과 `help <명령> --json` 의 모양은 그대로입니다.
 
 ```json
-{"kitVersion":"1.11.8","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
+{"kitVersion":"1.12.0","commands":[],"globalOptions":[],"glossary":[],"permissions":[]}
 ```
 
 ### uninstall

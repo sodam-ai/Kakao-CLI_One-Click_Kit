@@ -4,6 +4,19 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.12.0 (2026-12-29, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the version after `v1.11.8`. It is not published yet and is to be published as a pre-release after merge. The kit version shown on screen is `카카오톡 키트 1.12.0`. There are 1804 declared automated tests. It was checked only with temporary folders, synthetic data and fake parts. A file saved by the real KakaoTalk and dragging a file into the console window were not checked.
+
+- **Import from menu item `8`:** `저장해 둔 대화 파일 가져오기` (import a saved chat file) was added at the top of `[자주 쓰는 일]` on the main screen. The other numbers are unchanged. You pick a room by number and drag in the saved txt or paste its path, and the menu calls `kakao import`. A person types the confirmation word `가져오기`.
+- **When there is no room to pick:** with no registered room, the menu points to `5` → `2` (add a room). With rooms that cannot be picked, it asks you to check the registration with `5` → `1` (list rooms). `4` (change permissions) cannot change the read permission.
+- **Guide facts corrected:** wrong sentences about what was really checked and about command status were fixed to match the records. The kit behaves the same.
+
+</details>
+
 ## v1.11.8 (2026-12-27, pre-release published)
 
 <details>
