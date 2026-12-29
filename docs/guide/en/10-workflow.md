@@ -82,7 +82,7 @@ Open-KakaoRoom <room name>
   4. wait hands off -> if KakaoTalk is not in front, wait with no input for a person to click it once (if it waited, re-read steps 1-3 from the start) -> open the search (`Ctrl+F`) -> Ctrl+V
   5. is the search open? (read by structure) ........ if not, stop without pressing Enter
   6. press Enter once to open the first result (no mouse click)
-  7. is the new window's title word for word the room name? (waits up to 8 s, 15 s for export)
+  7. is the new window's title word for word the room name? (waits up to 8 s, about 15 s for export)
        same: success / different: close nothing and stop / time is up: stop
      (whether it succeeds or stops, at the end the search in the main window is closed with 1 Esc: only when the search reads as open)
   8. at the end, close only the window the kit opened (never one that was already open)

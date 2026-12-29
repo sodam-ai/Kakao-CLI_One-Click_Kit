@@ -8,7 +8,7 @@ The old double-click file names are written without their extension.
 <details>
 <summary>v1.13.1 (2026-12-30, candidate): what to do when an export stops</summary>
 
-`v1.13.1` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` stops, one more line says whether keys were pressed and what to do. Only `export` now waits up to 15 seconds instead of 8 for the room window (its effect in real KakaoTalk has not been checked). 1838 declared automated tests.
+`v1.13.1` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (its effect in real KakaoTalk has not been checked). 1838 declared automated tests.
 </details>
 
 <details>
