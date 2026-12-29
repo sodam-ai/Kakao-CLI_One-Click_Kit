@@ -96,7 +96,7 @@ The current method of opening a room reads the screen names inside the window, s
 <details>
 <summary>The policy of 2026-10-30 (record)</summary>
 
-On 2026-10-30 the owner decided to use it **for personal use only**, and wrote that it is not published, officially distributed, given to others or used commercially, and that doing so needs a lawyer's check first. Since then the repository has become public and pre-releases have been published. The sentences in Chapter 17 saying that it is not published or distributed are a record of that time and differ from today. The repository is now kept public and pre-releases are distributed (keeping it public is the owner's decision of 2026-12-16). No formal release has been made, and the terms and legal risks above remain the same.
+On 2026-10-30 the owner decided to use it **for personal use only**, and wrote that it is not published, officially distributed, given to others or used commercially, and that doing so needs a lawyer's check first. The repository is now kept public and pre-releases are distributed (keeping it public is the owner's decision of 2026-12-16). No formal release has been made, and the terms and legal risks above remain the same. Chapter 17 also gives both the decision of that time and the state today.
 </details>
 
 **Q24. The "black window" scares me. Can my computer break if I type something wrong?**
