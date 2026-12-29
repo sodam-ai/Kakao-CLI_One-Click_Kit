@@ -8,7 +8,7 @@ The old double-click file names are written without their extension.
 <details>
 <summary>v1.13.0 (2026-12-29, candidate): a notice before an AI may read saved chats</summary>
 
-`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1822 declared automated tests. The answer quality of Claude Code, Codex and AGY has not been checked yet.
+`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1825 declared automated tests. The answer quality of Claude Code, Codex and AGY has not been checked yet.
 </details>
 
 <details>

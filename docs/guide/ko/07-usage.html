@@ -433,7 +433,7 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 <ul>
 <li><code>.\kakao.cmd status</code> 는 키트 버전, 카카오톡 버전·실행 여부, 보내기 모드, 허용된 방 수를 읽기만 해서 보여 줍니다(종료 코드 0). 로그인 상태·모니터 배율·최근 오류는 아직 확인하지 않습니다. 1.11.8 부터는 카카오톡이 설치되어 있지 않으면 <code>다음: kakao update</code> 대신 공식 받는 곳을 알려 줍니다.
 </li>
-<li><strong>AI 읽기(<code>aiRead</code>)를 켜기 전에 알아 둘 것:</strong> <code>이 대화는 쓰는 AI 회사의 서버로 전달됩니다.</code> <code>rooms set &lt;방&gt; aiRead on --human</code> 은 저장하기 전에 이 문장을 보여 주고, 번호 메뉴(<code>5</code> → <code>4</code>)는 확인 낱말 <code>변경</code> 을 묻기 전에 보여 줍니다. <code>kakao help rooms set</code> 에는 <code>aiRead 를 켜면 이 대화는 쓰는 AI 회사의 서버로 전달됩니다.</code> 라고 나옵니다(1.13.0 부터).
+<li><strong>AI 읽기(<code>aiRead</code>)를 켜기 전에 알아 둘 것:</strong> <code>이 대화는 쓰는 AI 회사의 서버로 전달됩니다.</code> <code>rooms set &lt;방&gt; aiRead on --human</code> 은 저장하기 전에 이 문장을 보여 주고, 번호 메뉴(<code>5</code> → <code>4</code>)는 확인 낱말 <code>변경</code> 을 묻기 전에 보여 줍니다. 켜는 것은 읽기 권한을 바꾸는 일이고, 켜는 순간에는 대화가 보내지지 않습니다. 그 뒤 AI 가 이 방의 대화를 읽을 때 전달될 수 있습니다. <code>kakao help rooms set</code> 에는 <code>aiRead 를 켜는 것은 읽기 권한을 바꾸는 일입니다. 그 뒤 AI 가 이 방의 대화를 읽을 때 AI 회사의 서버로 전달될 수 있습니다.</code> 라고 나옵니다(1.13.0 부터).
 </li>
 <li><code>.\kakao.cmd rooms list</code> 는 허용된 방과 권한을 보여 줍니다. 목록에 넣고 빼고 권한을 바꾸는 <code>rooms add</code>·<code>remove</code>·<code>set</code> 은 <strong>사람만</strong> 합니다(<code>--human</code> 을 붙이고 키보드 앞에서 직접 입력). 머리 줄은 <code>방 이름 | 종류 | 사람 읽기 | AI 읽기 | 사람 보내기 | AI 보내기</code> 이고 방마다 한 줄씩 나옵니다.
 </li>

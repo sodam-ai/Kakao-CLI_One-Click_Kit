@@ -11,7 +11,7 @@
 - **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)
 - **그 밖에:** <a href="#setup-where">설정 방법</a> · <a href="#license-summary">라이선스 한눈에</a> · <a href="#diagrams">그림</a> · <a href="#file-tree">파일 구성</a> · <a href="#history">바뀐 점</a> · <a href="#external">참고한 외부 자료</a>
 
-문서 기준일: 2026-12-29 · 키트 버전 1.13.0(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.12.0, 2026-12-29, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1822개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2026-12-29 · 키트 버전 1.13.0(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.12.0, 2026-12-29, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1825개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 <a id="read-first"></a>
 ## 먼저 읽어 주세요
@@ -95,7 +95,7 @@
 설정 방법은 **한 곳에만** 적어 두었습니다. 아래 5장의 [처음 설정하기](#quickstart)를 보세요. 사용 동의(`consent --human`), 허용 방 등록(`rooms add`), 확인(`rooms list`)이 그 한 곳에 있습니다.
 
 - 데이터 폴더를 바꿔야 하면(윈도우 사용자 폴더 이름이 한글일 때 등) [6장](docs/guide/ko/06-run.md#run)의 `KAKAO_KIT_HOME` 설명을 보세요.
-- **AI 읽기를 켜기 전에:** `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.`
+- **AI 읽기를 켜기 전에:** `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` 켜는 것은 읽기 권한을 바꾸는 일이며, 그 뒤 AI 가 대화를 읽을 때 전달될 수 있다는 뜻입니다.
 - AI 읽기·보내기 권한은 처음에 모두 꺼져 있고, 사람이 방마다 `rooms set` 으로 켭니다([7장](docs/guide/ko/07-usage.md#usage)).
 
 <a id="license-summary"></a>
@@ -328,7 +328,7 @@ sequenceDiagram
 <details>
 <summary>v1.13.0 (2026-12-29, 후보판): 저장해 둔 대화를 AI 에게 묻기 전 알림</summary>
 
-`v1.13.0`(2026-12-29, 후보판, 게시 여부는 GitHub Releases 에서 확인). `aiRead` 를 켜면 `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` 라고 먼저 알립니다. AI 용 안내에 저장해 둔 대화를 정리하는 순서를 더했습니다. 선언된 자동 시험 1822개. Claude Code·Codex·AGY 의 답 품질은 아직 확인하지 않았습니다.
+`v1.13.0`(2026-12-29, 후보판, 게시 여부는 GitHub Releases 에서 확인). `aiRead` 를 켜면 `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` 라고 먼저 알립니다. AI 용 안내에 저장해 둔 대화를 정리하는 순서를 더했습니다. 선언된 자동 시험 1825개. Claude Code·Codex·AGY 의 답 품질은 아직 확인하지 않았습니다.
 </details>
 
 <details>

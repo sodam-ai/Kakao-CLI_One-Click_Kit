@@ -43,12 +43,14 @@ function Read-AskJson([string[]]$Argv, [datetime]$Now) {
 function Get-AskSinceHours([datetime]$Start, [datetime]$Now) { return [string][int][math]::Ceiling(($Now - $Start).TotalHours) + 'h' }
 
 Describe 'aiRead 를 켤 때 AI 회사 서버 전달을 알린다' {
-    It '고지 문구는 정한 문장 그대로이고 rooms set 도움말에도 있다' {
+    It '고지 문구는 정한 문장 그대로이고, rooms set 도움말은 켜기는 권한 변경이며 AI 가 읽을 때 전달될 수 있다고 설명한다' {
         Get-Msg -Key 'rooms.aiReadNotice' | Should BeExactly $noticeText
+        $helpNote = 'aiRead 를 켜는 것은 읽기 권한을 바꾸는 일입니다. 그 뒤 AI 가 이 방의 대화를 읽을 때 AI 회사의 서버로 전달될 수 있습니다.'
         $rooms = Find-KitHelpCommand -Name 'rooms'
         $topic = @(Get-HelpTopicLines -Command $rooms -Sub (Find-KitHelpSub -Command $rooms -Name 'set'))
-        @($topic | Where-Object { $_ -ceq ('aiRead 를 켜면 ' + $noticeText) }).Count | Should Be 1
-        @(Get-HelpTopicLines -Command $rooms | Where-Object { $_.Contains($noticeText) }).Count | Should Be 0
+        @($topic | Where-Object { $_ -ceq $helpNote }).Count | Should Be 1
+        @($topic | Where-Object { $_.Contains('켜면 ' + $noticeText) }).Count | Should Be 0   # 켜는 동작이 대화를 보내는 것처럼 쓰지 않는다
+        @(Get-HelpTopicLines -Command $rooms | Where-Object { $_.Contains($helpNote) -or $_.Contains($noticeText) }).Count | Should Be 0
     }
 
     It '명령으로 켜면 저장 전에 한 번 알리고 저장한다' {
@@ -135,6 +137,11 @@ Describe '대화 질의 안내에 필수 문장이 있다' {
             $section.Contains($text) | Should Be $true
         }
         $section | Should Not Match '남지 않'
+        # 확인한 마지막 글은 저장본의 끝이 아니고, 답장은 조회 구간 안에서만 말한다.
+        foreach ($text in @('**요청 기간**', '**확인한 마지막 글**', '**저장 시각**', '"미확인"', '저장본의 끝이라고 쓰지 않습니다', '조회 구간 안에서 연결되는 답을 찾지 못함', 'AI 서비스가 세션에 남기는 기록은 키트가 통제하지 못합니다')) {
+            $section.Contains($text) | Should Be $true
+        }
+        $section | Should Not Match '실제 마지막 글|저장본 끝까지'
     }
 
     It 'AGENTS.md 안전 규칙에 방 이름 문장이 있고 크기는 8192 바이트 이하다' {
@@ -224,6 +231,78 @@ Describe '가짜 대화: AI 가 받는 출력에 답의 재료가 있다' {
             $off = Read-AskJson @('가짜꺼진방') $now
             $off.Exit | Should Be 6
             $off.Raw | Should Not Match '비공개표식'
+        }
+    }
+
+    It '설정 없이 파일이나 폴더만 있는 곳은 거절하고 그대로 둔다' {
+        Use-TempHome {
+            $exports = Join-Path $env:KAKAO_KIT_HOME 'exports\room'
+            New-Item -ItemType Directory -Path $exports -Force | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $exports 'latest.txt'), 'kept-export')
+            [System.IO.File]::WriteAllText((Join-Path $env:KAKAO_KIT_HOME 'notes.txt'), 'kept-note')
+            $before = Get-TestHomeSnapshot
+            (Get-ThrownError { Write-AskReadHome }).Message | Should Match '비어 있지 않습니다'
+            Get-TestHomeSnapshot | Should BeExactly $before
+            # 빈 하위 폴더 하나만 있어도 새 폴더가 아니다.
+            Remove-Item -LiteralPath $env:KAKAO_KIT_HOME -Recurse -Force
+            New-Item -ItemType Directory -Path (Join-Path $env:KAKAO_KIT_HOME 'empty') -Force | Out-Null
+            $before = Get-TestHomeSnapshot
+            (Get-ThrownError { Write-AskReadHome }).Message | Should Match '비어 있지 않습니다'
+            Get-TestHomeSnapshot | Should BeExactly $before
+        }
+    }
+
+    It '링크를 거치거나 임시 폴더 밖이거나 다른 꼴로 적은 경로는 만들기 전에 거절한다' {
+        Use-TempHome {
+            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
+            $kept = @{ Home = $env:KAKAO_KIT_HOME; Temp = $env:TEMP; Tmp = $env:TMP }
+            $temp = Join-Path $base 'temp'
+            $target = Join-Path $base 'target'
+            $link = Join-Path $temp 'link'
+            New-Item -ItemType Directory -Path $temp, $target | Out-Null
+            New-Item -ItemType Junction -Path $link -Value $target | Out-Null
+            try {
+                $env:TEMP = $temp
+                $env:TMP = $temp
+                # 링크 자체와 링크 너머의 새 폴더
+                foreach ($path in $link, (Join-Path $link 'home')) {
+                    $env:KAKAO_KIT_HOME = $path
+                    (Get-ThrownError { Write-AskReadHome }).Message | Should Match '링크'
+                }
+                @(Get-ChildItem -LiteralPath $target -Force).Count | Should Be 0
+                # 임시 폴더 밖(시험 폴더 안이지만 TEMP 아래가 아님)과 임시 폴더 자체
+                foreach ($path in (Join-Path $base 'outside'), $temp) {
+                    $env:KAKAO_KIT_HOME = $path
+                    (Get-ThrownError { Write-AskReadHome }).Message | Should Match '임시 폴더'
+                }
+                foreach ($path in ($temp + '\a\..\home'), ($temp + '\home.'), ($temp + '\home \x'), 'ask-read-relative-home') {
+                    $env:KAKAO_KIT_HOME = $path
+                    (Get-ThrownError { Write-AskReadHome }).Message | Should Match '전체 경로'
+                }
+                @(Get-ChildItem -LiteralPath $temp -Force | ForEach-Object { $_.Name }) -join ',' | Should BeExactly 'link'
+                Test-Path -LiteralPath (Join-Path $base 'outside') | Should Be $false
+                Test-Path -LiteralPath 'ask-read-relative-home' | Should Be $false
+            }
+            finally {
+                $env:KAKAO_KIT_HOME = $kept.Home
+                $env:TEMP = $kept.Temp
+                $env:TMP = $kept.Tmp
+                [System.IO.Directory]::Delete($link)   # 링크만 지운다(대상은 남는다)
+            }
+        }
+    }
+
+    It '이미 있는 빈 폴더는 받고, 중간 파일은 그 폴더 안에만 만들고 남기지 않는다' {
+        Use-TempHome {
+            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME | Out-Null
+            $realUpdate = ${function:Update-ExportStore}
+            $sources = New-Object System.Collections.ArrayList
+            function Update-ExportStore { param($Room, $SourcePath, $Now) [void]$sources.Add($SourcePath); & $realUpdate -Room $Room -SourcePath $SourcePath -Now $Now }
+            Write-AskReadHome -Now ([datetime]'2026-12-30T12:00:00')
+            $sources.Count | Should Be 7
+            $inside = [System.IO.Path]::GetFullPath($env:KAKAO_KIT_HOME)
+            @($sources | Where-Object { (Split-Path -Parent $_) -ne $inside }).Count | Should Be 0
+            @($sources | Where-Object { Test-Path -LiteralPath $_ }).Count | Should Be 0
         }
     }
 

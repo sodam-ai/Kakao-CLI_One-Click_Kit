@@ -89,18 +89,41 @@ function ConvertTo-AskReadExport($Room) {
     return (($lines -join "`r`n") + "`r`n")
 }
 
-# 빈 시험 데이터 폴더(KAKAO_KIT_HOME)에 동의·방·저장본을 만든다. 실제 데이터 폴더나 이미 설정이 있는 폴더에는 쓰지 않는다.
-function Write-AskReadHome([datetime]$Now = (Get-Date)) {
-    if ([string]::IsNullOrEmpty($env:KAKAO_KIT_HOME)) { throw 'KAKAO_KIT_HOME 을 새 시험 폴더로 지정하세요.' }
+# 가짜 자료를 써도 되는 폴더인지 첫 쓰기 전에 모두 확인하고 전체 경로를 돌려준다. 받는 곳은 임시 폴더(TEMP) 아래의
+# "아직 없거나 완전히 빈" 폴더뿐이다. 하나라도 어긋나거나 확인하지 못하면 아무것도 만들거나 바꾸지 않고 멈춘다.
+function Get-AskReadHomePath {
+    $ErrorActionPreference = 'Stop'
+    $raw = ([string]$env:KAKAO_KIT_HOME).Replace('/', '\')
+    if ($raw -eq '') { throw 'KAKAO_KIT_HOME 을 새 시험 폴더로 지정하세요.' }
+    # 같은 곳을 다르게 적는 꼴(상대 경로, . 과 .., 끝의 점·공백, 스트림 표시)은 받지 않는다.
+    $odd = @($raw.TrimEnd('\').Split('\') | Select-Object -Skip 1 | Where-Object { $_ -eq '' -or $_ -match '[. ]\z|:' })
+    if ($raw -cnotmatch '\A[A-Za-z]:\\' -or $odd.Count -ne 0) { throw 'KAKAO_KIT_HOME 은 다른 꼴이 섞이지 않은 전체 경로로 지정하세요.' }
+    $full = [System.IO.Path]::GetFullPath($raw).TrimEnd('\')
     $real = [System.IO.Path]::Combine([Environment]::GetFolderPath('LocalApplicationData'), 'KakaoKit')
-    $home0 = [System.IO.Path]::GetFullPath($env:KAKAO_KIT_HOME).TrimEnd('\')
-    if ($home0.StartsWith($real, [StringComparison]::OrdinalIgnoreCase)) { throw '실제 데이터 폴더에는 시험 자료를 만들지 않습니다.' }
-    if (Test-Path -LiteralPath (Get-KitPaths).ConfigFile) { throw '설정 파일이 이미 있습니다. 빈 시험 폴더를 지정하세요.' }
+    if ($full.StartsWith($real, [StringComparison]::OrdinalIgnoreCase)) { throw 'KAKAO_KIT_HOME 이 실제 데이터 폴더입니다. 시험 자료를 만들지 않습니다.' }
+    $temp = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\')
+    # 임시 폴더가 드라이브 맨 위이면 그 드라이브 전체가 "임시"가 되므로 받지 않는다.
+    if ($temp.Length -lt 3 -or -not $full.StartsWith($temp + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'KAKAO_KIT_HOME 은 임시 폴더(TEMP) 아래의 새 폴더여야 합니다.'
+    }
+    if (-not (Test-ExportDataDirLocal -Path $full)) { throw 'KAKAO_KIT_HOME 은 내 PC 드라이브의 영문 경로여야 합니다.' }
+    if (-not (Test-KitNoLinkOnPath -FullPath $full)) { throw 'KAKAO_KIT_HOME 까지의 경로에 링크가 있거나 확인하지 못했습니다.' }
+    if (Test-Path -LiteralPath $full) {
+        if (-not (Test-Path -LiteralPath $full -PathType Container) -or @(Get-ChildItem -LiteralPath $full -Force).Count -ne 0) {
+            throw 'KAKAO_KIT_HOME 이 비어 있지 않습니다. 새 시험 폴더를 지정하세요.'
+        }
+    }
+    return $full
+}
+
+# 새 시험 데이터 폴더(KAKAO_KIT_HOME)에 동의·방·저장본을 만든다. 중간 파일도 그 폴더 안에만 둔다.
+function Write-AskReadHome([datetime]$Now = (Get-Date)) {
+    $home0 = Get-AskReadHomePath
     $rooms = @(Get-AskReadRooms -Now $Now)
     $entries = @($rooms | ForEach-Object { [pscustomobject]@{ name = $_.Name; type = 'open'; verified = $false; canRead = $true; canSend = $false; selfOnly = $false; aiRead = $_.AiRead; aiSend = $false } })
     Save-KitConfig -Config ([pscustomobject]@{ version = 1; consentAcceptedAt = '2026-11-20T09:00:00'; lastRoom = $null; rooms = $entries })
     foreach ($room in $rooms) {
-        $source = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), 'kakaokit-ask-' + [guid]::NewGuid().ToString('N') + '.txt')
+        $source = [System.IO.Path]::Combine($home0, 'ask-read-source-' + [guid]::NewGuid().ToString('N') + '.txt')
         [System.IO.File]::WriteAllText($source, (ConvertTo-AskReadExport $room), (New-Object System.Text.UTF8Encoding($true)))
         try { Update-ExportStore -Room $room.Name -SourcePath $source -Now $room.SavedAt | Out-Null }
         finally { Remove-Item -LiteralPath $source -Force }
