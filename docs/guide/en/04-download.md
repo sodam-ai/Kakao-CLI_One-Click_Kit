@@ -25,7 +25,7 @@ With the default settings, settings, consent and records are stored not in the p
 
 To see whether what you received is the latest, check the document date and the number of tests at the top of this document. Checked on 2026-12-26, after `v1.11.5` was published (for the newest version now, look at the Releases page on GitHub).
 
-The Releases page on GitHub has the pre-release `v1.11.8` (2026-12-27) as the newest one. Earlier pre-releases are listed in [Chapter 14](14-changelog.md#changelog) and [CHANGELOG.en.md](../../../CHANGELOG.en.md).
+The Releases page on GitHub has the pre-release `v1.12.0` (2026-12-29) as the newest one. Earlier pre-releases are listed in [Chapter 14](14-changelog.md#changelog) and [CHANGELOG.en.md](../../../CHANGELOG.en.md).
 
 The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.en.md](../../../CHANGELOG.en.md) (written in English).
 

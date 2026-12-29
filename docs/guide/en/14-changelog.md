@@ -6,9 +6,9 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.12.0 (2026-12-29, candidate): import a saved chat from menu item 8</summary>
+<summary>v1.12.0 (2026-12-29, pre-release published): import a saved chat from menu item 8</summary>
 
-`v1.12.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). The main screen of the numbered menu has a new item `8`, "저장해 둔 대화 파일 가져오기" (import a saved chat file). You pick a room by number and give the path of the saved txt; the menu calls `kakao import`, and a person types the confirmation word `가져오기`. Wrong facts in the guide were also corrected. 1804 declared automated tests. A file saved by the real KakaoTalk and dragging a file into the console window were not checked.
+`v1.12.0` (2026-12-29, pre-release published). The main screen of the numbered menu has a new item `8`, "저장해 둔 대화 파일 가져오기" (import a saved chat file). You pick a room by number and give the path of the saved txt; the menu calls `kakao import`, and a person types the confirmation word `가져오기`. Wrong facts in the guide were also corrected. 1804 declared automated tests. A file saved by the real KakaoTalk and dragging a file into the console window were not checked.
 </details>
 
 <details>
