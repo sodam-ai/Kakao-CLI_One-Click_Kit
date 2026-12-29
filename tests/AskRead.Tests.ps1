@@ -161,10 +161,18 @@ Describe '대화 질의 안내에 필수 문장이 있다' {
             $section.Contains($text) | Should Be $true
         }
         $section | Should Not Match '실제 마지막 글|저장본 끝까지'
-        # 읽고 나서 예고만 하고 끝내지 않는다.
-        foreach ($text in @('예고 문장으로 끝내지 말고', '같은 답에서 읽은 방별 결과(근거 또는 "찾지 못함")를 모두 냅니다')) {
+        # 읽고 나서 예고만 하고 끝내지 않게, 마지막 조회 뒤의 글을 최종 답의 틀로 정한다.
+        foreach ($text in @('마지막 `read` 다음에 쓰는 글이 곧 최종 답입니다', '첫 줄은 저장 시각과 범위 경고로 시작하고', '읽은 방마다 한 칸씩 근거 목록 또는 "찾지 못함"을 채웁니다', '진행 문장은 쓰지 않습니다')) {
             $section.Contains($text) | Should Be $true
         }
+        # 틀: 첫 줄은 저장 시각·범위 경고, 이어서 방별 칸(근거 있음·찾지 못함).
+        $frame = [regex]::Match($section, '(?s)\*\*답의 틀:\*\*.+?```text\r?\n(.+?)\r?\n\s*```').Groups[1].Value
+        $lines = @($frame -split "\r?\n" | ForEach-Object { $_.Trim() })
+        $lines.Count | Should Be 5
+        $lines[0] | Should Match '\A저장 시각 <.+> · 요청 기간 <.+저장본에 있는 글만 확인 <.+>\z'
+        @($lines | Where-Object { $_ -match '\A\[<.+>\] 확인한 마지막 글 <시각>\z' }).Count | Should Be 2
+        $lines[2] | Should Match '\A- <찾은 내용> \(<날짜·시각> <보낸 사람> "<짧은 인용>"\)\z'
+        $lines[4] | Should BeExactly '- 찾지 못함'
     }
 
     It 'AGENTS.md 안전 규칙에 방 이름 문장이 있고 크기는 8192 바이트 이하다' {
