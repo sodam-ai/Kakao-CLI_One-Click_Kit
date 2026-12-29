@@ -62,6 +62,28 @@ function Get-DefaultExportCommandProvider {
     }
 }
 
+# 멈춘 까닭(kitReason)별 "까닭 + 할 일" 문구. 표에 없는 까닭은 export.guide.other.
+$script:ExportGuideKeys = @{
+    'focus.required'         = 'export.guide.focusRequired'
+    'guard.clickWaitTimeout' = 'export.guide.clickWaitTimeout'
+    'room.openTimeout'       = 'export.guide.openTimeout'
+    'export.alreadyOpen'     = 'export.guide.alreadyOpen'
+}
+
+# 멈춤 안내 한 줄: 어느 시점에 멈췄는지(키가 나갔는지) + 사람이 할 일. 방 이름은 넣지 않는다. --json 이면 표준 오류로만 나간다.
+function Write-ExportStopGuide {
+    param([string]$Reason = '', [int]$ExitCode)
+    # 사용법·동의·허락으로 막힌 것(1·4·5·6·7)은 키도 안 나갔고 카카오톡에서 할 일도 없다.
+    if ($script:KitKeyState -ceq 'none' -and $ExitCode -notin 2, 3, 8) { return }
+    $phase = switch ($script:KitKeyState) {
+        'sent' { 'export.guide.afterKeys' }
+        'maybe' { 'export.guide.keysUnknown' }
+        default { 'export.guide.beforeKeys' }
+    }
+    $action = if ($script:ExportGuideKeys.ContainsKey($Reason)) { $script:ExportGuideKeys[$Reason] } else { 'export.guide.other' }
+    Write-KitNotice -Text ((Get-Msg -Key $phase) + ' ' + (Get-Msg -Key $action))
+}
+
 # kakao export 를 실행하고 종료 코드를 돌려준다. -Provider 는 시험이 가짜를 넣는 자리이고, 넣을 때는 네 항목을 모두 넣어야 한다
 # (하나라도 빠지면 실제 부품으로 대신하지 않고 멈춘다: 시험이 실수로 진짜 키를 보내지 않게).
 function Invoke-ExportCommand {
@@ -79,6 +101,7 @@ function Invoke-ExportCommand {
     # -Json: 결과는 JSON 한 줄만. 사람이 그 자리에서 봐야 하는 안내는 표준 오류로, 나머지는 warnings 로 보낸다(방 이름 없음).
     $notes = @()
     $script:KitNoticeToStderr = [bool]$Json
+    $script:KitKeyState = 'none'
     try {
         # 저장 위치부터 본다: 내보내기 부품은 영문 경로만 쓰고, 네트워크 폴더라면 인수·사람 확인·잠금보다 먼저,
         # 설정을 읽거나 기록을 쓰기 전에 멈춘다. (방을 연 뒤에야 거절되면 읽음 표시만 남는다.)
@@ -134,7 +157,7 @@ function Invoke-ExportCommand {
         # 지난 실행이 남긴 임시 파일(대화 내용)을 먼저 치운다. 실행 잠금을 잡은 상태다.
         Remove-LeftoverExportTemps
 
-        $openParams = @{ Name = $o.Room; Caller = $caller; Action = 'read' }
+        $openParams = @{ Name = $o.Room; Caller = $caller; Action = 'read'; LongWindowWait = $true }
         if ($null -ne $Provider.Room) { $openParams.Provider = $Provider.Room }
         $opened = Open-KakaoRoom @openParams
         if (-not $opened.OpenedByKit) { throw (New-KitError -Key 'export.alreadyOpen' -ExitCode 2) }
@@ -186,21 +209,24 @@ function Invoke-ExportCommand {
         $stopRoom = if ([string]$_.Exception.Data['kitReason'] -cin 'export.storeLinked', 'export.storeUnverified') { '-' } else { $logRoom }
         if ($logAllowed -and $_.Exception.ExitCode -notin 5, 7) { Write-KitLog -Level 'warn' -Command 'export' -Room $stopRoom -Result ('stopped exit=' + $_.Exception.ExitCode + ' ' + (Get-KitStopReason $_.Exception)) }
         if ($Json) {
+            Write-ExportStopGuide -Reason ([string]$_.Exception.Data['kitReason']) -ExitCode ([int]$_.Exception.ExitCode)
             $safe = Get-KitSafeNotice -Exception $_.Exception
             return (Write-KitFailure -Key $safe.Key -Json -Message $safe.Text -Exit ([int]$_.Exception.ExitCode) -Warnings (@($notes) + @(Get-KitWarnings)) -AfterAttempt:([bool]$_.Exception.Data['kitAfterAttempt']))
         }
         Write-ExportWarnings
         Write-Host $_.Exception.Message
         Write-KitNextHint -Key ([string]$_.Exception.Data['kitReason']) -Message $_.Exception.Message
+        Write-ExportStopGuide -Reason ([string]$_.Exception.Data['kitReason']) -ExitCode ([int]$_.Exception.ExitCode)
         return [int]$_.Exception.ExitCode
     }
     catch {
         # 알 수 없는 오류: 원문(대화 내용이 섞였을 수 있음)을 화면에 내지 않는다.
         if ($logAllowed) { Write-KitLog -Level 'error' -Command 'export' -Room $logRoom -Result ('stopped exit=error ' + (Get-KitStopReason $_.Exception)) }
-        if ($Json) { return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3 -Warnings (@($notes) + @(Get-KitWarnings))) }
+        if ($Json) { Write-ExportStopGuide -ExitCode 3; return (Write-KitFailure -Key 'error.unexpectedInfo' -Json -Exit 3 -Warnings (@($notes) + @(Get-KitWarnings))) }
         Write-ExportWarnings
         Write-Host (Get-Msg -Key 'error.unexpectedInfo')
         Write-KitNextHint -Key 'error.unexpectedInfo'
+        Write-ExportStopGuide -ExitCode 3
         return 3
     }
     finally {

@@ -37,6 +37,8 @@ $script:GuardStatusKeys = @{
 }
 
 $script:KitInputBaseline = $null
+# 이번 실행에서 키가 나갔는지(export 의 멈춤 안내가 읽는다): none = 안 보냄, maybe = 보내던 중이라 모름, sent = 보냄.
+$script:KitKeyState = 'none'
 $script:KitLockMutex = $null
 # 대상 창을 앞으로 올리는 시도 횟수(입력 직전). 한 번도 안 올라오면 입력 0 으로 멈춘다.
 $script:ForegroundRaiseTries = 3
@@ -147,7 +149,11 @@ function Send-KeyCombo {
     Assert-NoUserInterference -Provider $Provider
     if ($null -ne $FinalCheck) { [void](& $FinalCheck) }
     # 마지막 확인과 입력은 C# 한 번의 호출 안에서 이어서 한다(그 사이에 끼어들 틈이 없다).
+    $keyStateBefore = $script:KitKeyState
+    if ($script:KitKeyState -cne 'sent') { $script:KitKeyState = 'maybe' }   # 부르는 도중에 터지면 나갔는지 알 수 없다
     $status = [int](& $Provider.SendCombo $Hwnd $ExpectedTitle ([byte[]]$codes) $script:KitInputBaseline)
+    if ($status -eq 0) { $script:KitKeyState = 'sent' }
+    elseif ($status -ge 1 -and $status -le 6) { $script:KitKeyState = $keyStateBefore }   # 확인에서 거절: 이번 키는 안 나갔다
     if ($status -ne 0) { throw (New-GuardStatusError -Status $status -ExpectedTitle $ExpectedTitle) }
     Set-InputBaseline -Provider $Provider
 }
