@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-29 · kit version 1.13.0 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.12.0, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1825 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-29 · kit version 1.13.0 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.12.0, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1826 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -328,7 +328,7 @@ The current version is **1.13.0** (candidate; see GitHub Releases for whether it
 <details>
 <summary>v1.13.0 (2026-12-29, candidate): a notice before an AI may read saved chats</summary>
 
-`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1825 declared automated tests. The answer quality of Claude Code, Codex and AGY has not been checked yet.
+`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. The answer quality of Claude Code, Codex and AGY has not been checked yet.
 </details>
 
 <details>

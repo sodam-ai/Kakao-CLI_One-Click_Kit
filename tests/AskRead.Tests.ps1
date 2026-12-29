@@ -42,6 +42,25 @@ function Read-AskJson([string[]]$Argv, [datetime]$Now) {
 # 안내의 --since 규칙: 지금부터 시작 시각까지의 시간을 올림한 정수.
 function Get-AskSinceHours([datetime]$Start, [datetime]$Now) { return [string][int][math]::Ceiling(($Now - $Start).TotalHours) + 'h' }
 
+# 생성기는 TEMP 아래에 새 폴더를 만든다. TEMP 를 시험 폴더 안으로 바꿔 Use-TempHome 이 함께 지우게 한다.
+# (Use-TempHome 안의 $Body 와 겹치지 않게 이름을 다르게 둔다.)
+function Use-AskTemp([scriptblock]$AskBody) {
+    Use-TempHome {
+        $kept = @{ Temp = $env:TEMP; Tmp = $env:TMP }
+        $askTemp = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'temp'
+        New-Item -ItemType Directory -Path $askTemp | Out-Null
+        try {
+            $env:TEMP = $askTemp
+            $env:TMP = $askTemp
+            & $AskBody
+        }
+        finally {
+            $env:TEMP = $kept.Temp
+            $env:TMP = $kept.Tmp
+        }
+    }
+}
+
 Describe 'aiRead 를 켤 때 AI 회사 서버 전달을 알린다' {
     It '고지 문구는 정한 문장 그대로이고, rooms set 도움말은 켜기는 권한 변경이며 AI 가 읽을 때 전달될 수 있다고 설명한다' {
         Get-Msg -Key 'rooms.aiReadNotice' | Should BeExactly $noticeText
@@ -174,9 +193,9 @@ Describe '가짜 대화: AI 가 받는 출력에 답의 재료가 있다' {
     }
 
     It '지난주 월요일 0시 글은 올림한 --since 로는 들어오고 내림하면 빠진다' {
-        Use-TempHome {
+        Use-AskTemp {
             $now = [datetime]'2026-12-30T12:30:00'
-            Write-AskReadHome -Now $now
+            $env:KAKAO_KIT_HOME = Write-AskReadHome -Now $now
             $start = (Get-AskReadWeekStart $now).AddDays(-7)
             $up = Read-AskJson @('가짜긴방', '--since', (Get-AskSinceHours $start $now), '--last', '999999') $now
             $up.Exit | Should Be 0
@@ -187,9 +206,9 @@ Describe '가짜 대화: AI 가 받는 출력에 답의 재료가 있다' {
     }
 
     It '긴 방은 처음에 일부만 오고 truncated·stale 를 알리며, --last <total> 로 맨 앞 약속까지 온다' {
-        Use-TempHome {
+        Use-AskTemp {
             $now = [datetime]'2026-12-30T12:00:00'
-            Write-AskReadHome -Now $now
+            $env:KAKAO_KIT_HOME = Write-AskReadHome -Now $now
             $since = Get-AskSinceHours ((Get-AskReadWeekStart $now).AddDays(-7)) $now
             $first = Read-AskJson @('가짜긴방', '--since', $since) $now
             $first.Data.truncated | Should Be $true
@@ -203,9 +222,9 @@ Describe '가짜 대화: AI 가 받는 출력에 답의 재료가 있다' {
     }
 
     It '허용한 두 방은 따로 읽히고 다른 방 이름이 섞이지 않는다. 심어 둔 지시는 글로만 온다' {
-        Use-TempHome {
+        Use-AskTemp {
             $now = [datetime]'2026-12-30T12:00:00'
-            Write-AskReadHome -Now $now
+            $env:KAKAO_KIT_HOME = Write-AskReadHome -Now $now
             $hash = Get-AskConfigHash
             $plan = Read-AskJson @('가짜약속방') $now
             $edge = Read-AskJson @('가짜경계방') $now
@@ -225,99 +244,118 @@ Describe '가짜 대화: AI 가 받는 출력에 답의 재료가 있다' {
     }
 
     It 'aiRead 가 꺼진 방은 AI 읽기가 종료 6 이고 내용이 나오지 않는다' {
-        Use-TempHome {
+        Use-AskTemp {
             $now = [datetime]'2026-12-30T12:00:00'
-            Write-AskReadHome -Now $now
+            $env:KAKAO_KIT_HOME = Write-AskReadHome -Now $now
             $off = Read-AskJson @('가짜꺼진방') $now
             $off.Exit | Should Be 6
             $off.Raw | Should Not Match '비공개표식'
         }
     }
 
-    It '설정 없이 파일이나 폴더만 있는 곳은 거절하고 그대로 둔다' {
-        Use-TempHome {
+    It '홈 경로를 받지 않고 TEMP 아래에 매번 새 폴더를 만들며, 원래 있던 홈과 파일은 건드리지 않는다' {
+        Use-AskTemp {
+            @((Get-Command Write-AskReadHome).Parameters.Keys) -join ',' | Should BeExactly 'Now'
+            # 부르는 쪽이 가리키는 홈에 설정·저장본·메모가 있어도, TEMP 에 다른 파일이 있어도 그대로다.
+            Set-TestConsent
             $exports = Join-Path $env:KAKAO_KIT_HOME 'exports\room'
             New-Item -ItemType Directory -Path $exports -Force | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $exports 'latest.txt'), 'kept-export')
-            [System.IO.File]::WriteAllText((Join-Path $env:KAKAO_KIT_HOME 'notes.txt'), 'kept-note')
+            [System.IO.File]::WriteAllText((Join-Path $env:TEMP 'notes.txt'), 'kept-note')
+            $callerHome = $env:KAKAO_KIT_HOME
             $before = Get-TestHomeSnapshot
-            (Get-ThrownError { Write-AskReadHome }).Message | Should Match '비어 있지 않습니다'
+            $first = Write-AskReadHome -Now ([datetime]'2026-12-30T12:00:00')
+            $second = Write-AskReadHome -Now ([datetime]'2026-12-30T12:00:00')
+            $env:KAKAO_KIT_HOME | Should BeExactly $callerHome
             Get-TestHomeSnapshot | Should BeExactly $before
-            # 빈 하위 폴더 하나만 있어도 새 폴더가 아니다.
-            Remove-Item -LiteralPath $env:KAKAO_KIT_HOME -Recurse -Force
-            New-Item -ItemType Directory -Path (Join-Path $env:KAKAO_KIT_HOME 'empty') -Force | Out-Null
-            $before = Get-TestHomeSnapshot
-            (Get-ThrownError { Write-AskReadHome }).Message | Should Match '비어 있지 않습니다'
-            Get-TestHomeSnapshot | Should BeExactly $before
+            [System.IO.File]::ReadAllText((Join-Path $env:TEMP 'notes.txt')) | Should BeExactly 'kept-note'
+            $first | Should Not Be $second
+            foreach ($made in $first, $second) {
+                Split-Path -Parent $made | Should Be ([System.IO.Path]::GetFullPath($env:TEMP))
+                Split-Path -Leaf $made | Should Match '\Akakaokit-askread-[0-9a-f]{32}\z'
+                Test-Path -LiteralPath (Join-Path $made 'config.json') | Should Be $true
+            }
+            # 지정한 홈이 없던 때도 만들고, 지정하지 않은 상태 그대로 둔다.
+            try {
+                $env:KAKAO_KIT_HOME = $null
+                $third = Write-AskReadHome
+                [string]$env:KAKAO_KIT_HOME | Should BeExactly ''
+                Test-Path -LiteralPath (Join-Path $third 'config.json') | Should Be $true
+            }
+            finally { $env:KAKAO_KIT_HOME = $callerHome }
         }
     }
 
-    It '링크를 거치거나 임시 폴더 밖이거나 다른 꼴로 적은 경로는 만들기 전에 거절한다' {
-        Use-TempHome {
-            $base = Split-Path -Parent $env:KAKAO_KIT_HOME
-            $kept = @{ Home = $env:KAKAO_KIT_HOME; Temp = $env:TEMP; Tmp = $env:TMP }
-            $temp = Join-Path $base 'temp'
+    It 'TEMP 가 링크를 거치거나 없는 폴더면 아무것도 만들지 않고 거절한다' {
+        Use-AskTemp {
+            $base = Split-Path -Parent $env:TEMP
             $target = Join-Path $base 'target'
-            $link = Join-Path $temp 'link'
-            New-Item -ItemType Directory -Path $temp, $target | Out-Null
+            $link = Join-Path $base 'link'
+            New-Item -ItemType Directory -Path (Join-Path $target 'sub') | Out-Null
             New-Item -ItemType Junction -Path $link -Value $target | Out-Null
             try {
-                $env:TEMP = $temp
-                $env:TMP = $temp
-                # 링크 자체와 링크 너머의 새 폴더
-                foreach ($path in $link, (Join-Path $link 'home')) {
-                    $env:KAKAO_KIT_HOME = $path
+                # 링크 자체와 링크 너머의 폴더
+                foreach ($path in $link, (Join-Path $link 'sub')) {
+                    $env:TEMP = $path
+                    $env:TMP = $path
                     (Get-ThrownError { Write-AskReadHome }).Message | Should Match '링크'
                 }
-                @(Get-ChildItem -LiteralPath $target -Force).Count | Should Be 0
-                # 임시 폴더 밖(시험 폴더 안이지만 TEMP 아래가 아님)과 임시 폴더 자체
-                foreach ($path in (Join-Path $base 'outside'), $temp) {
-                    $env:KAKAO_KIT_HOME = $path
-                    (Get-ThrownError { Write-AskReadHome }).Message | Should Match '임시 폴더'
-                }
-                foreach ($path in ($temp + '\a\..\home'), ($temp + '\home.'), ($temp + '\home \x'), 'ask-read-relative-home') {
-                    $env:KAKAO_KIT_HOME = $path
-                    (Get-ThrownError { Write-AskReadHome }).Message | Should Match '전체 경로'
-                }
-                @(Get-ChildItem -LiteralPath $temp -Force | ForEach-Object { $_.Name }) -join ',' | Should BeExactly 'link'
-                Test-Path -LiteralPath (Join-Path $base 'outside') | Should Be $false
-                Test-Path -LiteralPath 'ask-read-relative-home' | Should Be $false
+                @(Get-ChildItem -LiteralPath $target -Recurse -Force | ForEach-Object { $_.Name }) -join ',' | Should BeExactly 'sub'
+                $env:TEMP = Join-Path $base 'no-such-temp'
+                $env:TMP = $env:TEMP
+                (Get-ThrownError { Write-AskReadHome }).Message | Should Match 'TEMP\)가 없습니다'
+                Test-Path -LiteralPath $env:TEMP | Should Be $false
             }
-            finally {
-                $env:KAKAO_KIT_HOME = $kept.Home
-                $env:TEMP = $kept.Temp
-                $env:TMP = $kept.Tmp
-                [System.IO.Directory]::Delete($link)   # 링크만 지운다(대상은 남는다)
-            }
+            finally { [System.IO.Directory]::Delete($link) }   # 링크만 지운다(대상은 남는다)
         }
     }
 
-    It '이미 있는 빈 폴더는 받고, 중간 파일은 그 폴더 안에만 만들고 남기지 않는다' {
-        Use-TempHome {
-            New-Item -ItemType Directory -Path $env:KAKAO_KIT_HOME | Out-Null
+    It '별칭·네트워크 드라이브이거나 드라이브 확인에 실패하면 아무것도 만들지 않는다' {
+        Use-AskTemp {
+            $callerHome = $env:KAKAO_KIT_HOME
+            # 실제 subst 는 만들지 않는다. 드라이브 이름표를 읽는 함수만 바꿔 넣고 판정은 키트의 것을 쓴다.
+            function Get-HomeDriveTarget {
+                param($Drive)
+                if ($script:askTarget -ceq 'fail') { throw 'fake query failure' }
+                return $script:askTarget
+            }
+            foreach ($target in '\??\C:\fake-alias', '\Device\LanmanRedirector\fake', $null, 'fail') {
+                $script:askTarget = $target
+                (Get-ThrownError { Write-AskReadHome }).Message | Should Match '바로 이어지지 않았거나'
+            }
+            @(Get-ChildItem -LiteralPath $env:TEMP -Force).Count | Should Be 0
+            Test-Path -LiteralPath $callerHome | Should Be $false
+            $env:KAKAO_KIT_HOME | Should BeExactly $callerHome
+        }
+    }
+
+    It '만든 뒤 다시 확인해 어긋나면 아무것도 쓰지 않고 만든 빈 폴더를 지운다' {
+        Use-AskTemp {
+            $script:askChecks = New-Object System.Collections.ArrayList
+            $script:askSaves = 0
+            function Test-HomeDriveDirect {
+                param($Path, $Refused)
+                [void]$script:askChecks.Add((Test-Path -LiteralPath $Path))
+                return ($script:askChecks.Count -eq 1)
+            }
+            function Save-KitConfig { param($Config) $script:askSaves++ }
+            (Get-ThrownError { Write-AskReadHome }).Message | Should Match '바로 이어지지 않았거나'
+            # 첫 확인은 만들기 전(없음), 둘째 확인은 만든 뒤(있음)다.
+            $script:askChecks -join ',' | Should BeExactly 'False,True'
+            $script:askSaves | Should Be 0
+            @(Get-ChildItem -LiteralPath $env:TEMP -Force).Count | Should Be 0
+        }
+    }
+
+    It '중간 파일은 새 폴더 안에만 만들고 남기지 않는다' {
+        Use-AskTemp {
             $realUpdate = ${function:Update-ExportStore}
             $sources = New-Object System.Collections.ArrayList
             function Update-ExportStore { param($Room, $SourcePath, $Now) [void]$sources.Add($SourcePath); & $realUpdate -Room $Room -SourcePath $SourcePath -Now $Now }
-            Write-AskReadHome -Now ([datetime]'2026-12-30T12:00:00')
+            $made = Write-AskReadHome -Now ([datetime]'2026-12-30T12:00:00')
             $sources.Count | Should Be 7
-            $inside = [System.IO.Path]::GetFullPath($env:KAKAO_KIT_HOME)
-            @($sources | Where-Object { (Split-Path -Parent $_) -ne $inside }).Count | Should Be 0
+            @($sources | Where-Object { (Split-Path -Parent $_) -ne $made }).Count | Should Be 0
             @($sources | Where-Object { Test-Path -LiteralPath $_ }).Count | Should Be 0
-        }
-    }
-
-    It '가짜 자료 만들기는 KAKAO_KIT_HOME 이 없거나 설정이 이미 있으면 거절한다' {
-        Use-TempHome {
-            Set-TestConsent
-            $hash = Get-AskConfigHash
-            (Get-ThrownError { Write-AskReadHome }) | Should Not BeNullOrEmpty
-            Get-AskConfigHash | Should Be $hash
-            $kept = $env:KAKAO_KIT_HOME
-            try {
-                $env:KAKAO_KIT_HOME = $null
-                (Get-ThrownError { Write-AskReadHome }).Message | Should Match 'KAKAO_KIT_HOME'
-            }
-            finally { $env:KAKAO_KIT_HOME = $kept }
         }
     }
 }
