@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-29 · kit version 1.13.0 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.12.0, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1826 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-29 · kit version 1.13.0 (pre-release published, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1826 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -76,7 +76,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 |---|---|
 | Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
 | Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
-| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.12.0 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.13.0 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically |
 | After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
 
 **The kit itself and what you need to use it are different.**
@@ -323,12 +323,12 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.13.0** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.12.0). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.13.0** (pre-release published, 2026-12-29). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.13.0 (2026-12-29, candidate): a notice before an AI may read saved chats</summary>
+<summary>v1.13.0 (2026-12-29, pre-release published): a notice before an AI may read saved chats</summary>
 
-`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. Good to know: if you ask about several rooms at once, the answer may stop partway with no list (in a non-interactive Claude Code run on fake chats, a question about 6 rooms did so 2 times out of 5). Say `계속` (continue) or ask one room at a time. Whether `계속` works, how often this happens in the interactive screen, and the answers in Codex and AGY have not been checked.
+`v1.13.0` (2026-12-29, pre-release published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1826 declared automated tests. Good to know: if you ask about several rooms at once, the answer may stop partway with no list (in a non-interactive Claude Code run on fake chats, a question about 6 rooms did so 2 times out of 5). Say `계속` (continue) or ask one room at a time. Whether `계속` works, how often this happens in the interactive screen, and the answers in Codex and AGY have not been checked.
 </details>
 
 <details>
