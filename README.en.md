@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-29 · kit version 1.12.0 (pre-release published, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1804 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-29 · kit version 1.13.0 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.12.0, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1822 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -95,6 +95,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 The setup is written in **one place only**. See [First-time setup](#quickstart) in Chapter 5 below. Consent (`consent --human`), adding an allowed room (`rooms add`) and checking it (`rooms list`) are all there.
 
 - If you must change the data folder (for example when your Windows user folder name is not in English), see the `KAKAO_KIT_HOME` explanation in [Chapter 6](docs/guide/en/06-run.md#run).
+- **Before you turn AI reading on:** `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (This chat is sent to the servers of the AI company you use.)
 - AI read and send permissions are all off at first, and a person turns them on room by room with `rooms set` ([Chapter 7](docs/guide/en/07-usage.md#usage)).
 
 <a id="license-summary"></a>
@@ -322,7 +323,13 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.12.0** (pre-release published, 2026-12-29). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.13.0** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.12.0). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+
+<details>
+<summary>v1.13.0 (2026-12-29, candidate): a notice before an AI may read saved chats</summary>
+
+`v1.13.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). Turning `aiRead` on now first says `이 대화는 쓰는 AI 회사의 서버로 전달됩니다.` (this chat is sent to the servers of the AI company you use). The guides for AI tools gained the steps for summing up saved chats. 1822 declared automated tests. The answer quality of Claude Code, Codex and AGY has not been checked yet.
+</details>
 
 <details>
 <summary>v1.12.0 (2026-12-29, pre-release published): import a saved chat from menu item 8</summary>
@@ -1235,7 +1242,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.12.0
+카카오톡 키트 1.13.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -1260,7 +1267,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.12.0
+카카오톡 키트 1.13.0
 ```
 
 **Common problems** can be identified by the words on screen.
