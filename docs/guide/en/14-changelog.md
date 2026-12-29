@@ -6,6 +6,12 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
+<summary>v1.12.0 (2026-12-29, candidate): import a saved chat from menu item 8</summary>
+
+`v1.12.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). The main screen of the numbered menu has a new item `8`, "저장해 둔 대화 파일 가져오기" (import a saved chat file). You pick a room by number and give the path of the saved txt; the menu calls `kakao import`, and a person types the confirmation word `가져오기`. Wrong facts in the guide were also corrected. 1804 declared automated tests. A file saved by the real KakaoTalk and dragging a file into the console window were not checked.
+</details>
+
+<details>
 <summary>v1.11.8 (2026-12-27, pre-release published): a moved data folder is reported before consent</summary>
 
 `v1.11.8` (2026-12-27, pre-release published). If the folder that `KAKAO_KIT_HOME` points to is missing or is a file, or its drive cannot be seen now, `rooms list`, `home check`, the consent-required stop and `consent --human` (before the notice) say so. `home check` no longer counts a folder that holds only `logs` or `manifest.json` as kit data (`config.json.tmp` does count), and the send record line says that nothing was actually saved as a test. When KakaoTalk is not installed, `status` shows the official download page. Alias drives, network drives and folders below a link get no folder warning. 1783 declared automated tests. Not checked on real KakaoTalk.

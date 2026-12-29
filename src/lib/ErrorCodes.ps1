@@ -33,6 +33,8 @@ $script:KitErrorRows = @(
     'consent.argInvalid|usage.invalid|1|never|-|kakao help'
     'consent.declined|consent.declined|1|never|-|kakao consent --human'
     'menu.cancelled|menu.cancelled|1|never|-|-'
+    'menu.import.noRooms|menu.importNoRoom|1|never|-|kakao menu'
+    'menu.import.noReadable|menu.importNoRoom|1|never|-|kakao menu'
     'path.add.cancelled|path.cancelled|1|never|-|kakao path add --human'
     'path.remove.cancelled|path.cancelled|1|never|-|kakao path remove --human'
     'path.state.stale|path.stale|1|never|-|kakao path status'

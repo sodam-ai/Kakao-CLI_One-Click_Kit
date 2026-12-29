@@ -1,16 +1,16 @@
 ﻿# 표시와 선택에 같은 키 순서를 쓴다. 숫자 0은 모든 화면에서 마지막 키다.
-$script:MenuKeys = @{ main = '12345670'; more = '1234560'; rooms = '12340' }
+$script:MenuKeys = @{ main = '123456780'; more = '1234560'; rooms = '12340' }
 
 # 화면에 보이는 순서(묶음)만 정한다. 번호와 기능의 연결은 위의 $script:MenuKeys 와 Invoke-MenuAction 이 정하고, 여기서는 바꾸지 않는다.
 $script:MenuLayout = @{
-    main  = @(@{ Title = 'menu.group.common'; Keys = '234' }, @{ Title = 'menu.group.setup'; Keys = '56' }, @{ Title = 'menu.group.careful'; Keys = '1' }, @{ Title = 'menu.group.other'; Keys = '70' })
+    main  = @(@{ Title = 'menu.group.common'; Keys = '8234' }, @{ Title = 'menu.group.setup'; Keys = '56' }, @{ Title = 'menu.group.careful'; Keys = '1' }, @{ Title = 'menu.group.other'; Keys = '70' })
     more  = @(@{ Title = 'menu.group.learn'; Keys = '123' }, @{ Title = 'menu.group.link'; Keys = '46' }, @{ Title = 'menu.group.careful'; Keys = '5' }, @{ Title = 'menu.group.other'; Keys = '0' })
     rooms = @(@{ Title = 'menu.group.view'; Keys = '1' }, @{ Title = 'menu.group.change'; Keys = '234' }, @{ Title = 'menu.group.other'; Keys = '0' })
 }
 
 # 설명이 시작하는 칸을 화면마다 같게 맞추는 고정 표: 이름 뒤에 넣을 공백 수(이름 폭은 한글 2칸·영문 1칸으로 미리 셈). 실행 중에는 폭을 재지 않는다.
 $script:MenuPad = @{
-    main  = @{ '1' = 5; '2' = 9; '3' = 9; '4' = 0; '5' = 8; '6' = 14; '7' = 11 }
+    main  = @{ '1' = 15; '2' = 19; '3' = 19; '4' = 10; '5' = 18; '6' = 24; '7' = 21; '8' = 0 }
     more  = @{ '1' = 11; '2' = 7; '3' = 14; '4' = 0; '5' = 16; '6' = 11 }
     rooms = @{ '1' = 4; '2' = 11; '3' = 0; '4' = 6 }
 }
@@ -51,6 +51,64 @@ function Read-MenuValue([string]$Field) {
     return $value
 }
 
+# 가져오기(첫 화면 8)에서 고를 수 있는 방 이름: 읽기가 켜졌고(진짜 true), 이름이 하나뿐이고, 명령 인자로 그대로 넘길 수 있는 것만.
+# -h 와 -- 로 시작하는 이름은 라우터가 방 이름이 아니라 도움말·옵션으로 읽는다.
+function Get-MenuImportRooms($Config) {
+    foreach ($room in @(Get-ConfigRooms -Config $Config)) {
+        $name = $room.name
+        if ($name -isnot [string] -or -not (Test-RoomFlag $room.canRead)) { continue }
+        if ($null -eq (Find-Room -Config $Config -Name $name)) { continue }
+        if ($name -ceq '-h' -or $name.StartsWith('--', [System.StringComparison]::Ordinal)) { continue }
+        try { Assert-RoomNameValid -Name $name } catch { continue }
+        $name
+    }
+}
+
+# 붙여넣거나 끌어다 놓은 경로를 다듬는다. 순서: 원문의 안 보이는 글자 거절 → 앞뒤 빈칸과 바깥 큰따옴표 한 쌍만 벗김 → 빈 값(''=취소)·옵션 모양·남은 큰따옴표 검사.
+# 작은따옴표는 실제 파일 이름일 수 있어 벗기지 않는다. 공백으로 쪼개지 않는다.
+function ConvertFrom-MenuImportPath([AllowNull()][string]$Text) {
+    $ErrorActionPreference = 'Stop'
+    if ($Text -match '[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]') { throw (New-MenuInvalidError -Step 'path') }
+    $path = $Text.Trim(' ')
+    if ($path.Length -ge 2 -and $path[0] -eq '"' -and $path[$path.Length - 1] -eq '"') { $path = $path.Substring(1, $path.Length - 2) }
+    if ([string]::IsNullOrWhiteSpace($path)) { return '' }
+    if ($path -ceq '-h' -or $path.StartsWith('--', [System.StringComparison]::Ordinal) -or $path.Contains('"')) { throw (New-MenuInvalidError -Step 'path') }
+    return $path
+}
+
+# 첫 화면 8: 저장해 둔 대화 파일 가져오기. Invoke-MenuAction 이 키보드·화면·동의를 확인한 뒤에만 부른다.
+# 방은 화면에 보여 준 목록의 번호로만 고른다. 파일 검사·확인 낱말·저장은 모두 kakao import --human 이 한다(답을 대신 넣지 않는다).
+function Invoke-MenuImport {
+    $ErrorActionPreference = 'Stop'
+    Write-Host (Get-Msg -Key 'menu.main.8')
+    $config = Get-KitConfig
+    $names = @(Get-MenuImportRooms $config)
+    if ($names.Count -eq 0) {
+        $key = if (@(Get-ConfigRooms -Config $config).Count -eq 0) { 'menu.import.noRooms' } else { 'menu.import.noReadable' }
+        Write-Host (Get-Msg -Key $key)
+        return 1
+    }
+    Write-Host (Get-Msg -Key 'menu.import.rooms')
+    for ($i = 0; $i -lt $names.Count; $i++) { Write-Host ('   {0}. {1}' -f ($i + 1), (ConvertTo-SafeDisplay $names[$i])) }
+    $answer = Read-Host (Get-Msg -Key 'menu.number')
+    if ([string]::IsNullOrWhiteSpace($answer)) {
+        Write-Host (Get-Msg -Key 'import.cancelled')
+        return 1
+    }
+    $number = 0
+    if (-not [int]::TryParse($answer, [ref]$number) -or $number -lt 1 -or $number -gt $names.Count) { throw (New-MenuInvalidError -Step 'number') }
+    $room = $names[$number - 1]
+    Write-Host (Get-Msg -Key 'menu.import.howSave' -FormatArgs @(ConvertTo-SafeDisplay $room))
+    $path = ConvertFrom-MenuImportPath (Read-Host (Get-Msg -Key 'menu.path'))
+    if ($path -ceq '') {
+        Write-Host (Get-Msg -Key 'import.cancelled')
+        return 1
+    }
+    $code = Invoke-KakaoCommand -Argv @('import', $room, '--file', $path, '--human')
+    if ($code -eq 0) { Write-Host (Get-Msg -Key 'menu.import.next') }
+    return $code
+}
+
 function Invoke-MenuAction([string]$Action) {
     $ErrorActionPreference = 'Stop'
     try {
@@ -77,6 +135,7 @@ function Invoke-MenuAction([string]$Action) {
             'more.5'  { return (Invoke-KakaoCommand -Argv @('uninstall','--human')) }
             'more.6'  { return (Invoke-KakaoCommand -Argv @('path','status')) }
             'main.6'  { return (Invoke-StatusCommand -ForMenu) }
+            'main.8'  { return (Invoke-MenuImport) }
             'rooms.1' { return (Invoke-RoomsCommand -Argv @('list') -ForMenu) }
         }
 
@@ -125,7 +184,7 @@ function Invoke-MenuAction([string]$Action) {
         }
         $shown = $key
         $step = [string]$_.Exception.Data['kitMenuStep']
-        if ($key -ceq 'menu.invalid' -and $step -cin 'room', 'word', 'type', 'permission', 'state') { $shown = 'menu.invalid.' + $step }
+        if ($key -ceq 'menu.invalid' -and $step -cin 'room', 'word', 'type', 'permission', 'state', 'number', 'path') { $shown = 'menu.invalid.' + $step }
         Write-Host (Get-Msg -Key $shown)
         Write-KitNextHint -Key $key
         return $code

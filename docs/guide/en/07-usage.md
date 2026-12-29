@@ -3,7 +3,7 @@
 
 ### What you can do now
 
-**Jump to:** <a href="#u-help">Version and help</a> · <a href="#u-open">Opening a room, consent and saving a chat</a> · <a href="#u-read">Status, rooms, reading and searching</a> · <a href="#u-import">Importing a chat file you saved yourself (import)</a> · <a href="#u-uninstall">Removal preview (uninstall)</a> · <a href="#u-path">Global registration is done, before consent:</a> · <a href="#u-home">Storage check (home check)</a> · <a href="#u-menu">Using the numbered menu</a>
+**Jump to:** [Version and help](07-usage.md#u-help) · [Opening a room, consent and saving a chat](07-usage.md#u-open) · [Status, rooms, reading and searching](07-usage.md#u-read) · [Importing a chat file you saved yourself (import)](07-usage.md#u-import) · [Removal preview (uninstall)](07-usage.md#u-uninstall) · [Global registration is done, before consent:](07-usage.md#u-path) · [Storage check (home check)](07-usage.md#u-home) · [Using the numbered menu](07-usage.md#u-menu)
 
 Type the commands in a PowerShell or cmd window opened in the kit folder ([Chapter 6](06-run.md#run)).
 
@@ -11,10 +11,10 @@ Type the commands in a PowerShell or cmd window opened in the kit folder ([Chapt
 
 #### Version and help
 
-- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.11.8` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.11.8","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
+- Check the version: typing `.\kakao.cmd version` prints `카카오톡 키트 1.12.0` (exit code 0). `.\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With `--json`, the `data` of the envelope is `{"kitVersion":"1.11.8","updateCheck":"manual"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:
 
 ```text
-카카오톡 키트 1.11.8
+카카오톡 키트 1.12.0
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.
 ```
 
@@ -22,7 +22,7 @@ Type the commands in a PowerShell or cmd window opened in the kit folder ([Chapt
 - Typing only `.\kakao.cmd` with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to `kakao help`. It needs no consent and creates no log, file or folder. `예시방` in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 
 ```text
-카카오톡 키트 1.11.8: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+카카오톡 키트 1.12.0: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -446,6 +446,8 @@ This command puts a txt file that you saved yourself with "export chat" (`대화
 3. At the keyboard, type `.\kakao.cmd import <room> --file <file> --human`. Replace `<room>` and `<file>` with yours. Put double quotes around a value with spaces.
 4. Read the summary on screen and, if it is right, type `가져오기` (the word that means "import"). Anything else stops it (exit code 1).
 
+If typing the command is hard, item `8` on the main screen of the [numbered menu](07-usage.md#u-menu) does the same (since 1.12.0).
+
 The summary looks like this (the kit shows it in Korean; `<...>` marks a placeholder, and no chat text is shown). Some lines read differently depending on the case ([chapter 15](15-troubleshooting.md#troubleshooting)).
 
 ```text
@@ -627,16 +629,17 @@ After giving consent, open `2_메뉴열기.bat` or run `.\kakao.cmd menu` in a t
 카카오톡 키트 > 첫 화면 (0 = 종료)
 ==============================================================
 [자주 쓰는 일]
-   2. 대화 읽기          : 허용한 방의 대화를 화면에 보여 줍니다
-   3. 대화 검색          : 허용한 방에서 낱말을 찾습니다
-   4. 대화를 파일로 저장 : 대화를 내 컴퓨터 파일로 저장합니다
+   8. 저장해 둔 대화 파일 가져오기 : 저장한 txt 를 넣습니다 [사람 확인 필요]
+   2. 대화 읽기                    : 허용한 방의 대화를 화면에 보여 줍니다
+   3. 대화 검색                    : 허용한 방에서 낱말을 찾습니다
+   4. 대화를 파일로 저장           : 대화를 내 컴퓨터 파일로 저장합니다
 [설정·점검]
-   5. 내 방 관리         : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)
-   6. 점검               : 지금 키트 상태를 확인합니다
+   5. 내 방 관리                   : 허용할 방을 보고 바꿉니다 (바꿀 때 확인)
+   6. 점검                         : 지금 키트 상태를 확인합니다
 [조심해서 쓰는 일]
-   1. 메시지 보내기      : 보내지 않고 명령 입력법만 안내합니다
+   1. 메시지 보내기                : 보내지 않고 명령 입력법만 안내합니다
 [그 밖]
-   7. 더 보기            : 버전·도움말·등록 상태·제거
+   7. 더 보기                      : 버전·도움말·등록 상태·제거
    0. 종료
 숫자 하나를 누르세요. Enter는 필요 없습니다.
 
@@ -672,16 +675,23 @@ After giving consent, open `2_메뉴열기.bat` or run `.\kakao.cmd menu` in a t
 
 Since 1.10.19 the screens are split into groups and each item has a one-line description (`0`, back or exit, has none). The numbers, the functions and the confirmation steps did not change.
 
-- **Groups and numbers:** the main screen has the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. The numbers are the same as before, so `1` (send guidance) appears in the `[조심해서 쓰는 일]` group, not at the top. The More screen also has 4 groups, and the Manage rooms screen has the 3 groups `[보기]`, `[바꾸기]` and `[그 밖]`. Choose by the group title and the number text.
+- **Groups and numbers:** the main screen has the 4 groups `[자주 쓰는 일]`, `[설정·점검]`, `[조심해서 쓰는 일]` and `[그 밖]`. Since 1.12.0, `8` (import a saved chat file) is added at the top of `[자주 쓰는 일]`. The other numbers are the same as before, so `1` (send guidance) appears in the `[조심해서 쓰는 일]` group, not at the top. The More screen also has 4 groups, and the Manage rooms screen has the 3 groups `[보기]`, `[바꾸기]` and `[그 밖]`. Choose by the group title and the number text.
 - **Current place and exit:** the top of every screen always shows `카카오톡 키트 > 이름` and what `0` does. The title `카카오톡 키트 번호 메뉴` that was on the first line up to 1.10.18 was replaced by this line.
-- **Confirmation marks:** `[사람 확인 필요]` appears only on items that really have a confirmation step (adding or removing a room, changing permissions, removal). Item `5` on the main screen says that a change is confirmed. The confirmation steps (`변경`, `--human`) are unchanged.
+- **Confirmation marks:** `[사람 확인 필요]` appears only on items that really have a confirmation step (importing a chat file, adding or removing a room, changing permissions, removal). Item `5` on the main screen says that a change is confirmed. The confirmation steps (`변경`, `--human`) are unchanged.
 - **Easier to read:** items are told apart by text alone, with no colour or box characters, and every line is at most 78 columns, with the column where descriptions start aligned (a Hangul character counts as 2). The English command names in brackets were removed from the screen, so look up command names in the help.
-- **Inconvenience for you:** the main screen grows from 10 lines to 16 and item `1` appears about halfway down. Changing the numbers would break habits, so they stay, and the group titles and number text help you find your way. The number of inputs and the confirmation steps did not grow.
+- **Inconvenience for you:** the main screen grows from 10 lines to 17 (as of 1.12.0, which adds `8`) and item `1` appears about halfway down. Changing the numbers would break habits, so they stay, and the group titles and number text help you find your way. The number of inputs and the confirmation steps did not grow.
 
 - **Read and search** Press `2` to read saved messages from an allowed room. Press `3`, enter the room name, then enter a word to search that room only. Use a private terminal because the room list and messages appear on screen.
 - **Manage rooms** Press `5`, then `1` to list rooms, `2` to add, `3` to remove or `4` to change permissions. Press Enter after each text field. Check your entries and type exactly `변경` to apply a change. Removing a room leaves saved files intact.
 - **Check the kit** Press `6` for status, `7` then `1` for the version, `7` then `2` for the update notice (`update`), `7` then `3` for help, `7` then `4` for the login notice (`login`), or `7` then `5` for removal (`uninstall --human`), which deletes only after you type `제거`. `7` then `6` shows the global registration state (`path status`, read only).
 
+- **Import a saved chat (since 1.12.0)** `8` puts in a txt that you saved yourself. The steps are below; how to save the file and what to watch out for are in [Importing a chat file you saved yourself (import)](07-usage.md#u-import).
+  1. Type the number of a room in the list and press Enter. The list has only allowed rooms with reading on and a name that is not used twice. Rooms with a name that cannot be passed on, such as `-h` or one starting with `--`, are left out.
+  2. As the screen says, save the chat of that room in KakaoTalk (skip this if you already saved it). The menu does not operate KakaoTalk.
+  3. Drag the saved txt into the window or paste its path, then press Enter. One pair of outer double quotes is removed for you. Dragging into a real console window has not been checked yet.
+  4. Read the summary and, if it is right, type `가져오기` yourself. If it is the same file as the one already imported, it ends without asking (exit code 0).
+  - Leaving the room number or the path empty cancels (exit code 1). It has not been checked with a file saved by the real KakaoTalk.
+  - **When there is no room to pick:** with no registered room, add one with `5` → `2` (add a room). With rooms that cannot be picked, check the registration with `5` → `1` (list rooms). `4` (change permissions) cannot change the read permission.
 - **Save a chat** Press `4`, enter the exact name of an allowed room and press Enter. The menu runs `export --room "<방>" --human`. Opening the room may mark messages as read. On an untested version of KakaoTalk, type `y` to continue or press Enter to stop.
 - **Sending instructions** Press `1` to display the following lines. Exit code 0 means the menu showed the instructions. It does not ask for a room or a message and sends nothing.
 
@@ -716,6 +726,25 @@ on(켜기) 또는 off(끄기)를 입력하세요
 방 종류는 open, self, normal 중 하나여야 합니다. 입력한 값은 화면에 다시 보여 주지 않습니다.
 권한은 aiRead, aiSend, canSend, noDraft 중 하나여야 합니다. 입력한 값은 화면에 다시 보여 주지 않습니다.
 켜기·끄기는 on 또는 off 여야 합니다. 입력한 값은 화면에 다시 보여 주지 않습니다.
+어느 방의 대화 파일인가요?
+방 번호를 입력하고 Enter (비우면 취소)
+카카오톡에서 "<방>" 대화창을 열고
+Ctrl+S(대화 내보내기)로 저장하세요. 방을 열면 읽음 표시가 뜰 수 있습니다.
+저장한 txt 를 이 창에 끌어다 놓거나 경로를 붙여넣고 Enter (비우면 취소)
+대화를 보려면 메뉴를 다시 열어 2(대화 읽기)나 3(대화 검색)을 누르세요.
+자동 저장본이 같은 시각이거나 더 새것이거나 저장 시각을 알 수 없으면,
+2·3 은 자동 저장본을 읽습니다.
+등록한 방이 없습니다. 아무것도 바꾸지 않았습니다.
+메뉴를 다시 열어 5(내 방 관리) → 2(방 추가)로 먼저 넣으세요.
+가져올 수 있는 방이 없습니다. 아무것도 바꾸지 않았습니다.
+읽기가 꺼졌거나, 이름이 겹치거나, 받을 수 없는 이름인 방은 목록에 없습니다.
+메뉴를 다시 열어 5(내 방 관리) → 1(허용 목록 보기)에서 등록 상태를 확인하세요.
+목록에 있는 방 번호를 숫자로 입력해야 합니다.
+입력한 값은 화면에 다시 보여 주지 않습니다.
+파일 경로를 받을 수 없습니다.
+파일 하나를 끌어다 놓거나 경로를 그대로 붙여넣으세요.
+(눈에 보이지 않는 글자, -- 로 시작하는 값, 남는 큰따옴표는 안 됩니다)
+입력한 값은 화면에 다시 보여 주지 않습니다.
 이 방에 보관된 대화 파일이 없습니다.
 메뉴 작업을 마칠 수 없습니다. 설정과 보관 파일을 확인하세요.
 ```

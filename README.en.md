@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-27 · kit version 1.11.8 (pre-release published, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1783 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-29 · kit version 1.12.0 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.8, 2026-12-27, [what changed](CHANGELOG.en.md)) · 1804 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -19,7 +19,7 @@ Document date: 2026-12-27 · kit version 1.11.8 (pre-release published, 2026-12-
 > **Current status: under development. This is not yet a finished tool for everyday use.**
 >
 > - **What works now:** the list below (`read` and `search` were tested only with synthetic fake chat files until they were also checked with really saved files of a test room from 2026-12-23)
->   - showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`)
+>   - showing the version, help and status, giving consent, managing the allowed rooms, the number menu (`kakao menu`, where `8` imports a chat file you saved)
 >   - `--json` output on the lookup commands and on `open`, `export`, `consent` (status), `login`, `update` and `help`
 >   - checking where data is stored (`kakao home check`), global registration to call the kit from any folder (`kakao path`)
 >   - opening a room only to check its window title and close it (`kakao open`), and saving a chat (`kakao export`). `open` was checked only a few times on the real KakaoTalk, and in the records of 2026-11-20 to 12-26, of 20 `export` runs 8 saved, 9 stopped and 3 had the permission off
@@ -322,7 +322,13 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.11.8** (pre-release published, 2026-12-27). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.12.0** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.11.8). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+
+<details>
+<summary>v1.12.0 (2026-12-29, candidate): import a saved chat from menu item 8</summary>
+
+`v1.12.0` (2026-12-29, candidate; see GitHub Releases for whether it is published). The main screen of the numbered menu has a new item `8`, "저장해 둔 대화 파일 가져오기" (import a saved chat file). You pick a room by number and give the path of the saved txt; the menu calls `kakao import`, and a person types the confirmation word `가져오기`. Wrong facts in the guide were also corrected. 1804 declared automated tests. A file saved by the real KakaoTalk and dragging a file into the console window were not checked.
+</details>
 
 <details>
 <summary>v1.11.8 (2026-12-27, pre-release published): a moved data folder is reported before consent</summary>
@@ -1229,7 +1235,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.11.8
+카카오톡 키트 1.12.0
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -1254,7 +1260,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.11.8
+카카오톡 키트 1.12.0
 ```
 
 **Common problems** can be identified by the words on screen.
