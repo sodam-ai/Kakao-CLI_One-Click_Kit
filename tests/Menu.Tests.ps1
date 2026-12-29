@@ -762,15 +762,29 @@ Describe '번호 메뉴 가져오기: 방·경로 질문과 인자 전달' {
         }
     }
 
-    It '읽기가 꺼진 방은 권한 변경(5→4)으로는 못 켜고, 안내대로 삭제 뒤 다시 추가하면 목록에 나온다' {
+    It '등록한 방은 있는데 고를 방이 없으면 5→1 확인만 안내하고 삭제·재등록을 시키지 않는다' {
         Use-TempHome {
+            # 삭제는 같은 이름 등록을 모두 없애고, 다시 등록하면 보내기가 켜질 수 있으며, 본인 전용 설정은 메뉴로 되돌릴 수 없다.
+            $removal = '삭제|지우|지운|다시 넣|다시 추가|재등록|방 추가|→ *[234]\('
+            $cases = @(
+                @((New-MenuImportRoom '가짜 방' $false)),
+                @((New-MenuImportRoom '겹침'), (New-MenuImportRoom '겹침')),
+                @((New-MenuImportRoom '--x')))
+            foreach ($rooms in $cases) {
+                Set-MenuImportRooms $rooms
+                $before = Get-TestHomeSnapshot
+                $r = Invoke-TestMenu @(8)
+                $r.Exit | Should Be 1
+                $shown = $r.Text.Substring($r.Text.LastIndexOf((Get-Msg -Key 'menu.main.8')))
+                $shown | Should Match '5\(내 방 관리\) → 1\(허용 목록 보기\)에서 등록 상태를 확인하세요'
+                $shown | Should Not Match $removal
+                Get-TestHomeSnapshot | Should BeExactly $before
+            }
+            # 읽기 권한은 메뉴의 권한 변경으로 켤 수 없으므로 켜라는 안내도 하지 않는다.
             Set-MenuImportRooms @((New-MenuImportRoom '가짜 방' $false))
             $r = Invoke-TestMenu @(5,4) @('가짜 방', 'canRead', 'on')
             $r.Exit | Should Be 1
             $r.Text.Contains((Get-Msg -Key 'menu.invalid.permission')) | Should Be $true
-            (Invoke-TestMenu @(5,3) @('가짜 방', '변경')).Exit | Should Be 0
-            (Invoke-TestMenu @(5,2) @('가짜 방', 'open', '변경')).Exit | Should Be 0
-            (Invoke-TestMenu @(8) @('')).Text | Should Match '(?m)^   1\. 가짜 방\r?$'
         }
     }
 
