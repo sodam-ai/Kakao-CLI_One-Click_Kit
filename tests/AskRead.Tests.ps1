@@ -161,6 +161,10 @@ Describe '대화 질의 안내에 필수 문장이 있다' {
             $section.Contains($text) | Should Be $true
         }
         $section | Should Not Match '실제 마지막 글|저장본 끝까지'
+        # 읽고 나서 예고만 하고 끝내지 않는다.
+        foreach ($text in @('예고 문장으로 끝내지 말고', '같은 답에서 읽은 방별 결과(근거 또는 "찾지 못함")를 모두 냅니다')) {
+            $section.Contains($text) | Should Be $true
+        }
     }
 
     It 'AGENTS.md 안전 규칙에 방 이름 문장이 있고 크기는 8192 바이트 이하다' {
