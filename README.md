@@ -11,7 +11,7 @@
 - **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)
 - **그 밖에:** <a href="#setup-where">설정 방법</a> · <a href="#license-summary">라이선스 한눈에</a> · <a href="#diagrams">그림</a> · <a href="#file-tree">파일 구성</a> · <a href="#history">바뀐 점</a> · <a href="#external">참고한 외부 자료</a>
 
-문서 기준일: 2026-12-30 · 키트 버전 1.13.2(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.13.1, 2026-12-30, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1865개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2026-12-30 · 키트 버전 1.13.2(시험판 게시됨. 게시를 확인한 것은 1.13.2, 2026-12-30, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1865개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 <a id="read-first"></a>
 ## 먼저 읽어 주세요
@@ -76,7 +76,7 @@
 |---|---|
 | 저장소 주소 | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (브라우저 주소창에 붙여 넣고 Enter 를 누릅니다) |
 | 방법 1: 저장소 압축 파일 | 저장소 화면의 초록색 `Code` 단추 → `Download ZIP`. 저장소의 **현재 최신 상태** 전체입니다 |
-| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 가장 최근 시험판 v1.13.1 에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다 |
+| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 가장 최근 시험판 v1.13.2 에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다 |
 | 받은 뒤 | 압축을 완전히 푼 폴더에서 `2_메뉴열기.bat` 을 엽니다 |
 
 **키트 자체와 쓰기 위한 조건은 다릅니다.**
@@ -323,12 +323,12 @@ sequenceDiagram
 <a id="history"></a>
 ## 바뀐 점 (업데이트 기록)
 
-현재 버전은 **1.13.2** 입니다(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.13.1). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.
+현재 버전은 **1.13.2** 입니다(시험판 게시됨. 게시를 확인한 것은 1.13.2). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.
 
 <details>
-<summary>v1.13.2 (2026-12-30, 후보판): 저장 뒤 완료 창을 낯선 창으로 알리지 않기</summary>
+<summary>v1.13.2 (2026-12-30, 시험판 게시됨): 저장 뒤 완료 창을 낯선 창으로 알리지 않기</summary>
 
-`v1.13.2`(2026-12-30, 후보판, 게시 여부는 GitHub Releases 에서 확인). `export` 가 저장에 성공했고 저장 창에 닫기를 요청할 일이 없었으며, 새 창이 하나뿐이고 카카오톡 "내보내기 완료" 창의 관찰 조건과 일치하면 `알 수 없는 새 카카오톡 창` 알림을 생략합니다(창 안의 내용은 읽지 않습니다). 창을 누르거나 닫지 않고, `send` 는 그대로입니다. 가짜 창으로만 시험했고, 실제 카카오톡에서 알림이 사라지는지는 확인하지 않았습니다. 선언된 자동 시험 1865개.
+`v1.13.2`(2026-12-30, 시험판 게시됨). `export` 가 저장에 성공했고 저장 창에 닫기를 요청할 일이 없었으며, 새 창이 하나뿐이고 카카오톡 "내보내기 완료" 창의 관찰 조건과 일치하면 `알 수 없는 새 카카오톡 창` 알림을 생략합니다(창 안의 내용은 읽지 않습니다). 창을 누르거나 닫지 않고, `send` 는 그대로입니다. 가짜 창으로만 시험했고, 실제 카카오톡에서 알림이 사라지는지는 확인하지 않았습니다. 선언된 자동 시험 1865개. 전체 자동 시험은 2387 통과·0 실패·0 건너뜀이었습니다.
 </details>
 
 <details>
