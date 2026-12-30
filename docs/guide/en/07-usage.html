@@ -45,16 +45,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <a id="u-help"></a>
 <h4>Version and help</h4>
 <ul>
-<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.13.1</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.13.0","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
+<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.13.2</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.13.0","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.13.1
+<pre><code class="language-text">카카오톡 키트 1.13.2
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.</code></pre>
 <ul>
 <li>Double-click <code>2_메뉴열기.bat</code> to see the version, followed by the menu or instructions for giving consent.
 </li>
 <li>Typing only <code>.\kakao.cmd</code> with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to <code>kakao help</code>. It needs no consent and creates no log, file or folder. <code>예시방</code> in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.13.1: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+<pre><code class="language-text">카카오톡 키트 1.13.2: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -414,6 +414,8 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 <li><strong>When an export stops, one more line appears</strong> (<code>export</code> only, since 1.13.1): together with the stop message comes a line that begins with <code>저장 멈춤(...)</code> (saving stopped). The first half says whether keys were pressed (not pressed, pressed, or unknown), and the second half says what you should do. It never contains the room name and the exit code does not change. It does not appear when usage, consent or permission blocked the run before any key. With <code>--json</code> it goes to standard error only (the path for notices that are not the result). It is a separate stream from the result line, so which one you see first is not fixed. The meaning of the 8 messages is in <a href="15-troubleshooting.html#troubleshooting">Chapter 15</a>.
 </li>
 <li><strong>A longer wait for the room window</strong> (<code>export</code> only, since 1.13.1): the kit now waits about 15 seconds instead of 8 for the room window to appear (it counts checks, so the time spent looking at windows can make it longer). No key, click or retry is added. <code>open</code> and <code>send</code> still wait 8 seconds. Whether this helps in real KakaoTalk has not been checked yet.
+</li>
+<li><strong>The completion window after a save is not reported as an unknown window</strong> (<code>export</code> only, since 1.13.2): when saving succeeded, no save window is left, and the only new window is confirmed to be the KakaoTalk export completion window (window class, empty title, same process as the room window, owned by that room window, and size), the <code>알 수 없는 새 카카오톡 창</code> (unknown new KakaoTalk window) notice is left out. The window is not pressed or closed. If any one of these differs or cannot be read, the notice appears as before. The check export of <code>send</code> is unchanged. It was tested only with fake windows; whether the notice goes away in real KakaoTalk has not been checked.
 </li>
 <li><strong>When a small KakaoTalk window appears together with the save window</strong> (<code>export</code> only): before, the run stopped at once. Now it shows <code>카카오톡의 작은 창이 함께 떠서 사라지기를 최대 30초 기다립니다. 컴퓨터를 만지지 마세요.</code> (a small KakaoTalk window appeared, waiting up to 30 seconds for it to go away, do not touch the computer) once, waits up to 30 seconds with no key and no click, checks again and goes on saving. The kit neither clicks nor closes that window. It waits only when everything matches the known shape (a small untitled window and its shadow window, at the lower right of the screen); if anything differs, it stops as before.
 <ul>

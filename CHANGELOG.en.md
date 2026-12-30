@@ -4,6 +4,18 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.13.2 (2026-12-30, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the fix after `v1.13.1`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.2`. There are 1857 declared automated tests. It was checked only with fake windows and fake parts.
+
+- **The completion window after a save:** when `export` saved successfully, no save window is left, and the only new window is confirmed to be the KakaoTalk export completion window, the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice is left out. The window class, empty title, same process as the room window, ownership by that room window and size must all match. If any one differs or cannot be read, the notice appears as before. No press or close of a window was added, and `send` is unchanged.
+- **Not checked:** whether this notice goes away in real KakaoTalk, and real windows at a display scale other than 100%.
+
+</details>
+
 ## v1.13.1 (2026-12-30, pre-release published)
 
 <details>
