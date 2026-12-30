@@ -13,7 +13,7 @@
 #   - 저장 창과 함께 작은 창(제목 없음, 310x130)과 그 그림자 창이 뜨면 kakao export 만 입력 없이 최대 30초 사라지기를 기다린다(2026-12-25 실측).
 #     조건이 하나라도 다르거나 읽지 못하면 지금처럼 멈춘다. 이 창은 누르지도 닫지도 않는다. 보내기의 확인용 저장은 기다리지 않는다.
 #   - 저장에 성공한 뒤 남는 "대화 내보내기 완료" 창(제목 없음, 300x227, 방 창 소유) 하나뿐이면 kakao export 는 낯선 창 경고를 내지 않는다.
-#     경고만 생략한다(누르지도 닫지도 않는다). 조건이 하나라도 다르거나 읽지 못하면 지금처럼 알린다. 보내기의 확인용 저장은 지금 그대로다.
+#     경고만 생략한다(누르지도 닫지도 않는다). 저장 창에 닫기를 요청했거나, 조건이 하나라도 다르거나 읽지 못하면 지금처럼 알린다. 보내기의 확인용 저장은 지금 그대로다.
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
 # 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse, Foreground(Wait-KakaoFrontBeforeKey).
 
@@ -75,6 +75,8 @@ function Test-ExporterTempOccupied {
 function Get-DefaultExporterProvider {
     return @{
         Windows       = { Get-KakaoWindows }
+        # 완료 창 알림을 생략하기 직전에만 쓴다: 창 열거가 실패하면 던진다.
+        StrictWindows = { Get-KakaoWindows -Strict }
         MakePath      = {
             $data = (Get-KitPaths).DataDir
             $dir = [System.IO.Path]::Combine($data, 'verify')
@@ -288,14 +290,15 @@ function Test-ExporterNoticeRecheck {
 }
 
 # 저장에 성공한 뒤의 새 창이 카카오톡의 "내보내기 완료" 창 하나뿐인지 본다(읽기만). 모두 맞아야 참: 새 창 1개, 종류, 제목 빔,
-# 방 창과 같은 프로세스, 바로 위 주인이 이 방 창, 크기. 하나라도 다르거나 읽지 못하면 $false(지금처럼 알린다). 창 제목·방 이름은 기록하지 않는다.
+# 방 창과 같은 프로세스, 바로 위 주인이 이 방 창, 크기. 마지막으로 새 창 목록을 한 장 다시 떠서(열거 실패는 예외) 새 창이 그 창 하나인지 본다.
+# 하나라도 다르거나 읽지 못하면 $false(지금처럼 알린다). 창 제목·방 이름은 기록하지 않는다.
 function Test-ExporterDoneWindow {
-    param([hashtable]$Provider, [object[]]$Strays = @(), [long]$RoomHwnd)
+    param([hashtable]$Provider, [object[]]$Strays = @(), [object[]]$Before = @(), [long]$RoomHwnd)
     $ErrorActionPreference = 'Stop'
     if ($Strays.Count -ne 1 -or [string]$Strays[0].Class -cne $script:ExporterNoticeClass) { return $false }
     $why = 'provider'
     try {
-        foreach ($member in 'ProcessId', 'Facts', 'ActualScale') {
+        foreach ($member in 'ProcessId', 'Facts', 'ActualScale', 'StrictWindows') {
             if (-not $Provider.ContainsKey($member)) { throw 'skip' }
         }
         $why = 'read'
@@ -311,6 +314,10 @@ function Test-ExporterDoneWindow {
         if (-not ($k -gt 0)) { $why = 'scale'; throw 'skip' }
         if ([math]::Abs([int]$facts.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
             [math]::Abs([int]$facts.Height - $script:ExporterDoneHeight * $k) -gt $script:ExporterDoneSizeSlack * $k) { $why = 'size'; throw 'skip' }
+        # 생략 직전의 새 목록 1장. 열거가 실패하면 던지고, 비었거나 새 창이 이 창 하나가 아니면 알린다.
+        $why = 'list'
+        $fresh = @(@(& $Provider.StrictWindows) | Where-Object { $Before -notcontains [long]$_.Hwnd })
+        if ($fresh.Count -ne 1 -or [long]$fresh[0].Hwnd -ne $hwnd) { throw 'skip' }
         return $true
     }
     catch {
@@ -446,12 +453,7 @@ function Export-KakaoRoomMessages {
         # 그 밖의 새 창과 닫히지 않은 창은 닫지 않고 경고만 남긴다(제목이 비어 있어도 마찬가지). 경고는 한 번만 남긴다.
         try {
             $closable = ($null -ne $dlg -and -not $exportState.OwnerLost)
-            # 창 목록을 읽지 못하거나 닫은 뒤의 상태를 확인하지 못하면 $unconfirmed 가 참이 되고, 그때는 반드시 알린다.
-            $unconfirmed = $false
-            $now = @()
-            try { $now = @(& $Provider.Windows) }
-            catch { $unconfirmed = $true }
-            $seen = $now
+            $now = @(& $Provider.Windows)
             # 닫기 직전에 주인 창을 한 번 더 읽는다. 앞 단계가 어디서 멈췄든, 지금 이 방 창의 것으로 확인되지 않으면(읽기 실패 포함) 닫지 않고 아래에서 경고만 남긴다.
             if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
                 try { $closable = [bool](Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlg) -RoomHwnd $roomHwnd) }
@@ -459,29 +461,23 @@ function Export-KakaoRoomMessages {
             }
             $warnStray = $false
             $dialogLeft = $false
+            $closeRequested = $false
             if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
-                try {
-                    & $Provider.CloseWindow $dlg $dlgTitle
-                    # 닫기 요청은 결과를 돌려주지 않으므로 잠깐 뒤에 다시 보고, 남아 있으면 알린다.
-                    & $Provider.Sleep 300
-                    $after = @(& $Provider.Windows)
-                    if (@($after | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true; $dialogLeft = $true }
-                    # 닫는 사이에 생긴 창도 센다. 닫기 전후 어느 한쪽에서라도 본 창은 모두 남긴다.
-                    $afterIds = @($after | ForEach-Object { [long]$_.Hwnd })
-                    $seen = @($after) + @($now | Where-Object { $afterIds -notcontains [long]$_.Hwnd })
-                }
-                catch { $unconfirmed = $true }
+                $closeRequested = $true
+                & $Provider.CloseWindow $dlg $dlgTitle
+                # 닫기 요청은 결과를 돌려주지 않으므로 잠깐 뒤에 다시 보고, 남아 있으면 알린다.
+                & $Provider.Sleep 300
+                if (@(@(& $Provider.Windows) | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true; $dialogLeft = $true }
             }
-            $strays = @($seen | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
-            # 저장에 성공했고 저장 창도 남지 않았을 때, 새 창이 내보내기 완료 창 하나뿐이면 알리지 않는다(기록에는 남긴다).
+            $strays = @($now | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
+            # 저장에 성공했고 저장 창에 닫기를 한 번도 요청하지 않았을 때만 완료 창인지 본다. 완료 창이면 알리지 않고 기록에만 남긴다.
             $doneWindow = $false
-            if ($WaitNotice -and $exportState.Saved -and -not $dialogLeft -and -not $unconfirmed) { $doneWindow = Test-ExporterDoneWindow -Provider $Provider -Strays $strays -RoomHwnd $roomHwnd }
-            if ($unconfirmed -or ($strays.Count -gt 0 -and -not $doneWindow)) { $warnStray = $true }
+            if ($WaitNotice -and $exportState.Saved -and -not $closeRequested) { $doneWindow = Test-ExporterDoneWindow -Provider $Provider -Strays $strays -Before $before -RoomHwnd $roomHwnd }
+            if ($strays.Count -gt 0 -and -not $doneWindow) { $warnStray = $true }
             if ($warnStray) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow') -Key 'export.strayWindow') }
             if (($warnStray -or $doneWindow) -and $Provider.ContainsKey('LogStray')) {
                 $strayLine = Get-ExporterStrayLogLine -Strays $strays -DialogLeft $dialogLeft
                 if ($doneWindow) { $strayLine += ' known=done-window' }
-                if ($unconfirmed) { $strayLine += ' list=unconfirmed' }
                 try { [void](& $Provider.LogStray $strayLine) }
                 catch { }
             }

@@ -440,11 +440,16 @@ function Get-KitWindowScale {
 }
 
 # 카카오톡 프로세스가 가진 보이는 최상위 창(저장 대화상자 같은 모달 창 포함). 읽기 전용.
+# -Strict 를 주면 창 열거가 실패할 때 던진다(실패를 빈 목록으로 돌려주지 않는다). 주지 않으면 그대로다.
 function Get-KakaoWindows {
+    param([switch]$Strict)
+    if ($Strict) { $ErrorActionPreference = 'Stop' }
     $kakaoPids = @(Get-Process -Name KakaoTalk -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     if ($kakaoPids.Count -eq 0) { return @() }
     $found = @()
-    foreach ($h in [KakaoWin32]::TopLevelWindows()) {
+    if ($Strict) { $handles = @(Get-KakaoWindowHandlesStrict | ForEach-Object { $_.Hwnd }) }
+    else { $handles = [KakaoWin32]::TopLevelWindows() }
+    foreach ($h in $handles) {
         if ($kakaoPids -notcontains [KakaoWin32]::ProcessId($h)) { continue }
         if (-not [KakaoWin32]::IsVisible($h)) { continue }
         $r = [KakaoWin32]::Rect($h)

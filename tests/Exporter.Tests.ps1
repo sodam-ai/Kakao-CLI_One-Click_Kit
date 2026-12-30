@@ -581,6 +581,9 @@ function Use-ExDoneWindow {
     $Fake.Provider.Facts = { param($hwnd, $readTitle) [void]$calls.Add(('Facts:{0}' -f $hwnd)); $info }.GetNewClosure()
     $Fake.Provider.ActualScale = { param($hwnd) $Scale }.GetNewClosure()
     $Fake.Provider.LogNotice = { param($line) [void]$logged.Add([string]$line) }.GetNewClosure()
+    # 생략 직전의 새 목록. 가짜의 현재 창 목록을 그대로 주고, 떴다는 표시만 남긴다.
+    $list = $Fake.Provider.Windows
+    $Fake.Provider.StrictWindows = { [void]$calls.Add('Strict'); & $list }.GetNewClosure()
 }
 function Get-ExStrayWarnings { return @(Get-KitWarnings | Where-Object { $_ -like '*새 카카오톡 창이나 남은 저장창*' }) }
 
@@ -699,69 +702,75 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
         (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
         @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
     }
-    # 저장 창이 첫 목록에 남아 있어 닫기를 요청하는 경우. 닫기 전 목록은 $BeforeClose, 닫은 뒤 목록은 $AfterClose 가 만든다.
-    function Use-ExClosingDialog($f, [object[]]$AfterClose, [switch]$AfterThrows) {
-        $done = $f.ExtraAfterSave[0]
-        $f.Provider.Windows = {
-            $base = @($f.Main) + @($f.RoomWindows)
-            if ($f.Phase -eq 0) { return $base }
-            if ($f.Phase -eq 1) { return $base + @($f.DialogWindow) }
-            if (@($f.Calls | Where-Object { $_ -like 'Close:*' }).Count -eq 0) { return $base + @($f.DialogWindow, $done) }
-            if ($AfterThrows) { throw 'list failed' }
-            return $base + @($AfterClose) }.GetNewClosure()
-    }
-    It '저장 창을 닫은 뒤 완료 창만 남으면 알리지 않는다' {
+    It '저장에 성공한 정상 경로는 생략 직전에 새 목록을 정확히 한 번 뜬다' {
         $f = New-FakeExporter; Use-ExDoneWindow $f
-        Use-ExClosingDialog $f -AfterClose @($f.ExtraAfterSave[0])
         Clear-KitWarnings
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
-        (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
+        (Get-ExCalls $f 'Strict').Count | Should Be 1
         @(Get-KitWarnings).Count | Should Be 0
-        $f.Logged[0] | Should Match 'known=done-window$'
     }
-    It '저장 창 닫기를 기다리는 사이에 다른 새 창이 생기면 알리고 그 창은 닫지 않는다' {
-        $f = New-FakeExporter; Use-ExDoneWindow $f
-        Use-ExClosingDialog $f -AfterClose @($f.ExtraAfterSave[0], (New-ExSizedWin 11 '' 'EVA_Window_Dblclk' 390 100))
-        Clear-KitWarnings
-        [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
-        @(Get-ExStrayWarnings).Count | Should Be 1
-        (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
-        $f.Logged[0] | Should Match '^stray-window count=2 dialog-left=0 '
-        $f.Logged[0] | Should Not Match 'known='
+    It '저장 창에 닫기를 요청했으면 닫은 뒤 완료 창만 남아도, 다른 창이 생겨도 알린다(새 목록을 뜨지 않는다)' {
+        foreach ($extra in 'none', 'new') {
+            $f = New-FakeExporter; Use-ExDoneWindow $f
+            $done = $f.ExtraAfterSave[0]
+            $after = @($done)
+            if ($extra -eq 'new') { $after += (New-ExSizedWin 11 '' 'EVA_Window_Dblclk' 390 100) }
+            # 저장 창이 정리 때까지 남아 있다가 닫기 요청 뒤에 사라진다.
+            $f.Provider.Windows = {
+                $base = @($f.Main) + @($f.RoomWindows)
+                if ($f.Phase -eq 0) { return $base }
+                if ($f.Phase -eq 1) { return $base + @($f.DialogWindow) }
+                if (@($f.Calls | Where-Object { $_ -like 'Close:*' }).Count -eq 0) { return $base + @($f.DialogWindow, $done) }
+                return $base + $after }.GetNewClosure()
+            Clear-KitWarnings
+            [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
+            (Get-ExCalls $f 'Close:*') -join '|' | Should Be ('Close:9:{0}' -f $dlgTitle)
+            (Get-ExCalls $f 'Strict').Count | Should Be 0
+            @(Get-ExStrayWarnings).Count | Should Be 1
+            @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
+        }
     }
-    It '닫기 전에 보인 다른 새 창이 닫은 뒤에 사라져도 알린다' {
-        $f = New-FakeExporter; Use-ExDoneWindow $f
-        $done = $f.ExtraAfterSave[0]
-        $f.ExtraAfterSave += (New-ExSizedWin 11 '' 'EVA_Window_Dblclk' 390 100)
-        $f.Provider.Windows = {
+    It '생략 직전의 새 목록이 던지거나 비었거나 어긋나면 알리고 아무것도 닫지 않는다' {
+        foreach ($mode in 'throw', 'empty', 'gone', 'another', 'replaced', 'dialog') {
+            $f = New-FakeExporter; Use-ExDoneWindow $f
             $base = @($f.Main) + @($f.RoomWindows)
-            if ($f.Phase -eq 0) { return $base }
-            if ($f.Phase -eq 1) { return $base + @($f.DialogWindow) }
-            if (@($f.Calls | Where-Object { $_ -like 'Close:*' }).Count -eq 0) { return $base + @($f.DialogWindow) + @($f.ExtraAfterSave) }
-            return $base + @($done) }.GetNewClosure()
+            $done = $f.ExtraAfterSave[0]
+            $other = New-ExSizedWin 11 '' 'EVA_Window_Dblclk' 300 227
+            $dialog = $f.DialogWindow
+            $f.Provider.StrictWindows = {
+                if ($mode -eq 'throw') { throw 'EnumWindows failed' }
+                if ($mode -eq 'empty') { return @() }
+                if ($mode -eq 'gone') { return $base }
+                if ($mode -eq 'another') { return $base + @($done, $other) }
+                if ($mode -eq 'replaced') { return $base + @($other) }
+                return $base + @($done, $dialog) }.GetNewClosure()
+            Clear-KitWarnings
+            @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice).Count | Should Be 1
+            @(Get-ExStrayWarnings).Count | Should Be 1
+            (Get-ExCalls $f 'Close:*').Count | Should Be 0
+            @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=list' }).Count | Should Be 1
+            @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
+        }
+    }
+    It '새 목록을 뜨는 부품이 없으면 알린다' {
+        $f = New-FakeExporter; Use-ExDoneWindow $f
+        $f.Provider.Remove('StrictWindows')
         Clear-KitWarnings
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
         @(Get-ExStrayWarnings).Count | Should Be 1
-        $f.Logged[0] | Should Match '^stray-window count=2 '
+        @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=provider' }).Count | Should Be 1
     }
-    It '닫은 뒤의 창 목록을 읽지 못하면 완료 창이 있어도 알린다' {
+    It '실제 부품 묶음의 새 목록은 창 열거 실패를 알림까지 전한다' {
+        # 열거 한 단계만 가짜로 바꾼다. 카카오톡이 있는 것처럼 보이게 해 열거까지 가게 한다(실제 창은 읽지 않는다).
+        Mock Get-Process { [pscustomobject]@{ Id = 4242 } } -ParameterFilter { $Name -contains 'KakaoTalk' }
+        Mock Get-KakaoWindowHandlesStrict { throw 'EnumWindows failed' }
         $f = New-FakeExporter; Use-ExDoneWindow $f
-        Use-ExClosingDialog $f -AfterClose @() -AfterThrows
+        $f.Provider.StrictWindows = (Get-DefaultExporterProvider).StrictWindows
         Clear-KitWarnings
         @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice).Count | Should Be 1
         @(Get-ExStrayWarnings).Count | Should Be 1
-        $f.Logged[0] | Should Match ' list=unconfirmed$'
-        $f.Logged[0] | Should Not Match 'known='
-    }
-    It '정리 때 첫 창 목록을 읽지 못해도 알리고 아무것도 닫지 않는다' {
-        $f = New-FakeExporter; Use-ExDoneWindow $f
-        $inner = $f.Provider.Windows
-        $f.Provider.Windows = { if ($f.Phase -eq 2) { throw 'list failed' }; & $inner }.GetNewClosure()
-        Clear-KitWarnings
-        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice).Count | Should Be 1
-        @(Get-ExStrayWarnings).Count | Should Be 1
-        (Get-ExCalls $f 'Close:*').Count | Should Be 0
-        $f.Logged[0] | Should Match ' list=unconfirmed$'
+        @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=list' }).Count | Should Be 1
+        Assert-MockCalled Get-KakaoWindowHandlesStrict -Exactly 1
     }
     It '실제 배율 함수가 모니터 값을 얻지 못하면(1.0 대체 경로) 300x227 이어도 알린다' {
         $f = New-FakeExporter; Use-ExDoneWindow $f
