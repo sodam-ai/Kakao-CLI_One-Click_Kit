@@ -24,6 +24,15 @@ Describe 'Win32: DPI 배율 도우미 (읽기만)' {
         Select-KitDpi -WindowDpi -1 -MonitorDpi -1 | Should Be 96
     }
 
+    It 'with -RequireMonitor an unconfirmed scale is 0 instead of a fallback value' {
+        Select-KitDpi -WindowDpi 96 -MonitorDpi 144 -Awareness 2 -RequireMonitor | Should Be 144
+        Select-KitDpi -WindowDpi 96 -MonitorDpi 0 -Awareness 2 -RequireMonitor | Should Be 0
+        Select-KitDpi -WindowDpi 96 -MonitorDpi 144 -Awareness 1 -RequireMonitor | Should Be 0
+        Select-KitDpi -WindowDpi 0 -MonitorDpi 0 -Awareness 2 -RequireMonitor | Should Be 0
+        (Get-KitWindowScale -Hwnd 0 -RequireMonitor) | Should Be 0
+        (Get-KitWindowScale -Hwnd 0) | Should Be 1
+    }
+
     It 'Get-KitWindowScale answers a plausible scale (1.0 to 3.0) for every visible window on this PC' {
         Enable-KitDpiAwareness
         foreach ($h in [KakaoWin32]::TopLevelWindows()) {

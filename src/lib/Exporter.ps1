@@ -121,6 +121,8 @@ function Get-DefaultExporterProvider {
         Facts         = { param($hwnd, $readTitle) Get-KakaoWindowFacts -Hwnd ([long]$hwnd) -ReadTitle:([bool]$readTitle) }
         Screen        = { param($hwnd) Get-KakaoMonitorWork -Hwnd ([long]$hwnd) }
         Scale         = { param($hwnd) Get-KitWindowScale -Hwnd ([long]$hwnd) }
+        # 완료 창 판정에만 쓴다: 화면 배율이 확인되지 않으면 0.
+        ActualScale   = { param($hwnd) Get-KitWindowScale -Hwnd ([long]$hwnd) -RequireMonitor }
         NowMs         = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
         LogNotice     = { param($line) Write-KitLog -Level 'info' -Command 'export' -Result $line }
     }
@@ -293,10 +295,11 @@ function Test-ExporterDoneWindow {
     if ($Strays.Count -ne 1 -or [string]$Strays[0].Class -cne $script:ExporterNoticeClass) { return $false }
     $why = 'provider'
     try {
-        foreach ($member in 'ProcessId', 'Facts', 'Scale') {
+        foreach ($member in 'ProcessId', 'Facts', 'ActualScale') {
             if (-not $Provider.ContainsKey($member)) { throw 'skip' }
         }
         $why = 'read'
+        # 크기 비교에는 화면 배율이 확인돼야 한다. ActualScale 은 확인하지 못하면 0 을 준다(Scale 의 1.0 대체값은 여기서 쓰지 않는다).
         $hwnd = [long]$Strays[0].Hwnd
         $facts = & $Provider.Facts $hwnd $true
         if ([string]$facts.Class -cne $script:ExporterNoticeClass) { $why = 'class'; throw 'skip' }
@@ -304,8 +307,8 @@ function Test-ExporterDoneWindow {
         if ($roomPid -le 0 -or [int]$facts.ProcessId -ne $roomPid) { $why = 'process'; throw 'skip' }
         if ($facts.Title -isnot [string] -or $facts.Title.Length -ne 0) { $why = 'title'; throw 'skip' }
         if (-not (Test-ExporterDialogOwner -Owner $facts.Owner -RoomHwnd $RoomHwnd)) { $why = 'owner'; throw 'skip' }
-        $k = [double](& $Provider.Scale $hwnd)
-        if (-not ($k -gt 0)) { throw 'skip' }
+        $k = [double](& $Provider.ActualScale $hwnd)
+        if (-not ($k -gt 0)) { $why = 'scale'; throw 'skip' }
         if ([math]::Abs([int]$facts.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
             [math]::Abs([int]$facts.Height - $script:ExporterDoneHeight * $k) -gt $script:ExporterDoneSizeSlack * $k) { $why = 'size'; throw 'skip' }
         return $true
@@ -443,7 +446,12 @@ function Export-KakaoRoomMessages {
         # 그 밖의 새 창과 닫히지 않은 창은 닫지 않고 경고만 남긴다(제목이 비어 있어도 마찬가지). 경고는 한 번만 남긴다.
         try {
             $closable = ($null -ne $dlg -and -not $exportState.OwnerLost)
-            $now = @(& $Provider.Windows)
+            # 창 목록을 읽지 못하거나 닫은 뒤의 상태를 확인하지 못하면 $unconfirmed 가 참이 되고, 그때는 반드시 알린다.
+            $unconfirmed = $false
+            $now = @()
+            try { $now = @(& $Provider.Windows) }
+            catch { $unconfirmed = $true }
+            $seen = $now
             # 닫기 직전에 주인 창을 한 번 더 읽는다. 앞 단계가 어디서 멈췄든, 지금 이 방 창의 것으로 확인되지 않으면(읽기 실패 포함) 닫지 않고 아래에서 경고만 남긴다.
             if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
                 try { $closable = [bool](Test-ExporterDialogOwner -Owner (& $Provider.DialogOwner $dlg) -RoomHwnd $roomHwnd) }
@@ -452,20 +460,28 @@ function Export-KakaoRoomMessages {
             $warnStray = $false
             $dialogLeft = $false
             if ($closable -and @($now | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) {
-                & $Provider.CloseWindow $dlg $dlgTitle
-                # 닫기 요청은 결과를 돌려주지 않으므로 잠깐 뒤에 다시 보고, 남아 있으면 알린다.
-                & $Provider.Sleep 300
-                if (@(@(& $Provider.Windows) | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true; $dialogLeft = $true }
+                try {
+                    & $Provider.CloseWindow $dlg $dlgTitle
+                    # 닫기 요청은 결과를 돌려주지 않으므로 잠깐 뒤에 다시 보고, 남아 있으면 알린다.
+                    & $Provider.Sleep 300
+                    $after = @(& $Provider.Windows)
+                    if (@($after | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true; $dialogLeft = $true }
+                    # 닫는 사이에 생긴 창도 센다. 닫기 전후 어느 한쪽에서라도 본 창은 모두 남긴다.
+                    $afterIds = @($after | ForEach-Object { [long]$_.Hwnd })
+                    $seen = @($after) + @($now | Where-Object { $afterIds -notcontains [long]$_.Hwnd })
+                }
+                catch { $unconfirmed = $true }
             }
-            $strays = @($now | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
+            $strays = @($seen | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
             # 저장에 성공했고 저장 창도 남지 않았을 때, 새 창이 내보내기 완료 창 하나뿐이면 알리지 않는다(기록에는 남긴다).
             $doneWindow = $false
-            if ($WaitNotice -and $exportState.Saved -and -not $dialogLeft) { $doneWindow = Test-ExporterDoneWindow -Provider $Provider -Strays $strays -RoomHwnd $roomHwnd }
-            if ($strays.Count -gt 0 -and -not $doneWindow) { $warnStray = $true }
+            if ($WaitNotice -and $exportState.Saved -and -not $dialogLeft -and -not $unconfirmed) { $doneWindow = Test-ExporterDoneWindow -Provider $Provider -Strays $strays -RoomHwnd $roomHwnd }
+            if ($unconfirmed -or ($strays.Count -gt 0 -and -not $doneWindow)) { $warnStray = $true }
             if ($warnStray) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow') -Key 'export.strayWindow') }
             if (($warnStray -or $doneWindow) -and $Provider.ContainsKey('LogStray')) {
                 $strayLine = Get-ExporterStrayLogLine -Strays $strays -DialogLeft $dialogLeft
                 if ($doneWindow) { $strayLine += ' known=done-window' }
+                if ($unconfirmed) { $strayLine += ' list=unconfirmed' }
                 try { [void](& $Provider.LogStray $strayLine) }
                 catch { }
             }

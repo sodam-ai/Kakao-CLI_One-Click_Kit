@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-30 · kit version 1.13.2 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.1, 2026-12-30, [what changed](CHANGELOG.en.md)) · 1857 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-30 · kit version 1.13.2 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.1, 2026-12-30, [what changed](CHANGELOG.en.md)) · 1865 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -328,7 +328,7 @@ The current version is **1.13.2** (candidate; see GitHub Releases for whether it
 <details>
 <summary>v1.13.2 (2026-12-30, candidate): no unknown-window notice for the completion window after a save</summary>
 
-`v1.13.2` (2026-12-30, candidate; see GitHub Releases for whether it is published). When the only window left after a successful `export` is confirmed to be the KakaoTalk export completion window, the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice is left out. The window is not pressed or closed, and `send` is unchanged. It was tested only with fake windows; whether the notice goes away in real KakaoTalk has not been checked. 1857 declared automated tests.
+`v1.13.2` (2026-12-30, candidate; see GitHub Releases for whether it is published). When the only new window left after a successful `export` matches the observed conditions of the KakaoTalk export completion window, the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice is left out (what is inside the window is not read). The window is not pressed or closed, and `send` is unchanged. It was tested only with fake windows; whether the notice goes away in real KakaoTalk has not been checked. 1865 declared automated tests.
 </details>
 
 <details>
