@@ -424,25 +424,32 @@ function Test-KakaoWindowEnabled {
 # 모니터 값은 호출한 스레드가 모니터별 DPI 인식(-Awareness 2)일 때만 믿는다: 아니면 모니터 값도 시스템 값으로 나와 같은 결함이 조용히 되살아난다(Codex 검증 지적).
 # 그때는 창 값을 쓴다(= 고치기 전 동작). 이 경로가 항상 안전하게 거절된다는 보장은 없다(DPI 가상화 상황은 미검증). 모니터 값을 모르면(0 이하) 창 값, 그것도 모르면 96(100%).
 function Select-KitDpi {
-    param([int]$WindowDpi, [int]$MonitorDpi, [int]$Awareness = 2)
+    # -RequireMonitor: 믿을 수 있는 모니터 값이 없으면 대체값 대신 0(모름)을 준다.
+    param([int]$WindowDpi, [int]$MonitorDpi, [int]$Awareness = 2, [switch]$RequireMonitor)
     if ($MonitorDpi -gt 0 -and $Awareness -eq 2) { return $MonitorDpi }
+    if ($RequireMonitor) { return 0 }
     if ($WindowDpi -gt 0) { return $WindowDpi }
     return 96
 }
 
-# 창이 놓인 모니터의 배율(1.0 = 100%, 1.5 = 150%). 알 수 없으면 1.0. DPI 설정을 켠 뒤에 불러야 실제 값이 나온다.
+# 창이 놓인 모니터의 배율(1.0 = 100%, 1.5 = 150%). 알 수 없으면 1.0(-RequireMonitor 를 주면 0). DPI 설정을 켠 뒤에 불러야 실제 값이 나온다.
 function Get-KitWindowScale {
-    param([long]$Hwnd)
-    $dpi = Select-KitDpi -WindowDpi ([KakaoWin32]::WindowDpi($Hwnd)) -MonitorDpi ([KakaoWin32]::MonitorDpi($Hwnd)) -Awareness ([KakaoWin32]::ThreadDpiAwareness())
+    param([long]$Hwnd, [switch]$RequireMonitor)
+    $dpi = Select-KitDpi -WindowDpi ([KakaoWin32]::WindowDpi($Hwnd)) -MonitorDpi ([KakaoWin32]::MonitorDpi($Hwnd)) -Awareness ([KakaoWin32]::ThreadDpiAwareness()) -RequireMonitor:$RequireMonitor
     return ($dpi / 96.0)
 }
 
 # 카카오톡 프로세스가 가진 보이는 최상위 창(저장 대화상자 같은 모달 창 포함). 읽기 전용.
+# -Strict 를 주면 창 열거가 실패할 때 던진다(실패를 빈 목록으로 돌려주지 않는다). 주지 않으면 그대로다.
 function Get-KakaoWindows {
+    param([switch]$Strict)
+    if ($Strict) { $ErrorActionPreference = 'Stop' }
     $kakaoPids = @(Get-Process -Name KakaoTalk -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     if ($kakaoPids.Count -eq 0) { return @() }
     $found = @()
-    foreach ($h in [KakaoWin32]::TopLevelWindows()) {
+    if ($Strict) { $handles = @(Get-KakaoWindowHandlesStrict | ForEach-Object { $_.Hwnd }) }
+    else { $handles = [KakaoWin32]::TopLevelWindows() }
+    foreach ($h in $handles) {
         if ($kakaoPids -notcontains [KakaoWin32]::ProcessId($h)) { continue }
         if (-not [KakaoWin32]::IsVisible($h)) { continue }
         $r = [KakaoWin32]::Rect($h)
