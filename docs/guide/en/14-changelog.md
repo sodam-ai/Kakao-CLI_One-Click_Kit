@@ -6,9 +6,9 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.13.2 (2026-12-30, candidate): no unknown-window notice for the completion window after a save</summary>
+<summary>v1.13.2 (2026-12-30, pre-release published): no unknown-window notice for the completion window after a save</summary>
 
-`v1.13.2` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` saved successfully without having to ask the save window to close, and the only new window matches the observed conditions of the KakaoTalk export completion window, the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice is left out (what is inside the window is not read). The window is not pressed or closed, and `send` is unchanged. It was tested only with fake windows; whether the notice goes away in real KakaoTalk has not been checked. 1865 declared automated tests.
+`v1.13.2` (2026-12-30, pre-release published). When `export` saved successfully without having to ask the save window to close, and the only new window matches the observed conditions of the KakaoTalk export completion window, the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice is left out (what is inside the window is not read). The window is not pressed or closed, and `send` is unchanged. It was tested only with fake windows; whether the notice goes away in real KakaoTalk has not been checked. 1865 declared automated tests. The full automated test run had 2387 passed, 0 failed and 0 skipped.
 </details>
 
 <details>
