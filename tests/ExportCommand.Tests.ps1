@@ -1298,3 +1298,263 @@ Describe 'ExportCommand: 멈춤 안내 한 줄 (KK-SAVE-STABLE ③)' {
         }
     }
 }
+
+# 진짜 Send-KeyCombo 를 그대로 쓰되, 사람 손(LastInputTick)과 맨 앞 창을 시험이 중간에 바꿀 수 있게 한다.
+# $script:xSent 에는 실제로 보내기까지 간 키의 대상 창 번호가 쌓인다(가드가 막으면 쌓이지 않는다).
+function Use-XHand($Flow) {
+    Use-XRealSend $Flow
+    $script:xTick = 1; $script:xStolen = $false; $script:xClicked = $false; $script:xSent = New-Object System.Collections.ArrayList
+    $script:xInput.LastInputTick = { [long]$script:xTick }
+    $script:xInput.Foreground = { if ($script:xStolen) { [long]999 } else { $script:xFront } }
+    $script:xInput.SendCombo = { param($h, $title, $vks, $baseline) [void]$script:xSent.Add([long]$h); $script:xSendStatus }
+    $script:xInput.IdleMs = { [long]0 }
+    # 실제 방 제공자의 InputUntouched 와 같은 판정(기준 시각 뒤에 입력이 있었는가)을 가짜 입력으로 한다.
+    $Flow.Provider.Room.InputUntouched = { try { Assert-NoUserInterference -Provider $script:xInput; $true } catch { $false } }
+}
+
+# 늦게 뜨는 방 창(Use-XSlowRoom)에서, 방 열기 Enter 뒤 $AtMs 가 되는 순간에 $Do 를 부른다.
+function Use-XEventAt($Flow, [int]$AtMs, [scriptblock]$Do) {
+    $script:xAt = $AtMs; $script:xDo = $Do
+    $Flow.Provider.Room.Sleep = { param($ms) $script:xClock += $ms; if ($null -ne $script:xEnterAt -and ($script:xClock - $script:xEnterAt) -eq $script:xAt) { & $script:xDo } }
+}
+
+Describe 'ExportCommand: 기다리는 중의 사람 손과 다른 창 (KK-SAVE-STABLE 보강)' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    function Get-XGuide([string]$Text) { return (@($Text -split "`r?`n" | Where-Object { $_ -like '저장 멈춤*' }) -join "`n") }
+
+    It '(가) 첫 키 전: 손 뗌을 확인한 뒤 입력이 오거나, 클릭을 기다린 뒤에도 계속 입력 중이면 키 0 으로 멈춘다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in 'touched', 'busy') {
+                $f = New-FakeExportFlow
+                Use-XHand $f
+                if ($case -eq 'touched') {
+                    $f.Provider.Room.WaitIdle = { $script:xTick = 2 }
+                    $key = 'guard.userInterference'
+                }
+                else {
+                    $f.Provider.Room.Raise = { param($hwnd, $title) $false }
+                    $f.Provider.Room.WaitForeground = { param($hwnd) $script:xClicked = $true }
+                    $f.Provider.Room.WaitIdle = { if ($script:xClicked) { Wait-UserIdle -Seconds 2 -TimeoutSeconds 10 -Provider $script:xInput } }
+                    $key = 'guard.userBusy'
+                }
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 2
+                $r.Out.Contains((Get-Msg -Key $key)) | Should Be $true
+                $script:xSent.Count | Should Be 0
+                @(Get-XKeys $f).Count | Should Be 0
+                (Get-XGuide $r.Out) | Should Match '첫 키 전이라 아무 키도 누르지 않았습니다'
+                Test-Path -LiteralPath (Get-XStored) | Should Be $false
+            }
+        }
+    }
+
+    It '(가) 방 창이 열린 뒤 저장 키 앞에서 입력이 오면 Ctrl+S 를 보내지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XHand $f
+            $f.Provider.Exporter.WaitIdle = { $script:xTick = 2 }
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Out.Contains((Get-Msg -Key 'guard.userInterference')) | Should Be $true
+            (@(Get-XKeys $f) -join ',') | Should BeExactly 'Key:OpenSearch,Key:OpenPaste,Key:OpenEnter,Key:Esc'
+            $script:xSent.Count | Should Be 4
+            (Get-XGuide $r.Out) | Should Match '키를 누른 뒤'
+        }
+    }
+
+    It '(가) 8초가 지난 뒤(8.2, 11.8, 12, 14.8초) 입력이 오면 그 뒤 키는 0 이고 방 창도 닫지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in @(@(8200, 12000), @(11800, 12000), @(12000, 12000), @(14800, 15000))) {
+                $f = New-FakeExportFlow
+                Use-XSlowRoom $f $case[1]
+                Use-XHand $f
+                Use-XEventAt $f $case[0] { $script:xTick = 2 }
+                $r = Invoke-X @('테스트방') $f.Provider
+                ('{0} {1}' -f $case[0], $r.Exit) | Should Be ('{0} 2' -f $case[0])
+                $r.Out.Contains((Get-Msg -Key 'room.originUnclear' -FormatArgs @('테스트방'))) | Should Be $true
+                (@(Get-XKeys $f) -join ',') | Should BeExactly 'Key:OpenSearch,Key:OpenPaste,Key:OpenEnter'
+                $script:xSent.Count | Should Be 3
+                $script:xClosed | Should Be $false
+                (Get-XGuide $r.Out) | Should Match '키를 누른 뒤'
+                # 방 열기가 실패했으므로 검색을 못 닫았다는 경고가 "방은 열었다"고 말하면 안 된다.
+                $r.Out.Contains((Get-Msg -Key 'room.searchLeftOpen')) | Should Be $true
+                $r.Out | Should Not Match '방은 열었'
+                Test-Path -LiteralPath (Get-XStored) | Should Be $false
+            }
+        }
+    }
+
+    It '(가) 8초 뒤 입력이 있었고 방 창이 끝내 안 뜨면 openTimeout 으로 끝나고 그 뒤 키는 0 이다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XSlowRoom $f 3600000
+            Use-XHand $f
+            Use-XEventAt $f 9000 { $script:xTick = 2 }
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 3
+            $script:xSent.Count | Should Be 3
+            (Get-XGuide $r.Out) | Should Match '늦게 뜬 방 창'
+            $r.Out | Should Not Match '방은 열었'
+        }
+    }
+
+    It '(나) 첫 키를 기다리는 중 다른 창이 앞을 차지해 되돌릴 수 없으면 키 0 이다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in 'after-idle', 'after-click') {
+                $f = New-FakeExportFlow
+                Use-XHand $f
+                if ($case -eq 'after-idle') { $f.Provider.Room.WaitIdle = { $script:xStolen = $true } }
+                else {
+                    # 한 번 클릭해 기다림이 끝났는데, 다시 읽는 사이에 또 다른 창이 앞을 차지했다. 두 번째는 기다리지 않는다.
+                    $f.Provider.Room.Raise = { param($hwnd, $title) $false }
+                    $f.Provider.Room.WaitForeground = { param($hwnd) }
+                }
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 2
+                $r.Out.Contains((Get-Msg -Key 'guard.notForeground')) | Should Be $true
+                $script:xSent.Count | Should Be 0
+                @(Get-XKeys $f).Count | Should Be 0
+                (Get-XGuide $r.Out) | Should Match '첫 키 전'
+            }
+        }
+    }
+
+    It '(나) 방 창을 기다리는 8~15초에 다른 창이 앞을 차지하면 Esc 도 Ctrl+S 도 보내지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XSlowRoom $f 12000
+            Use-XHand $f
+            Use-XEventAt $f 9000 { $script:xStolen = $true }
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Out.Contains((Get-Msg -Key 'guard.notForeground')) | Should Be $true
+            (@(Get-XKeys $f) -join ',') | Should BeExactly 'Key:OpenSearch,Key:OpenPaste,Key:OpenEnter'
+            $script:xSent.Count | Should Be 3
+            (Get-XGuide $r.Out) | Should Match '키를 누른 뒤'
+            $r.Out.Contains((Get-Msg -Key 'room.searchLeftOpen')) | Should Be $true
+        }
+    }
+
+    It '(나) 그 기다림 중 다른 이름의 카카오톡 창이 앞을 차지하면 originUnclear, 키를 더 보내지 않고 닫지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XSlowRoom $f 12000
+            Use-XHand $f
+            $script:xWinOrig = $f.Provider.Room.Windows
+            $f.Provider.Room.Windows = { $list = @(& $script:xWinOrig); if ($script:xStolen) { $list += (New-XWin 30 '다른 방') }; $list }
+            Use-XEventAt $f 9000 { $script:xStolen = $true }
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Out.Contains((Get-Msg -Key 'room.originUnclear' -FormatArgs @('테스트방'))) | Should Be $true
+            $script:xSent.Count | Should Be 3
+            $script:xClosed | Should Be $false
+        }
+    }
+}
+
+# 저장 Enter 뒤의 실패 모양을 가짜 창에 심는다.
+function Set-XAfterEnterFailure($Flow, [string]$Case) {
+    switch ($Case) {
+        'late'     { $Flow.LateFile = $true }
+        'mismatch' { $Flow.FileText = $ExportText.Replace('테스트방', '다른가짜방') }
+        'enter9'   {
+            $Flow.Provider.Exporter.PressEnter = { param($dlg, $title, $finalCheck)
+                $script:xSendStatus = 9
+                Send-KeyCombo -Hwnd $dlg -Keys 'Enter' -ExpectedTitle $title -Provider $script:xInput -FinalCheck $finalCheck
+            }
+        }
+    }
+}
+
+Describe 'ExportCommand: 저장 Enter 뒤 실패 안내가 사실과 맞는가 (KK-SAVE-STABLE 보강)' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    function Get-XGuide([string]$Text) { return (@($Text -split "`r?`n" | Where-Object { $_ -like '저장 멈춤*' }) -join "`n") }
+    $xWrong = '아무 키도 누르지 않았습니다|첫 키 전|입력하지 않았습니다'
+
+    It '(다) 파일이 안 생김·방 이름 다름·Enter 전송 실패: 키를 누른 뒤, 남은 창, 임시 파일이 남을 수 있음을 말한다(사람·--json)' {
+        foreach ($case in 'late', 'mismatch', 'enter9') {
+            foreach ($mode in 'human', 'json') {
+                Use-TempHome {
+                    Set-XRooms @((New-XRoom 'open' $true))
+                    $f = New-FakeExportFlow
+                    Use-XHand $f
+                    Set-XAfterEnterFailure $f $case
+                    $message = switch ($case) {
+                        'late'     { Get-Msg -Key 'export.stopped' -FormatArgs @('저장된 파일이 시간 안에 생기지 않았습니다') }
+                        'mismatch' { Get-Msg -Key 'export.stopped' -FormatArgs @('내보낸 파일의 방 이름이 요청한 방과 다릅니다') }
+                        'enter9'   { Get-Msg -Key 'guard.sendFailed' }
+                    }
+                    if ($mode -eq 'human') {
+                        $r = Invoke-X @('테스트방') $f.Provider
+                        $r.Out.Contains($message) | Should Be $true
+                        $r.Out.Contains((Get-Msg -Key 'export.tempMayRemain')) | Should Be $true
+                        $guide = Get-XGuide $r.Out
+                        $r.Out | Should Not Match $xWrong
+                    }
+                    else {
+                        $r = Invoke-XJson @('테스트방') $f.Provider
+                        $r.Lines | Should Be 1
+                        $r.Json.error | Should BeExactly $message
+                        (@($r.Json.warnings) -contains (Get-Msg -Key 'export.tempMayRemain')) | Should Be $true
+                        $guide = Get-XGuide $r.Err
+                        ($r.Out + $r.Err) | Should Not Match $xWrong
+                    }
+                    $r.Exit | Should Be 2
+                    $guide | Should Match '키를 누른 뒤'
+                    $guide | Should Match '남은 창이 있는지'
+                    Test-Path -LiteralPath (Get-XStored) | Should Be $false
+                }
+            }
+        }
+    }
+
+    It '(다) 보관이 중간에 실패하면 일부가 이미 저장됐을 수 있다고 말한다(실제로 파일이 남는다)' {
+        foreach ($case in 'latest-locked', 'cleanup-locked') {
+            foreach ($mode in 'human', 'json') {
+                Use-TempHome {
+                    Set-XRooms @((New-XRoom 'open' $true))
+                    $roomDir = Get-ExportRoomDir -Room '테스트방'
+                    [void][System.IO.Directory]::CreateDirectory($roomDir)
+                    $held = Join-Path $roomDir $(if ($case -eq 'latest-locked') { 'latest.txt' } else { 'snapshot-20200101-000000.txt' })
+                    [System.IO.File]::WriteAllText($held, 'old')
+                    $lock = [System.IO.File]::Open($held, 'Open', 'Read', 'Read')
+                    try {
+                        $f = New-FakeExportFlow
+                        Use-XHand $f
+                        if ($mode -eq 'human') {
+                            $r = Invoke-X @('테스트방') $f.Provider
+                            $r.Out.Contains((Get-Msg -Key 'export.storeFailed')) | Should Be $true
+                            $guide = Get-XGuide $r.Out
+                            $r.Out | Should Not Match $xWrong
+                        }
+                        else {
+                            $r = Invoke-XJson @('테스트방') $f.Provider
+                            $r.Json.error | Should BeExactly (Get-Msg -Key 'export.storeFailed')
+                            $r.Json.code | Should BeExactly 'export.storeFailed'
+                            $guide = Get-XGuide $r.Err
+                            ($r.Out + $r.Err) | Should Not Match $xWrong
+                        }
+                    }
+                    finally { $lock.Dispose() }
+                    $r.Exit | Should Be 3
+                    $guide | Should Match '키를 누른 뒤'
+                    # 사실: 이번 대화의 스냅샷은 이미 보관 폴더에 있다. 문구도 그럴 수 있다고 말해야 한다.
+                    @(Get-ChildItem -LiteralPath $roomDir -Filter 'snapshot-*.txt' | Where-Object { [System.IO.File]::ReadAllText($_.FullName).Contains('내보낸-본문-표식') }).Count | Should Be 1
+                    [System.IO.File]::ReadAllText((Get-XStored)).Contains('내보낸-본문-표식') | Should Be ($case -eq 'cleanup-locked')
+                    Get-Msg -Key 'export.storeFailed' | Should Match '이미 저장됐을 수 있습니다'
+                }
+            }
+        }
+    }
+}
