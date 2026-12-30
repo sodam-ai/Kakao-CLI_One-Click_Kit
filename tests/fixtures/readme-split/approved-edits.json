@@ -187,7 +187,7 @@
         "- 릴리스(Release): 지금 게시된 가장 최근 시험판은 `v1.10.13`(2026-12-18)입니다(앞선 `v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 공개 저장소의 시험판(Pre-release)이며, 이 PC 본인용 스냅샷이고 다른 사람에게 배포하는 것이 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ],
       "add": [
-        "- 릴리스(Release): 2026-12-29, `v1.13.0` 게시 뒤 확인 기준입니다. 확인한 때에 지금 게시된 가장 최근 시험판은 `v1.13.0`(2026-12-29)입니다(앞선 `v1.12.0`(2026-12-29)·`v1.11.8`(2026-12-27)·`v1.11.7`(2026-12-27)·`v1.11.6`(2026-12-27)·`v1.11.5`(2026-12-26)·`v1.11.4`(2026-12-24)·`v1.11.3`(2026-12-23)·`v1.11.2`(2026-12-23)·`v1.11.1`(2026-12-23)·`v1.11.0`(2026-12-23)·`v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 지금의 최신 판은 GitHub 의 Releases 화면에서 확인하세요. 공개 저장소의 시험판(Pre-release)이며, 소유자가 본인 PC에서 쓰려고 만든 스냅샷이지만 공개 저장소라 누구나 받을 수 있습니다. 정식 배포판은 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
+        "- 릴리스(Release): 2026-12-30, `v1.13.1` 게시 뒤 확인 기준입니다. 확인한 때에 지금 게시된 가장 최근 시험판은 `v1.13.1`(2026-12-30)입니다(앞선 `v1.13.0`(2026-12-29)·`v1.12.0`(2026-12-29)·`v1.11.8`(2026-12-27)·`v1.11.7`(2026-12-27)·`v1.11.6`(2026-12-27)·`v1.11.5`(2026-12-26)·`v1.11.4`(2026-12-24)·`v1.11.3`(2026-12-23)·`v1.11.2`(2026-12-23)·`v1.11.1`(2026-12-23)·`v1.11.0`(2026-12-23)·`v1.10.29`(2026-12-21)·`v1.10.28`(2026-12-21)·`v1.10.27`(2026-12-20)·`v1.10.26`(2026-12-20)·`v1.10.25`(2026-12-20)·`v1.10.24`(2026-12-20)·`v1.10.23`(2026-12-19)·`v1.10.22`(2026-12-19)·`v1.10.21`(2026-12-19)·`v1.10.20`(2026-12-19)·`v1.10.19`(2026-12-19)·`v1.10.18`(2026-12-19)·`v1.10.17`(2026-12-19)·`v1.10.16`(2026-12-19)·`v1.10.15`·`v1.10.14`·`v1.10.13`·`v1.10.12`·`v1.10.11`·`v1.10.10`·`v1.10.9`·`v1.10.8`은 2026-12-18, `v1.10.7`·`v1.10.6`·`v1.10.5`·`v1.10.4`·`v1.10.3`·`v1.10.2`·`v1.10.1`은 2026-12-17, `v1.10.0`·`v1.9.0`·`v1.8.0`·`v1.7.0`·`v1.6.0`·`v1.5.0`·`v1.4.0`·`v1.3.0` 은 2026-12-16, `v1.2.1`·`v1.2.0`·`v1.1.0` 은 2026-12-15 에 게시했습니다). 지금의 최신 판은 GitHub 의 Releases 화면에서 확인하세요. 공개 저장소의 시험판(Pre-release)이며, 소유자가 본인 PC에서 쓰려고 만든 스냅샷이지만 공개 저장소라 누구나 받을 수 있습니다. 정식 배포판은 아닙니다. 어느 `main` 을 기준으로 만들었는지는 태그로 확인합니다. 2026-11-15 에 만든 `v1.0.0` 은 예전 시험판입니다. 그 태그는 2026-12-15 까지 그때의 `main` 으로 여러 번 옮겼고, 더는 옮기지 않습니다(새 변경은 새 시험판으로 냅니다). 태그를 옮긴 적이 있으므로 전에 받아 둔 저장소에서는 `git fetch --tags --force` 로 맞춰야 합니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다. 정식 배포는 남은 단계가 끝난 뒤 변호사 확인과 함께 다시 결정합니다."
       ]
     },
     {
@@ -1998,9 +1998,9 @@
         "옛 더블클릭 파일 이름은 확장자 없이 적었습니다.",
         "",
         "<details>",
-        "<summary>v1.13.1 (2026-12-30, 후보판): 내보내기가 멈추면 할 일 알려 주기</summary>",
+        "<summary>v1.13.1 (2026-12-30, 시험판 게시됨): 내보내기가 멈추면 할 일 알려 주기</summary>",
         "",
-        "`v1.13.1`(2026-12-30, 후보판, 게시 여부는 GitHub Releases 에서 확인). `export` 가 실행 중 멈추면 키를 눌렀는지와 할 일을 한 줄 더 알려 줍니다(잘못된 입력·동의·권한 때문에 거절된 경우에는 없습니다). `export` 만 방 창을 8초 대신 약 15초 기다립니다(실제 카카오톡에서 효과는 확인하지 않았습니다). 선언된 자동 시험 #개.",
+        "`v1.13.1`(2026-12-30, 시험판 게시됨). `export` 가 실행 중 멈추면 키를 눌렀는지와 할 일을 한 줄 더 알려 줍니다(잘못된 입력·동의·권한 때문에 거절된 경우에는 없습니다). `export` 만 방 창을 8초 대신 약 15초 기다립니다(늘린 시간이 실제로 충분한지는 확인하지 못했습니다). 선언된 자동 시험 #개. 전체 자동 시험은 2369 통과·0 실패·0 건너뜀이었습니다. 실제 카카오톡 26.11.0.5380 의 시험용 대화방에서 저장 3번이 모두 성공했고 보내기는 0번입니다. 알아 둘 점: 3번 모두 `내보내기를 정리할 때 알 수 없는 새 카카오톡 창이나 남은 저장창이 보였습니다` 알림이 함께 나왔습니다. 끝난 뒤 남은 창은 보이지 않았고, 원인은 확인하지 못했습니다.",
         "</details>",
         "",
         "<details>",
@@ -2549,7 +2549,7 @@
         "- **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)",
         "- **그 밖에:** <a href=\"#setup-where\">설정 방법</a> · <a href=\"#license-summary\">라이선스 한눈에</a> · <a href=\"#diagrams\">그림</a> · <a href=\"#file-tree\">파일 구성</a> · <a href=\"#history\">바뀐 점</a> · <a href=\"#external\">참고한 외부 자료</a>",
         "",
-        "문서 기준일: 2026-12-30 · 키트 버전 1.13.1(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.13.0, 2026-12-29, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
+        "문서 기준일: 2026-12-30 · 키트 버전 1.13.1(시험판 게시됨. 게시를 확인한 것은 1.13.1, 2026-12-30, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 #개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](README.md#quickstart)의 \"컴퓨터가 처음이라면\" 부터 읽으세요.",
         "",
         "<a id=\"read-first\"></a>",
         "## 먼저 읽어 주세요",
@@ -2685,7 +2685,7 @@
         "|---|---|",
         "| 저장소 주소 | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (브라우저 주소창에 붙여 넣고 Enter 를 누릅니다) |",
         "| 방법 1: 저장소 압축 파일 | 저장소 화면의 초록색 `Code` 단추 → `Download ZIP`. 저장소의 **현재 최신 상태** 전체입니다 |",
-        "| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 가장 최근 시험판 v1.13.0 에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다 |",
+        "| 방법 2: 시험판 압축 파일 | `Releases` 화면에서 시험판을 고르고 `Source code (zip)` 를 받습니다. 그 시험판 시점의 소스입니다. 확인한 범위: 가장 최근 시험판 v1.13.1 에는 키트가 직접 올린 첨부 파일은 0개이고, GitHub 가 자동으로 만드는 `Source code (zip)` 와 `Source code (tar.gz)` 로만 받을 수 있습니다 |",
         "| 받은 뒤 | 압축을 완전히 푼 폴더에서 `2_메뉴열기.bat` 을 엽니다 |",
         "",
         "**키트 자체와 쓰기 위한 조건은 다릅니다.**",
@@ -2932,12 +2932,12 @@
         "<a id=\"history\"></a>",
         "## 바뀐 점 (업데이트 기록)",
         "",
-        "현재 버전은 **1.13.1** 입니다(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.13.0). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.",
+        "현재 버전은 **1.13.1** 입니다(시험판 게시됨. 게시를 확인한 것은 1.13.1). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.",
         "",
         "<details>",
-        "<summary>v1.13.1 (2026-12-30, 후보판): 내보내기가 멈추면 할 일 알려 주기</summary>",
+        "<summary>v1.13.1 (2026-12-30, 시험판 게시됨): 내보내기가 멈추면 할 일 알려 주기</summary>",
         "",
-        "`v1.13.1`(2026-12-30, 후보판, 게시 여부는 GitHub Releases 에서 확인). `export` 가 실행 중 멈추면 키를 눌렀는지와 할 일을 한 줄 더 알려 줍니다(잘못된 입력·동의·권한 때문에 거절된 경우에는 없습니다). `export` 만 방 창을 8초 대신 약 15초 기다립니다(실제 카카오톡에서 효과는 확인하지 않았습니다). 선언된 자동 시험 #개.",
+        "`v1.13.1`(2026-12-30, 시험판 게시됨). `export` 가 실행 중 멈추면 키를 눌렀는지와 할 일을 한 줄 더 알려 줍니다(잘못된 입력·동의·권한 때문에 거절된 경우에는 없습니다). `export` 만 방 창을 8초 대신 약 15초 기다립니다(늘린 시간이 실제로 충분한지는 확인하지 못했습니다). 선언된 자동 시험 #개. 전체 자동 시험은 2369 통과·0 실패·0 건너뜀이었습니다. 실제 카카오톡 26.11.0.5380 의 시험용 대화방에서 저장 3번이 모두 성공했고 보내기는 0번입니다. 알아 둘 점: 3번 모두 `내보내기를 정리할 때 알 수 없는 새 카카오톡 창이나 남은 저장창이 보였습니다` 알림이 함께 나왔습니다. 끝난 뒤 남은 창은 보이지 않았고, 원인은 확인하지 못했습니다.",
         "</details>",
         "",
         "<details>",
@@ -4079,7 +4079,7 @@
         "",
         "받은 것이 최신인지는 이 문서 맨 위의 기준일과 시험 개수로 확인하세요. 2026-12-26, `v1.11.5` 게시 뒤에 확인한 내용이며, 지금의 최신 판은 GitHub 의 Releases 화면에서 확인하세요.",
         "",
-        "GitHub 의 Releases 에는 시험판 `v1.13.0`(2026-12-29)가 가장 최근 것으로 올라와 있었습니다. 앞선 시험판은 [14장](docs/guide/ko/14-changelog.md#changelog)과 [CHANGELOG.md](CHANGELOG.md)에 있습니다.",
+        "GitHub 의 Releases 에는 시험판 `v1.13.1`(2026-12-30)이 가장 최근 것으로 올라와 있었습니다. 앞선 시험판은 [14장](docs/guide/ko/14-changelog.md#changelog)과 [CHANGELOG.md](CHANGELOG.md)에 있습니다.",
         "",
         "그 시험판이 어느 `main` 을 기준으로 만들었는지는 태그로 확인하세요. 그 뒤에 `main` 이 바뀐 내용은 새 시험판을 만들기 전까지 들어 있지 않습니다. 예전 시험판 `v1.0.0` 은 더 이상 갱신하지 않으며 태그도 옮기지 않습니다. 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md) 에 있습니다."
       ]
@@ -4787,7 +4787,7 @@
         "- Release: the latest pre-release published now is `v1.10.13` (2026-12-18) (the earlier `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). It is a pre-release in the public repository, a snapshot for the owner's own use on this PC and not distribution to others. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) (written in Korean). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ],
       "add": [
-        "- Release: checked on 2026-12-29, after `v1.13.0` was published. At the time of that check, the latest pre-release published now is `v1.13.0` (2026-12-29) (the earlier `v1.12.0` (2026-12-29), `v1.11.8` (2026-12-27), `v1.11.7` (2026-12-27), `v1.11.6` (2026-12-27), `v1.11.5` (2026-12-26), `v1.11.4` (2026-12-24), `v1.11.3` (2026-12-23), `v1.11.2` (2026-12-23), `v1.11.1` (2026-12-23), `v1.11.0` (2026-12-23), `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). For the newest version now, look at the Releases page on GitHub. It is a pre-release in the public repository, a snapshot the owner made for use on their own PC, but anyone can download it because the repository is public. It is not a formal release. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.en.md](CHANGELOG.md) (written in English). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
+        "- Release: checked on 2026-12-30, after `v1.13.1` was published. At the time of that check, the latest pre-release published now is `v1.13.1` (2026-12-30) (the earlier `v1.13.0` (2026-12-29), `v1.12.0` (2026-12-29), `v1.11.8` (2026-12-27), `v1.11.7` (2026-12-27), `v1.11.6` (2026-12-27), `v1.11.5` (2026-12-26), `v1.11.4` (2026-12-24), `v1.11.3` (2026-12-23), `v1.11.2` (2026-12-23), `v1.11.1` (2026-12-23), `v1.11.0` (2026-12-23), `v1.10.29` (2026-12-21), `v1.10.28` (2026-12-21), `v1.10.27` (2026-12-20), `v1.10.26` (2026-12-20), `v1.10.25` (2026-12-20), `v1.10.24` (2026-12-20), `v1.10.23` (2026-12-19), `v1.10.22` (2026-12-19), `v1.10.21` (2026-12-19), `v1.10.20` (2026-12-19), `v1.10.19` (2026-12-19), `v1.10.18` (2026-12-19), `v1.10.17` (2026-12-19), `v1.10.16` (2026-12-19), `v1.10.15`, `v1.10.14`, `v1.10.13`, `v1.10.12`, `v1.10.11`, `v1.10.10`, `v1.10.9` and `v1.10.8` were published on 2026-12-18, `v1.10.7`, `v1.10.6`, `v1.10.5`, `v1.10.4`, `v1.10.3`, `v1.10.2` and `v1.10.1` were published on 2026-12-17, `v1.10.0`, `v1.9.0`, `v1.8.0`, `v1.7.0`, `v1.6.0`, `v1.5.0`, `v1.4.0` and `v1.3.0` on 2026-12-16, and `v1.2.1`, `v1.2.0` and `v1.1.0` on 2026-12-15). For the newest version now, look at the Releases page on GitHub. It is a pre-release in the public repository, a snapshot the owner made for use on their own PC, but anyone can download it because the repository is public. It is not a formal release. The tag shows which `main` it was made from. `v1.0.0`, created on 2026-11-15, is the earlier pre-release. Its tag was moved to the `main` of that time several times until 2026-12-15 and is not moved any more (new changes come as a new pre-release). Because the tag was moved before, a repository copied earlier needs `git fetch --tags --force` to match. What changed in each version is in [CHANGELOG.en.md](CHANGELOG.md) (written in English). A formal release will be decided again, together with a lawyer's review, after the remaining steps are finished."
       ]
     },
     {
@@ -6596,9 +6596,9 @@
         "The old double-click file names are written without their extension.",
         "",
         "<details>",
-        "<summary>v1.13.1 (2026-12-30, candidate): what to do when an export stops</summary>",
+        "<summary>v1.13.1 (2026-12-30, pre-release published): what to do when an export stops</summary>",
         "",
-        "`v1.13.1` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (its effect in real KakaoTalk has not been checked). # declared automated tests.",
+        "`v1.13.1` (2026-12-30, pre-release published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (whether the longer time is really enough has not been confirmed). # declared automated tests. The full automated test run had 2369 passed, 0 failed and 0 skipped. In a test chat room on the real KakaoTalk 26.11.0.5380, saving succeeded all 3 times, with 0 sends. Good to know: All 3 times the notice `내보내기를 정리할 때 알 수 없는 새 카카오톡 창이나 남은 저장창이 보였습니다` (an unknown new KakaoTalk window or a leftover save window was seen while cleaning up) appeared too. No leftover window was seen afterwards, and the cause was not confirmed.",
         "</details>",
         "",
         "<details>",
@@ -7147,7 +7147,7 @@
         "- **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)",
         "- **More:** <a href=\"#setup-where\">Where to set up</a> · <a href=\"#license-summary\">License at a glance</a> · <a href=\"#diagrams\">Diagrams</a> · <a href=\"#file-tree\">File layout</a> · <a href=\"#history\">What changed</a> · <a href=\"#external\">Outside materials</a>",
         "",
-        "Document date: 2026-12-30 · kit version 1.13.1 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.0, 2026-12-29, [what changed](CHANGELOG.md)) · # declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
+        "Document date: 2026-12-30 · kit version 1.13.1 (pre-release published; confirmed as published: 1.13.1, 2026-12-30, [what changed](CHANGELOG.md)) · # declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with \"If you are new to computers\" in [Chapter 5](README.en.md#quickstart).",
         "",
         "<a id=\"read-first\"></a>",
         "## Read this first",
@@ -7283,7 +7283,7 @@
         "|---|---|",
         "| Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |",
         "| Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |",
-        "| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.13.0 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically |",
+        "| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.13.1 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically |",
         "| After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |",
         "",
         "**The kit itself and what you need to use it are different.**",
@@ -7530,12 +7530,12 @@
         "<a id=\"history\"></a>",
         "## What changed (update history)",
         "",
-        "The current version is **1.13.1** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.0). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.md). The old double-click file names are written without their extension.",
+        "The current version is **1.13.1** (pre-release published; confirmed as published: 1.13.1). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.md). The old double-click file names are written without their extension.",
         "",
         "<details>",
-        "<summary>v1.13.1 (2026-12-30, candidate): what to do when an export stops</summary>",
+        "<summary>v1.13.1 (2026-12-30, pre-release published): what to do when an export stops</summary>",
         "",
-        "`v1.13.1` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (its effect in real KakaoTalk has not been checked). # declared automated tests.",
+        "`v1.13.1` (2026-12-30, pre-release published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (whether the longer time is really enough has not been confirmed). # declared automated tests. The full automated test run had 2369 passed, 0 failed and 0 skipped. In a test chat room on the real KakaoTalk 26.11.0.5380, saving succeeded all 3 times, with 0 sends. Good to know: All 3 times the notice `내보내기를 정리할 때 알 수 없는 새 카카오톡 창이나 남은 저장창이 보였습니다` (an unknown new KakaoTalk window or a leftover save window was seen while cleaning up) appeared too. No leftover window was seen afterwards, and the cause was not confirmed.",
         "</details>",
         "",
         "<details>",
@@ -8677,7 +8677,7 @@
         "",
         "To see whether what you received is the latest, check the document date and the number of tests at the top of this document. Checked on 2026-12-26, after `v1.11.5` was published (for the newest version now, look at the Releases page on GitHub).",
         "",
-        "The Releases page on GitHub has the pre-release `v1.13.0` (2026-12-29) as the newest one. Earlier pre-releases are listed in [Chapter 14](docs/guide/en/14-changelog.md#changelog) and [CHANGELOG.en.md](CHANGELOG.md).",
+        "The Releases page on GitHub has the pre-release `v1.13.1` (2026-12-30) as the newest one. Earlier pre-releases are listed in [Chapter 14](docs/guide/en/14-changelog.md#changelog) and [CHANGELOG.en.md](CHANGELOG.md).",
         "",
         "The tag shows which `main` it was made from. Changes made to `main` after that are not in it until a new pre-release is made. The earlier pre-release `v1.0.0` is no longer updated and its tag is no longer moved. What changed in each version is in [CHANGELOG.en.md](CHANGELOG.md) (written in English)."
       ]

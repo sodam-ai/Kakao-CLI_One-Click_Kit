@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2026-12-30 · kit version 1.13.1 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.0, 2026-12-29, [what changed](CHANGELOG.en.md)) · 1847 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2026-12-30 · kit version 1.13.1 (pre-release published; confirmed as published: 1.13.1, 2026-12-30, [what changed](CHANGELOG.en.md)) · 1847 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -76,7 +76,7 @@ Get the kit only from the public GitHub repository. The address below is the off
 |---|---|
 | Repository address | `github.com/sodam-ai/Kakao-CLI_One-Click_Kit` (paste it into the browser address bar and press Enter) |
 | Way 1: repository ZIP | On the repository page: green `Code` button → `Download ZIP`. This is the whole **current latest state** of the repository |
-| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.13.0 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically |
+| Way 2: pre-release ZIP | On the `Releases` page choose a pre-release and download `Source code (zip)`. It is the source as of that pre-release. What was checked: the latest pre-release v1.13.1 has 0 files uploaded by the kit, and it can be downloaded only as the `Source code (zip)` and `Source code (tar.gz)` that GitHub makes automatically |
 | After downloading | Extract it completely and open `2_메뉴열기.bat` in that folder |
 
 **The kit itself and what you need to use it are different.**
@@ -323,12 +323,12 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.13.1** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.0). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.13.1** (pre-release published; confirmed as published: 1.13.1). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.13.1 (2026-12-30, candidate): what to do when an export stops</summary>
+<summary>v1.13.1 (2026-12-30, pre-release published): what to do when an export stops</summary>
 
-`v1.13.1` (2026-12-30, candidate; see GitHub Releases for whether it is published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (its effect in real KakaoTalk has not been checked). 1847 declared automated tests.
+`v1.13.1` (2026-12-30, pre-release published). When `export` stops partway through a run, one more line says whether keys were pressed and what to do (there is no such line when it is refused because of wrong input, consent or permission). Only `export` now waits about 15 seconds instead of 8 for the room window (whether the longer time is really enough has not been confirmed). 1847 declared automated tests. The full automated test run had 2369 passed, 0 failed and 0 skipped. In a test chat room on the real KakaoTalk 26.11.0.5380, saving succeeded all 3 times, with 0 sends. Good to know: All 3 times the notice `내보내기를 정리할 때 알 수 없는 새 카카오톡 창이나 남은 저장창이 보였습니다` (an unknown new KakaoTalk window or a leftover save window was seen while cleaning up) appeared too. No leftover window was seen afterwards, and the cause was not confirmed.
 </details>
 
 <details>
