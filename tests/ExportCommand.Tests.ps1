@@ -1104,3 +1104,197 @@ Describe 'ExportCommand: 임시 저장 폴더(verify)가 링크면 카카오톡�
         }
     }
 }
+
+# 가짜 키 메서드 앞에 진짜 Send-KeyCombo(가짜 입력 제공자)를 끼운다: "키가 나갔는지"는 그 함수가 정한다.
+# 닫은 블록(.GetNewClosure)은 이 파일의 함수를 못 찾으므로 $script: 변수를 쓰는 보통 블록으로 감싼다.
+function Use-XRealSend($Flow) {
+    $script:xSendStatus = 0
+    $script:xFront = [long]0
+    $script:KitInputBaseline = [long]1
+    $script:xInput = @{
+        ProcessName = { param($h) 'KakaoTalk' }
+        Title = { param($h) @{ 10 = '카카오톡'; 20 = '테스트방'; 9 = '다른 이름으로 저장' }[[int]$h] }
+        Foreground = { $script:xFront }
+        SetForeground = { param($h) $script:xFront = [long]$h }
+        SendCombo = { param($h, $title, $vks, $baseline) $script:xSendStatus }
+        LastInputTick = { [long]1 }
+        Sleep = { param($ms) }
+    }
+    $script:xRoomOrig = $Flow.Provider.Room.Clone()
+    $script:xSaveOrig = $Flow.Provider.Exporter.Clone()
+    $Flow.Provider.Room.OpenSearch = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+F' -ExpectedTitle $title -Provider $script:xInput; & $script:xRoomOrig.OpenSearch $hwnd $title }
+    $Flow.Provider.Room.PasteText = { param($hwnd, $text, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+V' -ExpectedTitle $title -Provider $script:xInput; & $script:xRoomOrig.PasteText $hwnd $text $title }
+    $Flow.Provider.Room.PressEnter = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Enter' -ExpectedTitle $title -Provider $script:xInput; & $script:xRoomOrig.PressEnter $hwnd $title }
+    $Flow.Provider.Room.CloseSearch = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Esc' -ExpectedTitle $title -Provider $script:xInput; & $script:xRoomOrig.CloseSearch $hwnd $title }
+    $Flow.Provider.Exporter.PressCtrlS = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Ctrl+S' -ExpectedTitle $title -Provider $script:xInput; & $script:xSaveOrig.PressCtrlS $hwnd $title }
+}
+
+# 방 창이 Enter 뒤 $DelayMs 가 지나야 보이는 가짜 시계. 시계는 방 열기의 Sleep 만 앞으로 간다.
+function Use-XSlowRoom($Flow, [int]$DelayMs) {
+    $script:xFlow = $Flow
+    $script:xClock = 0; $script:xEnterAt = $null; $script:xDelay = $DelayMs; $script:xWaited = 0; $script:xClosed = $false
+    $Flow.Provider.Room.PressEnter = { param($hwnd, $title) [void]$script:xFlow.Calls.Add('Key:OpenEnter'); $script:xEnterAt = $script:xClock }
+    $Flow.Provider.Room.Sleep = { param($ms) $script:xClock += $ms }
+    $Flow.Provider.Room.Windows = {
+        $list = @($script:xFlow.MainWin)
+        if ($null -ne $script:xEnterAt -and -not $script:xClosed) {
+            if (($script:xClock - $script:xEnterAt) -le 20000) { $script:xWaited = $script:xClock - $script:xEnterAt }
+            if (($script:xClock - $script:xEnterAt) -ge $script:xDelay) { $list += $script:xFlow.RoomWin }
+        }
+        $list
+    }
+    $Flow.Provider.Room.CloseWindow = { param($hwnd, $title) $script:xClosed = $true }
+}
+
+Describe 'ExportCommand: 방 창을 기다리는 시간은 export 만 약 15초 (KK-SAVE-STABLE ④)' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    It '방 창이 8초와 15초 사이(12초, 15초)에 생기면 저장한다. Enter 는 방 열기 1번·저장 1번뿐이다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($delay in 12000, 15000) {
+                $f = New-FakeExportFlow
+                Use-XSlowRoom $f $delay
+                $r = Invoke-X @('테스트방') $f.Provider
+                ('{0} {1}' -f $delay, $r.Exit) | Should Be ('{0} 0' -f $delay)
+                (@(Get-XKeys $f) -join ',') | Should BeExactly 'Key:OpenSearch,Key:OpenPaste,Key:OpenEnter,Key:Esc,Key:CtrlS,Key:SavePaste,Key:SaveEnter'
+            }
+        }
+    }
+
+    It '15초 안에 생기지 않으면 종료 3이고, 다시 누르지 않고 15초만 기다린다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($delay in 15200, 3600000) {
+                $f = New-FakeExportFlow
+                Use-XSlowRoom $f $delay
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 3
+                $script:xWaited | Should Be 15000
+                (@(Get-XKeys $f) -join ',') | Should BeExactly 'Key:OpenSearch,Key:OpenPaste,Key:OpenEnter,Key:Esc'
+            }
+        }
+    }
+}
+
+Describe 'ExportCommand: 멈춤 안내 한 줄 (KK-SAVE-STABLE ③)' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    # 안내 줄만 골라낸다.
+    function Get-XGuide([string]$Text) { return (@($Text -split "`r?`n" | Where-Object { $_ -like '저장 멈춤*' }) -join "`n") }
+
+    It '이미 열려 있는 방: 첫 키 전이라고 말하고 그 방 창을 닫으라고 한다. 안내 줄에 방 이름이 없다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XRealSend $f
+            $f.AlreadyOpen = $true
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $guide = Get-XGuide $r.Out
+            $guide | Should Match '첫 키 전이라 아무 키도 누르지 않았습니다'
+            $guide | Should Match '그 방 창을 직접 닫은 뒤'
+            $guide | Should Not Match '테스트방'
+            @($guide -split "`n").Count | Should Be 1
+        }
+    }
+
+    It '첫 키 전의 focus.required: 첫 키 전 + 카카오톡 창을 한 번 클릭' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XRealSend $f
+            $f.Provider.Room.Raise = { param($hwnd, $title) $false }
+            $f.Provider.Room.WaitForeground = { param($hwnd) throw (New-KitError -Key 'focus.required' -ExitCode 8) }
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 8
+            $guide = Get-XGuide $r.Out
+            $guide | Should Match '첫 키 전'
+            $guide | Should Match '카카오톡 창을 한 번 클릭한 뒤'
+            @(Get-XKeys $f).Count | Should Be 0
+        }
+    }
+
+    It '방을 연 뒤 저장 키 앞에서 멈추면(focus.required, guard.clickWaitTimeout) 키를 누른 뒤라고 말한다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in @(@('focus.required', 8), @('guard.clickWaitTimeout', 2))) {
+                $f = New-FakeExportFlow
+                Use-XRealSend $f
+                $script:xCase = $case
+                $f.Provider.Exporter.Raise = { param($hwnd, $title) $false }
+                $f.Provider.Exporter.WaitForeground = { param($hwnd) throw (New-KitError -Key $script:xCase[0] -ExitCode $script:xCase[1]) }
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be $case[1]
+                $guide = Get-XGuide $r.Out
+                $guide | Should Match '키를 누른 뒤'
+                $guide | Should Match '카카오톡 창을 한 번 클릭한 뒤'
+                $guide | Should Not Match '아무 키도 누르지 않았습니다|테스트방'
+                (@(Get-XKeys $f) -join ',') | Should BeExactly 'Key:OpenSearch,Key:OpenPaste,Key:OpenEnter,Key:Esc'
+            }
+        }
+    }
+
+    It 'room.openTimeout: 키를 누른 뒤 + 늦게 뜬 방 창을 닫고 확인. 다음 실행의 표시는 남지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            Use-XRealSend $f
+            $script:xRoomOrig.PressEnter = { param($hwnd, $title) }
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 3
+            $guide = Get-XGuide $r.Out
+            $guide | Should Match '키를 누른 뒤'
+            $guide | Should Match '늦게 뜬 방 창'
+            $guide | Should Not Match '테스트방'
+            # 같은 세션의 다음 실행은 다시 "첫 키 전"부터 센다.
+            $f = New-FakeExportFlow
+            Use-XRealSend $f
+            $f.AlreadyOpen = $true
+            (Get-XGuide (Invoke-X @('테스트방') $f.Provider).Out) | Should Match '첫 키 전'
+        }
+    }
+
+    It '첫 키를 보내다 실패하면: 보내기 전에 거절(3)은 첫 키 전, 보내는 중 실패(9)는 눌렸는지 모른다고 말한다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in @(@(3, '첫 키 전'), @(9, '눌렸는지 확인하지 못했습니다'))) {
+                $f = New-FakeExportFlow
+                Use-XRealSend $f
+                $script:xSendStatus = $case[0]
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 2
+                (Get-XGuide $r.Out) | Should Match $case[1]
+            }
+        }
+    }
+
+    It '--json: 표준 출력은 JSON 한 줄 그대로이고 안내는 표준 오류에만 낸다(방 이름 없음)' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $f = New-FakeExportFlow
+            $f.AlreadyOpen = $true
+            $r = Invoke-XJson @('테스트방') $f.Provider
+            $r.Exit | Should Be 2
+            $r.Lines | Should Be 1
+            $r.Json.code | Should BeExactly 'export.alreadyOpen'
+            $r.Json.error | Should BeExactly (Get-Msg -Key 'export.alreadyOpen')
+            $r.Out | Should Not Match '저장 멈춤|테스트방'
+            $guide = Get-XGuide $r.Err
+            $guide | Should Match '첫 키 전'
+            $guide | Should Not Match '테스트방'
+        }
+    }
+
+    It '허락이 없어 막힌 것(종료 6)에는 안내를 덧붙이지 않는다' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $false))
+            $f = New-FakeExportFlow
+            $r = Invoke-X @('테스트방') $f.Provider
+            $r.Exit | Should Be 6
+            (Get-XGuide $r.Out) | Should BeNullOrEmpty
+        }
+    }
+}

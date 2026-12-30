@@ -14,6 +14,7 @@ $script:RoomMainTitle = '카카오톡'
 $script:RoomResultRenderMs = 1200   # 붙여넣은 뒤 검색 결과가 그려질 때까지 기다리는 시간
 $script:RoomSearchCloseMs = 600     # Esc 를 보낸 뒤 화면이 바뀌기를 기다리는 시간
 $script:RoomPollCount = 40          # 방 창이 열리기를 기다리는 횟수
+$script:RoomExportPollCount = 75    # export 만(-LongWindowWait): 75 x 200ms = 최대 15초
 $script:RoomPollSleepMs = 200       # 40 x 200ms = 최대 8초
 
 # 실제 부품 묶음. 시험은 이 묶음을 가짜로 바꿔 끼운다(Guard.ps1 의 제공자와 같은 방식).
@@ -82,7 +83,9 @@ function Open-KakaoRoom {
         [string]$Action = 'read',
         [hashtable]$Provider,
         # 안쪽에서만 쓴다: 클릭을 기다린 뒤 처음부터 다시 읽는 두 번째 실행이다. 두 번째에도 맨 앞이 아니면 다시 기다리지 않고 멈춘다.
-        [switch]$AfterFrontWait
+        [switch]$AfterFrontWait,
+        # kakao export 만 켠다: Enter 뒤 방 창이 생기기를 더 오래(15초) 기다린다. 읽기만 하며 키·클릭·재시도는 늘지 않는다. open·send 는 켜지 않는다.
+        [switch]$LongWindowWait
     )
     $ErrorActionPreference = 'Stop'
     # 허용 목록 확인이 먼저다. 통과하지 못하면 창 목록을 읽는 것을 포함해 아무 호출도 하지 않는다.
@@ -108,7 +111,7 @@ function Open-KakaoRoom {
     # 첫 키 직전: 메인 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로(2026-12-05 E1 에서 4번 중 2번), 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
     # 기다리는 동안 사람이 탭을 바꾸거나 창을 열었을 수 있으므로, 기다렸으면 허용·창 목록·메인 창·화면을 처음부터 다시 읽는다(두 번째 실행). 다시 읽기 전에는 키가 하나도 나가지 않는다.
     if (Wait-KakaoFrontBeforeKey -Hwnd $main -Title $mainTitle -Provider $Provider -NoWait:$AfterFrontWait -Site 'room-main') {
-        return (Open-KakaoRoom -Name $Name -Caller $Caller -Action $Action -Provider $Provider -AfterFrontWait)
+        return (Open-KakaoRoom -Name $Name -Caller $Caller -Action $Action -Provider $Provider -AfterFrontWait -LongWindowWait:$LongWindowWait)
     }
     # 손 뗄 때까지 기다리고 창을 올리는 사이에 사람이 창을 열었을 수 있다. 첫 키 전에 창 목록을 다시 읽어, 그 사이에 생긴 창은 키트가 연 창으로 치지 않는다(방 창이면 그대로 돌려주고 닫지 않는다).
     $state = Read-KitRoomWindows -Title $title -Provider $Provider
@@ -141,7 +144,8 @@ function Open-KakaoRoom {
 
         # 방 창은 1~3초 늦게 생긴다. 새로 생긴 창만 본다. 제목이 아직 없는 새 창은 만드는 중일 수 있으므로 기다리고 닫지 않는다.
         $new = @(); $hit = @(); $others = @()
-        for ($i = 0; $i -lt $script:RoomPollCount; $i++) {
+        $polls = if ($LongWindowWait) { $script:RoomExportPollCount } else { $script:RoomPollCount }
+        for ($i = 0; $i -lt $polls; $i++) {
             & $Provider.Sleep $script:RoomPollSleepMs
             $new = @(@(& $Provider.Windows) | Where-Object { $beforeHwnds -notcontains [long]$_.Hwnd })
             $hit = @($new | Where-Object { Test-SameRoomName $_.Title $title })

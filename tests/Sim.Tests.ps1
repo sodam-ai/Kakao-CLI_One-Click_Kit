@@ -651,7 +651,10 @@ Describe '압축 시험(가짜 카카오톡)' {
     $delay = @()
     foreach ($cmd in $SimCommands) {
         foreach ($ms in 0, 1000, 4000, 7500) { $delay += New-SimCase "open-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ OpenDelayMs = $ms } } }
-        foreach ($ms in 9000, 30000) { $delay += New-SimCase "open-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '3'; Msg = 'room.openTimeout'; MsgArgs = @($SimRoom); World = @{ OpenDelayMs = $ms } } }
+        # 방 창 대기 한도는 open 8초, export 15초(KK-SAVE-STABLE ④).
+        $isExport = $cmd.Base.Cmd -eq 'export'
+        foreach ($ms in $(if ($isExport) { 9000, 14000 } else { @() })) { $delay += New-SimCase "open-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ OpenDelayMs = $ms } } }
+        foreach ($ms in $(if ($isExport) { 16000, 30000 } else { 9000, 30000 })) { $delay += New-SimCase "open-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '3'; Msg = 'room.openTimeout'; MsgArgs = @($SimRoom); World = @{ OpenDelayMs = $ms } } }
         foreach ($ms in 300, 1000) { $delay += New-SimCase "search-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '0'; World = @{ SearchDelayMs = $ms } } }
         foreach ($ms in 2000, 9000) { $delay += New-SimCase "search-delay=$ms $($cmd.Label)" $cmd.Base @{ Exit = '2'; Msg = 'room.searchNotOpened'; World = @{ SearchDelayMs = $ms } } }
         $delay += New-SimCase "user-busy-3s $($cmd.Label)" $cmd.Base @{ Exit = '0'; Before = { param($w) $w.LastInputAt = $w.Now + 3000 } }

@@ -874,3 +874,55 @@ Describe 'Room: 소스 규칙' {
         ($p.MainScreen.ToString()).Contains('Get-KakaoMainScreen') | Should Be $true
     }
 }
+
+# 방 창이 Enter 뒤 $DelayMs 가 지나야 보이는 가짜 시계(기다린 시간은 $script:waited).
+function New-SlowScenario([int]$DelayMs) {
+    $f = New-FakeRoomProvider
+    $script:slow = $f
+    $script:clock = 0; $script:enterAt = $null; $script:delay = $DelayMs; $script:waited = 0
+    $f.Provider.PressEnter = { param($hwnd, $title) [void]$script:slow.Calls.Add(('Enter:{0}:{1}' -f $hwnd, $title)); $script:enterAt = $script:clock }
+    $f.Provider.Sleep = { param($ms) $script:clock += $ms }
+    $f.Provider.Windows = {
+        $list = @($MainWin)
+        if ($null -ne $script:enterAt) {
+            $passed = $script:clock - $script:enterAt
+            if ($passed -le 20000) { $script:waited = $passed }
+            if ($passed -ge $script:delay) { $list += (New-Win 20 '테스트방') }
+        }
+        $list
+    }
+    return $f
+}
+
+Describe 'Room: 긴 창 대기(-LongWindowWait)는 켠 때만 (KK-SAVE-STABLE ④)' {
+    It '켜지 않으면(open·send) 전처럼 8초에서 멈춘다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = New-SlowScenario 12000
+            $err = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $f.Provider }
+            $err.Data['kitReason'] | Should BeExactly 'room.openTimeout'
+            $script:waited | Should Be 8000
+            @(Get-Calls $f 'Enter:*').Count | Should Be 1
+        }
+    }
+
+    It '켜면 12초에 생긴 창을 열고, 맨 앞 클릭을 기다린 두 번째 실행에도 이어진다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            foreach ($front in $true, $false) {
+                $f = New-SlowScenario 12000
+                $f.Front = $front
+                $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider -LongWindowWait
+                $r.OpenedByKit | Should Be $true
+                $r.Hwnd | Should Be 20
+                @(Get-Calls $f 'Enter:*').Count | Should Be 1
+                @(Get-Calls $f 'WaitFg:*').Count | Should Be $(if ($front) { 0 } else { 1 })
+            }
+        }
+    }
+
+    It '이 스위치를 쓰는 곳은 export 명령 하나뿐이다' {
+        $users = @(Get-ChildItem -LiteralPath $kitLibDir -Filter *.ps1 | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'LongWindowWait' } | ForEach-Object { $_.Name } | Sort-Object)
+        ($users -join ',') | Should BeExactly 'ExportCommand.ps1,Room.ps1'
+    }
+}
