@@ -12,6 +12,8 @@
 #   - 읽은 뒤 임시 파일은 지운다(대화 내용을 디스크에 남기지 않는다). 저장 Enter 를 보낸 뒤에만 지운다: 그 전에 멈췄으면 그 자리의 파일은 우리가 만든 것이 아니므로 남기고 알린다.
 #   - 저장 창과 함께 작은 창(제목 없음, 310x130)과 그 그림자 창이 뜨면 kakao export 만 입력 없이 최대 30초 사라지기를 기다린다(2026-12-25 실측).
 #     조건이 하나라도 다르거나 읽지 못하면 지금처럼 멈춘다. 이 창은 누르지도 닫지도 않는다. 보내기의 확인용 저장은 기다리지 않는다.
+#   - 저장에 성공한 뒤 남는 "대화 내보내기 완료" 창(제목 없음, 300x227, 방 창 소유) 하나뿐이면 kakao export 는 낯선 창 경고를 내지 않는다.
+#     경고만 생략한다(누르지도 닫지도 않는다). 조건이 하나라도 다르거나 읽지 못하면 지금처럼 알린다. 보내기의 확인용 저장은 지금 그대로다.
 # 이 파일은 작업 전체를 감싸는 잠금(Enter-KitLock)을 잡지 않는다. 부르는 쪽(명령 계층)이 잡는다.
 # 필요한 부품: Errors, Messages, Paths(Get-KitPaths), Config(Test-SameRoomName), Log(Add-KitWarning), Guard, Win32, Clip, Parse, Foreground(Wait-KakaoFrontBeforeKey).
 
@@ -35,6 +37,11 @@ $script:ExporterNoticeShadowSlack = 4     # 그림자 크기 허용 폭
 $script:ExporterNoticePollSleepMs = 250
 $script:ExporterNoticePollCount = 120     # 120 x 250ms = 최대 30초
 $script:ExporterNoticeTimeoutMs = 30000
+
+# "대화 내보내기 … 완료되었습니다 [폴더열기][확인]" 창의 판정 값(2026-12-18 화면 확인, 크기는 배율 100% 기준이며 모니터 배율을 곱한다).
+$script:ExporterDoneWidth = 300
+$script:ExporterDoneHeight = 227
+$script:ExporterDoneSizeSlack = 6
 
 # 저장 창의 파일 이름 칸(Edit, id 1001)을 구조로 읽는다(읽기만). 정확히 하나일 때만 돌려준다.
 function Get-ExporterFileNameBox {
@@ -278,11 +285,42 @@ function Test-ExporterNoticeRecheck {
     catch { return $false }
 }
 
+# 저장에 성공한 뒤의 새 창이 카카오톡의 "내보내기 완료" 창 하나뿐인지 본다(읽기만). 모두 맞아야 참: 새 창 1개, 종류, 제목 빔,
+# 방 창과 같은 프로세스, 바로 위 주인이 이 방 창, 크기. 하나라도 다르거나 읽지 못하면 $false(지금처럼 알린다). 창 제목·방 이름은 기록하지 않는다.
+function Test-ExporterDoneWindow {
+    param([hashtable]$Provider, [object[]]$Strays = @(), [long]$RoomHwnd)
+    $ErrorActionPreference = 'Stop'
+    if ($Strays.Count -ne 1 -or [string]$Strays[0].Class -cne $script:ExporterNoticeClass) { return $false }
+    $why = 'provider'
+    try {
+        foreach ($member in 'ProcessId', 'Facts', 'Scale') {
+            if (-not $Provider.ContainsKey($member)) { throw 'skip' }
+        }
+        $why = 'read'
+        $hwnd = [long]$Strays[0].Hwnd
+        $facts = & $Provider.Facts $hwnd $true
+        if ([string]$facts.Class -cne $script:ExporterNoticeClass) { $why = 'class'; throw 'skip' }
+        $roomPid = [int](& $Provider.ProcessId $RoomHwnd)
+        if ($roomPid -le 0 -or [int]$facts.ProcessId -ne $roomPid) { $why = 'process'; throw 'skip' }
+        if ($facts.Title -isnot [string] -or $facts.Title.Length -ne 0) { $why = 'title'; throw 'skip' }
+        if (-not (Test-ExporterDialogOwner -Owner $facts.Owner -RoomHwnd $RoomHwnd)) { $why = 'owner'; throw 'skip' }
+        $k = [double](& $Provider.Scale $hwnd)
+        if (-not ($k -gt 0)) { throw 'skip' }
+        if ([math]::Abs([int]$facts.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
+            [math]::Abs([int]$facts.Height - $script:ExporterDoneHeight * $k) -gt $script:ExporterDoneSizeSlack * $k) { $why = 'size'; throw 'skip' }
+        return $true
+    }
+    catch {
+        Write-ExporterNoticeLog -Provider $Provider -Line ('done-window-skip why=' + $why)
+        return $false
+    }
+}
+
 # 방 창 하나에서 내보내기를 해 메시지 목록을 돌려준다. 어느 단계든 확인되지 않으면 던진다(종료 코드 2). 잠금은 부르는 쪽이 잡는다.
 # -OnExportFile 은 방 이름까지 확인된 저장 파일의 경로를 받는 선택 단계다(kakao export 의 보관). 임시 파일을 지우기 전에 한 번 부르고, 그 출력은 버린다.
 function Export-KakaoRoomMessages {
     # -ExpectedHwnd 는 부른 쪽이 직접 연 방 창의 번호다. 주면 그 창일 때만 진행한다(제목이 같은 다른 창으로 바뀐 경우를 막는다).
-    # -WaitNotice 는 kakao export 만 준다: 저장 창과 함께 뜬 작은 창이 사라지기를 기다린다. 보내기의 확인용 저장은 주지 않는다.
+    # -WaitNotice 는 kakao export 만 준다: 저장 창과 함께 뜬 작은 창이 사라지기를 기다리고, 저장 뒤의 완료 창은 낯선 창으로 알리지 않는다. 보내기의 확인용 저장은 주지 않는다.
     # -SentTemp 를 주면 저장 Enter 를 보낸 뒤 그 임시 파일 경로를 Path 에 적는다(부른 쪽이 늦게 생긴 파일을 치울 때 이 경로만 쓴다).
     param([string]$Room, [hashtable]$Provider, [scriptblock]$OnExportFile, [long]$ExpectedHwnd, [switch]$WaitNotice, [hashtable]$SentTemp)
     $ErrorActionPreference = 'Stop'
@@ -301,7 +339,8 @@ function Export-KakaoRoomMessages {
     $dlg = $null
     # 키 직전 확인에서 저장 창의 주인을 잃은 것으로 보이면 참이 된다(확인 블록이 Send-KeyCombo 안에서 바꾸므로 해시 테이블로 둔다). 그 창은 정리 단계에서 닫지 않는다.
     # Sent: 저장 Enter 를 보냈는가. 참일 때만 임시 파일 자리의 것을 우리가 만든 것으로 보고 지운다.
-    $exportState = @{ OwnerLost = $false; Sent = $false }
+    # Saved: 저장 파일을 읽어 방 이름까지 확인하고 보관 단계까지 끝났는가. 참일 때만 정리 단계에서 완료 창인지 본다.
+    $exportState = @{ OwnerLost = $false; Sent = $false; Saved = $false }
 
     & $Provider.WaitIdle
     # 첫 키(Ctrl+S) 직전: 방 창이 맨 앞이 아니면 키를 보내도 가드가 거절하므로, 사람이 한 번 클릭하기를 입력 0 으로 기다린다.
@@ -392,6 +431,7 @@ function Export-KakaoRoomMessages {
             Assert-ExporterTempNoLink -Path $path
             [void](& $OnExportFile $path)
         }
+        $exportState.Saved = $true
         return @($parsed.Messages)
     }
     catch {
@@ -418,13 +458,16 @@ function Export-KakaoRoomMessages {
                 if (@(@(& $Provider.Windows) | Where-Object { [long]$_.Hwnd -eq $dlg }).Count -gt 0) { $warnStray = $true; $dialogLeft = $true }
             }
             $strays = @($now | Where-Object { $before -notcontains [long]$_.Hwnd -and (-not $closable -or [long]$_.Hwnd -ne $dlg) })
-            if ($strays.Count -gt 0) { $warnStray = $true }
-            if ($warnStray) {
-                [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow') -Key 'export.strayWindow')
-                if ($Provider.ContainsKey('LogStray')) {
-                    try { [void](& $Provider.LogStray (Get-ExporterStrayLogLine -Strays $strays -DialogLeft $dialogLeft)) }
-                    catch { }
-                }
+            # 저장에 성공했고 저장 창도 남지 않았을 때, 새 창이 내보내기 완료 창 하나뿐이면 알리지 않는다(기록에는 남긴다).
+            $doneWindow = $false
+            if ($WaitNotice -and $exportState.Saved -and -not $dialogLeft) { $doneWindow = Test-ExporterDoneWindow -Provider $Provider -Strays $strays -RoomHwnd $roomHwnd }
+            if ($strays.Count -gt 0 -and -not $doneWindow) { $warnStray = $true }
+            if ($warnStray) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.strayWindow') -Key 'export.strayWindow') }
+            if (($warnStray -or $doneWindow) -and $Provider.ContainsKey('LogStray')) {
+                $strayLine = Get-ExporterStrayLogLine -Strays $strays -DialogLeft $dialogLeft
+                if ($doneWindow) { $strayLine += ' known=done-window' }
+                try { [void](& $Provider.LogStray $strayLine) }
+                catch { }
             }
         }
         catch { }
