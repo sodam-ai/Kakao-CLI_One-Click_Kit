@@ -6,9 +6,9 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
-<summary>v1.13.4 (2027-01-02, candidate): adds a diagnostic record for closing the search (behaviour unchanged)</summary>
+<summary>v1.13.4 (2027-01-02, pre-release published): adds a diagnostic record for closing the search (behaviour unchanged)</summary>
 
-`v1.13.4` (2027-01-02, candidate; see GitHub Releases for whether it is published). The cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed, so to tell it apart next time, one line is written to the diagnostic file `kakao.log` where the search is closed (kind of screen, whether Esc was sent or refused, whether the main window was visible). `export` also writes one line each about the visibility of the same main window right after the export (before the room is closed) and right after the room close. Here 'visible' means only the window's visible property, not that it is actually shown on screen or has the focus, and these records cannot establish that Esc was the cause. No room name, window title or chat content is written. The keys pressed and the behaviour are unchanged, and this version does not fix that problem. 1893 declared automated tests. It has not been checked with a real KakaoTalk.
+`v1.13.4` (2027-01-02, pre-release published). The cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed, so to tell it apart next time, one line is written to the diagnostic file `kakao.log` where the search is closed (kind of screen, whether Esc was sent or refused, whether the main window was visible). `export` also writes one line each about the visibility of the same main window right after the export (before the room is closed) and right after the room close. Here 'visible' means only the window's visible property, not that it is actually shown on screen or has the focus, and these records cannot establish that Esc was the cause. No room name, window title or chat content is written. The keys pressed and the behaviour are unchanged, and this version does not fix that problem. 1893 declared automated tests. It has not been checked with a real KakaoTalk.
 </details>
 
 <details>

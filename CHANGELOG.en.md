@@ -4,12 +4,12 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
-## v1.13.4 (2027-01-02, pre-release to be published after merge)
+## v1.13.4 (2027-01-02, pre-release published)
 
 <details>
 <summary>Show details</summary>
 
-This is the version after `v1.13.3`. It changes no behaviour and only adds a diagnostic record. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.4`. There are 1893 declared automated tests. It was checked only with fake parts.
+This is the version after `v1.13.3`. It changes no behaviour and only adds a diagnostic record. It was published as a pre-release on 2027-01-02. The kit version shown on screen is `카카오톡 키트 1.13.4`. There are 1893 declared automated tests. It was checked only with fake parts.
 
 - **Added:** one line is written to the diagnostic file `kakao.log` where a left-over search is closed while opening a room, and where the search is closed as opening the room ends (a step shared by `open`, `export` and `send`). It records the kind of screen before and after closing, whether Esc was sent, refused or unknown, and whether the KakaoTalk main window was visible, using only fixed words and reason codes. No room name, window title or chat content is written.
 - **Added (`export` only):** when it got as far as exporting from a room window the kit opened, the visibility of the same main window is read two more times and two lines are written, for example `mainShown at=afterExport main=yes` and `mainShown at=afterRoomClose main=no` (the value is `yes`, `no` or `unknown`).
