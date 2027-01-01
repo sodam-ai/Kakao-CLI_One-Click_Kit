@@ -6,6 +6,12 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
+<summary>v1.13.3 (2027-01-02, candidate): fixes reading the screen scale for the completion window after a save</summary>
+
+`v1.13.3` (2027-01-02, candidate; see GitHub Releases for whether it is published). On a real PC, 1.13.2 could not confirm the screen scale, so the completion window after a save was still reported as an unknown window. The kit now reads that window's size and the screen scale together, changing only the state of the current thread for a moment and restoring it right away. The screen scale is accepted only when two different ways of reading it give the same value; if they differ or cannot be read, the notice appears as before. The real completion window screen has not been checked. The conditions for leaving the notice out are unchanged, no press or close of a window was added, and `send` is unchanged. 1879 declared automated tests. Whether the notice goes away on a real KakaoTalk screen has not been checked.
+</details>
+
+<details>
 <summary>v1.13.2 (2026-12-30, pre-release published): no unknown-window notice for the completion window after a save</summary>
 
 `v1.13.2` (2026-12-30, pre-release published). When `export` saved successfully without having to ask the save window to close, and the only new window matches the observed conditions of the KakaoTalk export completion window, the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice is left out (what is inside the window is not read). The window is not pressed or closed, and `send` is unchanged. It was tested only with fake windows; whether the notice goes away in real KakaoTalk has not been checked. 1865 declared automated tests. The full automated test run had 2387 passed, 0 failed and 0 skipped.
