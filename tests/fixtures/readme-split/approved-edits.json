@@ -683,7 +683,7 @@
         "",
         "#### 버전과 도움말",
         "",
-        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.13.4` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.13.3\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
+        "- 버전 확인: `.\\kakao.cmd version` 을 입력하면 `카카오톡 키트 1.13.4` 이 나옵니다(종료 코드 0). `.\\kakao.cmd --version` 도 같은 출력과 같은 종료 코드이고, 둘 다 동의가 필요 없으며 아무것도 만들지 않습니다. 키트는 새 버전을 스스로 확인하지 않으므로 둘째 줄에 그렇게 알려 줍니다. `--json` 이면 봉투의 `data` 에 `{\"kitVersion\":\"1.13.4\",\"updateCheck\":\"manual\"}` 가 들어갑니다(`manual` 은 \"새 버전 확인은 사람이 직접 한다\"는 뜻이고 `kakao update` 가 방법만 안내합니다). 화면 예:"
       ]
     },
     {
@@ -5320,7 +5320,7 @@
         "",
         "#### Version and help",
         "",
-        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.13.4` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.13.3\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
+        "- Check the version: typing `.\\kakao.cmd version` prints `카카오톡 키트 1.13.4` (exit code 0). `.\\kakao.cmd --version` prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so (\"It does not check whether a new version is out. For how to change versions, see kakao update.\"). With `--json`, the `data` of the envelope is `{\"kitVersion\":\"1.13.4\",\"updateCheck\":\"manual\"}` (`manual` means a person checks for a new version; `kakao update` only explains how). Screen example:"
       ]
     },
     {
