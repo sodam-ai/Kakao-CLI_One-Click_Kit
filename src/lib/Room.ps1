@@ -42,19 +42,74 @@ function Get-DefaultRoomProvider {
         CloseSearch    = { param($hwnd, $title) Send-KeyCombo -Hwnd $hwnd -Keys 'Esc' -ExpectedTitle $title }
         CloseWindow    = { param($hwnd, $title, $preClose) if ($null -ne $preClose) { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title -PreClose $preClose } else { Close-KakaoWindow -Hwnd $hwnd -ExpectedTitle $title } }
         Sleep          = { param($ms) Start-Sleep -Milliseconds $ms }
+        # 아래 둘은 검색 닫기 진단 기록용이다(KK-MAINHIDE). 읽기와 기록만 하고 키·클릭·창 조작은 없다. Log 가 없는 제공자는 아무것도 더 읽거나 쓰지 않는다.
+        MainVisible    = { param($hwnd) Test-KakaoWindowShown -Hwnd ([long]$hwnd) }
+        Log            = { param($line) Write-KitLog -Level 'info' -Command 'room' -Result $line }
     }
+}
+
+# 진단 기록용: 메인 창이 지금 보이는지 'yes' / 'no' / 'unknown'. 읽기에 실패하면 'unknown' 이고 부른 쪽의 흐름은 그대로다.
+function Read-KitMainShown {
+    param([long]$Main, [hashtable]$Provider)
+    try {
+        $answer = @(& $Provider.MainVisible $Main)
+        if ($answer.Count -eq 1 -and $answer[0] -is [bool]) { if ($answer[0]) { return 'yes' } else { return 'no' } }
+    }
+    catch { }
+    return 'unknown'
+}
+
+# 진단 기록 한 줄. 정해 둔 낱말과 멈춘 이유 코드만 쓴다(방 이름·창 제목·본문 없음). 무엇이 실패해도 던지지 않고 아무 값도 돌려주지 않는다.
+# after=- 는 "Esc 를 시도하지 않아 다시 읽지 않았다"는 뜻이다.
+function Write-KitSearchCloseLog {
+    param([string]$At, [string]$Screen, [string]$Esc, [string]$After, [string]$Why, [string]$ShownBefore, [long]$Main, [hashtable]$Provider)
+    try {
+        $words = @('chat-list', 'chat-search', 'other', 'unknown')
+        if ($Esc -cne 'none' -and -not $After) {
+            try { $After = [string](& $Provider.MainScreen $Main) } catch { $After = 'unknown' }
+        }
+        if ($words -cnotcontains $Screen) { $Screen = 'unknown' }
+        if ($Esc -ceq 'none') { $After = '-' } elseif ($words -cnotcontains $After) { $After = 'unknown' }
+        $line = 'searchClose at={0} screen={1} esc={2} after={3} mainBefore={4} mainAfter={5}' -f $At, $Screen, $Esc, $After, $ShownBefore, (Read-KitMainShown -Main $Main -Provider $Provider)
+        if ($Why) { $line += ' ' + $Why }
+        [void](& $Provider.Log $line)
+    }
+    catch { }
 }
 
 # 메인 창의 검색을 닫는다. 검색이 열려 있다고 읽힐 때만 Esc 를 한 번 보내고, 보낸 뒤 채팅 목록으로 돌아왔는지 읽어 돌려준다(참 = 닫힘 또는 원래 열려 있지 않음).
 # 검색이 열려 있다고 읽히지 않으면 아무 키도 보내지 않는다: Esc 는 방 창을 닫기 때문에, 확인되지 않은 화면에는 절대 보내지 않는다.
 function Close-KakaoMainSearch {
-    param([Parameter(Mandatory)][long]$Main, [Parameter(Mandatory)][hashtable]$Provider)
+    # At 은 진단 기록에만 쓴다: start = 이전 작업이 남긴 검색을 닫을 때, end = 방 열기를 끝내며 닫을 때.
+    param([Parameter(Mandatory)][long]$Main, [Parameter(Mandatory)][hashtable]$Provider, [ValidateSet('start', 'end')][string]$At = 'end')
     $ErrorActionPreference = 'Stop'
-    $screen = [string](& $Provider.MainScreen $Main)
-    if ($screen -cne 'chat-search') { return ($screen -ceq 'chat-list') }
-    & $Provider.CloseSearch $Main $script:RoomMainTitle
-    & $Provider.Sleep $script:RoomSearchCloseMs
-    return ([string](& $Provider.MainScreen $Main) -ceq 'chat-list')
+    # 창 보임은 화면 읽기보다 먼저 읽는다: "검색이 열려 있음 확인 -> Esc" 사이에는 아무것도 끼우지 않는다.
+    $diag = $Provider.ContainsKey('Log')
+    $shownBefore = 'unknown'
+    if ($diag) { $shownBefore = Read-KitMainShown -Main $Main -Provider $Provider }
+    $screen = ''; $after = ''; $esc = 'none'; $why = ''
+    try {
+        $screen = [string](& $Provider.MainScreen $Main)
+        if ($screen -cne 'chat-search') { return ($screen -ceq 'chat-list') }
+        try { & $Provider.CloseSearch $Main $script:RoomMainTitle }
+        catch {
+            # refused = 가드가 키를 보내기 전에 거절 / failed = 키가 나갔는지 알 수 없음. 오류는 그대로 다시 던진다.
+            $esc = 'failed'
+            try {
+                $why = Get-KitStopReason $_.Exception
+                if ($why -cmatch '\Areason=guard\.' -and $why -cnotmatch '\Areason=guard\.sendFailed') { $esc = 'refused' }
+            }
+            catch { }
+            throw
+        }
+        $esc = 'sent'
+        & $Provider.Sleep $script:RoomSearchCloseMs
+        $after = [string](& $Provider.MainScreen $Main)
+        return ($after -ceq 'chat-list')
+    }
+    finally {
+        if ($diag) { Write-KitSearchCloseLog -At $At -Screen $screen -Esc $esc -After $after -Why $why -ShownBefore $shownBefore -Main $Main -Provider $Provider }
+    }
 }
 
 # 창 목록을 읽어 방 창이 이미 있는지, 메인 창이 하나인지 본다(읽기만). 같은 이름의 창이 둘 이상이거나, 방 창이 없는데 메인 창이 하나가 아니면 던진다.
@@ -124,7 +179,7 @@ function Open-KakaoRoom {
     if ($screen -cne 'chat-list' -and $screen -cne 'chat-search') { throw (New-KitError -Key 'room.unknownScreen' -ExitCode 2) }
     if ($screen -ceq 'chat-search') {
         # 이전 작업이 남긴 검색 화면: 검색창에 글자가 남아 있어 새 검색어가 덧붙으므로, 먼저 닫는다. 닫히지 않으면 더 입력하지 않는다.
-        if (-not (Close-KakaoMainSearch -Main $main -Provider $Provider)) { throw (New-KitError -Key 'room.searchNotClosed' -ExitCode 2) }
+        if (-not (Close-KakaoMainSearch -Main $main -Provider $Provider -At 'start')) { throw (New-KitError -Key 'room.searchNotClosed' -ExitCode 2) }
     }
 
     try {

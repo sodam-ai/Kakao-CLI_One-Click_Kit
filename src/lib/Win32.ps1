@@ -510,6 +510,12 @@ function Get-KakaoWindowSizeAndScale {
 
 # 카카오톡 프로세스가 가진 보이는 최상위 창(저장 대화상자 같은 모달 창 포함). 읽기 전용.
 # -Strict 를 주면 창 열거가 실패할 때 던진다(실패를 빈 목록으로 돌려주지 않는다). 주지 않으면 그대로다.
+# 그 창이 지금 보이는지 읽기만 한다(없어진 창도 거짓). 검색 닫기 진단 기록(Room.ps1)이 쓴다. 창을 올리거나 바꾸지 않는다.
+function Test-KakaoWindowShown {
+    param([Parameter(Mandatory)][long]$Hwnd)
+    return [KakaoWin32]::IsVisible($Hwnd)
+}
+
 function Get-KakaoWindows {
     param([switch]$Strict)
     if ($Strict) { $ErrorActionPreference = 'Stop' }

@@ -6,6 +6,12 @@ Click a title to unfold it. **The newest is at the top.** Work started on 2026-1
 The old double-click file names are written without their extension.
 
 <details>
+<summary>v1.13.4 (2027-01-02, candidate): adds a diagnostic record for closing the search (behaviour unchanged)</summary>
+
+`v1.13.4` (2027-01-02, candidate; see GitHub Releases for whether it is published). The cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed, so to tell it apart next time, one line is written to the diagnostic file `kakao.log` where the search is closed (kind of screen, whether Esc was sent or refused, whether the main window was visible). No room name, window title or chat content is written. The keys pressed and the behaviour are unchanged, and this version does not fix that problem. 1887 declared automated tests. It has not been checked with a real KakaoTalk.
+</details>
+
+<details>
 <summary>v1.13.3 (2027-01-02, pre-release published): fixes reading the screen scale for the completion window after a save</summary>
 
 `v1.13.3` (2027-01-02, pre-release published). On a real PC, 1.13.2 could not confirm the screen scale, so the completion window after a save was still reported as an unknown window. The kit now reads that window's size and the screen scale together, changing only the state of the current thread for a moment and restoring it right away. The screen scale is accepted only when two different ways of reading it give the same value; if they differ or cannot be read, the notice appears as before. The conditions for leaving the notice out other than the scale check are unchanged, no press or close of a window was added, and `send` is unchanged. 1879 declared automated tests. After publication, on 2027-01-02, 1 save in a test chat room (0 sends) succeeded and the notice did not appear. The diagnostic record has `known=done-window` and no `done-window-skip`, which confirms that the window was judged to be the completion window (window size 300x227). This was checked just 1 time, on one PC (a 150% display); screens with other scales have not been checked. Known issue: after the same run the KakaoTalk main window was hidden. The cause has not been determined.

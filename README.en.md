@@ -11,7 +11,7 @@
 - **Chapters 10-19:** [10. Workflows](docs/guide/en/10-workflow.md#workflow) · [11. Architecture](docs/guide/en/11-architecture.md#architecture) · [12. Security and data flow](docs/guide/en/12-security.md#security) · [13. Where files and documents are](docs/guide/en/13-files.md#files) · [14. Update summary (click to expand)](docs/guide/en/14-changelog.md#changelog) · [15. Troubleshooting](docs/guide/en/15-troubleshooting.md#troubleshooting) · [16. Frequently asked questions (FAQ)](docs/guide/en/16-faq.md#faq) · [17. Legal, copyright, license and commercial use](docs/guide/en/17-legal.md#legal) · [18. For developers: tests and building this document](docs/guide/en/18-dev.md#dev) · [19. Glossary](docs/guide/en/19-glossary.md#glossary)
 - **More:** <a href="#setup-where">Where to set up</a> · <a href="#license-summary">License at a glance</a> · <a href="#diagrams">Diagrams</a> · <a href="#file-tree">File layout</a> · <a href="#history">What changed</a> · <a href="#external">Outside materials</a>
 
-Document date: 2027-01-02 · kit version 1.13.3 (pre-release published; confirmed as published: 1.13.3, 2027-01-02, [what changed](CHANGELOG.en.md)) · 1879 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
+Document date: 2027-01-02 · kit version 1.13.4 (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.3, 2027-01-02, [what changed](CHANGELOG.en.md)) · 1887 declared automated tests (earlier test results are in [Chapter 18](docs/guide/en/18-dev.md#dev)) · License: Apache License 2.0 · This document is written so that even someone using a computer for the first time can follow it. If computers are new to you, start with "If you are new to computers" in [Chapter 5](#quickstart).
 
 <a id="read-first"></a>
 ## Read this first
@@ -323,7 +323,13 @@ These are the main files of the kit folder. Details are in [Chapter 13](docs/gui
 <a id="history"></a>
 ## What changed (update history)
 
-The current version is **1.13.3** (pre-release published; confirmed as published: 1.13.3). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+The current version is **1.13.4** (candidate; see GitHub Releases for whether it is published; confirmed as published: 1.13.3). Click a title to open it; the newest is at the top. The same record is in [Chapter 14](docs/guide/en/14-changelog.md), and the changes of each version are also in [CHANGELOG.en.md](CHANGELOG.en.md). The old double-click file names are written without their extension.
+
+<details>
+<summary>v1.13.4 (2027-01-02, candidate): adds a diagnostic record for closing the search (behaviour unchanged)</summary>
+
+`v1.13.4` (2027-01-02, candidate; see GitHub Releases for whether it is published). The cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed, so to tell it apart next time, one line is written to the diagnostic file `kakao.log` where the search is closed (kind of screen, whether Esc was sent or refused, whether the main window was visible). No room name, window title or chat content is written. The keys pressed and the behaviour are unchanged, and this version does not fix that problem. 1887 declared automated tests. It has not been checked with a real KakaoTalk.
+</details>
 
 <details>
 <summary>v1.13.3 (2027-01-02, pre-release published): fixes reading the screen scale for the completion window after a save</summary>
@@ -1260,7 +1266,7 @@ First check that the kit displays its version. Without prior consent, the kit ex
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.13.3
+카카오톡 키트 1.13.4
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -1285,7 +1291,7 @@ You can check that the kit runs with KakaoTalk closed.
 **Example output** appears below. Do not type this line. The number is the version of the kit you installed.
 
 ```text
-카카오톡 키트 1.13.3
+카카오톡 키트 1.13.4
 ```
 
 **Common problems** can be identified by the words on screen.

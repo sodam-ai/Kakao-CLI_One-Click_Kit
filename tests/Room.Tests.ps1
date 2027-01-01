@@ -926,3 +926,157 @@ Describe 'Room: 긴 창 대기(-LongWindowWait)는 켠 때만 (KK-SAVE-STABLE �
         ($users -join ',') | Should BeExactly 'ExportCommand.ps1,Room.ps1'
     }
 }
+
+# 진단 기록을 켠 가짜: 기록 줄은 $f.Lines, 메인 창 보임은 $f.Shown. 실제 기록 파일·창은 쓰지 않는다.
+function Enable-FakeRoomLog($f) {
+    $script:diag = $f
+    $f.Lines = (New-Object System.Collections.ArrayList)
+    $f.Shown = $true
+    $f.Provider.MainVisible = { param($hwnd) $script:diag.Shown }
+    $f.Provider.Log = { param($line) [void]$script:diag.Lines.Add([string]$line) }
+    return $f
+}
+function Get-RoomWarningKeys { return (@(Get-KitWarningEntries | ForEach-Object { $_.Key }) -join ',') }
+
+Describe 'Room: 검색 닫기 진단 기록 (KK-MAINHIDE, 읽기와 기록만)' {
+    It '정상 흐름은 끝 닫기 한 줄을 남기고, 키·화면 읽기 순서는 기록이 없을 때와 같다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $plain = New-OpenScenario
+            [void](Open-KakaoRoom -Name '테스트방' -Provider $plain.Provider)
+            $f = Enable-FakeRoomLog (New-OpenScenario)
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.OpenedByKit | Should Be $true
+            ($f.Calls -join ',') | Should BeExactly ($plain.Calls -join ',')
+            $f.Lines.Count | Should Be 1
+            $f.Lines[0] | Should BeExactly 'searchClose at=end screen=chat-search esc=sent after=chat-list mainBefore=yes mainAfter=yes'
+        }
+    }
+
+    It 'Esc 뒤에 메인 창이 안 보이면 그대로 적고, 결과와 안내는 전과 같다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            Clear-KitWarnings
+            $f = Enable-FakeRoomLog (New-OpenScenario)
+            $f.Provider.CloseSearch = { param($hwnd, $title) [void]$script:diag.Calls.Add(('Esc:{0}:{1}' -f $hwnd, $title)); $script:diag.Shown = $false }
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.Hwnd | Should Be 20
+            $f.Lines[0] | Should BeExactly 'searchClose at=end screen=chat-search esc=sent after=chat-search mainBefore=yes mainAfter=no'
+            Get-RoomWarningKeys | Should BeExactly 'room.searchLeftOpen'
+            @(Get-Calls $f 'Esc:*').Count | Should Be 1
+        }
+    }
+
+    It '가드가 거절하면 refused 와 이유 코드, 나갔는지 모르면 failed 로 적고 다시 보내지 않는다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $cases = @(
+                @{ Error = (New-GuardError -Key 'guard.notForeground'); Esc = 'refused'; Reason = 'guard.notForeground' }
+                @{ Error = (New-GuardError -Key 'guard.userInterference'); Esc = 'refused'; Reason = 'guard.userInterference' }
+                @{ Error = (New-GuardError -Key 'guard.sendFailed'); Esc = 'failed'; Reason = 'guard.sendFailed' }
+                @{ Error = (New-Object System.Management.Automation.RuntimeException -ArgumentList @('C:\secret\테스트방')); Esc = 'failed'; Reason = 'type-RuntimeException' }
+            )
+            foreach ($case in $cases) {
+                Clear-KitWarnings
+                $f = Enable-FakeRoomLog (New-OpenScenario)
+                $script:diagError = $case.Error
+                $f.Provider.CloseSearch = { param($hwnd, $title) [void]$script:diag.Calls.Add(('Esc:{0}:{1}' -f $hwnd, $title)); throw $script:diagError }
+                $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+                $r.OpenedByKit | Should Be $true
+                $f.Lines.Count | Should Be 1
+                $f.Lines[0] | Should BeExactly ('searchClose at=end screen=chat-search esc={0} after=chat-search mainBefore=yes mainAfter=yes reason={1}' -f $case.Esc, $case.Reason)
+                Get-RoomWarningKeys | Should BeExactly 'room.searchLeftOpen'
+                @(Get-Calls $f 'Esc:*').Count | Should Be 1
+            }
+        }
+    }
+
+    It '검색 화면이 아니면 키 없이 esc=none 이고, 모르는 화면 낱말은 옮겨 적지 않는다' {
+        foreach ($case in @(@{ Screen = 'chat-list'; Word = 'chat-list'; Closed = $true }, @{ Screen = '비밀방'; Word = 'unknown'; Closed = $false })) {
+            $f = Enable-FakeRoomLog (New-FakeRoomProvider)
+            $f.Screen = $case.Screen
+            $answer = @(Close-KakaoMainSearch -Main 10 -Provider $f.Provider)
+            $answer.Count | Should Be 1
+            $answer[0] | Should Be $case.Closed
+            (Get-InputCalls $f).Count | Should Be 0
+            $f.Lines[0] | Should BeExactly ('searchClose at=end screen={0} esc=none after=- mainBefore=yes mainAfter=yes' -f $case.Word)
+        }
+    }
+
+    It '남아 있던 검색을 먼저 닫을 때는 at=start 로 적고, 거절되면 같은 오류로 멈춘다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $f = Enable-FakeRoomLog (New-OpenScenario)
+            $f.Screen = 'chat-search'
+            [void](Open-KakaoRoom -Name '테스트방' -Provider $f.Provider)
+            (@($f.Lines | ForEach-Object { ($_ -split ' ')[1] }) -join ',') | Should BeExactly 'at=start,at=end'
+
+            $g = Enable-FakeRoomLog (New-OpenScenario)
+            $g.Screen = 'chat-search'
+            $script:diagError = New-GuardError -Key 'guard.notForeground'
+            $g.Provider.CloseSearch = { param($hwnd, $title) [void]$script:diag.Calls.Add(('Esc:{0}:{1}' -f $hwnd, $title)); throw $script:diagError }
+            $e = Get-ThrownError { Open-KakaoRoom -Name '테스트방' -Provider $g.Provider }
+            [object]::ReferenceEquals($e, $script:diagError) | Should Be $true
+            (Get-InputCalls $g) -join ',' | Should BeExactly 'Esc:10:카카오톡'
+            $g.Lines[0] | Should BeExactly 'searchClose at=start screen=chat-search esc=refused after=chat-search mainBefore=yes mainAfter=yes reason=guard.notForeground'
+        }
+    }
+
+    It '기록이나 창 보임 읽기가 실패하거나 값을 흘려도 결과와 키는 그대로다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $plain = New-OpenScenario
+            [void](Open-KakaoRoom -Name '테스트방' -Provider $plain.Provider)
+            foreach ($log in { param($line) throw 'log broke' }, { param($line) 'junk' }) {
+                $f = Enable-FakeRoomLog (New-OpenScenario)
+                $f.Provider.Log = $log
+                $f.Provider.MainVisible = { param($hwnd) throw 'visible broke' }
+                $r = @(Open-KakaoRoom -Name '테스트방' -Provider $f.Provider)
+                $r.Count | Should Be 1
+                $r[0].Hwnd | Should Be 20
+                ($f.Calls -join ',') | Should BeExactly ($plain.Calls -join ',')
+            }
+            foreach ($visible in { param($hwnd) throw 'visible broke' }, { param($hwnd) 'yes' }, { param($hwnd) }) {
+                $f = Enable-FakeRoomLog (New-FakeRoomProvider)
+                $f.Provider.MainVisible = $visible
+                (Close-KakaoMainSearch -Main 10 -Provider $f.Provider) | Should Be $true
+                $f.Lines[0] | Should BeExactly 'searchClose at=end screen=chat-list esc=none after=- mainBefore=unknown mainAfter=unknown'
+            }
+        }
+    }
+
+    It '기록 파일을 쓸 수 없어도 방 열기 결과는 같고 기록 실패 안내만 남는다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            [System.IO.File]::WriteAllText((Get-KitPaths).LogsDir, 'not a folder')
+            Clear-KitWarnings
+            $f = New-OpenScenario
+            $real = Get-DefaultRoomProvider
+            $f.Provider.Log = $real.Log
+            $f.Provider.MainVisible = { param($hwnd) $true }
+            $r = Open-KakaoRoom -Name '테스트방' -Provider $f.Provider
+            $r.Hwnd | Should Be 20
+            Get-RoomWarningKeys | Should BeExactly 'warn.logFailed'
+        }
+    }
+
+    It '실제 제공자는 보임 여부를 읽기만 하고, 기록 줄에는 방 이름이 없다' {
+        Use-TempHome {
+            Set-TestRooms @((New-TestRoom '테스트방'))
+            $real = Get-DefaultRoomProvider
+            $real.MainVisible.ToString().Trim() | Should BeExactly 'param($hwnd) Test-KakaoWindowShown -Hwnd ([long]$hwnd)'
+            # 없는 창 번호로 실제 읽기를 한 번 부른다(읽기만): 참·거짓 하나가 나온다.
+            $shown = @(& $real.MainVisible 0)
+            $shown.Count | Should Be 1
+            $shown[0] | Should Be $false
+            $f = New-OpenScenario
+            $f.Provider.Log = $real.Log
+            $f.Provider.MainVisible = { param($hwnd) $true }
+            [void](Open-KakaoRoom -Name '테스트방' -Provider $f.Provider)
+            $lines = @(Get-TestLogLines)
+            $lines.Count | Should Be 1
+            $lines[0] | Should Match '\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \| info \| room \| - \| searchClose at=end screen=chat-search esc=sent after=chat-list mainBefore=yes mainAfter=yes\z'
+            $lines[0] | Should Not Match '테스트방|카카오톡'
+        }
+    }
+}

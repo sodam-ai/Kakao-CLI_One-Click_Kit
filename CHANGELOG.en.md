@@ -4,6 +4,20 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.13.4 (2027-01-02, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the version after `v1.13.3`. It changes no behaviour and only adds a diagnostic record. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.4`. There are 1887 declared automated tests. It was checked only with fake parts.
+
+- **Added:** one line is written to the diagnostic file `kakao.log` where a left-over search is closed while opening a room, and where the search is closed as opening the room ends (a step shared by `open`, `export` and `send`). It records the kind of screen before and after closing, whether Esc was sent, refused or unknown, and whether the KakaoTalk main window was visible, using only fixed words and reason codes. No room name, window title or chat content is written.
+- **Unchanged:** the keys pressed, their order, the conditions for stopping, the exit codes and the behaviour of `send`. If the record cannot be written, the save flow does not change (a notice that logging failed may be added).
+- **Why:** the cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed. This record is for telling the cause apart if it happens again; this version does not fix that problem.
+- **Not checked:** how this line looks with a real KakaoTalk, and why the main window was hidden. Which window had the keyboard focus is not recorded.
+
+</details>
+
 ## v1.13.3 (2027-01-02, pre-release published)
 
 <details>
