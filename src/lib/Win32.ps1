@@ -444,9 +444,12 @@ function Get-KitWindowScale {
     return ($dpi / 96.0)
 }
 
-# 창 크기와 그 창이 놓인 모니터의 배율을 같은 "모니터별 DPI 인식" 스레드 상태에서 함께 읽는다(읽기만).
+# 창 크기와 화면 배율을 같은 "모니터별 DPI 인식" 스레드 상태에서 함께 읽는다(읽기만).
+# 시스템 DPI 인식 프로세스에서는 배율로 시스템 값이 나올 수 있다(GetDpiForMonitor 문서상). 그러면 크기와 배율이 어긋나 크기 조건에서
+# 알아보지 못하고 알림이 남는다. 화면마다 배율이 다른 경우는 실제 카카오톡에서 확인하지 않았다.
 # UIAutomation 을 한 번 쓴 프로세스는 시스템 DPI 인식이 되어 EnableDpiAwareness 가 효과가 없다. 그래서 이 스레드만 잠깐 바꿔 읽고 반드시 되돌린다.
-# 전환하지 못했거나 크기·배율을 확인하지 못하면 Width·Height·Scale 이 모두 0 이다. -Api 는 시험이 가짜를 끼우는 자리다.
+# 전환하지 못했거나 크기·배율을 확인하지 못하면 Width·Height·Scale 이 모두 0 이다. 이전 상태로 되돌리지 못해도(0 또는 예외) 읽은 값을 버리고
+# 모두 0 에 RestoreFailed 를 켠다(부른 쪽이 기록한다). -Api 는 시험이 가짜를 끼우는 자리다.
 function Get-KakaoWindowSizeAndScale {
     param([Parameter(Mandatory)][long]$Hwnd, [hashtable]$Api = $null)
     $ErrorActionPreference = 'Stop'
@@ -457,7 +460,8 @@ function Get-KakaoWindowSizeAndScale {
             Scale      = { param($x) Get-KitWindowScale -Hwnd ([long]$x) -RequireMonitor }
         }
     }
-    $unknown = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0 }
+    $unknown = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $false }
+    $result = $unknown
     $old = [long]0
     try { $old = [long](& $Api.SetContext -4) } catch { return $unknown }   # -4 = PER_MONITOR_AWARE_V2
     if ($old -eq 0) { return $unknown }
@@ -465,11 +469,15 @@ function Get-KakaoWindowSizeAndScale {
         $r = @(& $Api.Rect $Hwnd)
         $width = [int]($r[2] - $r[0]); $height = [int]($r[3] - $r[1])
         $scale = [double](& $Api.Scale $Hwnd)
-        if ($width -lt 1 -or $height -lt 1 -or -not ($scale -gt 0)) { return $unknown }
-        return [pscustomobject]@{ Width = $width; Height = $height; Scale = $scale }
+        if ($width -ge 1 -and $height -ge 1 -and $scale -gt 0) { $result = [pscustomobject]@{ Width = $width; Height = $height; Scale = $scale; RestoreFailed = $false } }
     }
-    catch { return $unknown }
-    finally { [void](& $Api.SetContext $old) }
+    catch { }   # 읽기 실패: $result 는 모두 0 그대로다
+    finally {
+        $restored = [long]0
+        try { $restored = [long](& $Api.SetContext $old) } catch { }
+        if ($restored -eq 0) { $result = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $true } }
+    }
+    return $result
 }
 
 # 카카오톡 프로세스가 가진 보이는 최상위 창(저장 대화상자 같은 모달 창 포함). 읽기 전용.

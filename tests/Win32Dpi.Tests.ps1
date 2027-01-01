@@ -104,6 +104,7 @@ Describe 'Win32: 창 크기와 배율을 같은 스레드 상태에서 읽기 (�
         $got.Width | Should Be 450
         $got.Height | Should Be 341
         $got.Scale | Should Be 1.5
+        $got.RestoreFailed | Should Be $false
         $log -join '|' | Should Be 'set:-4|rect:5|scale:5|set:77'
     }
 
@@ -129,6 +130,24 @@ Describe 'Win32: 창 크기와 배율을 같은 스레드 상태에서 읽기 (�
             ('{0},{1},{2}' -f $got.Width, $got.Height, $got.Scale) | Should Be '0,0,0'
             $log[$log.Count - 1] | Should Be 'set:77'
         }
+    }
+
+    It '이전 상태로 되돌리기가 0 을 돌려주면 읽은 값을 버리고 모두 0 이며 복원 실패를 알린다' {
+        $log = New-Object System.Collections.ArrayList
+        $api = New-SizeApi $log
+        $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq -4) { 77 } else { 0 } }.GetNewClosure()
+        $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api $api
+        ('{0},{1},{2},{3}' -f $got.Width, $got.Height, $got.Scale, $got.RestoreFailed) | Should Be '0,0,0,True'
+        $log -join '|' | Should Be 'set:-4|rect:5|scale:5|set:77'
+    }
+
+    It '이전 상태로 되돌리기가 예외를 던져도 던지지 않고 모두 0 이며 복원 실패를 알린다' {
+        $log = New-Object System.Collections.ArrayList
+        $api = New-SizeApi $log
+        $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq -4) { 77 } else { throw 'restore' } }.GetNewClosure()
+        $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api $api
+        ('{0},{1},{2},{3}' -f $got.Width, $got.Height, $got.Scale, $got.RestoreFailed) | Should Be '0,0,0,True'
+        $log -join '|' | Should Be 'set:-4|rect:5|scale:5|set:77'
     }
 
     It 'UIAutomation 을 먼저 쓴 새 프로세스에서도 배율을 확인하고, 그 프로세스의 인식 상태는 그대로 둔다' {

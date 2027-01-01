@@ -632,6 +632,36 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
             @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
         }
     }
+    It '배율이 시스템 값이라 창의 실제 크기와 어긋나면(1.0 에 1.5 배 크기, 1.5 에 1.0 배 크기) 크기 조건에서 알린다' {
+        # 화면마다 배율이 다른 PC 에서 시스템 배율이 돌아온 경우를 가짜 값으로 고정한다.
+        $cases = @(
+            @{ Scale = 1.0; Change = @{ Width = 450; Height = 341 } }
+            @{ Scale = 1.5; Change = @{ Width = 300; Height = 227 } }
+        )
+        foreach ($case in $cases) {
+            $f = New-FakeExporter; Use-ExDoneWindow $f -Change $case.Change -Scale $case.Scale
+            Clear-KitWarnings
+            @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice).Count | Should Be 1
+            @(Get-ExStrayWarnings).Count | Should Be 1
+            (Get-ExCalls $f 'Close:*').Count | Should Be 0
+            @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=size' }).Count | Should Be 1
+        }
+    }
+    It '배율을 읽은 뒤 스레드 상태를 되돌리지 못하면 크기가 맞아도 알리고 복원 실패를 기록한다' {
+        $f = New-FakeExporter; Use-ExDoneWindow $f
+        $api = @{
+            SetContext = { param($context) if ($context -eq -4) { 77 } else { 0 } }
+            Rect       = { param($x) @(100, 200, 400, 427) }
+            Scale      = { param($x) 1.0 }
+        }
+        $f.Provider.SizeAndScale = { param($hwnd) Get-KakaoWindowSizeAndScale -Hwnd ([long]$hwnd) -Api $api }   # GetNewClosure 를 쓰면 시험 범위의 함수가 안 보인다
+        Clear-KitWarnings
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice).Count | Should Be 1
+        @(Get-ExStrayWarnings).Count | Should Be 1
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=restore' }).Count | Should Be 1
+        @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
+    }
     It '크기 허용 폭(6) 안이면 알아본다' {
         foreach ($change in @(@{ Width = 306; Height = 233 }, @{ Width = 294; Height = 221 })) {
             $f = New-FakeExporter; Use-ExDoneWindow $f -Change $change

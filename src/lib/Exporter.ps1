@@ -311,6 +311,7 @@ function Test-ExporterDoneWindow {
         if ($facts.Title -isnot [string] -or $facts.Title.Length -ne 0) { $why = 'title'; throw 'skip' }
         if (-not (Test-ExporterDialogOwner -Owner $facts.Owner -RoomHwnd $RoomHwnd)) { $why = 'owner'; throw 'skip' }
         $seen = & $Provider.SizeAndScale $hwnd
+        if ($seen.RestoreFailed) { $why = 'restore'; throw 'skip' }   # 스레드의 DPI 인식을 되돌리지 못했다. 기록하고 알림을 남긴다.
         $k = [double]$seen.Scale
         if (-not ($k -gt 0)) { $why = 'scale'; throw 'skip' }
         if ([math]::Abs([int]$seen.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
