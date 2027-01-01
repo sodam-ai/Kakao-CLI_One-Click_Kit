@@ -179,6 +179,8 @@ function Invoke-ExportCommand {
             throw
         }
         finally {
+            # 진단 기록(KK-MAINHIDE, 읽기와 기록만): 내보내기 직후, 방 닫기 전의 메인 창 보임. 실패해도 아래 정리는 그대로다.
+            Write-KitMainShownLog -At 'afterExport' -Opened $opened -Provider $Provider.Room
             # 성공하든 멈추든 키트가 연 창은 닫는다(그 창 자신의 제목일 때만 닫힌다). 실패해도 원래 결과를 바꾸지 않는다.
             $closeParams = @{ Opened = $opened }
             if ($null -ne $Provider.Room) { $closeParams.Provider = $Provider.Room }
@@ -189,6 +191,8 @@ function Invoke-ExportCommand {
                 if (-not (Test-ExportRoomWindowGone -Hwnd ([long]$opened.Hwnd) -RoomProvider $roomProvider)) { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
             }
             catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.closeFailed') -Key 'export.closeFailed') }
+            # 같은 메인 창을 방 닫기(요청과 사라짐 확인) 뒤에 한 번 더 읽는다. 닫기가 실패해도 남긴다.
+            Write-KitMainShownLog -At 'afterRoomClose' -Opened $opened -Provider $Provider.Room
             # 늦게 생긴 파일은 이번에 Enter 를 보낸 그 경로만 치운다(이름 모양으로 다시 훑지 않는다).
             Remove-KitExportSentTemp -Path $sentTemp.Path
         }

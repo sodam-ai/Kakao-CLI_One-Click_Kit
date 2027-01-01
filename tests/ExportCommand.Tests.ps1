@@ -1558,3 +1558,143 @@ Describe 'ExportCommand: 저장 Enter 뒤 실패 안내가 사실과 맞는가 (
         }
     }
 }
+
+# KK-MAINHIDE 진단 기록: 읽은 시점과 기록 줄을 키·닫기 호출과 같은 목록($s.Calls)에 남겨 순서를 본다. $s.Shown 은 가짜 메인 창의 보임 속성.
+function Enable-XLog($s) {
+    $s.Shown = $true
+    $s.Provider.Room.MainVisible = { param($hwnd) [void]$s.Calls.Add(('Shown:{0}' -f $hwnd)); $s.Shown }.GetNewClosure()
+    $s.Provider.Room.Log = { param($line) [void]$s.Calls.Add(('Log:{0}' -f $line)) }.GetNewClosure()
+}
+function Get-XLog($s) { return @($s.Calls | Where-Object { $_ -like 'Log:*' } | ForEach-Object { $_.Substring(4) }) }
+function Get-XMainShown($s) { return @(Get-XLog $s | Where-Object { $_ -like 'mainShown *' }) }
+
+Describe 'ExportCommand: 메인 창 보임을 내보내기 직후와 방 닫기 뒤에도 남긴다 (KK-MAINHIDE, 읽기와 기록만)' {
+    BeforeAll { $script:oldNonInteractive = $env:KAKAO_NON_INTERACTIVE; $env:KAKAO_NON_INTERACTIVE = $null }
+    AfterAll { $env:KAKAO_NON_INTERACTIVE = $script:oldNonInteractive }
+
+    It 'reads the same main window after the export and again after the room close, in that order, so a hide during the close shows up there' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $plain = New-FakeExportFlow
+            (Invoke-X @('테스트방') $plain.Provider).Exit | Should Be 0
+            $f = New-FakeExportFlow
+            Enable-XLog $f
+            $close = $f.Provider.Room.CloseWindow
+            $f.Provider.Room.CloseWindow = { param($hwnd, $title) & $close $hwnd $title; $f.Shown = $false }.GetNewClosure()
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 0
+            (Get-XLog $f) -join '|' | Should BeExactly 'searchClose at=end screen=chat-search esc=sent after=chat-list mainBefore=yes mainAfter=yes|mainShown at=afterExport main=yes|mainShown at=afterRoomClose main=no'
+            $calls = @($f.Calls)
+            $save = [array]::IndexOf($calls, 'Key:SaveEnter')
+            $afterExport = [array]::IndexOf($calls, 'Log:mainShown at=afterExport main=yes')
+            $closed = [array]::IndexOf($calls, 'Close:20:테스트방')
+            $afterClose = [array]::IndexOf($calls, 'Log:mainShown at=afterRoomClose main=no')
+            ($save -ge 0 -and $save -lt $afterExport -and $afterExport -lt $closed -and $closed -lt $afterClose) | Should Be $true
+            @($calls | Where-Object { $_ -like 'Shown:*' } | Sort-Object -Unique) -join ',' | Should BeExactly 'Shown:10'
+            # 키와 닫기 요청은 기록이 없을 때와 같다.
+            (Get-XKeys $f) -join ',' | Should BeExactly ((Get-XKeys $plain) -join ',')
+            @($calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 1
+        }
+    }
+
+    It 'a search that does not close still gets both lines when the export goes on; a leftover search at the start leaves only its own line' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in 'stays', 'throws') {
+                $f = New-FakeExportFlow
+                Enable-XLog $f
+                if ($case -eq 'stays') { $f.Provider.Room.CloseSearch = { param($hwnd, $title) [void]$f.Calls.Add('Key:Esc') }.GetNewClosure() }
+                else { $f.Provider.Room.CloseSearch = { param($hwnd, $title) [void]$f.Calls.Add('Key:Esc'); throw 'esc failed' }.GetNewClosure() }
+                (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 0
+                (Get-XLog $f)[0] | Should Match '\AsearchClose at=end screen=chat-search esc=(sent|failed) after=chat-search '
+                (Get-XMainShown $f) -join '|' | Should BeExactly 'mainShown at=afterExport main=yes|mainShown at=afterRoomClose main=yes'
+            }
+            # 지난 실행이 남긴 검색이 닫히지 않으면 방을 열지 않으므로 내보내기·방 닫기 시점이 없다.
+            $f = New-FakeExportFlow
+            Enable-XLog $f
+            $f.Screen = 'chat-search'
+            $f.Provider.Room.CloseSearch = { param($hwnd, $title) [void]$f.Calls.Add('Key:Esc') }.GetNewClosure()
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 2
+            (Get-XLog $f) -join '|' | Should BeExactly 'searchClose at=start screen=chat-search esc=sent after=chat-search mainBefore=yes mainAfter=yes'
+            @($f.Calls | Where-Object { $_ -like 'Close:*' }).Count | Should Be 0
+        }
+    }
+
+    It 'a failure while saving still leaves both lines, with the same exit code and keys as without them' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in 'no-save-window', 'other-room-file', 'unexpected') {
+                $runs = @()
+                foreach ($log in $false, $true) {
+                    $f = New-FakeExportFlow
+                    if ($log) { Enable-XLog $f }
+                    if ($case -eq 'no-save-window') { $f.DialogAppears = $false }
+                    elseif ($case -eq 'other-room-file') { $f.FileText = $ExportText.Replace('테스트방 님과', '다른방 님과') }
+                    else { $f.Provider.Exporter.PressCtrlS = { param($hwnd, $title) [void]$f.Calls.Add('Key:CtrlS'); throw 'SECRET-RAW-ERROR' }.GetNewClosure() }
+                    $runs += @{ Flow = $f; Exit = (Invoke-X @('테스트방') $f.Provider).Exit }
+                }
+                $runs[1].Exit | Should Not Be 0
+                $runs[1].Exit | Should Be $runs[0].Exit
+                (Get-XKeys $runs[1].Flow) -join ',' | Should BeExactly ((Get-XKeys $runs[0].Flow) -join ',')
+                (Get-XMainShown $runs[1].Flow) -join '|' | Should BeExactly 'mainShown at=afterExport main=yes|mainShown at=afterRoomClose main=yes'
+                (Get-XLog $runs[1].Flow) -join '|' | Should Not Match '테스트방|SECRET'
+                $calls = @($runs[1].Flow.Calls)
+                ([array]::IndexOf($calls, 'Log:mainShown at=afterExport main=yes') -lt [array]::IndexOf($calls, 'Close:20:테스트방')) | Should Be $true
+            }
+        }
+    }
+
+    It 'the line after the room close is written even when the close request throws or is ignored' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            foreach ($case in 'throws', 'ignored') {
+                $f = New-FakeExportFlow
+                Enable-XLog $f
+                if ($case -eq 'throws') { $f.CloseThrows = $true } else { $f.CloseIgnored = $true }
+                $r = Invoke-X @('테스트방') $f.Provider
+                $r.Exit | Should Be 0
+                $r.Out | Should Match '닫지 못했습니다'
+                (Get-XMainShown $f) -join '|' | Should BeExactly 'mainShown at=afterExport main=yes|mainShown at=afterRoomClose main=yes'
+            }
+        }
+    }
+
+    It 'a failing log or a failing window read changes nothing: same exit, keys, stored file and room close' {
+        Use-TempHome {
+            Set-XRooms @((New-XRoom 'open' $true))
+            $plain = New-FakeExportFlow
+            (Invoke-X @('테스트방') $plain.Provider).Exit | Should Be 0
+            foreach ($case in 'log', 'read') {
+                $f = New-FakeExportFlow
+                Enable-XLog $f
+                if ($case -eq 'log') { $f.Provider.Room.Log = { param($line) throw 'log failed' } }
+                else { $f.Provider.Room.MainVisible = { param($hwnd) throw 'read failed' } }
+                (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 0
+                (Get-XKeys $f) -join ',' | Should BeExactly ((Get-XKeys $plain) -join ',')
+                @($f.Calls | Where-Object { $_ -ceq 'Close:20:테스트방' }).Count | Should Be 1
+                Test-Path -LiteralPath (Get-XStored) | Should Be $true
+                if ($case -eq 'read') { (Get-XMainShown $f) -join '|' | Should BeExactly 'mainShown at=afterExport main=unknown|mainShown at=afterRoomClose main=unknown' }
+            }
+            $f = New-FakeExportFlow
+            Enable-XLog $f
+            $f.Provider.Room.Log = { param($line) throw 'log failed' }
+            $f.DialogAppears = $false
+            (Invoke-X @('테스트방') $f.Provider).Exit | Should Be 2
+            @($f.Calls | Where-Object { $_ -ceq 'Close:20:테스트방' }).Count | Should Be 1
+        }
+    }
+
+    It 'uses the default room parts when none are injected, and reads nothing without a log part or a main window number' {
+        $s = @{ Lines = (New-Object System.Collections.ArrayList); Reads = (New-Object System.Collections.ArrayList) }
+        $full = @{
+            MainVisible = { param($hwnd) [void]$s.Reads.Add($hwnd); $false }.GetNewClosure()
+            Log         = { param($line) [void]$s.Lines.Add($line) }.GetNewClosure()
+        }
+        function Get-DefaultRoomProvider { return $full }
+        Write-KitMainShownLog -At 'afterExport' -Opened ([pscustomobject]@{ MainHwnd = [long]10 }) -Provider $null
+        $s.Lines -join '|' | Should BeExactly 'mainShown at=afterExport main=no'
+        Write-KitMainShownLog -At 'afterExport' -Opened ([pscustomobject]@{ Hwnd = [long]20 }) -Provider $full
+        Write-KitMainShownLog -At 'afterExport' -Opened ([pscustomobject]@{ MainHwnd = [long]10 }) -Provider @{ MainVisible = $full.MainVisible }
+        $s.Lines.Count | Should Be 1
+        $s.Reads.Count | Should Be 1
+    }
+}
