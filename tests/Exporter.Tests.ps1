@@ -579,7 +579,8 @@ function Use-ExDoneWindow {
     $logged = $Fake.Logged
     $Fake.Provider.ProcessId = { param($hwnd) 500 }
     $Fake.Provider.Facts = { param($hwnd, $readTitle) [void]$calls.Add(('Facts:{0}' -f $hwnd)); $info }.GetNewClosure()
-    $Fake.Provider.ActualScale = { param($hwnd) $Scale }.GetNewClosure()
+    $seen = [pscustomobject]@{ Width = $facts.Width; Height = $facts.Height; Scale = $Scale }
+    $Fake.Provider.SizeAndScale = { param($hwnd) $seen }.GetNewClosure()
     $Fake.Provider.LogNotice = { param($line) [void]$logged.Add([string]$line) }.GetNewClosure()
     # 생략 직전의 새 목록. 가짜의 현재 창 목록을 그대로 주고, 떴다는 표시만 남긴다.
     $list = $Fake.Provider.Windows
@@ -649,6 +650,20 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
         @(Get-ExStrayWarnings).Count | Should Be 1
     }
+    It '크기는 배율과 함께 읽은 값으로 본다(따로 읽은 창 정보의 크기는 크기 판정에 쓰지 않는다)' {
+        # 시스템 DPI 인식 상태에서 읽은 창 정보의 크기는 가상화된 값일 수 있다(KK-SCALE).
+        foreach ($case in @(
+                @{ Facts = @{ Width = 300; Height = 227 }; Seen = @{ Width = 450; Height = 341; Scale = 1.5 }; Warn = 0 }
+                @{ Facts = @{ Width = 450; Height = 341 }; Seen = @{ Width = 300; Height = 227; Scale = 1.5 }; Warn = 1 })) {
+            $f = New-FakeExporter; Use-ExDoneWindow $f -Change $case.Facts
+            $seen = [pscustomobject]$case.Seen
+            $f.Provider.SizeAndScale = { param($hwnd) $seen }.GetNewClosure()
+            Clear-KitWarnings
+            [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
+            @(Get-ExStrayWarnings).Count | Should Be $case.Warn
+            (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        }
+    }
     It '창 목록의 종류가 다르면 창 정보를 읽지도 않고 알린다' {
         $f = New-FakeExporter; Use-ExDoneWindow $f -ListClass '#32770'
         Clear-KitWarnings
@@ -661,8 +676,8 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
                 @{ Name = 'Facts'; Block = { param($hwnd, $readTitle) throw 'gone' } }
                 @{ Name = 'ProcessId'; Block = { param($hwnd) 0 } }
                 @{ Name = 'ProcessId'; Block = { param($hwnd) throw 'no' } }
-                @{ Name = 'ActualScale'; Block = { param($hwnd) 0 } }
-                @{ Name = 'ActualScale'; Block = { param($hwnd) throw 'no' } })) {
+                @{ Name = 'SizeAndScale'; Block = { param($hwnd) [pscustomobject]@{ Width = 300; Height = 227; Scale = 0.0 } } }
+                @{ Name = 'SizeAndScale'; Block = { param($hwnd) throw 'no' } })) {
             $f = New-FakeExporter; Use-ExDoneWindow $f
             $f.Provider[$broken.Name] = $broken.Block
             Clear-KitWarnings
@@ -774,7 +789,7 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
     }
     It '실제 배율 함수가 모니터 값을 얻지 못하면(1.0 대체 경로) 300x227 이어도 알린다' {
         $f = New-FakeExporter; Use-ExDoneWindow $f
-        $f.Provider.ActualScale = { param($hwnd) Get-KitWindowScale -Hwnd 0 -RequireMonitor }
+        $f.Provider.SizeAndScale = { param($hwnd) Get-KakaoWindowSizeAndScale -Hwnd 0 }
         Clear-KitWarnings
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
         @(Get-ExStrayWarnings).Count | Should Be 1
@@ -783,11 +798,11 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
     It '실제 부품 묶음의 완료 창 배율은 모니터 값을 요구한다(1.0 대체값을 받지 않는다)' {
         Mock Get-KitWindowScale { if ($RequireMonitor) { return 0.0 }; return 1.0 }
         $f = New-FakeExporter; Use-ExDoneWindow $f
-        $f.Provider.ActualScale = (Get-DefaultExporterProvider).ActualScale
+        $f.Provider.SizeAndScale = (Get-DefaultExporterProvider).SizeAndScale
         Clear-KitWarnings
         [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
         @(Get-ExStrayWarnings).Count | Should Be 1
-        Assert-MockCalled Get-KitWindowScale -Exactly 1
+        Assert-MockCalled Get-KitWindowScale -Exactly 1 -ParameterFilter { $RequireMonitor }
     }
 }
 Describe 'Exporter: 임시 파일을 못 지우면 조용히 넘기지 않고 알린다 (대화 내용이 담긴 파일이 남을 수 있다)' {

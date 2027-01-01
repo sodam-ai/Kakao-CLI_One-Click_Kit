@@ -124,7 +124,7 @@ function Get-DefaultExporterProvider {
         Screen        = { param($hwnd) Get-KakaoMonitorWork -Hwnd ([long]$hwnd) }
         Scale         = { param($hwnd) Get-KitWindowScale -Hwnd ([long]$hwnd) }
         # 완료 창 판정에만 쓴다: 화면 배율이 확인되지 않으면 0.
-        ActualScale   = { param($hwnd) Get-KitWindowScale -Hwnd ([long]$hwnd) -RequireMonitor }
+        SizeAndScale  = { param($hwnd) Get-KakaoWindowSizeAndScale -Hwnd ([long]$hwnd) }
         NowMs         = { [long]([System.Diagnostics.Stopwatch]::GetTimestamp() * 1000 / [System.Diagnostics.Stopwatch]::Frequency) }
         LogNotice     = { param($line) Write-KitLog -Level 'info' -Command 'export' -Result $line }
     }
@@ -298,11 +298,11 @@ function Test-ExporterDoneWindow {
     if ($Strays.Count -ne 1 -or [string]$Strays[0].Class -cne $script:ExporterNoticeClass) { return $false }
     $why = 'provider'
     try {
-        foreach ($member in 'ProcessId', 'Facts', 'ActualScale', 'StrictWindows') {
+        foreach ($member in 'ProcessId', 'Facts', 'SizeAndScale', 'StrictWindows') {
             if (-not $Provider.ContainsKey($member)) { throw 'skip' }
         }
         $why = 'read'
-        # 크기 비교에는 화면 배율이 확인돼야 한다. ActualScale 은 확인하지 못하면 0 을 준다(Scale 의 1.0 대체값은 여기서 쓰지 않는다).
+        # 크기 비교에는 화면 배율이 확인돼야 한다. SizeAndScale 은 크기와 배율을 함께 읽고, 확인하지 못하면 Scale 0 을 준다(Scale 의 1.0 대체값은 여기서 쓰지 않는다).
         $hwnd = [long]$Strays[0].Hwnd
         $facts = & $Provider.Facts $hwnd $true
         if ([string]$facts.Class -cne $script:ExporterNoticeClass) { $why = 'class'; throw 'skip' }
@@ -310,10 +310,11 @@ function Test-ExporterDoneWindow {
         if ($roomPid -le 0 -or [int]$facts.ProcessId -ne $roomPid) { $why = 'process'; throw 'skip' }
         if ($facts.Title -isnot [string] -or $facts.Title.Length -ne 0) { $why = 'title'; throw 'skip' }
         if (-not (Test-ExporterDialogOwner -Owner $facts.Owner -RoomHwnd $RoomHwnd)) { $why = 'owner'; throw 'skip' }
-        $k = [double](& $Provider.ActualScale $hwnd)
+        $seen = & $Provider.SizeAndScale $hwnd
+        $k = [double]$seen.Scale
         if (-not ($k -gt 0)) { $why = 'scale'; throw 'skip' }
-        if ([math]::Abs([int]$facts.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
-            [math]::Abs([int]$facts.Height - $script:ExporterDoneHeight * $k) -gt $script:ExporterDoneSizeSlack * $k) { $why = 'size'; throw 'skip' }
+        if ([math]::Abs([int]$seen.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
+            [math]::Abs([int]$seen.Height - $script:ExporterDoneHeight * $k) -gt $script:ExporterDoneSizeSlack * $k) { $why = 'size'; throw 'skip' }
         # 생략 직전의 새 목록 1장. 열거가 실패하면 던지고, 비었거나 새 창이 이 창 하나가 아니면 알린다.
         $why = 'list'
         $fresh = @(@(& $Provider.StrictWindows) | Where-Object { $Before -notcontains [long]$_.Hwnd })

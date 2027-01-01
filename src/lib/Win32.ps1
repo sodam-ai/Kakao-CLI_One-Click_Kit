@@ -47,6 +47,7 @@ public static class KakaoWin32 {
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetThreadDpiAwarenessContext();
     [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO info);
@@ -206,6 +207,10 @@ public static class KakaoWin32 {
     // EnableDpiAwareness 는 실패를 알리지 않으므로(안 되면 시스템 인식으로 떨어질 수 있음) 배율을 믿기 전에 이 값을 확인한다.
     public static int ThreadDpiAwareness() {
         try { return GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()); } catch (EntryPointNotFoundException) { return -1; }
+    }
+    // 지금 이 스레드의 DPI 인식만 바꾸고 이전 값을 돌려준다(프로세스 설정은 그대로). 실패하면 0. 부른 쪽이 이전 값으로 되돌려야 한다.
+    public static long SetThreadDpiContext(long context) {
+        try { return SetThreadDpiAwarenessContext(new IntPtr(context)).ToInt64(); } catch (EntryPointNotFoundException) { return 0; }
     }
     // 가장 좋은 DPI 설정(모니터마다 배율이 달라도 실제 픽셀 좌표)을 시도하고, 안 되면 기본 설정으로 되돌아간다.
     public static void EnableDpiAwareness() {
@@ -437,6 +442,34 @@ function Get-KitWindowScale {
     param([long]$Hwnd, [switch]$RequireMonitor)
     $dpi = Select-KitDpi -WindowDpi ([KakaoWin32]::WindowDpi($Hwnd)) -MonitorDpi ([KakaoWin32]::MonitorDpi($Hwnd)) -Awareness ([KakaoWin32]::ThreadDpiAwareness()) -RequireMonitor:$RequireMonitor
     return ($dpi / 96.0)
+}
+
+# 창 크기와 그 창이 놓인 모니터의 배율을 같은 "모니터별 DPI 인식" 스레드 상태에서 함께 읽는다(읽기만).
+# UIAutomation 을 한 번 쓴 프로세스는 시스템 DPI 인식이 되어 EnableDpiAwareness 가 효과가 없다. 그래서 이 스레드만 잠깐 바꿔 읽고 반드시 되돌린다.
+# 전환하지 못했거나 크기·배율을 확인하지 못하면 Width·Height·Scale 이 모두 0 이다. -Api 는 시험이 가짜를 끼우는 자리다.
+function Get-KakaoWindowSizeAndScale {
+    param([Parameter(Mandatory)][long]$Hwnd, [hashtable]$Api = $null)
+    $ErrorActionPreference = 'Stop'
+    if ($null -eq $Api) {
+        $Api = @{
+            SetContext = { param($context) [KakaoWin32]::SetThreadDpiContext([long]$context) }
+            Rect       = { param($x) [KakaoWin32]::Rect($x) }
+            Scale      = { param($x) Get-KitWindowScale -Hwnd ([long]$x) -RequireMonitor }
+        }
+    }
+    $unknown = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0 }
+    $old = [long]0
+    try { $old = [long](& $Api.SetContext -4) } catch { return $unknown }   # -4 = PER_MONITOR_AWARE_V2
+    if ($old -eq 0) { return $unknown }
+    try {
+        $r = @(& $Api.Rect $Hwnd)
+        $width = [int]($r[2] - $r[0]); $height = [int]($r[3] - $r[1])
+        $scale = [double](& $Api.Scale $Hwnd)
+        if ($width -lt 1 -or $height -lt 1 -or -not ($scale -gt 0)) { return $unknown }
+        return [pscustomobject]@{ Width = $width; Height = $height; Scale = $scale }
+    }
+    catch { return $unknown }
+    finally { [void](& $Api.SetContext $old) }
 }
 
 # 카카오톡 프로세스가 가진 보이는 최상위 창(저장 대화상자 같은 모달 창 포함). 읽기 전용.

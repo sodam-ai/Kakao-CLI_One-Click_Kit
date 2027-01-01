@@ -4,6 +4,19 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.13.3 (2027-01-02, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the fix after `v1.13.2`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.3`. There are 1870 declared automated tests. It was checked only with fake parts and by reading the desktop window.
+
+- **Fixed:** on a real PC, 1.13.2 could not confirm the screen scale of the completion window after a save (diagnostic record `done-window-skip why=scale`), so the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice still appeared. Once the kit has used the screen reading feature (UI Automation), the scaling setting of the whole process can no longer be changed. The kit now changes only the state of the current thread for a moment, reads the window size and the monitor scale together, and restores it right away. If they cannot be read, the notice appears as before.
+- **Unchanged:** the conditions for leaving the notice out, no press or close of the window, and the behaviour of `send`.
+- **Not checked:** whether this notice goes away on a real KakaoTalk screen. Nor whether the real window also passes the size condition that comes after the scale.
+
+</details>
+
 ## v1.13.2 (2026-12-30, pre-release published)
 
 <details>
