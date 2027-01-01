@@ -89,14 +89,19 @@ Describe 'Win32: DPI 배율 도우미 (읽기만)' {
 # KK-SCALE(2027-01-02): UIAutomation 을 쓴 프로세스는 시스템 DPI 인식이 되어 배율을 확인하지 못했다. 크기와 배율을 읽는 동안만 스레드를 바꾸고 되돌린다.
 Describe 'Win32: 창 크기와 배율을 같은 스레드 상태에서 읽기 (읽기만)' {
     # 가짜 부품: 부른 순서를 $log 에 남긴다. -Old 는 전환이 돌려주는 이전 상태(0 = 전환 실패).
+    # 모니터 폭은 마지막으로 바꾼 상태를 따른다: -1(비인식)이면 $Logical, 아니면 $Physical.
     function New-SizeApi {
-        param($Log, [long]$Old = 77, [object[]]$Rect = @(10, 20, 460, 361), [double]$Scale = 1.5)
+        param($Log, [long]$Old = 77, [object[]]$Rect = @(10, 20, 460, 361), [double]$Scale = 1.5, [int]$Physical = 1920, [int]$Logical = 1280)
+        $state = @{ Context = 0 }
         return @{
-            SetContext = { param($context) [void]$Log.Add(('set:{0}' -f $context)); $Old }.GetNewClosure()
-            Rect       = { param($x) [void]$Log.Add(('rect:{0}' -f $x)); $Rect }.GetNewClosure()
-            Scale      = { param($x) [void]$Log.Add(('scale:{0}' -f $x)); $Scale }.GetNewClosure()
+            SetContext   = { param($context) [void]$Log.Add(('set:{0}' -f $context)); $state.Context = $context; $Old }.GetNewClosure()
+            Rect         = { param($x) [void]$Log.Add(('rect:{0}' -f $x)); $Rect }.GetNewClosure()
+            Scale        = { param($x) [void]$Log.Add(('scale:{0}' -f $x)); $Scale }.GetNewClosure()
+            Monitor      = { param($x) [void]$Log.Add(('monitor:{0}' -f $x)); 9 }.GetNewClosure()
+            MonitorWidth = { param($m) [void]$Log.Add(('width:{0}' -f $m)); if ($state.Context -eq -1) { $Logical } else { $Physical } }.GetNewClosure()
         }
     }
+    $script:SizeReadLog = 'set:-4|rect:5|scale:5|monitor:5|width:9|set:-1|width:9|set:77'
 
     It '모니터별 인식으로 바꾼 상태에서 크기와 배율을 읽고 이전 상태로 되돌린다' {
         $log = New-Object System.Collections.ArrayList
@@ -105,7 +110,7 @@ Describe 'Win32: 창 크기와 배율을 같은 스레드 상태에서 읽기 (�
         $got.Height | Should Be 341
         $got.Scale | Should Be 1.5
         $got.RestoreFailed | Should Be $false
-        $log -join '|' | Should Be 'set:-4|rect:5|scale:5|set:77'
+        $log -join '|' | Should Be $script:SizeReadLog
     }
 
     It '전환에 실패하면 읽지 않고 모두 0 이다' {
@@ -134,20 +139,53 @@ Describe 'Win32: 창 크기와 배율을 같은 스레드 상태에서 읽기 (�
 
     It '이전 상태로 되돌리기가 0 을 돌려주면 읽은 값을 버리고 모두 0 이며 복원 실패를 알린다' {
         $log = New-Object System.Collections.ArrayList
-        $api = New-SizeApi $log
-        $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq -4) { 77 } else { 0 } }.GetNewClosure()
+        $api = New-SizeApi $log -Scale 1.0 -Logical 1920
+        $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq 77) { 0 } else { 77 } }.GetNewClosure()
         $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api $api
         ('{0},{1},{2},{3}' -f $got.Width, $got.Height, $got.Scale, $got.RestoreFailed) | Should Be '0,0,0,True'
-        $log -join '|' | Should Be 'set:-4|rect:5|scale:5|set:77'
+        $log -join '|' | Should Be $script:SizeReadLog
     }
 
     It '이전 상태로 되돌리기가 예외를 던져도 던지지 않고 모두 0 이며 복원 실패를 알린다' {
         $log = New-Object System.Collections.ArrayList
-        $api = New-SizeApi $log
-        $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq -4) { 77 } else { throw 'restore' } }.GetNewClosure()
+        $api = New-SizeApi $log -Scale 1.0 -Logical 1920
+        $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq 77) { throw 'restore' } else { 77 } }.GetNewClosure()
         $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api $api
         ('{0},{1},{2},{3}' -f $got.Width, $got.Height, $got.Scale, $got.RestoreFailed) | Should Be '0,0,0,True'
-        $log -join '|' | Should Be 'set:-4|rect:5|scale:5|set:77'
+        $log -join '|' | Should Be $script:SizeReadLog
+    }
+
+    It '두 방법의 배율이 다르면 0 이고 Why 는 mismatch 이며 되돌린다(시스템 값 1.0, 실제 비율 1.5 와 그 반대)' {
+        foreach ($case in @(@{ Scale = 1.0; Logical = 1280 }, @{ Scale = 1.5; Logical = 1920 }, @{ Scale = 1.25; Logical = 1280 })) {
+            $log = New-Object System.Collections.ArrayList
+            $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api (New-SizeApi $log -Scale $case.Scale -Logical $case.Logical)
+            ('{0},{1},{2},{3}' -f $got.Width, $got.Height, $got.Scale, $got.Why) | Should Be '0,0,0,mismatch'
+            $log -join '|' | Should Be $script:SizeReadLog
+        }
+    }
+
+    It '두 방법의 배율이 0.02 안에서 같으면 첫 번째 값을 돌려준다(반올림된 폭 포함)' {
+        foreach ($case in @(@{ Scale = 1.0; Physical = 1920; Logical = 1920 }, @{ Scale = 1.5; Physical = 1920; Logical = 1280 }, @{ Scale = 1.5; Physical = 2560; Logical = 1707 }, @{ Scale = 1.75; Physical = 1920; Logical = 1097 })) {
+            $log = New-Object System.Collections.ArrayList
+            $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api (New-SizeApi $log -Scale $case.Scale -Physical $case.Physical -Logical $case.Logical)
+            ('{0},{1},[{2}]' -f $got.Width, $got.Scale, $got.Why) | Should Be ('450,{0},[]' -f $case.Scale)
+        }
+    }
+
+    It '비율을 읽지 못하면 0 이고 Why 는 ratio 이며 되돌린다(모니터 없음·폭 0·폭 예외·비인식 전환 실패)' {
+        foreach ($case in 'no-monitor', 'monitor-throw', 'width-zero', 'width-throw', 'logical-zero', 'unaware-fail') {
+            $log = New-Object System.Collections.ArrayList
+            $api = New-SizeApi $log
+            if ($case -eq 'no-monitor') { $api.Monitor = { param($x) 0 } }
+            if ($case -eq 'monitor-throw') { $api.Monitor = { param($x) throw 'gone' } }
+            if ($case -eq 'width-zero') { $api = New-SizeApi $log -Physical 0 }
+            if ($case -eq 'width-throw') { $api.MonitorWidth = { param($m) throw 'no' } }
+            if ($case -eq 'logical-zero') { $api = New-SizeApi $log -Logical 0 }
+            if ($case -eq 'unaware-fail') { $api.SetContext = { param($context) [void]$log.Add(('set:{0}' -f $context)); if ($context -eq -1) { 0 } else { 77 } }.GetNewClosure() }
+            $got = Get-KakaoWindowSizeAndScale -Hwnd 5 -Api $api
+            ('{0},{1},{2},{3},{4}' -f $got.Width, $got.Height, $got.Scale, $got.Why, $got.RestoreFailed) | Should Be '0,0,0,ratio,False'
+            $log[$log.Count - 1] | Should Be 'set:77'
+        }
     }
 
     It 'UIAutomation 을 먼저 쓴 새 프로세스에서도 배율을 확인하고, 그 프로세스의 인식 상태는 그대로 둔다' {

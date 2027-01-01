@@ -650,9 +650,11 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
     It '배율을 읽은 뒤 스레드 상태를 되돌리지 못하면 크기가 맞아도 알리고 복원 실패를 기록한다' {
         $f = New-FakeExporter; Use-ExDoneWindow $f
         $api = @{
-            SetContext = { param($context) if ($context -eq -4) { 77 } else { 0 } }
-            Rect       = { param($x) @(100, 200, 400, 427) }
-            Scale      = { param($x) 1.0 }
+            SetContext   = { param($context) if ($context -eq 77) { 0 } else { 77 } }
+            Rect         = { param($x) @(100, 200, 400, 427) }
+            Scale        = { param($x) 1.0 }
+            Monitor      = { param($x) 9 }
+            MonitorWidth = { param($m) 1920 }
         }
         $f.Provider.SizeAndScale = { param($hwnd) Get-KakaoWindowSizeAndScale -Hwnd ([long]$hwnd) -Api $api }   # GetNewClosure 를 쓰면 시험 범위의 함수가 안 보인다
         Clear-KitWarnings
@@ -661,6 +663,48 @@ Describe 'Exporter: 내보내기 완료 창은 낯선 창으로 알리지 않는
         (Get-ExCalls $f 'Close:*').Count | Should Be 0
         @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=restore' }).Count | Should Be 1
         @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
+    }
+    It '두 방법의 배율이 다르면(API 1.0, 비율 1.5) 크기 300x227 이 1.0 에 맞아도 알린다' {
+        $f = New-FakeExporter; Use-ExDoneWindow $f
+        $state = @{ Context = 0 }
+        $api = @{
+            SetContext   = { param($context) $state.Context = $context; 77 }
+            Rect         = { param($x) @(100, 200, 400, 427) }
+            Scale        = { param($x) 1.0 }
+            Monitor      = { param($x) 9 }
+            MonitorWidth = { param($m) if ($state.Context -eq -1) { 1280 } else { 1920 } }
+        }
+        $f.Provider.SizeAndScale = { param($hwnd) Get-KakaoWindowSizeAndScale -Hwnd ([long]$hwnd) -Api $api }
+        Clear-KitWarnings
+        @(Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice).Count | Should Be 1
+        @(Get-ExStrayWarnings).Count | Should Be 1
+        (Get-ExCalls $f 'Close:*').Count | Should Be 0
+        @($f.Logged | Where-Object { $_ -ceq 'done-window-skip why=scale-mismatch' }).Count | Should Be 1
+        @($f.Logged | Where-Object { $_ -like '*known=done-window*' }).Count | Should Be 0
+    }
+    It '두 방법이 같은 배율이면 크기로 판정하고, 비율을 읽지 못하면 크기가 맞아도 알린다' {
+        $cases = @(
+            @{ Scale = 1.0; Logical = 1920; Right = 400; Bottom = 427; Warn = 0; Line = '*known=done-window' }
+            @{ Scale = 1.5; Logical = 1280; Right = 550; Bottom = 541; Warn = 0; Line = '*known=done-window' }
+            @{ Scale = 1.5; Logical = 1280; Right = 400; Bottom = 427; Warn = 1; Line = 'done-window-skip why=size' }
+            @{ Scale = 1.0; Logical = 0; Right = 400; Bottom = 427; Warn = 1; Line = 'done-window-skip why=scale-ratio' }
+        )
+        foreach ($case in $cases) {
+            $f = New-FakeExporter; Use-ExDoneWindow $f
+            $state = @{ Context = 0 }
+            $api = @{
+                SetContext   = { param($context) $state.Context = $context; 77 }
+                Rect         = { param($x) @(100, 200, $case.Right, $case.Bottom) }
+                Scale        = { param($x) $case.Scale }
+                Monitor      = { param($x) 9 }
+                MonitorWidth = { param($m) if ($state.Context -eq -1) { $case.Logical } else { 1920 } }
+            }
+            $f.Provider.SizeAndScale = { param($hwnd) Get-KakaoWindowSizeAndScale -Hwnd ([long]$hwnd) -Api $api }
+            Clear-KitWarnings
+            [void](Export-KakaoRoomMessages -Room $roomTitle -Provider $f.Provider -WaitNotice)
+            @(Get-ExStrayWarnings).Count | Should Be $case.Warn
+            @($f.Logged | Where-Object { $_ -like $case.Line }).Count | Should Be 1
+        }
     }
     It '크기 허용 폭(6) 안이면 알아본다' {
         foreach ($change in @(@{ Width = 306; Height = 233 }, @{ Width = 294; Height = 221 })) {

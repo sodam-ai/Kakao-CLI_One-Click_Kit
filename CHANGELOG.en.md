@@ -9,11 +9,11 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 <details>
 <summary>Show details</summary>
 
-This is the fix after `v1.13.2`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.3`. There are 1874 declared automated tests. It was checked only with fake parts and by reading the desktop window.
+This is the fix after `v1.13.2`. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.3`. There are 1879 declared automated tests. It was checked only with fake parts and by reading the desktop window.
 
 - **Fixed:** on a real PC, 1.13.2 could not confirm the screen scale of the completion window after a save (diagnostic record `done-window-skip why=scale`), so the `알 수 없는 새 카카오톡 창` (unknown new KakaoTalk window) notice still appeared. Once the kit has used the screen reading feature (UI Automation), the scaling setting of the whole process can no longer be changed. The kit now changes only the state of the current thread for a moment, reads the window size and the screen scale together, and restores it right away. If they cannot be read, or the state cannot be restored, the notice appears as before.
 - **Unchanged:** the conditions for leaving the notice out, no press or close of the window, and the behaviour of `send`.
-- **What it is aimed at:** The fix is aimed at the case where all screens use the same scale; screens with different scales have not been checked (if the window is not recognised, the notice appears as before).
+- **How the scale is checked:** The screen scale is accepted only when two different ways of reading it give the same value; if they differ or cannot be read, the notice appears as before. The real completion window screen has not been checked.
 - **Not checked:** whether this notice goes away on a real KakaoTalk screen. Nor whether the real window also passes the size condition that comes after the scale.
 
 </details>

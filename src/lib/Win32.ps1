@@ -139,6 +139,19 @@ public static class KakaoWin32 {
             return (int)x;
         } catch (EntryPointNotFoundException) { return 0; } catch (DllNotFoundException) { return 0; }
     }
+    // 창이 놓인 모니터의 핸들. 창 번호가 0 이거나 어느 모니터에도 없으면 0. 읽기만 한다.
+    public static long WindowMonitor(long h) {
+        if (h == 0) return 0;
+        return MonitorFromWindow(new IntPtr(h), 0).ToInt64();
+    }
+    // 그 모니터의 가로 폭. 지금 스레드가 모니터별 인식이면 실제 픽셀, 비인식이면 배율만큼 줄어든 값이다. 실패하면 0. 읽기만 한다.
+    public static int MonitorWidth(long m) {
+        if (m == 0) return 0;
+        MONITORINFO i = new MONITORINFO();
+        i.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        if (!GetMonitorInfoW(new IntPtr(m), ref i)) return 0;
+        return i.rcMonitor.Right - i.rcMonitor.Left;
+    }
     // 창이 놓인 모니터의 작업 영역(왼쪽, 위, 오른쪽, 아래)과 주 모니터 여부(1/0). 창이 어느 모니터에도 없거나 못 읽으면 null. 읽기만 한다.
     public static int[] MonitorWork(long h) {
         IntPtr m = MonitorFromWindow(new IntPtr(h), 0);
@@ -445,37 +458,52 @@ function Get-KitWindowScale {
 }
 
 # 창 크기와 화면 배율을 같은 "모니터별 DPI 인식" 스레드 상태에서 함께 읽는다(읽기만).
-# 시스템 DPI 인식 프로세스에서는 배율로 시스템 값이 나올 수 있다(GetDpiForMonitor 문서상). 그러면 크기와 배율이 어긋나 크기 조건에서
-# 알아보지 못하고 알림이 남는다. 화면마다 배율이 다른 경우는 실제 카카오톡에서 확인하지 않았다.
 # UIAutomation 을 한 번 쓴 프로세스는 시스템 DPI 인식이 되어 EnableDpiAwareness 가 효과가 없다. 그래서 이 스레드만 잠깐 바꿔 읽고 반드시 되돌린다.
-# 전환하지 못했거나 크기·배율을 확인하지 못하면 Width·Height·Scale 이 모두 0 이다. 이전 상태로 되돌리지 못해도(0 또는 예외) 읽은 값을 버리고
-# 모두 0 에 RestoreFailed 를 켠다(부른 쪽이 기록한다). -Api 는 시험이 가짜를 끼우는 자리다.
+# 배율은 서로 다른 두 방법이 같은 값(차이 0.02 이하)을 낼 때만 인정한다: ① GetDpiForMonitor/96(시스템 인식 프로세스에서는 시스템 값이 나올 수 있다고
+# 문서에 있다) ② 같은 모니터 핸들의 가로 폭을 모니터별 인식(-4, 실제 픽셀)과 비인식(-1)에서 각각 읽은 비율.
+# Scale 이 0 이면 확인하지 못한 것이고 Width·Height 도 0 이다. Why: '' = 전환·크기·① 실패, 'ratio' = ② 를 읽지 못함, 'mismatch' = ① 과 ② 가 다름.
+# 이전 상태로 되돌리지 못해도(0 또는 예외) 읽은 값을 버리고 RestoreFailed 를 켠다(부른 쪽이 기록한다). -Api 는 시험이 가짜를 끼우는 자리다.
 function Get-KakaoWindowSizeAndScale {
     param([Parameter(Mandatory)][long]$Hwnd, [hashtable]$Api = $null)
     $ErrorActionPreference = 'Stop'
     if ($null -eq $Api) {
         $Api = @{
-            SetContext = { param($context) [KakaoWin32]::SetThreadDpiContext([long]$context) }
-            Rect       = { param($x) [KakaoWin32]::Rect($x) }
-            Scale      = { param($x) Get-KitWindowScale -Hwnd ([long]$x) -RequireMonitor }
+            SetContext   = { param($context) [KakaoWin32]::SetThreadDpiContext([long]$context) }
+            Rect         = { param($x) [KakaoWin32]::Rect($x) }
+            Scale        = { param($x) Get-KitWindowScale -Hwnd ([long]$x) -RequireMonitor }
+            Monitor      = { param($x) [KakaoWin32]::WindowMonitor([long]$x) }
+            MonitorWidth = { param($m) [KakaoWin32]::MonitorWidth([long]$m) }
         }
     }
-    $unknown = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $false }
+    $unknown = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $false; Why = '' }
     $result = $unknown
     $old = [long]0
     try { $old = [long](& $Api.SetContext -4) } catch { return $unknown }   # -4 = PER_MONITOR_AWARE_V2
     if ($old -eq 0) { return $unknown }
+    $step = ''
     try {
         $r = @(& $Api.Rect $Hwnd)
         $width = [int]($r[2] - $r[0]); $height = [int]($r[3] - $r[1])
         $scale = [double](& $Api.Scale $Hwnd)
-        if ($width -ge 1 -and $height -ge 1 -and $scale -gt 0) { $result = [pscustomobject]@{ Width = $width; Height = $height; Scale = $scale; RestoreFailed = $false } }
+        if ($width -ge 1 -and $height -ge 1 -and $scale -gt 0) {
+            $step = 'ratio'
+            $monitor = [long](& $Api.Monitor $Hwnd)
+            $physical = 0; $logical = 0
+            if ($monitor -ne 0) {
+                $physical = [int](& $Api.MonitorWidth $monitor)
+                if ([long](& $Api.SetContext -1) -ne 0) { $logical = [int](& $Api.MonitorWidth $monitor) }   # -1 = UNAWARE
+            }
+            if ($physical -lt 1 -or $logical -lt 1) { $step = 'ratio' }
+            elseif ([math]::Abs($scale - ($physical / [double]$logical)) -gt 0.02) { $step = 'mismatch' }
+            else { $step = ''; $result = [pscustomobject]@{ Width = $width; Height = $height; Scale = $scale; RestoreFailed = $false; Why = '' } }
+        }
     }
     catch { }   # 읽기 실패: $result 는 모두 0 그대로다
     finally {
+        if ($step -ne '') { $result = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $false; Why = $step } }
         $restored = [long]0
         try { $restored = [long](& $Api.SetContext $old) } catch { }
-        if ($restored -eq 0) { $result = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $true } }
+        if ($restored -eq 0) { $result = [pscustomobject]@{ Width = 0; Height = 0; Scale = 0.0; RestoreFailed = $true; Why = '' } }
     }
     return $result
 }

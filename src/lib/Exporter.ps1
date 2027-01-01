@@ -313,7 +313,8 @@ function Test-ExporterDoneWindow {
         $seen = & $Provider.SizeAndScale $hwnd
         if ($seen.RestoreFailed) { $why = 'restore'; throw 'skip' }   # 스레드의 DPI 인식을 되돌리지 못했다. 기록하고 알림을 남긴다.
         $k = [double]$seen.Scale
-        if (-not ($k -gt 0)) { $why = 'scale'; throw 'skip' }
+        # why: scale = 읽지 못함, scale-ratio = 두 번째 방법을 읽지 못함, scale-mismatch = 두 방법의 배율이 다름
+        if (-not ($k -gt 0)) { $why = 'scale'; if ($seen.Why) { $why = 'scale-' + $seen.Why }; throw 'skip' }
         if ([math]::Abs([int]$seen.Width - $script:ExporterDoneWidth * $k) -gt $script:ExporterDoneSizeSlack * $k -or
             [math]::Abs([int]$seen.Height - $script:ExporterDoneHeight * $k) -gt $script:ExporterDoneSizeSlack * $k) { $why = 'size'; throw 'skip' }
         # 생략 직전의 새 목록 1장. 열거가 실패하면 던지고, 비었거나 새 창이 이 창 하나가 아니면 알린다.
