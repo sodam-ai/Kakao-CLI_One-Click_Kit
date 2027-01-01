@@ -9,12 +9,15 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 <details>
 <summary>Show details</summary>
 
-This is the version after `v1.13.3`. It changes no behaviour and only adds a diagnostic record. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.4`. There are 1887 declared automated tests. It was checked only with fake parts.
+This is the version after `v1.13.3`. It changes no behaviour and only adds a diagnostic record. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.4`. There are 1893 declared automated tests. It was checked only with fake parts.
 
 - **Added:** one line is written to the diagnostic file `kakao.log` where a left-over search is closed while opening a room, and where the search is closed as opening the room ends (a step shared by `open`, `export` and `send`). It records the kind of screen before and after closing, whether Esc was sent, refused or unknown, and whether the KakaoTalk main window was visible, using only fixed words and reason codes. No room name, window title or chat content is written.
+- **Added (`export` only):** when it got as far as exporting from a room window the kit opened, the visibility of the same main window is read two more times and two lines are written, for example `mainShown at=afterExport main=yes` and `mainShown at=afterRoomClose main=no` (the value is `yes`, `no` or `unknown`).
+- **When each value is read:** `mainBefore` on entering the place that closes the search, before the screen is read (before Esc); `mainAfter` as that place ends (if Esc was sent, after a short wait and a second screen read); `afterExport` right after the export succeeded or stopped, before the room close request; `afterRoomClose` after the room close request and the check that the room window is gone (up to about 3 seconds), also when closing fails. If opening the room stops there are no `mainShown` lines, and `open` and `send` do not write them.
+- **What 'visible' means:** only the Windows visible property of the window. It can be `yes` while the window is covered by another one or minimised, and it does not tell whether the window is in front or has the keyboard focus.
 - **Unchanged:** the keys pressed, their order, the conditions for stopping, the exit codes and the behaviour of `send`. If the record cannot be written, the save flow does not change (a notice that logging failed may be added).
-- **Why:** the cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed. This record is for telling the cause apart if it happens again; this version does not fix that problem.
-- **Not checked:** how this line looks with a real KakaoTalk, and why the main window was hidden. Which window had the keyboard focus is not recorded.
+- **Why:** the cause of the known problem in 1.13.3 (the KakaoTalk main window was hidden after a save) was not confirmed. This record is for telling the cause apart if it happens again; these lines only narrow down the interval in which the visibility changed. A person's input or KakaoTalk itself may also act in the same interval, so they cannot establish that Esc was the cause, and this version does not fix that problem.
+- **Not checked:** how this line looks with a real KakaoTalk, and why the main window was hidden. Which window had the keyboard focus is not recorded, and a window hidden after the last read leaves no record.
 
 </details>
 

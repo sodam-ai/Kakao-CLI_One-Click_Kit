@@ -77,6 +77,21 @@ function Write-KitSearchCloseLog {
     catch { }
 }
 
+# 진단 기록용(KK-MAINHIDE): 검색을 닫은 뒤에 메인 창이 숨으면 어느 구간인지 좁히려고, kakao export 가 두 시점에 같은 메인 창 핸들의 보임 속성을 한 번 더 읽어 남긴다.
+# afterExport = 내보내기가 끝난 직후(성공이든 멈춤이든), 방 닫기 요청 전. afterRoomClose = 방 닫기 요청과 창이 사라졌는지 확인을 마친 뒤(실패해도).
+# 읽기와 기록만 한다. 무엇이 실패해도 던지지 않고 아무 값도 돌려주지 않는다. Log 가 없는 제공자는 아무것도 읽거나 쓰지 않는다.
+function Write-KitMainShownLog {
+    param([string]$At, $Opened, [hashtable]$Provider)
+    try {
+        if (-not $Provider) { $Provider = Get-DefaultRoomProvider }
+        if (-not $Provider.ContainsKey('Log')) { return }
+        $main = [long]$Opened.MainHwnd
+        if ($main -eq 0) { return }
+        [void](& $Provider.Log ('mainShown at={0} main={1}' -f $At, (Read-KitMainShown -Main $main -Provider $Provider)))
+    }
+    catch { }
+}
+
 # 메인 창의 검색을 닫는다. 검색이 열려 있다고 읽힐 때만 Esc 를 한 번 보내고, 보낸 뒤 채팅 목록으로 돌아왔는지 읽어 돌려준다(참 = 닫힘 또는 원래 열려 있지 않음).
 # 검색이 열려 있다고 읽히지 않으면 아무 키도 보내지 않는다: Esc 는 방 창을 닫기 때문에, 확인되지 않은 화면에는 절대 보내지 않는다.
 function Close-KakaoMainSearch {
@@ -130,7 +145,7 @@ function Read-KitRoomWindows {
     return [pscustomobject]@{ Existing = $null; Main = [long]$mains[0].Hwnd; Hwnds = @($windows | ForEach-Object { [long]$_.Hwnd }) }
 }
 
-# 방을 연다. 돌려주는 값: Hwnd, Title(설정에 저장된 방 이름), OpenedByKit(키트가 연 창이면 참).
+# 방을 연다. 돌려주는 값: Hwnd, Title(설정에 저장된 방 이름), OpenedByKit(키트가 연 창이면 참). 키트가 연 창이면 MainHwnd(방을 연 메인 창 번호, 진단 기록용)도 있다.
 function Open-KakaoRoom {
     param(
         [string]$Name,
@@ -226,7 +241,7 @@ function Open-KakaoRoom {
             $timeout.Data['kitRoomFrontWait'] = if ($AfterFrontWait) { 'yes' } else { 'no' }
             throw $timeout
         }
-        return [pscustomobject]@{ Hwnd = [long]$hit[0].Hwnd; Title = $title; OpenedByKit = $true }
+        return [pscustomobject]@{ Hwnd = [long]$hit[0].Hwnd; Title = $title; OpenedByKit = $true; MainHwnd = [long]$main }
     }
     finally {
         # 성공하든 멈추든 메인 창의 검색을 닫아 다음 사용을 막지 않는다. 여기서 실패해도 원래의 결과(성공 또는 멈춘 이유)를 바꾸지 않고 경고만 남긴다.
