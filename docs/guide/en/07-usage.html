@@ -408,7 +408,29 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 </li>
 <li>There is no option for choosing the folder. It stops (exit code 3, since 1.11.4) when there is a junction or symbolic link on the way to the keeping place (the way to the data folder, the room folder, the places of <code>latest.txt</code> and the snapshots inside it), or when that cannot be checked. It checks first before it touches KakaoTalk and again when saving. To keep the data folder somewhere else, set <code>KAKAO_KIT_HOME</code> to the path of the real folder instead of using a link (your current data must be in that folder for consent, allowed rooms and send records to carry over).
 </li>
-<li>Since 1.11.6 the <code>verify</code> folder, where a chat is saved for a moment, and the file place in it are checked the same way. <code>export</code> does not separately check the <code>logs</code> and <code>state</code> folders (the checks for send records and work records since 1.11.7 are described just below) ; since 1.13.5 it keeps nothing on a drive that is not connected straight to a disk of this PC, such as an alias drive (<code>subst</code>) (the system drive is the exception); another program swapping a folder after the check cannot be prevented. For an ordinary room the read-mark notice appears before opening. On the real KakaoTalk in the records of 2026-11-20 to 12-26, of 20 <code>export</code> runs 8 saved, 9 stopped and 3 had the permission off; repeat stability, long chats and other rooms were not checked (see "How saving a chat was checked" below).
+<li>Since 1.11.6 the <code>verify</code> folder, where a chat is saved for a moment, and the file place in it are checked the same way. <code>export</code> does not separately check the <code>logs</code> and <code>state</code> folders (the checks for send records and work records since 1.11.7 are described just below). Since 1.13.5 it also keeps nothing on a drive that is not connected straight to a disk of this PC (see "PCs where saving is blocked" below). Another program swapping a folder after the check cannot be prevented. For an ordinary room the read-mark notice appears before opening. On the real KakaoTalk in the records of 2026-11-20 to 12-26, of 20 <code>export</code> runs 8 saved, 9 stopped and 3 had the permission off; repeat stability, long chats and other rooms were not checked (see "How saving a chat was checked" below).
+</li>
+<li><strong>PCs where saving is blocked (since 1.13.5).</strong> If you used the environment variable <code>KAKAO_KIT_HOME</code> (the setting that moves the data folder) to put the data folder somewhere other than the system drive (the drive Windows is installed on, usually <code>C:</code>), and that drive is one of the following, <code>export</code> and <code>import</code> stop without keeping the chat (exit code 3). If you use the default location, or the data folder is on an ordinary disk drive of this PC (a plain <code>D:</code>, for example), this check changes nothing.
+<ul>
+<li>A drive made with <code>subst</code> (a Windows feature that maps a folder to a drive letter). It is blocked even if there is no link inside it.
+</li>
+<li>A RAM disk (memory used like a drive) or some removable devices that Windows does not report as an ordinary disk volume.
+</li>
+<li>A PC where the drive information cannot be read.
+</li></ul>
+</li>
+<li><strong>What to do when it is blocked.</strong>
+<ol>
+<li>Type only <code>subst</code> in a command window. It changes nothing and just lists alias drives. If the drive letter of your data folder is listed, the part after <code>=&gt;</code> is the real folder.
+</li>
+<li>If that real folder is an ordinary folder on a disk of this PC (not reached through a link, and with a path made only of English letters, digits and symbols), change <code>KAKAO_KIT_HOME</code> to the real folder path that matches the alias path. Your data is already there, so you move nothing.
+</li>
+<li>Otherwise make a new folder with an English name on the system drive (which this check does not apply to), move the contents of the current data folder there yourself, and change <code>KAKAO_KIT_HOME</code> to the new folder. The kit does not move them for you. If you change only the location without moving the data, consent, allowed rooms and send records do not carry over.
+</li>
+<li>Open a new command window and run <code>.\kakao.cmd home check</code> to confirm.
+</li></ol>
+</li>
+<li>Even when saving is blocked, <code>read</code> and <code>search</code> can still read files kept earlier. The kit does not delete old copies or temporary files in a place it could not check, so files with chat text may remain.
 </li></ul>
 </li>
 <li><strong>When an export stops, one more line appears</strong> (<code>export</code> only, since 1.13.1): together with the stop message comes a line that begins with <code>저장 멈춤(...)</code> (saving stopped). The first half says whether keys were pressed (not pressed, pressed, or unknown), and the second half says what you should do. It never contains the room name and the exit code does not change. It does not appear when usage, consent or permission blocked the run before any key. With <code>--json</code> it goes to standard error only (the path for notices that are not the result). It is a separate stream from the result line, so which one you see first is not fixed. The meaning of the 8 messages is in <a href="15-troubleshooting.html#troubleshooting">Chapter 15</a>.
