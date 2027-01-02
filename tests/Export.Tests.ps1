@@ -764,3 +764,46 @@ Describe 'Export: 남은 임시 파일 정리와 링크' {
         }
     }
 }
+
+Describe 'Export: 별칭 드라이브 뒤의 연결 (KK-LINK3)' {
+    # 실제 subst 는 만들지 않는다: 드라이브 이름표를 읽는 함수만 바꿔 넣는다. Q: 는 시스템 드라이브가 아닌 글자다.
+    It '디스크 볼륨에 바로 이어진 글자만 통과하고, 별칭·네트워크·그 밖의 장치·없는 드라이브·조회 실패는 속성을 읽지 않고 storeUnverified 다' {
+        $script:linkWalks = 0
+        function Get-KitPathLinkState { param([string]$FullPath, [scriptblock]$Attributes) $script:linkWalks++; return 'none' }
+        $targets = '\??\C:\kakaokit-alias', '\Device\LanmanRedirector\;Q:0\server\share', '\Device\HarddiskVolume3\sub', '\Device\ImDisk0', $null, 'THROW'
+        foreach ($target in $targets) {
+            function Get-HomeDriveTarget { param([string]$Drive) if ($target -ceq 'THROW') { throw 'query failed' } return $target }
+            $e = Get-ThrownError { Assert-KitExportNoLink -Path 'Q:\kit\exports' }
+            $e.Data['kitReason'] | Should Be 'export.storeUnverified'
+            $e.ExitCode | Should Be 3
+        }
+        $script:linkWalks | Should Be 0
+        function Get-HomeDriveTarget { param([string]$Drive) return '\Device\HarddiskVolume3' }
+        (Get-ThrownError { Assert-KitExportNoLink -Path 'Q:\kit\exports' }) | Should BeNullOrEmpty
+        $script:linkWalks | Should Be 1
+    }
+
+    It '보관 중 정리는 확인하지 못하는 자리의 파일을 지우지 않는다(옛 스냅샷·남은 임시 파일·늦은 임시 파일)' {
+        Use-TempHome {
+            $roomDir = Get-ExportRoomDir -Room '테스트방'
+            $verify = [System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify')
+            foreach ($d in $roomDir, $verify) { [void][System.IO.Directory]::CreateDirectory($d) }
+            $old = Join-Path $roomDir 'snapshot-20200101-000000.txt'
+            [System.IO.File]::WriteAllText($old, 'old')
+            $left = Join-Path $verify 'vbbbbbbbbbbbb.txt'
+            [System.IO.File]::WriteAllText($left, "테스트방 님과 카카오톡 대화`r`n저장한 날짜 : 2026-11-15 13:06:00`r`n")
+            # 폴더는 확인되고 파일 하나하나는 확인되지 않는 상황: 지우기 직전의 검사를 본다.
+            function Get-KitStoreLinkState { param([string]$Path) if ($Path.EndsWith('.txt')) { return 'unknown' } return 'none' }
+            try {
+                Clear-KitWarnings
+                (Remove-ExpiredExportSnapshots -Dir $roomDir -Keep '' -Now $base) | Should Be 0
+                Remove-LeftoverExportTemps
+                Remove-KitExportSentTemp -Path $left
+                [System.IO.File]::Exists($old) | Should Be $true
+                [System.IO.File]::Exists($left) | Should Be $true
+                @(Get-KitWarningEntries | Where-Object { $_.Key -ceq 'export.tempFileLeft' }).Count | Should Be 1
+            }
+            finally { Clear-KitWarnings }
+        }
+    }
+}

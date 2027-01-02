@@ -11,7 +11,7 @@
 - **10~19장:** [10. 워크플로우 (작업 흐름)](docs/guide/ko/10-workflow.md#workflow) · [11. 아키텍처 (구조)](docs/guide/ko/11-architecture.md#architecture) · [12. 보안과 데이터 흐름](docs/guide/ko/12-security.md#security) · [13. 파일과 문서 위치](docs/guide/ko/13-files.md#files) · [14. 업데이트 내용 요약 (펼쳐 보기)](docs/guide/ko/14-changelog.md#changelog) · [15. 문제·오류 대처 방법](docs/guide/ko/15-troubleshooting.md#troubleshooting) · [16. 자주 묻는 질문 (FAQ)](docs/guide/ko/16-faq.md#faq) · [17. 법률·저작권·라이선스·상업적 이용](docs/guide/ko/17-legal.md#legal) · [18. 개발자용: 시험과 문서 만들기](docs/guide/ko/18-dev.md#dev) · [19. 용어 풀이](docs/guide/ko/19-glossary.md#glossary)
 - **그 밖에:** <a href="#setup-where">설정 방법</a> · <a href="#license-summary">라이선스 한눈에</a> · <a href="#diagrams">그림</a> · <a href="#file-tree">파일 구성</a> · <a href="#history">바뀐 점</a> · <a href="#external">참고한 외부 자료</a>
 
-문서 기준일: 2027-01-02 · 키트 버전 1.13.4(시험판 게시됨. 게시를 확인한 것은 1.13.4, 2027-01-02, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1893개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
+문서 기준일: 2027-01-03 · 키트 버전 1.13.5(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.13.4, 2027-01-02, [바뀐 점](CHANGELOG.md)) · 선언된 자동 시험 1897개(지난 시험 결과 기록은 [18장](docs/guide/ko/18-dev.md#dev)) · 라이선스: Apache License 2.0 · 이 문서는 컴퓨터를 처음 다루는 분도 따라 할 수 있도록 썼습니다. 컴퓨터가 처음이라면 [5장](#quickstart)의 "컴퓨터가 처음이라면" 부터 읽으세요.
 
 <a id="read-first"></a>
 ## 먼저 읽어 주세요
@@ -323,7 +323,13 @@ sequenceDiagram
 <a id="history"></a>
 ## 바뀐 점 (업데이트 기록)
 
-현재 버전은 **1.13.4** 입니다(시험판 게시됨. 게시를 확인한 것은 1.13.4). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.
+현재 버전은 **1.13.5** 입니다(후보판, 게시 여부는 GitHub Releases 에서 확인. 게시를 확인한 것은 1.13.4). 제목을 누르면 내용이 펼쳐지고, 최근 것이 위에 있습니다. 같은 기록이 [14장](docs/guide/ko/14-changelog.md)에 있고, 버전마다 바뀐 점은 [CHANGELOG.md](CHANGELOG.md)에도 있습니다. 옛 더블클릭 파일 이름은 확장자 없이 적었습니다.
+
+<details>
+<summary>v1.13.5 (2027-01-03, 후보판): 별칭 드라이브 뒤 연결 너머에 대화를 저장하지 않게 고침</summary>
+
+`v1.13.5`(2027-01-03, 후보판, 게시 여부는 GitHub Releases 에서 확인). `KAKAO_KIT_HOME` 이 `subst` 로 만든 드라이브이고 그 윗단계에 정션이 있으면 `export`·`import` 가 대화를 연결 너머에 저장했습니다. 이제 시스템 드라이브가 아닌 드라이브는 내 PC 디스크 볼륨에 직접 이어진 것만 저장 자리로 쓰고, 아니면 멈춥니다(종료 코드 3). 옛 저장본·임시 파일 정리도 확인하지 못하면 지우지 않습니다. RAM 디스크·이동식 장치 중 보통의 디스크 볼륨으로 알려지지 않는 것이나 드라이브 정보를 읽지 못하는 PC 에서도 저장이 막힐 수 있습니다. 막혔을 때 할 일은 [7장](docs/guide/ko/07-usage.md#u-open)에 있습니다. 선언된 자동 시험 1897개. 가짜 자료와 임시 폴더로만 확인했고 실제 카카오톡과 함께는 확인하지 않았습니다(미확인).
+</details>
 
 <details>
 <summary>v1.13.4 (2027-01-02, 시험판 게시됨): 검색 닫기 진단 기록 더하기(동작은 그대로)</summary>
@@ -1266,7 +1272,7 @@ sequenceDiagram
 ```text
   카카오톡 키트 (Kakao Kit)
 
-카카오톡 키트 1.13.4
+카카오톡 키트 1.13.5
 먼저 사용 동의가 필요합니다. 터미널에서 kakao consent --human 을 입력해 안내를 읽고 직접 동의해 주세요.
 
   아무 키나 누르면 닫힙니다.
@@ -1291,7 +1297,7 @@ sequenceDiagram
 **화면 예시**입니다. 이 줄은 입력하지 마세요. 끝의 숫자는 설치한 키트의 버전입니다.
 
 ```text
-카카오톡 키트 1.13.4
+카카오톡 키트 1.13.5
 ```
 
 **자주 막히는 곳**은 화면에서 본 말로 찾으세요.

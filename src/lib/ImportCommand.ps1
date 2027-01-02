@@ -188,11 +188,11 @@ function Save-ImportedExport {
             $target = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($Dir, 'imported.txt'))
             $tmp = [System.IO.Path]::GetFullPath((New-KitExportTempPath -Dir $Dir))
             # 폴더를 만들기 전에 링크를 먼저 본다(링크 너머에 폴더가 생기지 않게). 만든 뒤에 한 번 더 본다.
-            if (-not (Test-KitNoLinkOnPath -FullPath $target) -or -not (Test-KitNoLinkOnPath -FullPath $tmp)) { throw 'link' }
+            if ((Get-KitExportLinkState -Path $target) -cne 'none' -or (Get-KitExportLinkState -Path $tmp) -cne 'none') { throw 'link' }
             if ((Get-ImportedFileId -Path $target) -cne $ExpectedId) { return $false }
             $newDataDir = -not (Test-Path -LiteralPath $paths.DataDir)
             [void][System.IO.Directory]::CreateDirectory($Dir)
-            if (-not (Test-KitNoLinkOnPath -FullPath $target) -or -not (Test-KitNoLinkOnPath -FullPath $tmp)) { throw 'link' }
+            if ((Get-KitExportLinkState -Path $target) -cne 'none' -or (Get-KitExportLinkState -Path $tmp) -cne 'none') { throw 'link' }
             $item = 'export:' + $Dir.Substring($Dir.Length - 12)
             Add-KitManifestItem -Item $item -CreatedDataDir $newDataDir
             if ((Read-KitManifest -Path $paths.ManifestFile).Items -cnotcontains $item) { throw 'manifest' }
@@ -260,7 +260,7 @@ function Invoke-ImportCommand {
         if ($source.StartsWith($dataDir.TrimEnd('\') + '\', [System.StringComparison]::OrdinalIgnoreCase)) { Stop-Import -Reason 'import.pathInvalid' }
         if (-not (Test-KitNoLinkOnPath -FullPath $source)) { Stop-Import -Reason 'import.pathInvalid' }
         $target = [System.IO.Path]::Combine($dir, 'imported.txt')
-        if (-not (Test-KitLocalPath -Path $dataDir) -or -not (Test-KitNoLinkOnPath -FullPath ([System.IO.Path]::GetFullPath($target)))) { Stop-Import -Reason 'import.storeFailed' }
+        if (-not (Test-KitLocalPath -Path $dataDir) -or (Get-KitExportLinkState -Path $target) -cne 'none') { Stop-Import -Reason 'import.storeFailed' }
 
         $bytes = Read-ImportBytes -Path $source
         $export = ConvertFrom-ImportBytes -Bytes $bytes -Now $Now

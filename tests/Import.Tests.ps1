@@ -682,6 +682,20 @@ Describe 'import: 재검토에서 지적된 것' {
         }
     }
 
+    It '저장 폴더를 확인할 수 없으면(별칭 드라이브 등) 저장 전 검사와 저장 단계 모두 아무것도 만들지 않는다 (KK-LINK3)' {
+        Use-TempHome {
+            function Enter-KitLock { }
+            function Test-InputRedirected { return $false }
+            Set-ImportRooms @((New-ImportRoom '테스트방'))
+            $src = New-SourceFile (Get-ExportText)
+            function Get-KitStoreLinkState { param([string]$Path) return 'unknown' }
+            Assert-Refused (Run-Import @('테스트방', '--file', $src, '--human')) 3 'import.storeFailed'
+            $e = Get-ThrownError { $null = Save-ImportedExport -Dir (Get-ExportRoomDir -Room '테스트방') -Bytes ([byte[]](1, 2, 3)) -ExpectedId '' }
+            $e.Data['kitReason'] | Should Be 'import.storeFailed'
+            Test-Path -LiteralPath (Get-KitPaths).ExportsDir | Should Be $false
+        }
+    }
+
     It '저장 시각은 일반 해석기와 같은 머리글 범위에서만 읽는다' {
         Use-TempHome {
             $p = Get-SourcePath 'at.txt'

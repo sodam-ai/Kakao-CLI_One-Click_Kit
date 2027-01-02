@@ -855,6 +855,24 @@ Describe 'ExportCommand: 보관 위치에 링크가 있으면 카카오톡을 �
         }
     }
 
+    It '라우터는 별칭 드라이브의 데이터 폴더를 속성을 읽기 전에, 동의 확인보다 먼저 거절한다(직접 이어진 드라이브는 지나간다)' {
+        Use-TempHome {
+            . (Join-Path $kitRoot 'src\kakao.ps1')
+            $env:KAKAO_KIT_HOME = 'Q:\kit'   # 시스템 드라이브가 아닌 글자. 아무것도 만들지 않는다.
+            $script:linkWalks = 0
+            function Test-ExportDataDirLocal { return $true }
+            function Get-KitPathLinkState { param([string]$FullPath, [scriptblock]$Attributes) $script:linkWalks++; return 'none' }
+            function Get-HomeDriveTarget { param([string]$Drive) return '\??\C:\kakaokit-alias' }
+            $all = @(Invoke-KakaoCommand -Argv @('export', '테스트방') 6>&1)
+            $all[-1] | Should Be 3
+            (@($all | ForEach-Object { [string]$_ }) -join "`n").Contains((Get-Msg -Key 'export.storeUnverified')) | Should Be $true
+            $script:linkWalks | Should Be 0
+            function Get-HomeDriveTarget { param([string]$Drive) return '\Device\HarddiskVolume3' }
+            $all = @(Invoke-KakaoCommand -Argv @('export', '테스트방') 6>&1)
+            $all[-1] | Should Be 5   # 사전검사를 지나 동의 확인에서 멈춘다.
+        }
+    }
+
     It '부품을 읽다 실패해도 링크인 데이터 폴더에는 오류 기록을 쓰지 않는다' {
         Use-TempHome {
             $copy = Join-Path (Split-Path -Parent $env:KAKAO_KIT_HOME) 'kitcopy'

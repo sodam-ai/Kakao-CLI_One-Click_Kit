@@ -106,9 +106,7 @@ function Remove-ExpiredExportSnapshots {
         if ([string]::Equals($sorted[$i].Path, $Keep, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
         if ($i -ge $script:ExportKeepCount -or $sorted[$i].Time -lt $cutoff) {
             # 지우기 직전에 다시 본다. 링크이거나 확인하지 못하면 남긴다.
-            $state = 'unknown'
-            try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($sorted[$i].Path))) } catch { }
-            if ($state -cne 'none') { continue }
+            if ((Get-KitExportLinkState -Path $sorted[$i].Path) -cne 'none') { continue }
             Remove-Item -LiteralPath $sorted[$i].Path -Force
             $removed++
         }
@@ -125,7 +123,7 @@ function Remove-LeftoverExportTemps {
     $ErrorActionPreference = 'Stop'
     try {
         $dir = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine((Get-KitPaths).DataDir, 'verify'))
-        if (-not (Test-KitNoLinkOnPath -FullPath $dir)) {
+        if ((Get-KitExportLinkState -Path $dir) -cne 'none') {
             [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft')
             return
         }
@@ -133,7 +131,7 @@ function Remove-LeftoverExportTemps {
         foreach ($f in @(Get-ChildItem -LiteralPath $dir)) {
             if ($f.Name -cnotmatch '\Av[0-9a-f]{12}\.txt\z') { continue }
             try {
-                if (-not (Test-KitNoLinkOnPath -FullPath $f.FullName)) { throw 'linked' }
+                if ((Get-KitExportLinkState -Path $f.FullName) -cne 'none') { throw 'linked' }
                 if ($f.PSIsContainer) { continue }
                 if ($null -eq (Get-KakaoExportSavedAt -Path $f.FullName)) { throw 'not an export' }
                 Remove-Item -LiteralPath $f.FullName -Force
@@ -152,7 +150,7 @@ function Remove-KitExportSentTemp {
     if ([string]::IsNullOrEmpty($Path)) { return }
     try {
         $full = [System.IO.Path]::GetFullPath($Path)
-        if (-not (Test-KitNoLinkOnPath -FullPath $full)) { throw 'linked' }
+        if ((Get-KitExportLinkState -Path $full) -cne 'none') { throw 'linked' }
         if ([System.IO.File]::Exists($full)) { Remove-Item -LiteralPath $full -Force }
     }
     catch { [void](Add-KitWarning -Warning (Get-Msg -Key 'export.tempFileLeft') -Key 'export.tempFileLeft') }

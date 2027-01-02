@@ -4,6 +4,21 @@ This file lists, in plain words, what changed in each version of the KakaoTalk K
 
 > Every version is a **personal-use pre-release**. The owner makes it for their own use, but anyone can download it because the repository is public. It is not a formal release, and it is not yet a finished product you can use in daily life. It is an unofficial tool with no connection to the company that makes KakaoTalk. Sending messages was opened in `v1.2.0` by the user's approval. A person confirmed that 7 real `kakao send` sends (2026-12-18 and 12-22) arrived, and the kit itself confirmed 0.
 
+## v1.13.5 (2027-01-03, pre-release to be published after merge)
+
+<details>
+<summary>Show details</summary>
+
+This is the version after `v1.13.4`. It stops chats from being kept beyond a link hidden behind an alias drive. It is a candidate that has not been published yet. The kit version shown on screen is `카카오톡 키트 1.13.5`. There are 1897 declared automated tests. It was checked only with made-up data and temporary folders.
+
+- **Problem:** when `KAKAO_KIT_HOME` (the setting that moves the data folder) was on a drive made with `subst` (a Windows feature that maps a folder to a drive letter) and there was a junction (a link to another folder) above it, `export` and `import` did not see the link and kept the chat beyond it.
+- **Fix:** the keeping place of export and import is checked the same way as the send records. A drive other than the system drive must be connected straight to a disk volume of this PC, otherwise nothing is kept (`export.storeUnverified`, `import.storeFailed`, exit code 3). The cleanup of old copies and temporary files also deletes nothing it cannot check.
+- **What changes for you (caution):** a data folder on an alias drive is now refused. Saving can also be blocked on RAM disks or removable devices that used to work but that Windows does not report as an ordinary disk volume, and on a PC where the drive information cannot be read. In that case set `KAKAO_KIT_HOME` to an ordinary folder on a disk of this PC (your current data must be in that folder to carry over; the kit does not move it for you). The steps are under "What to do when it is blocked" in [Chapter 7 of the guide](docs/guide/en/07-usage.md#u-open).
+- **Unchanged:** the keys pressed and their order, data folders on the system drive, `read` and `search`.
+- **Remaining limits:** another program swapping a folder after the check cannot be prevented. `read` and `search` can still read a copy kept beyond a link. It has not been checked with a real KakaoTalk.
+
+</details>
+
 ## v1.13.4 (2027-01-02, pre-release published)
 
 <details>
