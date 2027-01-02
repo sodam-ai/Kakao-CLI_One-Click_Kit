@@ -45,16 +45,16 @@ hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
 <a id="u-help"></a>
 <h4>Version and help</h4>
 <ul>
-<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.13.4</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.13.4","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
+<li>Check the version: typing <code>.\kakao.cmd version</code> prints <code>카카오톡 키트 1.13.5</code> (exit code 0). <code>.\kakao.cmd --version</code> prints the same and exits the same; neither needs consent and neither creates anything. The kit does not check for a new version by itself, so a second line says so ("It does not check whether a new version is out. For how to change versions, see kakao update."). With <code>--json</code>, the <code>data</code> of the envelope is <code>{"kitVersion":"1.13.5","updateCheck":"manual"}</code> (<code>manual</code> means a person checks for a new version; <code>kakao update</code> only explains how). Screen example:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.13.4
+<pre><code class="language-text">카카오톡 키트 1.13.5
 새 버전이 나왔는지는 확인하지 않습니다. 바꾸는 방법은 kakao update 로 안내합니다.</code></pre>
 <ul>
 <li>Double-click <code>2_메뉴열기.bat</code> to see the version, followed by the menu or instructions for giving consent.
 </li>
 <li>Typing only <code>.\kakao.cmd</code> with no command prints a getting-started guide for first-time users (exit code 0): the five first steps and a pointer to <code>kakao help</code>. It needs no consent and creates no log, file or folder. <code>예시방</code> in steps 4 and 5 is an example name ("example room"); replace it with a room you allowed:
 </li></ul>
-<pre><code class="language-text">카카오톡 키트 1.13.4: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
+<pre><code class="language-text">카카오톡 키트 1.13.5: AI 와 카카오톡 사이를 이어 주는 명령 도구입니다. 처음이라면 이 순서로 해 보세요.
   1. kakao status                       키트와 카카오톡의 상태를 읽기만 해서 확인합니다.
   2. kakao consent --human              처음 한 번, 사람이 직접 사용 동의를 합니다.
   3. kakao rooms list                   허용한 방을 봅니다. 방을 허용하는 일은 사람만 합니다(kakao help rooms).
@@ -408,7 +408,7 @@ kakao help: 이 설명을 보여 줍니다. 명령 이름을 붙이면 그 명�
 </li>
 <li>There is no option for choosing the folder. It stops (exit code 3, since 1.11.4) when there is a junction or symbolic link on the way to the keeping place (the way to the data folder, the room folder, the places of <code>latest.txt</code> and the snapshots inside it), or when that cannot be checked. It checks first before it touches KakaoTalk and again when saving. To keep the data folder somewhere else, set <code>KAKAO_KIT_HOME</code> to the path of the real folder instead of using a link (your current data must be in that folder for consent, allowed rooms and send records to carry over).
 </li>
-<li>Since 1.11.6 the <code>verify</code> folder, where a chat is saved for a moment, and the file place in it are checked the same way. <code>export</code> does not separately check the <code>logs</code> and <code>state</code> folders (the checks for send records and work records since 1.11.7 are described just below) and does not currently block a link hidden behind an alias drive (<code>subst</code>), and another program swapping a folder after the check cannot be prevented. For an ordinary room the read-mark notice appears before opening. On the real KakaoTalk in the records of 2026-11-20 to 12-26, of 20 <code>export</code> runs 8 saved, 9 stopped and 3 had the permission off; repeat stability, long chats and other rooms were not checked (see "How saving a chat was checked" below).
+<li>Since 1.11.6 the <code>verify</code> folder, where a chat is saved for a moment, and the file place in it are checked the same way. <code>export</code> does not separately check the <code>logs</code> and <code>state</code> folders (the checks for send records and work records since 1.11.7 are described just below) ; since 1.13.5 it keeps nothing on a drive that is not connected straight to a disk of this PC, such as an alias drive (<code>subst</code>) (the system drive is the exception); another program swapping a folder after the check cannot be prevented. For an ordinary room the read-mark notice appears before opening. On the real KakaoTalk in the records of 2026-11-20 to 12-26, of 20 <code>export</code> runs 8 saved, 9 stopped and 3 had the permission off; repeat stability, long chats and other rooms were not checked (see "How saving a chat was checked" below).
 </li></ul>
 </li>
 <li><strong>When an export stops, one more line appears</strong> (<code>export</code> only, since 1.13.1): together with the stop message comes a line that begins with <code>저장 멈춤(...)</code> (saving stopped). The first half says whether keys were pressed (not pressed, pressed, or unknown), and the second half says what you should do. It never contains the room name and the exit code does not change. It does not appear when usage, consent or permission blocked the run before any key. With <code>--json</code> it goes to standard error only (the path for notices that are not the result). It is a separate stream from the result line, so which one you see first is not fixed. The meaning of the 8 messages is in <a href="15-troubleshooting.html#troubleshooting">Chapter 15</a>.

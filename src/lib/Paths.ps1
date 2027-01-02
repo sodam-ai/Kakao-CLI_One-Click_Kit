@@ -1,6 +1,6 @@
 ﻿# 키트 버전, 관리자 권한 여부, 데이터 폴더 위치, 확인 낱말 비교(어느 명령에서나 먼저 불러오는 파일이라 여기 둔다).
 
-function Get-KitVersion { '1.13.4' }
+function Get-KitVersion { '1.13.5' }
 
 # 이 터미널에서 `kakao` 를 바로 부를 수 있는가: 이 프로세스의 PATH 에 키트 폴더(kakao.cmd 가 있는 곳)가 들어 있는가. 레지스트리는 읽지 않는다(시험이 실제 사용자 PATH 에 닿지 않게).
 function Test-KitFolderOnPath {
@@ -189,13 +189,20 @@ function Test-KitNoLinkOnPath {
     return ((Get-KitPathLinkState -FullPath $FullPath) -ceq 'none')
 }
 
+# 내보내기·가져오기 보관 자리의 판정('none'·'link'·'unknown'): 경로를 정리한 뒤 보내기 기록과 같은 규칙(Get-KitStoreLinkState)으로 본다.
+# 쓰기 전 검사와 보관 중 정리(지우기)가 모두 이 판정을 쓰고, 'none' 이 아니면 쓰지도 지우지도 않는다.
+function Get-KitExportLinkState {
+    param([AllowNull()][AllowEmptyString()][string]$Path)
+    try { return (Get-KitStoreLinkState -Path ([System.IO.Path]::GetFullPath($Path))) }
+    catch { return 'unknown' }
+}
+
 # 보관 위치의 한 자리에 링크(정션·심볼릭 링크)가 있거나 확인하지 못하면 멈춘다(링크 너머에 대화를 쓰거나 지우지 않게). 정규화한 절대 경로로 본다.
 # 내보내기 부품을 쓰는 send 는 Export.ps1 을 불러오지 않아 항상 불러오는 이 파일에 둔다. 멈출 때 쓰는 New-KitError 는 Errors.ps1 것이다.
 function Assert-KitExportNoLink {
     param([string]$Path)
     $ErrorActionPreference = 'Stop'
-    $state = 'unknown'
-    try { $state = [string](Get-KitPathLinkState -FullPath ([System.IO.Path]::GetFullPath($Path))) } catch { }
+    $state = Get-KitExportLinkState -Path $Path
     if ($state -ceq 'link') { throw (New-KitError -Key 'export.storeLinked' -ExitCode 3) }
     if ($state -cne 'none') { throw (New-KitError -Key 'export.storeUnverified' -ExitCode 3) }
 }
